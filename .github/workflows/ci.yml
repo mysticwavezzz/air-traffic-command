@@ -1,14 +1,9 @@
-name: CI
+name: VICE CI
 
+# VICE's own build. It needs VICE's Git LFS storage and secrets, which this
+# repository does not have, so here it only runs when asked to. atc.yml is
+# the build of Air Traffic Command.
 on:
-  push:
-    paths-ignore:
-      - 'website/**'
-      - '**.md'
-  pull_request:
-    paths-ignore:
-      - 'website/**'
-      - '**.md'
   workflow_dispatch:
 
 jobs:

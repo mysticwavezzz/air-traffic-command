@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Write DATA_MANIFEST.json: every set of data the simulator uses or was made
+from, where it comes from, its license, its dates and its hashes."""
+import hashlib, json, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+FAA = "US Government work, public domain in the US (17 USC 105)"
+
+
+def entry(p):
+    b = (ROOT / p).read_bytes()
+    return {"path": p, "sha256": hashlib.sha256(b).hexdigest(), "size": len(b)}
+
+
+man = json.loads((ROOT / "scripts/upstream-data.json").read_text())
+fac = json.loads((ROOT / "resources/atc/facilities/kric.json").read_text())
+
+
+def upstream(*prefixes):
+    return [{k: f[k] for k in ("path", "sha256", "size")} for f in man["files"] if f["path"].startswith(prefixes)]
+
+
+VICE = f"VICE at commit {man['commit']}, fetched and verified by scripts/fetch_upstream_data.py from {man['base_url']}"
+sets = [
+    {"id": "kric-facility", "title": "Richmond (KRIC) airport surface and positions", "source": "made by cmd/atcimport from the sources below",
+     "license": "GPL-3.0-only (the work); the facts are from public domain sources", "status": "imported", "synthetic": False,
+     "limits": "taxiway positions are read off the chart and approximate; stands and ramp paths are placed by the project",
+     "made_from": fac["sources"], "files": [entry("resources/atc/facilities/kric.json"), entry("resources/atc/sources/kric_taxi_chart.json")]},
+    {"id": "faa-7110.65", "title": "FAA Order JO 7110.65CC, Air Traffic Control, corrected basic", "effective": "2026-12-24",
+     "source": "https://www.faa.gov/documentLibrary/media/Order/7110.65CC_Basic_dtd_12-24-26_Corrected.pdf", "license": FAA,
+     "sha256": "5abe094a4878fdc0e05837a554f92ed0ae09e5022196bd655da9644696f2b3ba", "status": "read while writing; not included. The library in atc/policy gives short paraphrases with paragraph numbers and links", "synthetic": False},
+    {"id": "faa-nasr-apt", "title": "FAA NASR subscription, airports and frequencies", "effective": "2026-12-24", "source": "https://nfdc.faa.gov/webContent/28DaySub/extra/",
+     "license": FAA, "status": "KRIC extracted into kric-facility; the archives are not included; hashes are in kric-facility", "synthetic": False},
+    {"id": "faa-airport-diagram", "title": "FAA airport diagram RIC, AL-347", "effective": "2026-12-24 to 2027-01-21", "source": "https://aeronav.faa.gov/d-tpp/2613/00347AD.PDF",
+     "license": FAA, "status": "read into kric-facility; the chart is not included", "synthetic": False},
+    {"id": "lessons", "title": "Lessons and quizzes", "source": "written for this project; they cite the procedures in atc/policy", "license": "GPL-3.0-only",
+     "status": "included", "synthetic": True, "files": [entry("atc/career/lessons.json")]},
+    {"id": "people-and-news", "title": "Staff, crews, bulletins, incidents, messages", "source": "generated while playing, by atc/world", "license": "GPL-3.0-only",
+     "status": "included as code", "synthetic": True, "limits": "all persons and incidents are fictional"},
+    {"id": "test-field", "title": "TEST_FIELD, a made-up airport, and the behavioural cases", "source": "the project brief", "license": "the project owner's", "status": "used by tests only",
+     "synthetic": True, "files": [entry("atc/testdata/synthetic_facility.json"), entry("atc/testdata/acceptance_scenarios.json")]},
+    {"id": "vzdc-procedures", "title": "Local procedures of the virtual Washington centre", "source": "https://vzdc.org/publications/downloads", "license": "copyright marked; not for redistribution",
+     "status": "not imported: the documents could not be read. Nothing was made up in their place; local values in the simulator are marked as the project's own", "synthetic": False},
+    {"id": "vice-cifp", "title": "FAA coded instrument flight procedures, as packed by VICE", "source": VICE, "license": FAA + ", as published by the FAA; see VICE's credits", "status": "fetched separately",
+     "synthetic": False, "files": upstream("resources/FAACIFP18")},
+    {"id": "vice-terrain", "title": "GMTED2010 terrain", "source": VICE, "license": "USGS and NGA, public domain", "status": "fetched separately", "synthetic": False, "files": upstream("resources/terrain")},
+    {"id": "vice-videomaps", "title": "Radar video maps", "source": VICE, "license": "distributed with VICE (GPL-3.0-only); origins are not stated file by file", "status": "fetched separately", "synthetic": False,
+     "files": upstream("resources/videomaps")},
+    {"id": "vice-weather", "title": "Past weather: METAR 2025-07 to 2026-12, winds aloft, precipitation, TFRs", "source": VICE, "license": "NOAA and FAA data, public domain; packed by VICE",
+     "status": "fetched separately; days outside of it use marked, made-up weather", "synthetic": False, "files": upstream("resources/wx")},
+    {"id": "vice-traffic", "title": "Recorded and timetable traffic", "source": VICE, "license": "distributed with VICE (GPL-3.0-only); origins are not stated file by file",
+     "status": "fetched separately; used by VICE's scenarios, not by this project's world, which makes its own flights", "synthetic": False, "files": upstream("resources/traffic")},
+    {"id": "vice-text", "title": "Scenarios, aircraft performance, airlines, airports", "source": f"https://github.com/mmp/vice at {man['commit']}, in this repository", "license": "GPL-3.0-only; parts from openScope (MIT)",
+     "status": "included", "synthetic": False},
+    {"id": "vice-models", "title": "Speech models", "source": "downloaded by VICE's build.sh", "license": "Kokoro: Apache-2.0; recognizer: not stated, see THIRD_PARTY_NOTICES.md", "status": "optional; not included in packages", "synthetic": False},
+]
+(ROOT / "DATA_MANIFEST.json").write_text(json.dumps({
+    "schema_version": 1, "notice": "Simulation only. Not for real-world ATC, flight planning or certification.",
+    "checked_by": "scripts/check_notices.py", "sets": sets}, indent=1) + "\n")

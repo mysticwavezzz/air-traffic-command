@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Write THIRD_PARTY_NOTICES.md from the modules the programs are built from.
+
+  python3 scripts/make_notices.py
+"""
+import json, pathlib, re, subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def kind(text):
+    t = " ".join(text.split())
+    for name, mark in (("Apache-2.0", "Apache License"), ("MPL-2.0", "Mozilla Public License"), ("GPL-3.0", "GNU GENERAL PUBLIC LICENSE"),
+                       ("BSD-3-Clause", "Neither the name"), ("BSD-2-Clause", "Redistributions in binary form"), ("ISC", "Permission to use, copy, modify, and/or"),
+                       ("MIT", "Permission is hereby granted, free of charge")):
+        if mark in t:
+            return name
+    if "names of its contributors" in t or "may not be used to endorse" in t:
+        return "BSD-3-Clause"
+    return "see the text"
+
+
+def modules(pkg):
+    out = subprocess.run(["go", "list", "-deps", "-f", "{{with .Module}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}", pkg], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return sorted({tuple(l.split("\t")) for l in out.splitlines() if l and not l.startswith("github.com/mmp/vice\t")})
+
+
+def texts(d):
+    d = pathlib.Path(d)
+    found = []
+    for at in (d, d.parent):
+        found = sorted(p for p in at.iterdir() if p.is_file() and re.match(r"(?i)(licen[cs]e|copying|notice)", p.name) and not p.name.endswith(".go"))
+        if found:
+            break
+    return [(p.name, p.read_text(errors="replace").strip()) for p in found]
+
+
+def main():
+    own = modules("./cmd/atc")
+    gui = [m for m in modules("./cmd/vice") if m not in own]
+    out = ["""# Third-party notices
+
+Air Traffic Command is built on **VICE** (https://github.com/mmp/vice), Copyright (c) Matt Pharr and the vice contributors, at commit
+d78d4afa62cde136267d63c13e0e3a148ce888d4. VICE is under the GNU General Public License, version 3 only, and so is this whole
+work; see LICENSE.txt. VICE's own credits are kept in CREDITS.txt. Every file changed or added since is in this repository's
+history after the commit "Import VICE".
+
+This file is written by `scripts/make_notices.py` and checked by `scripts/check_notices.py`.
+
+## Native libraries and models of the voices
+
+They are used by VICE's graphical program and by `atc/voice/native`. They are **not** part of the `atc` program or its packages.
+
+| What | License | Where |
+|---|---|---|
+| sherpa-onnx | Apache-2.0 | sherpa-onnx/LICENSE (submodule) |
+| ONNX Runtime | MIT | downloaded by sherpa-onnx's build |
+| eSpeak NG, piper-phonemize | GPL-3.0-or-later, MIT | built by sherpa-onnx |
+| whisper.cpp with ggml and the Parakeet port | MIT | whisper.cpp/LICENSE (submodule) |
+| Kokoro 82M voices v1.0 | Apache-2.0 | resources/models/kokoro-multi-lang-v1_0/LICENSE |
+| ggml-rasr-parakeet-v1-q8_0 (VICE's fine-tuned recognizer) | **not stated where it is downloaded**; its base, NVIDIA Parakeet TDT, is CC-BY-4.0 | downloaded by VICE's build; not to be passed on until VICE's author has said how it is licensed |
+
+## Data
+
+See DATA_MANIFEST.json.
+
+## Go modules in the `atc` program
+
+| Module | Version | License |
+|---|---|---|
+"""]
+    body = []
+    for path, ver, d in own:
+        ts = texts(d)
+        if not ts:
+            raise SystemExit(f"{path} has no license file")
+        ks = [kind(t) for n, t in ts if not n.lower().startswith("notice")]
+        out.append(f"| {path} | {ver} | {', '.join(dict.fromkeys(ks))} |\n")
+        body.append(f"\n### {path} {ver}\n")
+        for n, t in ts:
+            body.append(f"\n{n}:\n\n```text\n{t}\n```\n")
+    out.append("\nThe Go standard library and runtime: BSD-3-Clause, https://go.dev/LICENSE. SQLite, which modernc.org/sqlite translates: public domain.\n")
+    out.append("\n## Further Go modules in VICE's graphical program\n\n| Module | Version | License |\n|---|---|---|\n")
+    for path, ver, d in gui:
+        ks = [kind(t) for n, t in texts(d) if not n.lower().startswith("notice")]
+        out.append(f"| {path} | {ver} | {', '.join(dict.fromkeys(ks)) or 'no license file in the module'} |\n")
+    out.append("\n## License texts of the modules in the `atc` program\n")
+    goroot = subprocess.run(["go", "env", "GOROOT"], check=True, capture_output=True, text=True).stdout.strip()
+    body.append(f"\n### The Go standard library\n\n```text\n{(pathlib.Path(goroot) / 'LICENSE').read_text().strip()}\n```\n")
+    (ROOT / "THIRD_PARTY_NOTICES.md").write_text("".join(out + body))
+
+
+main()

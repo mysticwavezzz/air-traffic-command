@@ -1,0 +1,107 @@
+name: Air Traffic Command
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.27.5'
+  CGO_ENABLED: '0'
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, windows-2025 ]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        lfs: false
+    - uses: actions/setup-go@v6
+      with:
+        go-version: ${{ env.GO_VERSION }}
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+    - name: Restore VICE's data
+      uses: actions/cache@v5
+      with:
+        path: |
+          resources/FAACIFP18.zst
+          resources/terrain-gmted2010.zip
+          resources/traffic/flights
+          resources/videomaps
+          resources/wx
+        key: upstream-data-${{ hashFiles('scripts/upstream-data.json') }}
+        enableCrossOsArchive: true
+    - name: Fetch and verify VICE's data
+      run: python scripts/fetch_upstream_data.py
+    - name: Build
+      run: go build -trimpath -o dist/ ./cmd/atc
+    - name: Test
+      run: go test $(go list ./atc/... | grep -v /voice/native)
+    - name: Work a shift with the program
+      run: ./dist/atc selftest
+    - name: Measure
+      run: ./dist/atc bench 600
+
+  package:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        lfs: false
+    - uses: actions/setup-go@v6
+      with:
+        go-version: ${{ env.GO_VERSION }}
+    - name: Restore VICE's data
+      uses: actions/cache@v5
+      with:
+        path: |
+          resources/FAACIFP18.zst
+          resources/terrain-gmted2010.zip
+          resources/traffic/flights
+          resources/videomaps
+          resources/wx
+        key: upstream-data-${{ hashFiles('scripts/upstream-data.json') }}
+        enableCrossOsArchive: true
+    - name: Fetch and verify VICE's data
+      run: python3 scripts/fetch_upstream_data.py
+    - name: Check notices and data
+      run: python3 scripts/check_notices.py
+    - name: Package
+      run: scripts/package.sh
+    - uses: actions/upload-artifact@v7
+      with:
+        name: air-traffic-command-linux
+        path: dist/air-traffic-command-linux-amd64.*
+        compression-level: 0
+    - uses: actions/upload-artifact@v7
+      with:
+        name: air-traffic-command-windows
+        path: dist/air-traffic-command-windows-amd64.*
+        compression-level: 0
+
+  windows-package:
+    needs: package
+    runs-on: windows-2025
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: air-traffic-command-windows
+    - name: Run the package as a player would
+      shell: pwsh
+      run: |
+        Expand-Archive air-traffic-command-windows-amd64.zip -DestinationPath C:\atc
+        & C:\atc\air-traffic-command-windows-amd64\atc.exe selftest
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
