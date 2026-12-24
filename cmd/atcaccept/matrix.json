@@ -33,7 +33,7 @@
   {"claim": "low confidence and unclear calls become questions", "pkgs": ["./atc/radio"], "test": "TestParseAsksWhenUnsure|TestMisheardName|TestFixtureAmbiguousCall"},
   {"claim": "push-to-talk: press, release, cancel, timeout, no pile-up, audio wiped", "pkgs": ["./atc/voice"]},
   {"claim": "a malformed answer from a language model changes nothing (fixture invalid_llm)", "pkgs": ["./atc/game", "./atc/llm"], "test": "TestFixtureInvalidLLM|TestReword"},
-  {"claim": "30 instructions spoken by VICE's synthesizer, recognized by VICE's recognizer and carried out", "pkgs": ["./atc/voice/native"], "test": "TestSpokenShift", "env": ["ATC_VOICE=1"], "needs": ["resources/models/ggml-rasr-parakeet-v1-q8_0.bin", "resources/models/kokoro-multi-lang-v1_0/model.onnx"], "alone": true}],
+  {"claim": "30 instructions spoken by VICE's synthesizer, recognized by VICE's recognizer and carried out", "pkgs": ["./atc/voice/native"], "test": "TestSpokenShift", "env": ["ATC_VOICE=1"], "needs": ["resources/models/ggml-rasr-parakeet-v1-q8_0.bin", "resources/models/kokoro-multi-lang-v1_0/model.onnx"], "alone": true, "show": true}],
   "skipped": ["a person speaking into a real microphone: there is none here"]},
  {"area": "Coordination", "checks": [
   {"claim": "two-stage handoff (fixture handoff_two_stage), failures, atomic combining and splitting, telephone, relief", "pkgs": ["./atc/coord"]},
