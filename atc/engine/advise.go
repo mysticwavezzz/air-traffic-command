@@ -14,9 +14,6 @@ import (
 // AI controller would. It returns nil if there is nothing to do. It is for
 // learners: nothing happens until the suggestion is carried out with Do, and
 // asking for it leaves no trace in the session.
-//
-// There are suggestions for the tower cab and the telephone. For the radar
-// position there are only handoffs.
 func (s *Session) Advise(who string) *Input {
 	in := Input{Who: who, Role: policy.RoleController}
 	for _, h := range s.Board.Handoffs {
@@ -72,12 +69,31 @@ func (s *Session) Advise(who string) *Input {
 			ok = s.position("delivery") == "" && s.delivers(who, pos) || s.grounds(who, pos)
 		case "tower":
 			ok = s.towers(who, pos)
+		case "approach":
+			ok = s.vectors(&in)
 		}
 		if ok && in.Kind != "" {
 			return &in
 		}
 	}
 	return nil
+}
+
+// vectors takes over what the airborne simulation suggests.
+func (s *Session) vectors(in *Input) bool {
+	h := s.Air.Suggest()
+	switch {
+	case h == nil:
+		return false
+	case !h.HandOff && s.flights[h.Callsign] != nil && s.kindOf(s.Board.Owners[h.Callsign]) != "approach":
+		return false // the tower has yet to send it over
+	case h.HandOff:
+		in.Kind, in.Callsign, in.To = DoHandoff, h.Callsign, Center
+	default:
+		in.Kind, in.Callsign, in.Text = DoInstruct, h.Callsign, h.Text
+		in.Orders = []order.Order{{Kind: order.Radar, Text: h.Commands}}
+	}
+	return true
 }
 
 // advised notes an instruction instead of giving it.

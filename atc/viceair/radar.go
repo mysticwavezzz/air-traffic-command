@@ -48,16 +48,19 @@ type vector struct {
 	on      *final        // the approach it was put on
 	due     time.Time     // when it could have landed as it came on the frequency
 	passed  bool          // another was let past it
+	around  bool          // it began again after going around
+	left    bool          // it was sent to another frequency
 }
 
 type radar struct {
 	a      *Air
 	free   time.Time // when the frequency is
+	ai     time.Time // when the AI controller last worked
 	finals map[string]*final
 	land   string // the runway in use
 	known  map[string]*vector
 	order  []string // arrivals in landing order
-	losses map[[2]string]bool
+	said   []Exchange
 }
 
 func (r *radar) init(a *Air) {
@@ -146,15 +149,6 @@ func (r *radar) called(callsign string) {
 	}
 }
 
-// told keeps the notes right when a person gives the commands.
-func (r *radar) told(callsign, commands string) {
-	v := r.known[callsign]
-	if v == nil {
-		return
-	}
-	v.last = r.a.Now()
-}
-
 // a proposal is something to say.
 type proposal struct {
 	callsign string
@@ -164,16 +158,44 @@ type proposal struct {
 }
 
 func (r *radar) work() []string {
-	s, now := r.a.Sim, r.a.Now()
+	now := r.a.Now()
 	did := r.handoffs()
 	r.watch()
+	r.ai = now
 	if now.Before(r.free) {
 		return did
 	}
-	var best *proposal
 	r.sequence()
+	best := r.choose()
+	if best == nil {
+		return did
+	}
+	cmds := strings.Join(best.commands, " ")
+	text, _ := r.a.Words(best.callsign, cmds)
+	notes := *r.known[best.callsign]
+	reply, err := r.a.Radar(best.callsign, cmds)
+	notes.last, notes.left = now, cmds == "TO" || cmds == "FC"
+	*r.known[best.callsign] = notes // best.then keeps them
+	r.use("one two three four five six " + reply)
+	r.said = append(r.said, Exchange{now, best.callsign, text, reply})
+	r.said = r.said[max(0, len(r.said)-40):]
+	what := best.callsign + " " + cmds
+	if err != nil {
+		what += ": " + err.Error()
+	}
+	best.then(r.known[best.callsign])
+	return append(did, what)
+}
+
+// choose picks the most urgent thing to say.
+func (r *radar) choose() *proposal {
+	s, now := r.a.Sim, r.a.Now()
+	var best *proposal
 	for _, cs := range util.SortedMapKeys(r.known) {
 		v, ac := r.known[cs], s.Aircraft[av.ADSBCallsign(cs)]
+		if v.left && now.Sub(v.last) < 30*time.Second {
+			continue
+		}
 		if !v.called && now.Sub(v.since) < 45*time.Second {
 			continue
 		}
@@ -188,18 +210,7 @@ func (r *radar) work() []string {
 			best = p
 		}
 	}
-	if best == nil {
-		return did
-	}
-	cmds := strings.Join(best.commands, " ")
-	reply, err := r.a.Radar(best.callsign, cmds)
-	r.use("one two three four five six " + reply)
-	what := best.callsign + " " + cmds
-	if err != nil {
-		what += ": " + err.Error()
-	}
-	best.then(r.known[best.callsign])
-	return append(did, what)
+	return best
 }
 
 func (r *radar) ours(p sim.ControlPosition) bool {
@@ -247,6 +258,20 @@ func (r *radar) handoffs() []string {
 		}
 	}
 	return nil
+}
+
+// leaving returns a departure that is ready for the next sector.
+func (r *radar) leaving() string {
+	for _, cs := range util.SortedMapKeys(r.known) {
+		ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]
+		if ac == nil {
+			continue
+		}
+		if fp := r.plan(ac); fp != nil && r.known[cs].course && r.ours(fp.TrackingController) && fp.HandoffController == "" && ac.Altitude() > 5500 {
+			return cs
+		}
+	}
+	return ""
 }
 
 func (r *radar) offered(fp *sim.FlightPlan) bool {
@@ -411,7 +436,7 @@ func (r *radar) arrival(ac *sim.Aircraft, v *vector) *proposal {
 	}
 	x, y := r.place(f, ac.Position())
 	alt := float64(ac.Altitude())
-	if ac.Instructions.WentAround && v.cleared {
+	if ac.Instructions.WentAround && v.cleared && !v.around {
 		*v = vector{since: v.since, called: v.called, expect: v.expect, again: true} // start again
 	}
 	if v.expect != f.approach && !v.cleared && !v.direct {

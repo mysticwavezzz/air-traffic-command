@@ -22,6 +22,7 @@ import (
 	"github.com/mmp/vice/sim"
 	"github.com/mmp/vice/speech/stt"
 	"github.com/mmp/vice/util"
+	"github.com/mmp/vice/videomaps"
 	"github.com/mmp/vice/wx"
 
 	"github.com/mmp/vice/atc/engine"
@@ -38,12 +39,13 @@ type Config struct {
 	Seed      uint64
 	VFR       float64 // scales the VFR traffic around the airport; 0 for none
 	Calm      bool    // no weather
+	Tower     string  // what the tower is called, and its frequency
 	LogDir    string
 }
 
 // Richmond is the configuration for KRIC.
 func Richmond(start time.Time, seed uint64) Config {
-	return Config{Tracon: "PCT", Scenarios: []string{"JRV - RIC North", "JRV - RIC South"}, Airport: "KRIC", Start: start, Seed: seed}
+	return Config{Tracon: "PCT", Scenarios: []string{"JRV - RIC North", "JRV - RIC South"}, Airport: "KRIC", Tower: "Richmond Tower 121.1", Start: start, Seed: seed}
 }
 
 // Warmup is how long before the start time the airspace begins to fill.
@@ -53,6 +55,7 @@ var load struct {
 	sync.Mutex
 	tables *scenario.Tables
 	lg     *log.Logger
+	maps   map[string]map[string]videomaps.STARSMap
 }
 
 func tables(logDir string) (*scenario.Tables, *log.Logger, error) {
@@ -178,7 +181,14 @@ func (a *Air) SetLandings(cleared func(string, string) bool, landed func(engine.
 
 func (a *Air) Now() time.Time { return a.Sim.State.SimTime.Time() }
 
-func (a *Air) Step() { a.Sim.Step(time.Second) }
+func (a *Air) Step() {
+	a.Sim.Step(time.Second)
+	if a.Now().Sub(a.radar.ai) > 30*time.Second { // a person works, who may ask for a suggestion
+		a.radar.watch()
+		a.radar.restart()
+		a.radar.sequence()
+	}
+}
 
 func (a *Air) Departures() []engine.Filed {
 	var fs []engine.Filed

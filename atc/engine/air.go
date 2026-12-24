@@ -52,6 +52,18 @@ type Air interface {
 	HandOff(callsign string) (to string, err error)
 	// Assist works the radar positions for one tick, as an AI controller.
 	Assist() []string
+	// Suggest says what the AI controller would do next, or nil. It changes
+	// nothing.
+	Suggest() *Hint
+}
+
+// Hint is a suggestion for the radar position: something to say, or a
+// handoff to the next facility.
+type Hint struct {
+	Callsign string
+	Commands string
+	Text     string
+	HandOff  bool
 }
 
 // Landing is an arrival crossing the threshold.
@@ -245,6 +257,7 @@ func (s *Synthetic) Weather() Weather {
 func (s *Synthetic) Calls() []PilotCall             { c := s.calls; s.calls = nil; return c }
 func (s *Synthetic) Assist() []string               { return nil }
 func (s *Synthetic) SetLanding([]string)            {}
+func (s *Synthetic) Suggest() *Hint                 { return nil }
 func (s *Synthetic) Offered() []string              { return nil }
 func (s *Synthetic) Accept(string) error            { return errNoRadar }
 func (s *Synthetic) HandOff(string) (string, error) { return "", errNoRadar }
