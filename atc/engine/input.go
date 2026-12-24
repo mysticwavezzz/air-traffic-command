@@ -314,11 +314,12 @@ func Replay(cfg Config, inputs []Input, until int, watch func(*Session) bool) (*
 	return s, nil
 }
 
+// Continue goes on with recorded inputs until a tick. The session must have
+// come from the same recording.
+func (s *Session) Continue(inputs []Input, until int) { s.advance(inputs, until, nil) }
+
 func (s *Session) advance(inputs []Input, until int, watch func(*Session) bool) {
-	i := 0
-	for i < len(inputs) && inputs[i].Tick < s.metrics.Ticks {
-		i++
-	}
+	i := min(len(s.Inputs), len(inputs)) // those before have been carried out
 	for {
 		for ; i < len(inputs) && inputs[i].Tick <= s.metrics.Ticks; i++ {
 			_, _ = s.Do(inputs[i]) // refusals repeat as well

@@ -99,6 +99,8 @@ func callName(callsign, telephony string) string {
 // World ties the flights of a session to aircraft and crews that exist
 // outside of it.
 type World interface {
+	// Tick is called at the start of every second.
+	Tick(now time.Time)
 	// Departure says which aircraft flies a departure, and the kind of
 	// stand it uses.
 	Departure(f *Flight)
@@ -147,6 +149,7 @@ type Session struct {
 	// promised holds the routes that AI ground has given out lately.
 	promised map[string]promise
 	metrics  Metrics
+	advise   *Input // set while a suggestion is worked out
 	atis     int
 	close    map[string]bool // pairs that have lost radar separation
 }
@@ -210,6 +213,9 @@ func New(cfg Config) (*Session, error) {
 	s.Board = coord.New(ps, func(n coord.Notice) { s.log(n.Type, event.SourceSystem, "", n.Entity, n.Data) })
 	s.log("session.started", event.SourceSystem, cfg.Player, s.F.ID, map[string]string{
 		"seed": strconv.FormatUint(cfg.Seed, 10), "mode": string(cfg.Mode), "fictional": strconv.FormatBool(s.F.Fictional)})
+	for _, p := range ps {
+		s.log("position.opened", event.SourceSystem, "", p.ID, map[string]string{"staff": p.Staff})
+	}
 	if cfg.Player != "" && len(cfg.Positions) > 0 {
 		if err := s.signOn(cfg.Player, cfg.Positions); err != nil {
 			return nil, err
@@ -329,6 +335,9 @@ func (s *Session) Step() {
 	s.Air.Step()
 	s.Surf.Step(time.Second)
 	s.metrics.Ticks++
+	if s.Cfg.World != nil {
+		s.Cfg.World.Tick(s.Now())
+	}
 
 	s.takeDepartures()
 	s.track()
@@ -397,7 +406,7 @@ func (s *Session) chooseFlow() {
 // simulation has filed.
 func (s *Session) takeDepartures() {
 	for _, d := range s.Air.Departures() {
-		if s.flights[d.Callsign] != nil {
+		if o := s.flights[d.Callsign]; o != nil && (o.Departure || o.Phase != Parked) {
 			continue
 		}
 		f := &Flight{Callsign: d.Callsign, Telephony: d.Telephony, Type: d.Type, CWT: d.CWT, SRS: d.SRS, Origin: s.F.ID, Dest: d.Dest,
@@ -436,6 +445,16 @@ func (s *Session) toFlow(f *Flight) {
 // park puts a departure at a stand: where its aircraft already is, if it came
 // in earlier, or else a free one.
 func (s *Session) park(f *Flight) bool {
+	if o := s.flights[f.Callsign]; o != nil {
+		// A private aircraft keeps its callsign when it leaves again. It is
+		// put back at the same stand.
+		f.Stand = o.Stand
+		s.log("flight.turnaround", event.SourceWorld, "", f.Callsign, map[string]string{"from": o.Callsign, "tail": f.Tail, "stand": o.Stand})
+		s.removeFlight(o, "leaves again")
+		_, err := s.Surf.Park(f.Callsign, f.Type, f.CWT, f.Stand)
+		must(err)
+		return true
+	}
 	if f.Tail != "" {
 		for _, o := range s.Flights() {
 			if o.Tail == f.Tail && o.Phase != Parked {

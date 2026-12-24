@@ -71,6 +71,9 @@ func (s *Session) quiet(pos string) bool {
 
 // tell transmits orders and keeps the controller busy while it talks.
 func (s *Session) tell(who string, f *Flight, orders ...order.Order) bool {
+	if s.advise != nil {
+		return s.advised(f, orders)
+	}
 	cl, err := s.Instruct(who, policy.RoleController, f.Callsign, orders, "")
 	if err != nil {
 		s.log("error", s.sourceOf(who), who, f.Callsign, map[string]string{"what": "instruction", "error": err.Error()})
@@ -112,7 +115,9 @@ func (s *Session) corrects(who, pos string) bool {
 		}
 		os := slices.Clone(f.wrong.Orders)
 		os[0].Correction = true
-		f.wrong = nil
+		if s.advise == nil {
+			f.wrong = nil
+		}
 		// What it has already done since needs no repeating.
 		can := s.feasibility(f)
 		os = slices.DeleteFunc(os, func(o order.Order) bool { return can(o) != "" })
@@ -384,6 +389,11 @@ func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool 
 		if c.Topic == coord.TopicRunway && c.Subject == f.Callsign && (c.State != coord.Ended || s.Now().Sub(c.Since) < 2*time.Minute) {
 			return false // asked already
 		}
+	}
+	if s.advise != nil {
+		s.advise.Kind, s.advise.From, s.advise.To, s.advise.Topic, s.advise.Callsign = DoRing, pos, tw, coord.TopicRunway, f.Callsign
+		s.advise.Text = "request to cross runway " + strings.Join(ends, " and ") + " with " + f.Callsign
+		return true
 	}
 	c, err := s.Board.Ring(pos, tw, coord.TopicRunway, f.Callsign, "request to cross runway "+strings.Join(ends, " and ")+" with "+f.Callsign, s.Now())
 	if err != nil {

@@ -1,0 +1,247 @@
+package game
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/mmp/vice/atc/engine"
+	"github.com/mmp/vice/atc/event"
+	"github.com/mmp/vice/atc/policy"
+	"github.com/mmp/vice/atc/replay"
+	"github.com/mmp/vice/atc/viceair"
+	"github.com/mmp/vice/atc/world"
+)
+
+// Kind of session.
+type Kind string
+
+const (
+	Work     Kind = "shift"    // in the world
+	Practice Kind = "practice" // made-up traffic, outside of the world
+	Exam     Kind = "check"    // practice that is graded for a qualification or training
+)
+
+// Setup is everything a session is made from, besides the world. Together
+// with the inputs it reproduces the session.
+type Setup struct {
+	ID        string        `json:"id"`
+	Kind      Kind          `json:"kind"`
+	Start     time.Time     `json:"start"`
+	Length    time.Duration `json:"length"` // planned; a shift may end before or after
+	Seed      uint64        `json:"seed"`
+	Mode      policy.Mode   `json:"mode"`
+	Player    string        `json:"player"`
+	Role      policy.Role   `json:"role"`
+	Positions []string      `json:"positions,omitempty"`
+	// Relief has the player take over with a briefing. Otherwise they are on
+	// position from the first second.
+	Relief    bool    `json:"relief,omitempty"`
+	Rate      int     `json:"rate,omitempty"` // of practice traffic
+	ErrorRate float64 `json:"error_rate"`
+	Calm      bool    `json:"calm,omitempty"`
+
+	Exercise string            `json:"exercise,omitempty"`
+	Qual     string            `json:"qualification,omitempty"` // that a check is for
+	Mentor   string            `json:"mentor,omitempty"`
+	Trainee  bool              `json:"trainee,omitempty"`
+	Override bool              `json:"override,omitempty"`
+	Closures map[string]string `json:"closures,omitempty"`
+}
+
+// configure builds a session's airspace. w is changed by the session.
+func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error) {
+	cfg := viceair.Richmond(u.Start, u.Seed)
+	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
+	ec := engine.Config{Facility: e.Facility, Seed: u.Seed, Mode: u.Mode, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role}
+	if !u.Relief {
+		ec.Positions = u.Positions
+	}
+	var b *bridge
+	air, err := viceair.Open(cfg, func(c *viceair.Catalog) viceair.Traffic {
+		if u.Kind != Work {
+			return steady(c, u.Start, u.Length+10*time.Minute, u.Rate, u.Seed)
+		}
+		b = &bridge{w: w, cat: c, legs: map[string]string{}, entry: map[string]time.Time{}, skipped: map[string]bool{}}
+		return b.traffic(u.Start, u.Start.Add(-viceair.Warmup+time.Second))
+	})
+	if err != nil {
+		return ec, nil, err
+	}
+	ec.Air = air
+	if b != nil {
+		b.air = air
+		ec.World = b
+	}
+	return ec, b, nil
+}
+
+// Shift is a session that is going on.
+type Shift struct {
+	Setup
+	*engine.Session
+	Tape   replay.Recording
+	World  *world.World // nil in practice
+	bridge *bridge
+	env    *Env
+}
+
+// begin starts a session, or brings one back to where it was.
+func (u Setup) begin(e *Env, w *world.World, inputs []engine.Input, ticks int) (*Shift, error) {
+	if u.Kind != Work {
+		w = nil
+	}
+	ec, b, err := u.configure(e, w)
+	if err != nil {
+		return nil, err
+	}
+	s, err := engine.New(ec)
+	if err != nil {
+		return nil, err
+	}
+	sh := &Shift{Setup: u, Session: s, World: w, bridge: b, env: e}
+	sh.Tape.Record(s)
+	if inputs == nil { // new
+		var names []string
+		for tw := range u.Closures {
+			names = append(names, tw)
+		}
+		slices.Sort(names)
+		for _, tw := range names {
+			if _, err := s.Do(engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: engine.DoClose, To: tw, Text: u.Closures[tw]}); err != nil {
+				return nil, err
+			}
+		}
+		return sh, nil
+	}
+	for i := 0; ; {
+		for ; i < len(inputs) && inputs[i].Tick <= s.Metrics().Ticks; i++ {
+			_, _ = s.Do(inputs[i])
+		}
+		if s.Metrics().Ticks >= ticks {
+			return sh, nil
+		}
+		sh.Step()
+	}
+}
+
+// Step goes on by a second.
+func (s *Shift) Step() {
+	s.Session.Step()
+	s.Tape.Record(s.Session)
+}
+
+// Run goes on for a time.
+func (s *Shift) Run(d time.Duration) {
+	for range int(d / time.Second) {
+		s.Step()
+	}
+}
+
+// Act does something as the player.
+func (s *Shift) Act(in engine.Input) (engine.Output, error) {
+	in.Who, in.Role = s.Player, s.Role
+	return s.Do(in)
+}
+
+// Elapsed is how long the session has been going on.
+func (s *Shift) Elapsed() time.Duration { return s.Now().Sub(s.Start()) }
+
+// Start is when the session began.
+func (s *Shift) Start() time.Time { return s.Session.Start }
+
+// Over reports whether the planned time is up. Nothing stops then.
+func (s *Shift) Over() bool { return s.Length > 0 && s.Elapsed() >= s.Length }
+
+// TakeOver begins the relief of a position by the player and returns the
+// number of the relief and how many items its briefing has.
+func (s *Shift) TakeOver(position string) (id int, items []string, err error) {
+	if !slices.Contains(s.Positions, position) {
+		return 0, nil, fmt.Errorf("this shift is not for %s", position)
+	}
+	out, err := s.Act(engine.Input{Kind: engine.DoRelief, From: position, To: s.Player})
+	if err != nil {
+		return 0, nil, err
+	}
+	for _, it := range out.Relief.Items {
+		items = append(items, it.Topic+": "+it.Text)
+	}
+	return out.Relief.ID, items, nil
+}
+
+// SignOff hands the player's positions to AI controllers, each with a
+// briefing.
+func (s *Shift) SignOff() error {
+	for _, pos := range s.Board.IDs() {
+		if s.Board.Staff(pos) != s.Player || s.Board.Positions[pos].Into != "" {
+			continue
+		}
+		out, err := s.Act(engine.Input{Kind: engine.DoRelief, From: pos, To: engine.AI + pos})
+		if err != nil {
+			return err
+		}
+		for i := range out.Relief.Items {
+			if _, err := s.Act(engine.Input{Kind: engine.DoAck, ID: out.Relief.ID, Item: i}); err != nil {
+				return err
+			}
+		}
+		if _, err := s.Act(engine.Input{Kind: engine.DoFinishRelief, ID: out.Relief.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// worked is how long somebody was on any position, and which kinds.
+func worked(events []event.Event, who string, kinds map[string]string) (time.Duration, []string, []string) {
+	on := map[string]bool{}
+	var total time.Duration
+	var since time.Time
+	var pos, ks []string
+	set := func(p string, is bool, at time.Time) {
+		was := len(on) > 0
+		if is {
+			on[p] = true
+			if !slices.Contains(pos, p) {
+				pos = append(pos, p)
+				if !slices.Contains(ks, kinds[p]) {
+					ks = append(ks, kinds[p])
+				}
+			}
+		} else {
+			delete(on, p)
+		}
+		switch now := len(on) > 0; {
+		case now && !was:
+			since = at
+		case was && !now:
+			total += at.Sub(since)
+		}
+	}
+	for _, e := range events {
+		switch e.Type {
+		case "position.opened":
+			set(e.Entity, e.Data["staff"] == who, e.Time)
+		case "position.combined":
+			set(e.Entity, on[e.Data["into"]], e.Time)
+		case "relief.complete":
+			set(e.Entity, e.Data["on"] == who, e.Time)
+		}
+	}
+	if len(on) > 0 {
+		total += events[len(events)-1].Time.Sub(since)
+	}
+	return total, pos, ks
+}
+
+// ErrBusy means that a shift is going on.
+var ErrBusy = errors.New("a shift is in progress")
+
+// Status describes a shift in a line.
+func (s *Shift) Status() string {
+	m := s.Metrics()
+	return fmt.Sprintf("%s %sZ, %s, runways %s, %d departures and %d arrivals so far", s.ID, s.Now().UTC().Format("Jan 2 15:04:05"),
+		strings.Join(s.Positions, "+"), s.Flow(), m.Departures, m.Arrivals)
+}

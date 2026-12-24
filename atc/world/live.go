@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/mmp/vice/atc/event"
 )
 
 // While a session runs, it flies the legs at the home airport and tells the
@@ -138,4 +140,13 @@ func (w *World) Release() {
 			l.EstIn = later(l.EstIn, w.Now.Add(Tick))
 		}
 	}
+}
+
+// Worked is reported when a session has ended. It gives the bulletin
+// something to say about the home airport.
+func (w *World) Worked(session, text string, data map[string]string) event.Event {
+	data["session"] = session
+	e := w.log("shift.worked", w.Net.Home, data)
+	w.post("Around "+w.Net.Airports[w.Net.Home].Name, text, "local", e.Seq)
+	return e
 }

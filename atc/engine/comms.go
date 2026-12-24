@@ -176,6 +176,9 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 			}
 		}
 	}
+	if f != nil && f.wrong != nil {
+		f.wrongAt = s.Now() // this may be the correction, which the crew has yet to hear
+	}
 	s.Channels[pos].Drop(callsign) // the crew listens instead of finishing its call
 	if f != nil && f.dueCl != nil {
 		// Whatever it was about to do can wait until it has heard this.
@@ -249,6 +252,9 @@ func (s *Session) heard(t radio.Transmission) {
 	if f == nil {
 		return
 	}
+	if f.wrong != nil && t.Ref == f.wrong.ID {
+		f.wrongAt = s.Now() // the controller can know it from here on
+	}
 	if t.Blocked {
 		if t.Speaker == radio.PilotRequest {
 			f.Crew.Asked, f.Crew.Asks = pilot.NeedNothing, 0 // nobody answered, so they call again
@@ -312,7 +318,7 @@ func (s *Session) toCrew(t radio.Transmission) {
 		f.wrong = nil
 		if a.Wrong != "" {
 			s.metrics.Misheard++
-			cl.Readback, f.wrong, f.wrongAt, f.missed = order.ReadbackWrong, cl, s.Now(), a.Wrong
+			cl.Readback, f.wrong, f.wrongAt, f.missed = order.ReadbackWrong, cl, s.Now().Add(radio.Duration(cl.Text)), a.Wrong
 			s.log("radio.readback_error", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "what": a.Wrong})
 		}
 		s.log("clearance.accepted", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID,
@@ -351,7 +357,11 @@ func (s *Session) followUp() {
 			}
 		}
 		if f.wrong != nil && s.Now().Sub(f.wrongAt) > 25*time.Second {
-			s.find(policy.Finding{Rule: "readback-hold-short", Severity: policy.Minor,
+			rule := "readback"
+			if slices.ContainsFunc(f.wrong.Orders, func(o order.Order) bool { return o.Kind == order.HoldShort || len(o.HoldShort) > 0 }) {
+				rule = "readback-hold-short"
+			}
+			s.find(policy.Finding{Rule: rule, Severity: policy.Minor,
 				Text: "a wrong readback was not corrected: " + f.missed}, f.wrong.By, f.wrong.Position, f.Callsign, 0)
 			f.wrong = nil
 		}

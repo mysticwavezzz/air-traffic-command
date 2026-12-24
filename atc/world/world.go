@@ -195,8 +195,8 @@ func New(c Config) (*World, error) {
 	w.fleet()
 	w.hire()
 	w.projects(c.Taxiways)
-	// Begin the evening before, so that the first day starts like any other.
-	w.Now = dayStart(start)
+	// Begin just before the day does, so that it starts like any other.
+	w.Now = dayStart(start).Add(-Tick)
 	for w.Now.Before(start) || len(w.Days) == 0 {
 		w.step()
 	}

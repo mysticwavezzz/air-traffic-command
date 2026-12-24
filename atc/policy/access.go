@@ -86,9 +86,7 @@ func For(m Mode) (Adapter, error) {
 			{ID: "v-tower", Title: "Simulated Tower Student", Kinds: []string{"tower"}, Requires: []string{"v-ground"},
 				Lessons: []string{"tower", "sequencing"}, Check: "tower-basic", Hours: 1},
 			{ID: "v-approach", Title: "Simulated Radar Student", Kinds: []string{"approach"}, Requires: []string{"v-tower"},
-				Lessons: []string{"radar", "coordination", "degraded"}, Check: "approach-basic", Hours: 2},
-			{ID: "v-center", Title: "Simulated Enroute Controller", Kinds: []string{"center"}, Requires: []string{"v-approach"},
-				Lessons: []string{"exceptions"}, Check: "approach-basic", Hours: 4},
+				Lessons: []string{"radar", "coordination", "degraded", "exceptions"}, Check: "approach-basic", Hours: 2},
 		}, true}, nil
 	case Professional:
 		// Each position is certified by itself.

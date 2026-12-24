@@ -68,6 +68,8 @@ var Rules = []Rule{
 	faa("cross-traffic", "Runway crossings and other traffic", "3-7-2",
 		"A crossing is not cleared in front of an arrival or departure that would be in conflict with it.",
 		Simplified, Major, true, "ground", "tower", "runway"),
+	faa("readback", "Readbacks are checked", "2-4-3",
+		"The controller makes sure that what a pilot reads back is correct, and corrects it if it is not.", Verified, Minor, true, "radio", "readback"),
 	faa("readback-hold-short", "Hold short instructions are read back", "2-4-3",
 		"The controller makes sure that what a pilot reads back is right, and obtains a readback of every instruction to hold short of a runway.",
 		Verified, Minor, true, "radio", "ground", "tower"),

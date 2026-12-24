@@ -1,0 +1,303 @@
+package game
+
+import (
+	"cmp"
+	"fmt"
+	"hash/fnv"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	av "github.com/mmp/vice/aviation"
+	"github.com/mmp/vice/aviation/db"
+	"github.com/mmp/vice/wx"
+
+	"github.com/mmp/vice/atc/engine"
+	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/ground"
+	"github.com/mmp/vice/atc/viceair"
+	"github.com/mmp/vice/atc/world"
+)
+
+// network turns the routes that the airspace can fly into what the world's
+// airlines serve.
+func network(c *viceair.Catalog, daily int) (world.Network, error) {
+	n := world.Network{Home: c.Airport, Airports: map[string]world.Airport{}, Daily: daily}
+	add := func(id string) bool {
+		ap, ok := db.DB.Airports[av.ICAOAirportCode(id)]
+		if ok {
+			n.Airports[id] = world.Airport{ID: id, Name: strings.TrimSpace(ap.Name), Lat: float64(ap.Location.Latitude()), Lon: float64(ap.Location.Longitude())}
+		}
+		return ok
+	}
+	if !add(c.Airport) {
+		return n, fmt.Errorf("unknown airport %s", c.Airport)
+	}
+	flies := func(rs []viceair.Route, airline string) bool {
+		return slices.ContainsFunc(rs, func(r viceair.Route) bool { return r.Airline == airline })
+	}
+	links := func(rs, back []viceair.Route) []world.Link {
+		var ls []world.Link
+		for _, r := range rs {
+			if r.Other == c.Airport || !flies(back, r.Airline) || !add(r.Other) {
+				continue
+			}
+			if i := slices.IndexFunc(ls, func(l world.Link) bool { return l.Airline == r.Airline && l.Other == r.Other }); i >= 0 {
+				ls[i].Weight++
+				for _, t := range r.Types {
+					if !slices.Contains(ls[i].Types, t) {
+						ls[i].Types = append(ls[i].Types, t)
+					}
+				}
+				continue
+			}
+			ls = append(ls, world.Link{Airline: r.Airline, Other: r.Other, Types: slices.Clone(r.Types), Weight: 1})
+		}
+		return ls
+	}
+	n.In, n.Out = links(c.Arrivals, c.Departures), links(c.Departures, c.Arrivals)
+	return n, nil
+}
+
+// observed rates the recorded weather at an airport.
+func observed(home string) func(string, time.Time) (int, string, bool) {
+	var mu sync.Mutex
+	days := map[int64][]wx.METAR{}
+	return func(airport string, at time.Time) (int, string, bool) {
+		if airport != home {
+			return 0, "", false
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		day := at.UTC().Truncate(24 * time.Hour)
+		ms, ok := days[day.Unix()]
+		if !ok {
+			if len(days) > 10 {
+				clear(days)
+			}
+			if w, err := wx.GetMETARWindows([]av.ICAOAirportCode{av.ICAOAirportCode(home)}, day, 24*time.Hour); err == nil {
+				ms = w[av.ICAOAirportCode(home)]
+			}
+			days[day.Unix()] = ms
+		}
+		var m *wx.METAR
+		for i := range ms {
+			if !ms[i].Time.After(at) {
+				m = &ms[i]
+			}
+		}
+		if m == nil || at.Sub(m.Time) > 3*time.Hour {
+			return 0, "", false
+		}
+		ceiling, vis := 99999, 10.0
+		if c, ok := m.Ceiling(); ok {
+			ceiling = c
+		}
+		if v, err := m.Visibility(); err == nil {
+			vis = float64(v)
+		}
+		gust := 0
+		if m.WindGust != nil {
+			gust = *m.WindGust
+		}
+		sev, text := world.Rate(ceiling, vis, m.WindSpeed, gust)
+		return sev, text, true
+	}
+}
+
+// closable lists the taxiways that can be closed with every stand still
+// connected to every runway.
+func closable(f *facility.Facility) []string {
+	var out []string
+	for _, tw := range f.Taxiways() {
+		opt := ground.Options{Penalty: func(from, to string) float64 {
+			if e := f.EdgeBetween(from, to); e != nil && e.Name == tw {
+				return -1
+			}
+			return 0
+		}}
+		ok := true
+		for _, fl := range f.Flows {
+			for _, r := range slices.Concat(fl.Departures, fl.Arrivals) {
+				rw, i := f.Runway(r)
+				for _, st := range f.Parking() {
+					if !ok || rw == nil || i < 0 {
+						break
+					}
+					if _, err := ground.FindRoute(f, st.ID, rw.Ends[i].Node, opt); err != nil {
+						ok = false
+					}
+				}
+			}
+		}
+		if ok {
+			out = append(out, tw)
+		}
+	}
+	return out
+}
+
+// lead is how long before it leaves a departure is filed.
+const lead = 25 * time.Minute
+
+// bridge lets a session fly the world's flights. It feeds flights to the
+// airspace as they come near and reports what becomes of them.
+type bridge struct {
+	w     *world.World
+	air   *viceair.Air
+	cat   *viceair.Catalog
+	legs  map[string]string // callsign and direction to leg
+	entry map[string]time.Time
+	// Skipped counts flights that the airspace has no route for. The world
+	// flies them by itself.
+	Skipped int
+	skipped map[string]bool
+}
+
+func key(callsign string, departure bool) string { return fmt.Sprint(callsign, departure) }
+
+func pick(rs []viceair.Route, id, airline, other string) (viceair.Route, bool) {
+	match := func(ok func(viceair.Route) bool) (viceair.Route, bool) {
+		var ms []viceair.Route
+		for _, r := range rs {
+			if ok(r) {
+				ms = append(ms, r)
+			}
+		}
+		if len(ms) == 0 {
+			return viceair.Route{}, false
+		}
+		h := fnv.New32a()
+		h.Write([]byte(id))
+		return ms[h.Sum32()%uint32(len(ms))], true
+	}
+	if r, ok := match(func(r viceair.Route) bool { return r.Airline == airline && r.Other == other }); ok {
+		return r, true
+	}
+	r, ok := match(func(r viceair.Route) bool { return r.Other == other })
+	r.Airline = airline
+	return r, ok
+}
+
+// traffic takes the flights that are due and returns them for the airspace.
+func (b *bridge) traffic(now, from time.Time) viceair.Traffic {
+	var t viceair.Traffic
+	take := func(l *world.Leg, departure bool, at time.Time) {
+		rs, other := b.cat.Arrivals, l.From
+		if departure {
+			rs, other = b.cat.Departures, l.To
+		}
+		r, ok := pick(rs, l.ID, l.Airline, other)
+		if !ok || b.legs[key(l.Callsign, departure)] != "" && b.w.Legs[b.legs[key(l.Callsign, departure)]].Live {
+			if !b.skipped[l.ID] {
+				b.skipped[l.ID] = true
+				b.Skipped++
+			}
+			return
+		}
+		if b.w.Take(l.ID) != nil {
+			return
+		}
+		b.legs[key(l.Callsign, departure)] = l.ID
+		f := viceair.Flight{Callsign: l.Callsign, Type: b.w.Aircraft[l.Tail].Type, Route: r, At: latest(at, from)}
+		if departure {
+			t.Departures = append(t.Departures, f)
+			return
+		}
+		// Those that come the same way enter one behind the other.
+		if e := b.entry[r.Flow]; f.At.Before(e.Add(100 * time.Second)) {
+			f.At = e.Add(100 * time.Second)
+		}
+		b.entry[r.Flow] = f.At
+		t.Arrivals = append(t.Arrivals, f)
+	}
+	for _, l := range b.w.Coming(now.Add(26 * time.Minute)) {
+		take(l, false, l.EstOn.Add(-25*time.Minute))
+	}
+	for _, l := range b.w.Leaving(now.Add(lead)) {
+		take(l, true, l.EstOut.Add(-lead))
+	}
+	return t
+}
+
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// Tick keeps the world in step with the session.
+func (b *bridge) Tick(now time.Time) {
+	if now.Second() != 0 {
+		return
+	}
+	b.w.Advance(now)
+	if t := b.traffic(now, now.Add(time.Second)); len(t.Arrivals)+len(t.Departures) > 0 {
+		if err := b.air.Add(t); err != nil {
+			panic(err) // the catalog and the airspace disagree
+		}
+	}
+}
+
+func (b *bridge) adopt(f *engine.Flight) {
+	id := b.legs[key(f.Callsign, f.Departure)]
+	l := b.w.Legs[id]
+	if l == nil {
+		return
+	}
+	f.Leg, f.Tail = id, l.Tail
+	f.Area = area(l.Airline)
+	if f.Departure {
+		f.Filed.Ready = latest(f.Filed.Ready, l.EstOut.Add(-4*time.Minute))
+	}
+}
+
+func area(airline string) string {
+	switch airline {
+	case "FDX", "UPS", "GTI", "ABX", "ATN", "CKS", "WGN":
+		return "cargo"
+	case "N", "EJA", "LXJ", "JTL", "WUP", "XOJ", "TWY":
+		return "ga"
+	}
+	return "terminal"
+}
+
+func (b *bridge) Departure(f *engine.Flight) { b.adopt(f) }
+func (b *bridge) Arrival(f *engine.Flight)   { b.adopt(f) }
+func (b *bridge) Took(f *engine.Flight, now time.Time) {
+	b.w.Departed(f.Leg, now)
+}
+func (b *bridge) Parked(f *engine.Flight, now time.Time) {
+	b.w.Landed(f.Leg, f.On)
+	b.w.Parked(f.Leg, now)
+}
+
+// steady is made-up traffic for practice: so many flights an hour, half of
+// them arrivals.
+func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int, seed uint64) viceair.Traffic {
+	var t viceair.Traffic
+	r := rand.New(rand.NewPCG(seed, 0x57ead))
+	used := map[string]bool{}
+	one := func(rs []viceair.Route, at time.Time) viceair.Flight {
+		rt := rs[r.IntN(len(rs))]
+		cs := ""
+		for cs == "" || used[cs] {
+			cs = fmt.Sprintf("%s%d", rt.Airline, 100+r.IntN(5000))
+		}
+		used[cs] = true
+		return viceair.Flight{Callsign: cs, Type: rt.Types[r.IntN(len(rt.Types))], Route: rt, At: at}
+	}
+	gap := 2 * time.Hour / time.Duration(max(rate, 1))
+	within := func() time.Duration { return time.Duration(r.Int64N(int64(gap))) }
+	for at := start.Add(-viceair.Warmup + time.Minute); at.Before(start.Add(length)); at = at.Add(gap) {
+		t.Arrivals = append(t.Arrivals, one(c.Arrivals, at.Add(within())))
+	}
+	for at := start.Add(-15 * time.Minute); at.Before(start.Add(length)); at = at.Add(gap) {
+		t.Departures = append(t.Departures, one(c.Departures, at.Add(within())))
+	}
+	slices.SortStableFunc(t.Arrivals, func(a, b viceair.Flight) int { return cmp.Compare(a.At.Unix(), b.At.Unix()) })
+	return t
+}
