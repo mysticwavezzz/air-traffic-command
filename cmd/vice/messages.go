@@ -1,0 +1,255 @@
+// cmd/vice/messages.go
+// Copyright(c) vice contributors, licensed under the GNU Public License, Version 3.
+// SPDX: GPL-3.0-only
+
+package main
+
+import (
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+
+	"github.com/mmp/vice/client"
+	"github.com/mmp/vice/gui"
+	"github.com/mmp/vice/log"
+	"github.com/mmp/vice/platform"
+	"github.com/mmp/vice/renderer"
+	"github.com/mmp/vice/scope"
+	"github.com/mmp/vice/sim"
+	"github.com/mmp/vice/speech"
+	"github.com/mmp/vice/util"
+
+	"github.com/AllenDang/cimgui-go/imgui"
+)
+
+type Message struct {
+	contents string
+	system   bool
+	error    bool
+	global   bool
+}
+
+var audioAlerts map[string]string = map[string]string{
+	"Aircraft Check In": "Aircraft_Check_In.flac",
+	"Radio Static":      "fm-radio-static-82334_2.flac",
+}
+
+type MessagesWindow struct {
+	FontIdentifier             gui.FontIdentifier
+	AudioAlertSelection        string
+	ContactTransmissionsAlert  bool
+	ReadbackTransmissionsAlert bool
+
+	font             *gui.Font
+	messages         []Message
+	alertAudioIndex  map[string]int
+	shouldAutoScroll bool
+}
+
+func NewMessagesWindow() *MessagesWindow {
+	return &MessagesWindow{
+		FontIdentifier: gui.FontIdentifier{Name: gui.Fonts.RobotoRegular, Size: 16},
+	}
+}
+
+func (mp *MessagesWindow) Activate(r renderer.Renderer, p platform.Platform, lg *log.Logger) {
+	if mp.font = gui.GetFont(mp.FontIdentifier.Name, mp.FontIdentifier.Size); mp.font == nil {
+		mp.font = gui.GetDefaultFont()
+		mp.FontIdentifier = mp.font.Id
+	}
+
+	mp.alertAudioIndex = make(map[string]int)
+	for alert, path := range util.SortedMap(audioAlerts) {
+		idx, err := p.AddFLAC(util.LoadResourceBytes("audio/" + path))
+		if err != nil {
+			lg.Errorf("Error adding static audio effect: %v", err)
+		}
+		mp.alertAudioIndex[alert] = idx
+	}
+
+	if _, ok := mp.alertAudioIndex[mp.AudioAlertSelection]; !ok { // Not available (or unset)
+		// Take the first one alphabetically.
+		mp.AudioAlertSelection, _ = util.FirstSortedMapEntry(audioAlerts)
+	}
+}
+
+func (mp *MessagesWindow) ResetSim(client *client.ControlClient, pl platform.Platform, lg *log.Logger) {
+	mp.messages = nil
+}
+
+var _ scope.UIDrawer = (*MessagesWindow)(nil)
+
+func (mp *MessagesWindow) DisplayName() string { return "Messages" }
+
+func (mp *MessagesWindow) DrawUI(p platform.Platform, config *platform.Config) {
+	if newFont, changed := gui.DrawFontSizeSelector(&mp.FontIdentifier); changed {
+		mp.font = newFont
+	}
+
+	imgui.Separator()
+	if imgui.BeginCombo("Audio alert", mp.AudioAlertSelection) {
+		for alert := range util.SortedMap(audioAlerts) {
+			if imgui.SelectableBoolV(alert, alert == mp.AudioAlertSelection, 0, imgui.Vec2{}) {
+				mp.AudioAlertSelection = alert
+				p.PlayAudioOnce(mp.alertAudioIndex[alert])
+			}
+		}
+		imgui.EndCombo()
+	}
+	imgui.Checkbox("Play audio alert after pilot initial contact transmissions", &mp.ContactTransmissionsAlert)
+	imgui.Checkbox("Play audio alert after pilot readback transmissions", &mp.ReadbackTransmissionsAlert)
+}
+
+func (msg *Message) Color() renderer.RGB {
+	switch {
+	case msg.error:
+		return renderer.RGB{.9, .1, .1}
+	case msg.global, msg.system:
+		return renderer.RGB{0.012, 0.78, 0.016}
+	default:
+		return renderer.RGB{1, 1, 1}
+	}
+}
+
+func (msg *Message) ImguiColor() imgui.Vec4 {
+	c := msg.Color()
+	return imgui.Vec4{X: c.R, Y: c.G, Z: c.B, W: 1}
+}
+
+func (mp *MessagesWindow) DrawWindow(show *bool, p platform.Platform, unpinnedWindows map[string]struct{}) {
+	if !*show {
+		return
+	}
+
+	imgui.SetNextWindowSizeConstraints(imgui.Vec2{300, 100}, imgui.Vec2{4096, 4096})
+	if mp.font != nil {
+		gui.PushFont(mp.font)
+	}
+	imgui.BeginV("Messages", show, 0)
+	drawPinButton("Messages", unpinnedWindows, p)
+	if imgui.BeginChildStrV("##messages_scroll", imgui.Vec2{}, 0, 0) {
+		for _, msg := range mp.messages {
+			color := msg.ImguiColor()
+			imgui.PushStyleColorVec4(imgui.ColText, color)
+			imgui.PushTextWrapPos()
+			imgui.TextUnformatted(msg.contents)
+			imgui.PopTextWrapPos()
+			imgui.PopStyleColor()
+		}
+		// Auto-scroll when new messages arrive
+		if mp.shouldAutoScroll {
+			imgui.SetScrollHereYV(1.0)
+			mp.shouldAutoScroll = false
+		}
+	}
+	imgui.EndChild()
+	imgui.End()
+	if mp.font != nil {
+		gui.PopFont()
+	}
+
+}
+
+func (mp *MessagesWindow) ProcessEvents(playSound, showSimLogging bool, events []sim.Event, c *client.ControlClient,
+	p platform.Platform, lg *log.Logger) {
+	for _, event := range events {
+		switch event.Type {
+		case sim.RadioTransmissionEvent:
+			toUs := c.State.UserControlsPosition(event.ToController)
+
+			priv := c.State.TCWIsPrivileged(c.State.UserTCW)
+			if !toUs && !priv {
+				break
+			}
+
+			prefix := ""
+			if priv {
+				prefix = "[to " + string(event.ToController) + "] "
+			}
+
+			var msg Message
+			if event.RadioTransmissionType == speech.RadioTransmissionContact {
+				msg = Message{contents: prefix + event.WrittenText}
+				if playSound && mp.ContactTransmissionsAlert {
+					p.PlayAudioOnce(mp.alertAudioIndex[mp.AudioAlertSelection])
+				}
+			} else {
+				if len(event.WrittenText) > 0 {
+					event.WrittenText = strings.ToUpper(event.WrittenText[:1]) + event.WrittenText[1:]
+				}
+				msg = Message{
+					contents: prefix + event.WrittenText,
+					error:    event.RadioTransmissionType == speech.RadioTransmissionUnexpected || event.RadioTransmissionType == speech.RadioTransmissionMixUp,
+				}
+				if playSound && mp.ReadbackTransmissionsAlert {
+					p.PlayAudioOnce(mp.alertAudioIndex[mp.AudioAlertSelection])
+				}
+			}
+			lg.Debug("radio_transmission", slog.String("adsb_callsign", string(event.ADSBCallsign)),
+				slog.Any("message", msg))
+			mp.messages = append(mp.messages, msg)
+			mp.shouldAutoScroll = true
+
+		case sim.GlobalMessageEvent:
+			mp.messages = append(mp.messages, Message{contents: event.WrittenText, global: true})
+			mp.shouldAutoScroll = true
+
+		case sim.StatusMessageEvent:
+			// If ToController is set, only show to that controller (or privileged)
+			if event.ToController != "" {
+				toUs := c.State.UserControlsPosition(event.ToController)
+				if !toUs && !c.State.TCWIsPrivileged(c.State.UserTCW) {
+					break
+				}
+			}
+
+			// Don't spam the same message repeatedly; look in the most recent 5.
+			n := len(mp.messages)
+			start := max(0, n-5)
+			if !slices.ContainsFunc(mp.messages[start:],
+				func(m Message) bool { return m.contents == event.WrittenText }) {
+				mp.messages = append(mp.messages,
+					Message{
+						contents: event.WrittenText,
+						system:   true,
+					})
+				mp.shouldAutoScroll = true
+			}
+
+		case sim.ErrorMessageEvent:
+			// If ToController is set, only show to that controller (or privileged)
+			if event.ToController != "" {
+				toUs := c.State.UserControlsPosition(event.ToController)
+				if !toUs && !c.State.TCWIsPrivileged(c.State.UserTCW) {
+					break
+				}
+			}
+
+			mp.messages = append(mp.messages,
+				Message{
+					contents: event.WrittenText,
+					error:    true,
+				})
+			mp.shouldAutoScroll = true
+
+		case sim.SimLogMessageEvent:
+			if showSimLogging {
+				mp.messages = append(mp.messages, Message{contents: event.WrittenText, system: true})
+				mp.shouldAutoScroll = true
+			}
+
+		case sim.STTCommandEvent:
+			// Display the controller's STT transcript and resulting command
+			if event.STTTranscript != "" || event.STTCommand != "" {
+				msg := fmt.Sprintf("STT: %q -> %s", event.STTTranscript, event.STTCommand)
+				mp.messages = append(mp.messages,
+					Message{
+						contents: msg,
+						system:   true,
+					})
+				mp.shouldAutoScroll = true
+			}
+		}
+	}
+}

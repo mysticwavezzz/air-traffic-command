@@ -1,0 +1,541 @@
+name: CI
+
+on:
+  push:
+    paths-ignore:
+      - 'website/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'website/**'
+      - '**.md'
+  workflow_dispatch:
+
+jobs:
+  # Git LFS bandwidth is expensive, so this is the only job that downloads
+  # from it. It keeps .git/lfs/objects in the actions cache, and every job
+  # that needs the files git lfs tracks restores them from there with
+  # .github/actions/lfs-checkout.
+  lfs:
+    name: LFS Objects
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+
+    steps:
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        lfs: false
+
+    # Named for the objects the files git lfs tracks refer to, so the name
+    # changes exactly when their contents do.
+    - name: Name the cache entry
+      id: key
+      run: echo "key=lfs-objects-v3-$(git lfs ls-files --long | cut -d' ' -f1 | sort -u | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+    - name: Look for the cache entry
+      id: lookup
+      uses: actions/cache/restore@v5
+      with:
+        path: .git/lfs/objects
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: true
+
+    # Starting from the newest entry, the pull downloads only the objects
+    # that changed since it was saved.
+    - name: Restore the newest cache entry
+      if: steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: .git/lfs/objects
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: lfs-objects-v3-
+
+    # Without the prune, the entry would keep every superseded version of
+    # every file.
+    - name: Fetch new LFS objects
+      if: steps.lookup.outputs.cache-hit != 'true'
+      run: |
+        git lfs install
+        git lfs pull
+        git lfs prune
+        git lfs fsck --objects
+
+    # The Windows job restores this entry as well.
+    - name: Save the cache entry
+      if: steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: .git/lfs/objects
+        key: ${{ steps.key.outputs.key }}
+        enableCrossOsArchive: true
+
+  bundle-resources:
+    name: Bundle Resources
+    needs: lfs
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        lfs: false
+
+    - name: Restore manifest from cache
+      id: cache
+      uses: actions/cache@v5
+      with:
+        path: manifest.json
+        key: manifest-v3-${{ hashFiles('resources/**') }}
+
+    - name: Setup Go
+      if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - name: Check out LFS files
+      if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      uses: ./.github/actions/lfs-checkout
+      with:
+        key: ${{ needs.lfs.outputs.key }}
+
+    - name: Generate manifest and upload to R2
+      if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      env:
+        R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      run: go run ./cmd/bundleresources
+
+    - name: Create empty manifest (PR build)
+      if: steps.cache.outputs.cache-hit != 'true' && github.event_name == 'pull_request'
+      run: touch manifest.json
+
+    - name: Upload manifest artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: manifest-json
+        path: manifest.json
+
+  build-linux:
+    name: Build Linux
+    needs: [lfs, bundle-resources]
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        submodules: true
+        fetch-depth: 0
+        lfs: false
+
+    - name: Check out LFS files
+      uses: ./.github/actions/lfs-checkout
+      with:
+        key: ${{ needs.lfs.outputs.key }}
+
+    - name: Setup go
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - name: Check go install
+      run: go version
+
+    - name: Install Linux dependencies
+      run: |
+        sudo apt update
+        sudo apt install xorg-dev libsdl2-dev libsystemd-dev
+
+    - name: Get sherpa-onnx commit SHA
+      id: sherpa-sha
+      run: echo "sha=$(git -C sherpa-onnx rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+    - name: Cache sherpa-onnx build
+      uses: actions/cache@v5
+      with:
+        path: sherpa-onnx/build_go
+        key: sherpa-onnx-linux-${{ steps.sherpa-sha.outputs.sha }}-${{ hashFiles('build.sh') }}
+
+    - name: Build vice
+      run: ./build.sh
+
+    - name: Download manifest
+      uses: actions/download-artifact@v8
+      with:
+        name: manifest-json
+        path: util/
+
+    - name: Build for release
+      run: ./build.sh --release
+
+    - name: Run tests
+      run: go test -v ./...
+
+    - name: Race-detector smoketest (viceserver -smoketest)
+      run: |
+        go build -race -o viceserver-race ./cmd/viceserver
+        # -smoketest loads the scenarios, then runs a sim with an RPC client
+        # attached for the given duration, so the run covers the sim update
+        # loop and the RPC replies net/rpc encodes after the sim lock has
+        # been released, not just scenario loading. Any race prints
+        # "Found N data race(s)" and exits with code 66. -port 0 picks an
+        # open port so concurrent CI runs don't fight over a fixed one.
+        ./viceserver-race -smoketest 30s -port 0
+
+    - name: Smoketest backshop
+      run: |
+        # backshop takes no command-line arguments, so its self test is
+        # requested with an environment variable naming the facility to
+        # open. It loads the scenarios, starts a sim, builds its maps and
+        # reloads, all without opening a window, so it runs on a CI machine
+        # with no display.
+        go build -tags imguifreetype -o backshop-test ./cmd/backshop
+        BACKSHOP_SELFTEST=N90 ./backshop-test
+
+  build-mac:
+    name: Build macOS
+    needs: [lfs, bundle-resources]
+    runs-on: macos-latest
+
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.4'
+      CGO_CFLAGS: '-mmacosx-version-min=13.4'
+      CGO_LDFLAGS: '-mmacosx-version-min=13.4'
+
+    steps:
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        submodules: true
+        fetch-depth: 0
+        lfs: false
+
+    - name: Check out LFS files
+      uses: ./.github/actions/lfs-checkout
+      with:
+        key: ${{ needs.lfs.outputs.key }}
+
+    - name: Setup go
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - name: Check go install
+      run: go version
+
+    - name: Install Mac dependencies
+      run: brew install sdl2 pkg-config glfw
+
+    - name: Get sherpa-onnx commit SHA
+      id: sherpa-sha
+      run: echo "sha=$(git -C sherpa-onnx rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+    - name: Cache sherpa-onnx build
+      uses: actions/cache@v5
+      with:
+        path: sherpa-onnx/build_go
+        key: sherpa-onnx-mac-${{ steps.sherpa-sha.outputs.sha }}-${{ hashFiles('build.sh') }}
+
+    - name: Build vice
+      run: ./build.sh
+
+    - name: Download manifest
+      uses: actions/download-artifact@v8
+      with:
+        name: manifest-json
+        path: util/
+
+    # Go stamps vcs.modified into the binary from `git status --porcelain`,
+    # which is non-empty for any untracked non-ignored file. Release builds
+    # have been shipping with it set, which makes the flag useless for
+    # triaging crash reports; print the offenders so they can be ignored.
+    - name: Check for a dirty tree before the release build
+      run: git status --porcelain
+
+    - name: Build universal binary
+      run: ./build.sh --release --universal
+
+    - name: Run tests
+      run: go test -v ./...
+
+    - name: Create Vice.app and Backshop.app
+      env:
+        APPLE_DEVELOPER_ID_APPLICATION: ${{ secrets.APPLE_DEVELOPER_ID_APPLICATION }}
+        APPLE_DEVELOPER_ID_CERT_FILE: ${{ secrets.APPLE_DEVELOPER_ID_CERT_FILE }}
+        APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+        APPLE_CODESIGN_ID: ${{ secrets.APPLE_CODESIGN_ID }}
+        APPLE_CODESIGN_PASSWORD: ${{ secrets.APPLE_CODESIGN_PASSWORD }}
+        APPLE_TEAMID: ${{ secrets.APPLE_TEAMID }}
+      run: ./osx/make-apps.sh
+
+    - name: Create zip file for app
+      run: zip -rv Vice-osx.zip Vice.app
+
+    - name: Create backshop zip
+      run: zip -rv Backshop-osx.zip Backshop.app
+
+    - name: Create tools zip
+      run: zip -v Vice-osx-tools.zip crc2vice dat2vice viceserver
+
+    - name: Save zip file as build artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: Vice-osx.zip
+        path: Vice-osx.zip
+        compression-level: 0
+
+    - name: Save backshop zip as build artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: Backshop-osx.zip
+        path: Backshop-osx.zip
+        compression-level: 0
+
+    - name: Save tools zip as build artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: Vice-osx-tools.zip
+        path: Vice-osx-tools.zip
+
+    - name: Rename zips for release (maybe)
+      if: startsWith(github.ref, 'refs/tags/')
+      run: |
+        mv Vice-osx.zip 'Vice-${{ github.ref_name }}-osx.zip'
+        mv Backshop-osx.zip 'Backshop-${{ github.ref_name }}-osx.zip'
+        mv Vice-osx-tools.zip 'Vice-${{ github.ref_name }}-osx-tools.zip'
+
+    - name: Upload release (maybe)
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        prerelease: ${{ contains(github.ref_name, '-beta') }}
+        files: |
+          Vice-${{ github.ref_name }}-osx.zip
+          Backshop-${{ github.ref_name }}-osx.zip
+          Vice-${{ github.ref_name }}-osx-tools.zip
+
+  build-windows:
+    name: Build Windows
+    needs: [lfs, bundle-resources]
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        lfs: false
+        fetch-depth: 0   # fetch whole history so we can get tags for the installer :-(
+        submodules: true
+
+    - name: Check out LFS files
+      uses: ./.github/actions/lfs-checkout
+      with:
+        key: ${{ needs.lfs.outputs.key }}
+
+    - name: Check git tags
+      run: |
+        git describe --tags --abbrev=8 --dirty --always --long
+        git describe --tags --abbrev=0
+
+    - name: Setup go
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - name: Checkout Windows prebuilts
+      uses: actions/checkout@v6
+      with:
+        repository: mmp/vice-windows-ext
+        path: ./ext
+
+    - name: Install windows prebuilts
+      working-directory: ./ext
+      shell: bash
+      run: |
+        7z x -bso0 SDL2-devel-2.24.0-mingw.zip
+        # Use posix-threaded MinGW (not win32) so std::thread works for ggml-vulkan
+        curl -L -o mingw-posix.7z https://github.com/niXman/mingw-builds-binaries/releases/download/12.2.0-rt_v10-rev0/x86_64-12.2.0-release-posix-seh-rt_v10-rev0.7z
+        7z x mingw-posix.7z -omingw
+        echo "${{ github.workspace }}/ext/mingw/mingw64/bin" >> $GITHUB_PATH
+        ls
+
+    - name: Install Vulkan SDK
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $vulkanVersion = "1.4.357.0"
+        $installerUrl = "https://sdk.lunarg.com/sdk/download/$vulkanVersion/windows/vulkansdk-windows-X64-$vulkanVersion.exe"
+        $installerPath = "$env:TEMP\VulkanSDK-Installer.exe"
+
+        Write-Host "Downloading Vulkan SDK $vulkanVersion..."
+        Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath
+
+        Write-Host "Installing Vulkan SDK..."
+        Start-Process -FilePath $installerPath -ArgumentList "--accept-licenses --default-answer --confirm-command install" -Wait -NoNewWindow
+
+        # Set environment variables for this job
+        $sdkPath = "C:\VulkanSDK\$vulkanVersion"
+        echo "VULKAN_SDK=$sdkPath" >> $env:GITHUB_ENV
+        echo "$sdkPath\Bin" >> $env:GITHUB_PATH
+
+        Write-Host "Vulkan SDK installed at $sdkPath"
+      shell: pwsh
+
+    - name: Copy runtime DLLs to windows/
+      run: |
+        cp ext/mingw/mingw64/bin/libgcc_s_seh-1.dll windows/
+        cp ext/mingw/mingw64/bin/libstdc++-6.dll windows/
+        cp ext/mingw/mingw64/bin/libwinpthread-1.dll windows/
+        cp ext/SDL2-2.24.0/x86_64-w64-mingw32/bin/SDL2.dll windows/
+
+    - name: Get sherpa-onnx commit SHA
+      id: sherpa-sha
+      run: echo "sha=$(git -C sherpa-onnx rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+      shell: pwsh
+
+    - name: Cache sherpa-onnx build
+      id: cache-sherpa
+      uses: actions/cache@v5
+      with:
+        path: sherpa-onnx/build_go
+        key: sherpa-onnx-win-msvc-${{ steps.sherpa-sha.outputs.sha }}-${{ hashFiles('build.bat') }}
+
+    - name: Get whisper.cpp commit SHA
+      id: whisper-sha
+      run: echo "sha=$(git -C whisper.cpp rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+      shell: pwsh
+
+    - name: Cache whisper.cpp build
+      id: cache-whisper
+      uses: actions/cache@v5
+      with:
+        path: whisper.cpp/build_go
+        key: whisper-cpp-win-vulkan-posix-${{ steps.whisper-sha.outputs.sha }}-sdk1.4.357.0-${{ hashFiles('build.bat') }}
+
+    - name: Build vice
+      run: |
+        Write-Host "VULKAN_SDK = $env:VULKAN_SDK"
+        Write-Host "Checking for glslc.exe..."
+        if (Test-Path "$env:VULKAN_SDK\Bin\glslc.exe") {
+          Write-Host "Found glslc.exe at $env:VULKAN_SDK\Bin\glslc.exe"
+        } else {
+          Write-Host "glslc.exe NOT found at $env:VULKAN_SDK\Bin\glslc.exe"
+          Write-Host "Listing $env:VULKAN_SDK\Bin:"
+          Get-ChildItem "$env:VULKAN_SDK\Bin" -ErrorAction SilentlyContinue | Select-Object Name
+        }
+        # Add Vulkan SDK lib path to CGO_LDFLAGS
+        $env:CGO_LDFLAGS = "-L ../ext/SDL2-2.24.0/x86_64-w64-mingw32/lib -L $env:VULKAN_SDK/Lib"
+        .\build.bat --icons
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      shell: pwsh
+      env:
+        CGO_CFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+        CGO_CPPFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+
+    - name: Verify Vulkan build
+      run: |
+        Write-Host "Checking for Vulkan library..."
+        if (Test-Path "whisper.cpp\build_go\ggml\src\ggml-vulkan\ggml-vulkan.a") {
+          Write-Host "✓ ggml-vulkan.a found - Vulkan support built successfully"
+        } else {
+          Write-Error "✗ ggml-vulkan.a not found - Vulkan build may have failed"
+          exit 1
+        }
+      shell: pwsh
+
+    - name: Download manifest
+      uses: actions/download-artifact@v8
+      with:
+        name: manifest-json
+        path: util/
+
+    # See the note on the macOS job's dirty-tree check.
+    - name: Check for a dirty tree before the release build
+      run: git status --porcelain
+      shell: bash
+
+    - name: Build for release (download resources)
+      run: |
+        $env:CGO_LDFLAGS = "-L ../ext/SDL2-2.24.0/x86_64-w64-mingw32/lib -L $env:VULKAN_SDK/Lib"
+        .\build.bat --release
+      shell: pwsh
+      env:
+        CGO_CFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+        CGO_CPPFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+
+    - name: Add WIX to path
+      run: echo "C:\Program Files (x86)\WiX Toolset v3.14\bin" >> $GITHUB_PATH
+      shell: bash
+
+    - name: Create installer
+      run: |
+        .\windows\makeinstaller.bat
+
+    - name: Save installer
+      uses: actions/upload-artifact@v7
+      with:
+        name: Vice-installer.msi
+        path: Vice-installer.msi
+
+    - name: Rename installer for release (maybe)
+      if: startsWith(github.ref, 'refs/tags/')
+      run: move Vice-installer.msi 'Vice-${{ github.ref_name }}-installer.msi'
+
+    - name: Upload release (maybe)
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        prerelease: ${{ contains(github.ref_name, '-beta') }}
+        files: |
+          Vice-${{ github.ref_name }}-installer.msi
+
+  run-scenarios:
+    name: Run All Scenarios
+    needs: lfs
+    if: github.event_name != 'push' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        submodules: true
+        fetch-depth: 0
+        lfs: false
+
+    - name: Check out LFS files
+      uses: ./.github/actions/lfs-checkout
+      with:
+        key: ${{ needs.lfs.outputs.key }}
+
+    - name: Setup go
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - name: Install Linux dependencies
+      run: |
+        sudo apt update
+        sudo apt install xorg-dev libsdl2-dev libsystemd-dev
+
+    - name: Build vice
+      run: ./build.sh
+
+    - name: Run all scenarios
+      run: ./run-all-scenarios.sh ./vice
+
+    - name: Upload logs
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: scenario-logs
+        path: |
+          scenario-test-*.txt

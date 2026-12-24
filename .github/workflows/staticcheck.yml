@@ -1,0 +1,58 @@
+name: staticcheck
+
+on:
+  pull_request:
+    paths-ignore:
+      - 'website/**'
+      - '**.md'
+  push:
+    paths-ignore:
+      - 'website/**'
+      - '**.md'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest ]
+
+    name: Go staticcheck
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+    - name: Install Linux dependencies
+      run: |
+        sudo apt update
+        sudo apt install xorg-dev libsdl2-dev libsystemd-dev
+
+    - name: Checkout source
+      uses: actions/checkout@v6
+      with:
+        submodules: true
+        fetch-depth: 0
+        lfs: false
+
+    - name: Setup go
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    # speech/tts includes onnxruntime_c_api.h, which sherpa-onnx's cmake
+    # configuration downloads. Staticcheck needs no compiled libraries.
+    - name: Download the ONNX Runtime headers
+      run: >
+        cmake -S sherpa-onnx -B sherpa-onnx/build_go
+        -DBUILD_SHARED_LIBS=OFF
+        -DSHERPA_ONNX_ENABLE_BINARY=OFF
+        -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF
+        -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF
+
+    - uses: dominikh/staticcheck-action@v1.3.1
+      with:
+        version: "latest"
+        install-go: false
+        working-directory: "."
+

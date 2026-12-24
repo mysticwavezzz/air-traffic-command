@@ -1,0 +1,327 @@
+// scenario/catalog.go
+// Copyright(c) vice contributors, licensed under the GNU Public License, Version 3.
+// SPDX: GPL-3.0-only
+
+package scenario
+
+import (
+	"io/fs"
+	"maps"
+	"slices"
+
+	av "github.com/mmp/vice/aviation"
+	"github.com/mmp/vice/aviation/db"
+	"github.com/mmp/vice/log"
+	"github.com/mmp/vice/math"
+	"github.com/mmp/vice/sim"
+	"github.com/mmp/vice/traffic"
+	"github.com/mmp/vice/util"
+	"github.com/mmp/vice/videomaps"
+	"github.com/mmp/vice/wx"
+)
+
+// BriefRegistry holds the facilities whose briefs passed validation at
+// scenario load time. It is consulted at sim-creation time.
+type BriefRegistry struct {
+	resources  fs.StatFS
+	facilities map[string]struct{}
+}
+
+func newBriefRegistry(resources fs.StatFS) *BriefRegistry {
+	return &BriefRegistry{resources: resources, facilities: make(map[string]struct{})}
+}
+
+func (r *BriefRegistry) register(facility string) {
+	r.facilities[facility] = struct{}{}
+}
+
+// LoadBrief returns the markdown source of the given facility's brief, or
+// ("", nil) if no brief was registered for it at startup. Reads only
+// init-immutable maps, so needs no locking.
+func (r *BriefRegistry) LoadBrief(facility string) (string, error) {
+	if _, ok := r.facilities[facility]; !ok {
+		return "", nil
+	}
+	return ReadBrief(r.resources, facility)
+}
+
+// ReadBrief returns the current contents of the facility's
+// briefs/<ARTCC>/<facility>.md file in the resources. It does not parse or
+// validate them.
+func ReadBrief(resources fs.FS, facility string) (string, error) {
+	b, err := fs.ReadFile(resources, scenarioBriefPath(facility))
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// Tables is the result of loading and validating the scenario and
+// facility configuration files.
+type Tables struct {
+	// Resources is the file system that the tables were loaded from.
+	Resources fs.StatFS
+	// Hash is a hash of the scenario and facility configuration files in
+	// Resources. A sim that is saved under one hash isn't restored under
+	// another.
+	Hash string
+
+	Groups      map[string]map[string]*Group
+	Catalogs    map[string]map[string]*Catalog
+	MapSpecs    map[string]*videomaps.LibrarySpec
+	Briefs      *BriefRegistry
+	Emergencies []sim.Emergency
+}
+
+// Client-side info about the available scenarios.
+type Catalog struct {
+	Scenarios        map[string]*Spec
+	ControlPositions map[sim.TCP]*av.Controller
+	DefaultScenario  string
+	Facility         string
+	ARTCC            string
+	Area             string
+}
+
+type Spec struct {
+	ControllerConfiguration *sim.ControllerConfiguration
+	MagneticVariation       float32
+	WindSpecifier           *wx.WindSpecifier
+	Timetables              []traffic.TimetableSummary
+	// TrafficSources are the sources this scenario can be flown with, in the
+	// order they should be offered. A scenario that gives no airlines can't
+	// generate its own traffic, so it offers only the published sources.
+	TrafficSources []sim.TrafficSource
+	// HistoricalFlightIntervals are the stretches of time the historical flight
+	// data covers; it has a gap wherever the list does.
+	HistoricalFlightIntervals []util.TimeInterval
+
+	LaunchConfig sim.LaunchConfig
+
+	Description      string
+	DepartureRunways []sim.DepartureRunway
+	ArrivalRunways   []sim.ArrivalRunway
+	Center           math.Point2LL
+}
+
+func (s *Spec) AllAirports() []av.ICAOAirportCode {
+	allAirports := make(map[av.ICAOAirportCode]bool)
+	for _, runway := range s.DepartureRunways {
+		allAirports[runway.Airport] = true
+	}
+	for _, runway := range s.ArrivalRunways {
+		allAirports[runway.Airport] = true
+	}
+	return util.SortedMapKeys(allAirports)
+}
+
+func initializeSimConfigurations(sg *Group, catalogs map[string]map[string]*Catalog, e *util.ErrorLogger) {
+	facility := sg.facility()
+	artcc := sg.ARTCC
+	if artcc == "" {
+		artcc = db.DB.ARTCCForFacility(facility)
+	}
+
+	catalog := &Catalog{
+		Scenarios:        make(map[string]*Spec),
+		ControlPositions: sg.FacilityConfig.ControlPositions,
+		DefaultScenario:  sg.DefaultScenario,
+		Facility:         facility,
+		ARTCC:            artcc,
+		Area:             sg.Area,
+	}
+
+	vfrAirports := make(map[av.ICAOAirportCode]*av.Airport)
+	for name, ap := range sg.Airports {
+		if ap.VFRRateSum() > 0 {
+			vfrAirports[name] = ap
+		}
+	}
+	for name, scenario := range sg.Scenarios {
+		if scenario.ConfigurationString == "" {
+			continue
+		}
+		haveVFRReportingRegions := util.SeqContainsFunc(maps.Values(sg.FacilityConfig.FacilityAdaptation.Positions),
+			func(cc *sim.PositionAdaptation) bool { return len(cc.FlightFollowingAirspace) > 0 })
+		lc := sim.MakeLaunchConfig(scenario.DepartureRunways, *scenario.VFRRateScale, *scenario.VFFRequestRate,
+			vfrAirports, scenario.InboundFlowDefaultRates, haveVFRReportingRegions)
+		sim.MarkBackgroundTraffic(sg.Airports, sg.InboundFlows, &scenario.ControllerConfiguration,
+			sg.FacilityConfig.ControlPositions, &lc)
+
+		spec := &Spec{
+			ControllerConfiguration: &scenario.ControllerConfiguration,
+			LaunchConfig:            lc,
+			Description:             scenario.Description,
+			DepartureRunways:        scenario.DepartureRunways,
+			ArrivalRunways:          scenario.ArrivalRunways,
+			MagneticVariation:       sg.MagneticVariation,
+			WindSpecifier:           scenario.WindSpecifier,
+			Center:                  scenario.center(sg),
+		}
+		if canGenerateScenarioTraffic(sg, &lc) {
+			spec.TrafficSources = append(spec.TrafficSources, sim.TrafficSourceScenario)
+		}
+
+		catalog.Scenarios[name] = spec
+	}
+
+	if len(catalog.Scenarios) > 0 {
+		if catalogs[facility] == nil {
+			catalogs[facility] = make(map[string]*Catalog)
+		}
+		catalogs[facility][sg.Name] = catalog
+	}
+}
+
+// canGenerateScenarioTraffic reports whether the scenario has the airline lists
+// its own traffic generator samples from. They are optional; without them the
+// scenario can only be flown from a timetable or historical data, which bring
+// their own callsigns and aircraft types.
+func canGenerateScenarioTraffic(sg *Group, lc *sim.LaunchConfig) bool {
+	for airport := range lc.DepartureRates {
+		ap, ok := sg.Airports[airport]
+		if !ok {
+			return false
+		}
+		if !slices.ContainsFunc(ap.Departures,
+			func(dep av.Departure) bool { return len(dep.Airlines) > 0 }) {
+			return false
+		}
+	}
+
+	for flow, airports := range lc.InboundFlowRates {
+		inboundFlow, ok := sg.InboundFlows[flow]
+		if !ok {
+			return false
+		}
+		for airport := range airports {
+			if airport == "overflights" {
+				continue // overflights always come from the scenario's own airlines
+			}
+			if !slices.ContainsFunc(inboundFlow.Arrivals,
+				func(arr av.Arrival) bool { return len(arr.Airlines[av.ICAOAirportCode(airport)]) > 0 }) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// attachTimetables offers each scenario the built-in timetables for its
+// airports: the ones its group names in "timetables" if it names any, and
+// otherwise the ones no group names.
+func attachTimetables(catalogs map[string]map[string]*Catalog, scenarioGroups map[string]map[string]*Group,
+	timetables traffic.TimetableCatalog, e *util.ErrorLogger) {
+	type timetableKey struct {
+		airport av.ICAOAirportCode
+		id      string
+	}
+	named := make(map[timetableKey]bool)
+	for _, facility := range util.SortedMapKeys(scenarioGroups) {
+		for _, name := range util.SortedMapKeys(scenarioGroups[facility]) {
+			sg := scenarioGroups[facility][name]
+			for _, airport := range util.SortedMapKeys(sg.Timetables) {
+				if _, ok := sg.Airports[airport]; !ok {
+					e.ErrorString(`%s/%s: "timetables" names %s, which isn't one of the group's airports`,
+						facility, name, airport)
+					continue
+				}
+				for _, id := range sg.Timetables[airport] {
+					t, ok := timetables.Find(airport, id)
+					if !ok {
+						e.ErrorString(`%s/%s: "timetables" names %q, which isn't a timetable for %s`,
+							facility, name, id, airport)
+						continue
+					}
+					named[timetableKey{t.Airport, t.ID}] = true
+				}
+			}
+		}
+	}
+
+	for facility, facilityCatalogs := range catalogs {
+		for name, catalog := range facilityCatalogs {
+			var listed map[av.ICAOAirportCode][]string
+			if sg, ok := scenarioGroups[facility][name]; ok {
+				listed = sg.Timetables
+			}
+			for _, scenario := range catalog.Scenarios {
+				for _, airport := range scenario.AllAirports() {
+					for _, t := range timetables.ForAirport(airport) {
+						offered := !named[timetableKey{t.Airport, t.ID}]
+						if len(listed) > 0 {
+							offered = slices.Contains(listed[t.Airport], t.ID)
+						}
+						if offered {
+							scenario.Timetables = append(scenario.Timetables, t.Summary())
+						}
+					}
+				}
+				if len(scenario.Timetables) > 0 {
+					scenario.TrafficSources = append(scenario.TrafficSources, sim.TrafficSourceTimetable)
+				}
+			}
+		}
+	}
+}
+
+// attachHistoricalFlightIntervals records the stretches of time the historical
+// flight data covers, so that the client can offer start times the data
+// actually covers. The stretches are the same everywhere--the source goes down
+// for all of it at once--so what decides whether a scenario can be flown from
+// it is whether the cells its airports are in hold anything.
+func attachHistoricalFlightIntervals(resources fs.StatFS, catalogs map[string]map[string]*Catalog, lg *log.Logger) {
+	intervals, err := traffic.FlightDataIntervals(resources)
+	if err != nil {
+		lg.Errorf("historical flight data: %v", err)
+		return
+	}
+	if len(intervals) == 0 {
+		return
+	}
+
+	for _, facilityCatalogs := range catalogs {
+		for _, catalog := range facilityCatalogs {
+			for _, scenario := range catalog.Scenarios {
+				if !haveFlightDataCells(resources, scenario) {
+					continue
+				}
+				scenario.HistoricalFlightIntervals = intervals
+				scenario.TrafficSources = append(scenario.TrafficSources, sim.TrafficSourceHistorical)
+			}
+		}
+	}
+}
+
+// haveFlightDataCells reports whether any of the cells covering a scenario's
+// airports has flight data at all.
+func haveFlightDataCells(resources fs.StatFS, scenario *Spec) bool {
+	departures, arrivals := scenario.LaunchConfig.IFRAirports()
+	return slices.ContainsFunc(traffic.FlightDataCells(departures, arrivals), func(cell string) bool {
+		_, err := resources.Stat(traffic.FlightDataPath(cell))
+		return err == nil
+	})
+}
+
+// finalizeTrafficSources settles which source each scenario starts on, once
+// every source has had its say. A scenario with nothing at all to fly is a
+// scenario file that needs fixing.
+func finalizeTrafficSources(catalogs map[string]map[string]*Catalog, e *util.ErrorLogger) {
+	for facility, facilityCatalogs := range catalogs {
+		for name, catalog := range facilityCatalogs {
+			for scenarioName, scenario := range catalog.Scenarios {
+				if len(scenario.TrafficSources) == 0 {
+					e.ErrorString("%s/%s/%s: no traffic source can fly this scenario: it gives no "+
+						"airlines and the facility has neither historical flight data nor a timetable",
+						facility, name, scenarioName)
+					continue
+				}
+				slices.Sort(scenario.TrafficSources)
+				if !slices.Contains(scenario.TrafficSources, scenario.LaunchConfig.TrafficSource) {
+					scenario.LaunchConfig.TrafficSource = scenario.TrafficSources[0]
+				}
+			}
+		}
+	}
+}
