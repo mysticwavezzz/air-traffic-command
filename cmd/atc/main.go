@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/mmp/vice/atc/llm"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/store"
+	"github.com/mmp/vice/util"
 )
 
 const usage = `usage: atc [flags] command
@@ -57,6 +59,9 @@ func main() {
 }
 
 func run(saves, llmURL, llmModel string, args []string) error {
+	if _, err := util.FindResources(); err != nil {
+		return err
+	}
 	logs, err := os.MkdirTemp("", "atc-log")
 	if err != nil {
 		return err
@@ -243,8 +248,8 @@ func bench(env *game.Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%-9s %10s %10s %10s %10s %12s %14s %14s\n", "aircraft", "tick p50", "tick p95", "tick p99", "tick max", "x real time", "text p50", "text p95")
-	for _, rate := range []int{40, 190} {
+	fmt.Printf("%-9s %10s %10s %10s %10s %12s %14s %14s %9s\n", "aircraft", "tick p50", "tick p95", "tick p99", "tick max", "x real time", "text p50", "text p95", "heap")
+	for _, rate := range []int{52, 212} {
 		s, err := g.Begin(game.ShiftOptions{Kind: game.Practice, Positions: []string{"RIC_GND", "RIC_DEL"}, Rate: rate, Length: time.Duration(secs) * time.Second, Calm: true})
 		if err != nil {
 			return err
@@ -281,10 +286,13 @@ func bench(env *game.Env, args []string) error {
 			}
 		}
 		speed := float64(secs) / time.Since(began).Seconds()
+		var mem runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&mem)
 		ts := m.TickTime
 		us := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
-		fmt.Printf("%-9d %10s %10s %10s %10s %12.0f %14s %14s\n", n/samples, us(percentile(ts, .5)), us(percentile(ts, .95)), us(percentile(ts, .99)), us(slices.Max(ts)),
-			speed, us(percentile(text, .5)), us(percentile(text, .95)))
+		fmt.Printf("%-9d %10s %10s %10s %10s %12.0f %14s %14s %6d MB\n", n/samples, us(percentile(ts, .5)), us(percentile(ts, .95)), us(percentile(ts, .99)), us(slices.Max(ts)),
+			speed, us(percentile(text, .5)), us(percentile(text, .95)), mem.HeapAlloc>>20)
 		if err := g.Abandon(); err != nil {
 			return err
 		}

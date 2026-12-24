@@ -1,7 +1,10 @@
 package game
 
 import (
+	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/engine"
+	"github.com/mmp/vice/atc/llm"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/replay"
 	"github.com/mmp/vice/atc/store"
@@ -330,5 +334,135 @@ func TestObserverAndSandbox(t *testing.T) {
 	}
 	if len(g.Cases) > 0 {
 		t.Error("the sandbox has consequences")
+	}
+}
+
+// TestModesAndRoles starts a shift in every mode and works every position.
+func TestModesAndRoles(t *testing.T) {
+	for _, mode := range []policy.Mode{policy.Virtual, policy.Professional, policy.Sandbox} {
+		g, _ := start(t, mode)
+		if mode != policy.Sandbox { // somebody who holds no position yet has to study first
+			if len(g.Offers()) > 0 {
+				t.Errorf("%s: a beginner is offered a shift", mode)
+			}
+			study(t, g, "orientation", "radio", "clearance", "ground")
+		}
+		if len(g.Offers()) == 0 {
+			t.Errorf("%s: no shift is offered", mode)
+		}
+		pos := "RIC_DEL"
+		if mode != policy.Sandbox {
+			if _, err := g.Begin(ShiftOptions{Positions: []string{"PCT_RIC"}}); err == nil {
+				t.Errorf("%s: a beginner works approach", mode)
+			}
+		}
+		s, err := g.Begin(ShiftOptions{Kind: Practice, Positions: []string{pos}, Length: 5 * time.Minute, Rate: 40})
+		if err != nil {
+			t.Fatalf("%s: %v", mode, err)
+		}
+		if len(s.Positions) != 1 || s.Positions[0] != pos {
+			t.Errorf("%s: %v", mode, s.Positions)
+		}
+		follow(t, s, 5*time.Minute)
+		if _, err := g.End(); err != nil {
+			t.Fatal(err)
+		}
+		if g, err = Open(g.Env, g.St, "a"); err != nil || g.Profile.Mode != mode || len(g.Profile.Shifts) != 1 {
+			t.Errorf("%s: %v, %+v", mode, err, g)
+		}
+	}
+	for _, pos := range []string{"RIC_DEL", "RIC_GND", "RIC_TWR", "PCT_RIC"} {
+		g, _ := start(t, policy.Sandbox)
+		s, err := g.Begin(ShiftOptions{Kind: Practice, Positions: []string{pos}, Length: 30 * time.Minute, Rate: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := map[string]int{}
+		s.Autoplay(25*time.Minute, func(in *engine.Input, err error) {
+			if err != nil {
+				t.Errorf("%s: %+v: %v", pos, in, err)
+			}
+			done[string(in.Kind)]++
+		})
+		t.Logf("%s: %v", pos, done)
+		if len(done) == 0 {
+			t.Errorf("%s has nothing to do", pos)
+		}
+		_ = g.Abandon()
+	}
+}
+
+// TestFixtureInvalidLLM: what a language model answers is only ever used as
+// wording, so a malformed answer changes no clearance.
+func TestFixtureInvalidLLM(t *testing.T) {
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		_, _ = w.Write([]byte(`{"choices": [{"message": {"content": "{\"clearance\": `))
+	}))
+	defer srv.Close()
+	g, _ := start(t, policy.Sandbox)
+	c, err := llm.New(llm.Config{Enabled: true, URL: srv.URL, Model: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Env.LLM = c
+	s, err := g.Begin(ShiftOptions{Kind: Practice, Positions: []string{"RIC_TWR"}, TopDown: true, Length: time.Hour, Rate: 40})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f *engine.Flight
+	for range 50 {
+		follow(t, s, time.Minute)
+		for _, x := range s.Flights() {
+			if x.Version >= 5 && (f == nil || x.Callsign < f.Callsign) {
+				f = x
+			}
+		}
+		if f != nil {
+			break
+		}
+	}
+	if f == nil {
+		t.Fatal("no aircraft has had five clearances")
+	}
+	version, digest := f.Version, s.Digest()
+	r := c.Reword(context.Background(), "a pilot's answer", "UNABLE", nil)
+	if !r.Fallback || r.Text != "UNABLE" || r.Reason == "" {
+		t.Errorf("%+v", r)
+	}
+	if f.Version != version || s.Digest() != digest {
+		t.Error("the session changed")
+	}
+	if _, err := g.End(); err != nil {
+		t.Fatal(err)
+	}
+	if asked == 0 {
+		t.Error("the model was never asked")
+	}
+}
+
+// TestNoWeatherOnFile starts on a day for which no weather is bundled.
+func TestNoWeatherOnFile(t *testing.T) {
+	g, clock := start(t, policy.Sandbox)
+	*clock = time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC)
+	g, err := Create(g.Env, g.St, Options{ID: "b", Name: "Later", Player: "Pat", Mode: policy.Sandbox, Seed: 3, Start: time.Date(2035, 5, 7, 13, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []Kind{Work, Practice} {
+		s, err := g.Begin(ShiftOptions{Kind: kind, Positions: []string{"RIC_TWR"}, TopDown: true, Length: 15 * time.Minute})
+		if err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+		w := s.Air.Weather()
+		t.Logf("%s: %+v", kind, w)
+		if !w.Fallback {
+			t.Error("the weather is not marked as made up")
+		}
+		follow(t, s, 5*time.Minute)
+		if _, err := g.End(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

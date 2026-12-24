@@ -6,6 +6,7 @@ package util
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -215,31 +216,40 @@ func WalkResources(root string, fn func(path string, d fs.DirEntry, filesystem f
 // resourcesBasePath caches the base path to resources directory
 var resourcesBasePath string
 
-// findResourcesBasePath locates the resources directory by checking
-// CWD and up to two parent directories.
+// FindResources locates the resources directory by checking CWD and up to
+// two parent directories, and then the same for where the program is.
+func FindResources() (string, error) {
+	var tried []string
+	for _, start := range []func() (string, error){os.Getwd, os.Executable} {
+		dir, err := start()
+		if err != nil {
+			continue
+		}
+		if st, err := os.Stat(dir); err == nil && !st.IsDir() {
+			dir = filepath.Dir(dir)
+		}
+		for range 3 {
+			candidate := filepath.Join(dir, "resources")
+			if _, err := os.Stat(filepath.Join(candidate, "videomaps")); err == nil {
+				return candidate, nil
+			}
+			tried = append(tried, candidate)
+			dir = filepath.Dir(dir)
+		}
+	}
+	return "", errors.New("unable to find resources directory: no videomaps/ in " + strings.Join(tried, ", "))
+}
+
 func findResourcesBasePath() string {
 	if resourcesBasePath != "" {
 		return resourcesBasePath
 	}
-
-	dir, err := os.Getwd()
+	dir, err := FindResources()
 	if err != nil {
-		panic(err)
+		panic(err.Error())
 	}
-
-	// Try CWD as well as the two directories above it
-	var tried []string
-	for range 3 {
-		candidate := filepath.Join(dir, "resources")
-		if _, err := os.Stat(filepath.Join(candidate, "videomaps")); err == nil {
-			resourcesBasePath = candidate
-			return resourcesBasePath
-		}
-		tried = append(tried, candidate)
-		dir = filepath.Join(dir, "..")
-	}
-
-	panic("unable to find resources directory: no videomaps/ in " + strings.Join(tried, ", "))
+	resourcesBasePath = dir
+	return resourcesBasePath
 }
 
 // GetResourcePath returns the absolute filesystem path to a resource.

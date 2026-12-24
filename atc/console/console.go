@@ -320,7 +320,11 @@ func (c *Console) career(_ []string, _ string) error {
 }
 
 func (c *Console) offers(_ []string, _ string) error {
-	for _, o := range c.G.Offers() {
+	os := c.G.Offers()
+	if len(os) == 0 {
+		c.printf("no shift yet: you may not work any position; see career, lessons and practice\n")
+	}
+	for _, o := range os {
 		c.printf("%s for %.1f h at %s: %d flights, %s\n", o.From.Format("Jan 2 15:04Z"), o.Hours, o.Kind, o.Traffic, o.Why)
 	}
 	return nil
@@ -834,7 +838,12 @@ func (c *Console) ack(a []string, _ string) error {
 	if a[1] == "all" {
 		for i := 0; ; i++ {
 			if _, err := c.G.Shift.Act(engine.Input{Kind: engine.DoAck, ID: id, Item: i}); err != nil {
-				return e1
+				if e1 != nil {
+					return errUsage
+				} else if i == 0 {
+					return err
+				}
+				return nil // that was the last one
 			}
 		}
 	}
