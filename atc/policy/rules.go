@@ -1,0 +1,311 @@
+// Package policy holds the rules the simulation checks and who may work what.
+// Rules are paraphrased and cite their source; one that could not be checked
+// against its source says so and is never presented as fact.
+package policy
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+type Status string
+
+const (
+	Verified   Status = "verified"   // read in the cited edition
+	Simplified Status = "simplified" // verified, but the check here is narrower than the rule
+	Unverified Status = "unverified" // the source could not be read; for reference only
+	GameRule   Status = "game"       // made up for this game
+)
+
+type Rule struct {
+	ID       string   `json:"id"`
+	Title    string   `json:"title"`
+	Source   string   `json:"source"`
+	Section  string   `json:"section,omitempty"`
+	Edition  string   `json:"edition,omitempty"`
+	URL      string   `json:"url,omitempty"`
+	Summary  string   `json:"summary"`
+	Topics   []string `json:"topics"`
+	Modes    []Mode   `json:"modes,omitempty"` // empty for all
+	Status   Status   `json:"status"`
+	Severity Severity `json:"severity,omitempty"`
+	Enforced bool     `json:"enforced"` // whether the simulation checks it
+}
+
+type Severity int
+
+const (
+	Info Severity = iota
+	Advisory
+	Minor
+	Major
+)
+
+func (s Severity) String() string { return [...]string{"info", "advisory", "minor", "major"}[s] }
+
+const (
+	orderURL = "https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7110.65"
+	order65  = "FAA Order JO 7110.65"
+	edition  = "CC, effective 2026-12-24"
+	vzdcURL  = "https://vzdc.org/publications/downloads"
+)
+
+func faa(id, title, section, summary string, st Status, sev Severity, enforced bool, topics ...string) Rule {
+	return Rule{ID: id, Title: title, Source: order65, Section: section, Edition: edition, URL: orderURL,
+		Summary: summary, Topics: topics, Status: st, Severity: sev, Enforced: enforced}
+}
+
+// Rules is the registry.
+var Rules = []Rule{
+	faa("taxi-route", "Taxi clearances name the runway and route", "3-7-2",
+		"A taxi clearance gives the departure runway, or the point to taxi to, and the route. It does not authorize crossing or entering any runway on the way.",
+		Verified, Minor, true, "ground", "taxi"),
+	faa("cross-explicit", "Every runway crossing needs its own clearance", "3-7-2",
+		"An aircraft needs an explicit clearance for each runway it crosses, normally given one runway at a time.",
+		Verified, Major, true, "ground", "runway"),
+	faa("cross-traffic", "Runway crossings and other traffic", "3-7-2",
+		"A crossing is not cleared in front of an arrival or departure that would be in conflict with it.",
+		Simplified, Major, true, "ground", "tower", "runway"),
+	faa("readback-hold-short", "Hold short instructions are read back", "2-4-3",
+		"The controller makes sure that what a pilot reads back is right, and obtains a readback of every instruction to hold short of a runway.",
+		Verified, Minor, true, "radio", "ground", "tower"),
+	faa("luaw", "Line up and wait", "3-9-4",
+		"Line up and wait is for a departure whose takeoff clearance should follow within about 90 seconds. Without safety logic it is not used while an arrival is cleared to land on the same runway, and the aircraft concerned are told of each other.",
+		Simplified, Minor, true, "tower", "runway"),
+	faa("same-runway-dep", "Same-runway separation behind a departure", "3-9-6",
+		"A departure does not begin its roll until the one ahead has crossed the runway end or turned away, or is airborne and 3,000, 4,500 or 6,000 ft ahead depending on the categories of the two.",
+		Verified, Major, true, "tower", "separation"),
+	faa("same-runway-arr", "Same-runway separation behind an arrival", "3-9-6, 3-10-3",
+		"A departure does not begin its roll, and an arrival does not cross the threshold, until an arrival ahead is clear of the runway. The daylight distance exceptions are not modeled.",
+		Simplified, Major, true, "tower", "separation"),
+	faa("wake-dep", "Wake turbulence behind a departure", "3-9-6",
+		"Behind a category A aircraft 3 minutes; behind B or D 2 minutes; E through I behind C 2 minutes; I behind E 2 minutes.",
+		Verified, Major, true, "tower", "separation", "wake"),
+	faa("takeoff-phrase", "Takeoff clearance", "3-9-10",
+		"The clearance states the runway, and the intersection if it is not a full-length departure, and is given only when all runways on the way have been crossed.",
+		Verified, Minor, true, "tower"),
+	faa("cancel-takeoff", "Cancelling a takeoff clearance", "3-9-11",
+		"A takeoff clearance is cancelled if circumstances require it, before the aircraft starts its roll.",
+		Verified, Info, false, "tower"),
+	faa("landing-clearance", "Landing clearance", "3-10-5",
+		"The runway is stated first. Without safety logic an arrival is not cleared to land while another aircraft is lined up and waiting on the runway.",
+		Simplified, Minor, true, "tower"),
+	faa("safety-alert", "Safety alerts", "2-1-6",
+		"A controller aware of an aircraft in unsafe proximity to terrain, obstructions or other aircraft issues an alert at once.",
+		Verified, Major, false, "radar", "tower"),
+	faa("handoff", "Handoffs", "5-4-5, 5-4-6",
+		"The handoff is complete before the aircraft enters the next airspace, and nothing about it changes after acceptance without the receiving controller's approval.",
+		Verified, Minor, true, "radar", "coordination"),
+	faa("comm-transfer", "Communications transfer", "2-1-17",
+		"The pilot is told whom to contact and on what frequency; some frequencies may be left out.",
+		Verified, Info, true, "radio", "coordination"),
+	faa("relief", "Position relief", "2-1-24, Appendix A",
+		"The controller being relieved briefs the one taking over from a checklist, and the relief is recorded.",
+		Verified, Minor, true, "coordination", "relief"),
+	faa("ifr-clearance", "Departure clearance items", "4-3-2",
+		"The clearance limit, the departure procedure and route, the altitude, the departure frequency and the beacon code.",
+		Verified, Minor, true, "clearance"),
+	faa("pilot-deviation", "Possible pilot deviation", "2-1-27",
+		"When it is practical, the pilot is told of a possible deviation and given a number to call.",
+		Verified, Info, false, "deviation"),
+	faa("radar-separation", "Radar separation", "5-5-4",
+		"The minimum distance between aircraft identified on radar in the terminal area is 3 miles, or more for wake turbulence, unless they have 1,000 ft between them.",
+		Simplified, Major, true, "radar", "separation"),
+	{ID: "vzdc-ric", Title: "Richmond ATCT standard operating procedures", Source: "vZDC RIC SOP", URL: vzdcURL,
+		Summary: "The virtual Washington ARTCC publishes its own Richmond procedures. They could not be read when this version was built, so nothing here follows them: runway use, taxi flows and consolidation at Richmond are this game's own.",
+		Topics:  []string{"local", "ground", "tower"}, Modes: []Mode{Virtual}, Status: Unverified},
+	{ID: "gcap", Title: "VATSIM Global Controller Administration Policy", Source: "VATSIM GCAP", URL: "https://vatsim.net/docs/policy/global-controller-administration-policy",
+		Summary: "The real network's rating structure. The virtual-network career is only inspired by it and awards nothing that the network recognizes.",
+		Topics:  []string{"career"}, Modes: []Mode{Virtual}, Status: Unverified},
+	{ID: "game-topdown", Title: "Working positions below your own", Source: "Air Traffic Command",
+		Summary: "In the virtual-network career, a controller also works the positions under theirs that nobody has opened. In the professional career each open position has its own controller.",
+		Topics:  []string{"local", "coordination"}, Status: GameRule, Enforced: true},
+	{ID: "game-runway-flow", Title: "Choosing runways", Source: "Air Traffic Command",
+		Summary: "The runway configuration is the published one with the most headwind; under 5 knots the current one stays.",
+		Topics:  []string{"local", "tower"}, Status: GameRule, Enforced: true},
+}
+
+// ByID returns a rule, or nil.
+func ByID(id string) *Rule {
+	if i := slices.IndexFunc(Rules, func(r Rule) bool { return r.ID == id }); i >= 0 {
+		return &Rules[i]
+	}
+	return nil
+}
+
+// Search returns the rules that contain every word of the query and match
+// the filters, which are ignored when empty.
+func Search(query, topic string, status Status, mode Mode) []Rule {
+	var found []Rule
+	for _, r := range Rules {
+		all := strings.ToLower(strings.Join([]string{r.ID, r.Title, r.Source, r.Section, r.Summary, strings.Join(r.Topics, " ")}, " "))
+		if !slices.ContainsFunc(strings.Fields(strings.ToLower(query)), func(w string) bool { return !strings.Contains(all, w) }) &&
+			(topic == "" || slices.Contains(r.Topics, topic)) && (status == "" || r.Status == status) &&
+			(mode == "" || len(r.Modes) == 0 || slices.Contains(r.Modes, mode)) {
+			found = append(found, r)
+		}
+	}
+	return found
+}
+
+// Finding is a rule that a situation goes against.
+type Finding struct {
+	Rule     string   `json:"rule"`
+	Severity Severity `json:"severity"`
+	Text     string   `json:"text"`
+}
+
+func finding(id, format string, a ...any) Finding {
+	return Finding{id, ByID(id).Severity, fmt.Sprintf(format, a...)}
+}
+
+// SRS is a same-runway separation category (3-9-6).
+type SRS int
+
+// SRSFor returns the category from an aircraft's engines and weight.
+func SRSFor(piston bool, engines int, weightLB float64) SRS {
+	switch {
+	case weightLB > 12500 || !piston:
+		return 3
+	case engines > 1:
+		return 2
+	}
+	return 1
+}
+
+// DepartureDistance is how far ahead an airborne departure has to be before
+// the next one may roll.
+func DepartureDistance(ahead, behind SRS) float64 {
+	switch {
+	case ahead >= 3 || behind >= 3:
+		return 6000
+	case behind == 2:
+		return 4500
+	}
+	return 3000
+}
+
+// WakeInterval is how long after a departure's takeoff roll the next from
+// the same runway has to wait, by wake category.
+func WakeInterval(ahead, behind string) time.Duration {
+	if ahead == "" || behind == "" {
+		return 0
+	}
+	switch b := behind[0]; ahead[0] {
+	case 'A':
+		if b != 'A' {
+			return 3 * time.Minute
+		}
+	case 'B', 'D':
+		if b != 'A' {
+			return 2 * time.Minute
+		}
+	case 'C':
+		if b >= 'E' {
+			return 2 * time.Minute
+		}
+	case 'E':
+		if b == 'I' {
+			return 2 * time.Minute
+		}
+	}
+	return 0
+}
+
+// Departed is an aircraft that has taken off from a runway.
+type Departed struct {
+	Callsign   string
+	CWT        string
+	SRS        SRS
+	RollStart  time.Time
+	Airborne   bool
+	Distance   float64 // feet between it and where the next one starts its roll
+	CrossedEnd bool
+}
+
+// Arriving is an aircraft on final.
+type Arriving struct {
+	Callsign string
+	Seconds  float64 // to the threshold
+	Cleared  bool
+}
+
+// Runway is what a tower controller can see of a runway, for the checks.
+type Runway struct {
+	ID       string
+	Now      time.Time
+	Last     *Departed  // the last departure from it or a runway that conflicts with it
+	Occupied []string   // aircraft on it other than the one concerned
+	LinedUp  []string   // those of them lined up and waiting
+	Arrivals []Arriving // to it or a runway that conflicts with it, nearest first
+}
+
+// rollTime is how long a departure needs to start rolling and leave the
+// runway's threshold area; an arrival closer than that is in conflict.
+const rollTime = 55.0
+
+// CheckTakeoff returns what is wrong with clearing an aircraft for takeoff.
+func CheckTakeoff(r Runway, cwt string, srs SRS) []Finding {
+	var fs []Finding
+	if len(r.Occupied) > 0 {
+		fs = append(fs, finding("same-runway-arr", "runway %s is occupied by %s", r.ID, strings.Join(r.Occupied, ", ")))
+	}
+	if d := r.Last; d != nil {
+		if !d.CrossedEnd && (!d.Airborne || d.Distance < DepartureDistance(d.SRS, srs)) {
+			fs = append(fs, finding("same-runway-dep", "%s has not crossed the runway end and is not %.0f ft ahead", d.Callsign, DepartureDistance(d.SRS, srs)))
+		}
+		if w := WakeInterval(d.CWT, cwt); r.Now.Sub(d.RollStart) < w {
+			fs = append(fs, finding("wake-dep", "%s, category %s, departed %.0f seconds ago; category %s waits %.0f minutes",
+				d.Callsign, d.CWT, r.Now.Sub(d.RollStart).Seconds(), cwt, w.Minutes()))
+		}
+	}
+	if len(r.Arrivals) > 0 && r.Arrivals[0].Seconds < rollTime {
+		fs = append(fs, finding("same-runway-arr", "%s is %.0f seconds from the runway", r.Arrivals[0].Callsign, r.Arrivals[0].Seconds))
+	}
+	return fs
+}
+
+// CheckLineUp returns what is wrong with having an aircraft line up and wait.
+func CheckLineUp(r Runway, trafficGiven bool) []Finding {
+	var fs []Finding
+	if len(r.LinedUp) > 0 {
+		fs = append(fs, finding("luaw", "%s is already lined up on runway %s", strings.Join(r.LinedUp, ", "), r.ID))
+	}
+	for _, a := range r.Arrivals {
+		if a.Cleared {
+			fs = append(fs, finding("luaw", "%s is cleared to land on runway %s", a.Callsign, r.ID))
+		} else if a.Seconds < 120 && !trafficGiven {
+			fs = append(fs, Finding{"luaw", Advisory, fmt.Sprintf("no traffic information about %s", a.Callsign)})
+		}
+	}
+	return fs
+}
+
+// CheckLanding returns what is wrong with a landing clearance.
+func CheckLanding(r Runway, seconds float64) []Finding {
+	var fs []Finding
+	if len(r.LinedUp) > 0 {
+		fs = append(fs, finding("landing-clearance", "%s is lined up and waiting on runway %s", strings.Join(r.LinedUp, ", "), r.ID))
+	}
+	if len(r.Occupied) > len(r.LinedUp) && seconds < 25 {
+		fs = append(fs, finding("same-runway-arr", "runway %s is occupied by %s", r.ID, strings.Join(r.Occupied, ", ")))
+	}
+	return fs
+}
+
+// crossTime is how long an aircraft needs to cross a runway from a hold line.
+const crossTime = 35.0
+
+// CheckCrossing returns what is wrong with a runway crossing.
+func CheckCrossing(r Runway, rolling bool) []Finding {
+	var fs []Finding
+	if rolling {
+		fs = append(fs, finding("cross-traffic", "a departure is rolling on runway %s", r.ID))
+	}
+	if len(r.Arrivals) > 0 && r.Arrivals[0].Seconds < crossTime+10 {
+		fs = append(fs, finding("cross-traffic", "%s is %.0f seconds from runway %s", r.Arrivals[0].Callsign, r.Arrivals[0].Seconds, r.ID))
+	}
+	return fs
+}

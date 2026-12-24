@@ -68,5 +68,3 @@ windows/*.dll
 *.partial
 /reference_downloads/
 /dist/
-/atc
-/atc.exe

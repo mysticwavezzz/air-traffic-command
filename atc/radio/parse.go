@@ -1,0 +1,559 @@
+package radio
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/mmp/vice/atc/order"
+)
+
+// MinConfidence is how sure an interpretation has to be before it is used.
+const MinConfidence = 0.6
+
+// Status is what to do with an interpretation.
+type Status string
+
+const (
+	OK      Status = "ok"
+	Clarify Status = "clarify" // ask; nothing has been decided
+	Cancel  Status = "cancel"  // the controller took it back
+)
+
+// Result is the interpretation of one transmission.
+type Result struct {
+	Status     Status        `json:"status"`
+	Callsign   string        `json:"callsign,omitempty"`
+	Orders     []order.Order `json:"orders,omitempty"`
+	Confidence float64       `json:"confidence"`
+	Reason     string        `json:"reason,omitempty"`
+	Candidates []string      `json:"candidates,omitempty"`
+	// Rest is what was said after the callsign, for another interpreter to
+	// try if this one did not understand it.
+	Rest string `json:"rest,omitempty"`
+}
+
+// Context is what the listener knows that helps to understand a call.
+type Context struct {
+	Stations []Station
+	Taxiways []string
+	Runways  []string // ends, such as "2" and "34L"
+	// Heard is how sure the speech recognizer was, from 0 to 1. Typed text
+	// is certain; zero means that too.
+	Heard float64
+}
+
+var filler = map[string]bool{"and": true, "the": true, "a": true, "to": true, "on": true, "please": true, "uh": true,
+	"um": true, "er": true, "your": true, "you": true, "are": true, "is": true, "of": true, "at": true, "then": true,
+	"now": true, "good": true, "day": true, "morning": true, "afternoon": true, "evening": true, "thanks": true,
+	"thank": true, "sir": true, "maam": true, "for": true, "with": true, "ground": true, "tower": true, "roger": true,
+	"richmond": true, "airport": true, "full": true, "length": true, "taxiway": true, "taxiways": true, "hello": true}
+
+type parser struct {
+	ws      []word
+	i       int
+	ctx     Context
+	orders  []order.Order
+	skipped []string
+	err     string
+	wind    string
+	traffic string
+	runway  string // named before the instruction that uses it
+	at      string
+	seq     int
+}
+
+// Parse interprets a controller's transmission.
+func Parse(s string, ctx Context) Result {
+	heard := ctx.Heard
+	if heard == 0 {
+		heard = 1
+	}
+	ws := words(s)
+	m := address(ws, ctx.Stations)
+	if m.Callsign == "" {
+		r := Result{Status: Clarify, Confidence: m.Confidence * heard, Candidates: m.Candidates, Reason: "nobody by that callsign"}
+		if len(m.Candidates) > 0 {
+			r.Reason = "could be " + strings.Join(m.Candidates, " or ")
+		}
+		return r
+	}
+	conf := m.Confidence * heard
+	r := Result{Callsign: m.Callsign, Confidence: conf, Rest: strings.Join(text(ws[m.used:]), " ")}
+	if conf < MinConfidence {
+		r.Status, r.Reason, r.Candidates = Clarify, "not sure who was called", []string{m.Callsign}
+		return r
+	}
+
+	p := parser{ws: ws[m.used:], ctx: ctx}
+	// What comes before "correction" is withdrawn.
+	for i, w := range p.ws {
+		switch w.text {
+		case "correction":
+			p.i = i + 1
+		case "disregard":
+			if i == len(p.ws)-1 || p.has(i, "disregard", "that") {
+				r.Status, r.Reason = Cancel, "disregarded"
+				return r
+			}
+		}
+	}
+	corrected := p.i > 0 || len(p.ws) > 0 && (p.ws[0].text == "negative")
+	p.run()
+	r.Orders = p.orders
+	switch {
+	case p.err != "":
+		r.Status, r.Reason, r.Orders = Clarify, p.err, nil
+	case len(p.orders) == 0:
+		r.Status, r.Reason = Clarify, "no instruction recognized"
+		r.Confidence = min(conf, 0.3)
+	case len(p.skipped) > 2 && len(p.skipped)*2 > len(p.ws):
+		r.Status, r.Orders = Clarify, nil
+		r.Reason = "not understood: " + strings.Join(p.skipped, " ")
+		r.Confidence = min(conf, 0.4)
+	default:
+		if why := contradiction(p.orders); why != "" {
+			r.Status, r.Reason, r.Orders = Clarify, why, nil
+			return r
+		}
+		r.Status = OK
+		r.Orders[0].Correction = corrected
+	}
+	return r
+}
+
+// contradiction returns why the orders of one transmission cannot all be
+// meant.
+func contradiction(os []order.Order) string {
+	has := func(k order.Kind) *order.Order {
+		if i := slices.IndexFunc(os, func(o order.Order) bool { return o.Kind == k }); i >= 0 {
+			return &os[i]
+		}
+		return nil
+	}
+	pairs := [][2]order.Kind{{order.Takeoff, order.LineUp}, {order.Takeoff, order.HoldPosition}, {order.Takeoff, order.HoldShort},
+		{order.LineUp, order.HoldShort}, {order.Land, order.GoAround}, {order.Takeoff, order.CancelTakeoff}, {order.Continue, order.HoldPosition}}
+	for _, p := range pairs {
+		if has(p[0]) != nil && has(p[1]) != nil {
+			return fmt.Sprintf("both %s and %s", strings.ReplaceAll(string(p[0]), "_", " "), strings.ReplaceAll(string(p[1]), "_", " "))
+		}
+	}
+	for _, o := range os {
+		for _, c := range o.Cross {
+			if slices.Contains(o.HoldShort, c) {
+				return "both cross and hold short of runway " + c
+			}
+		}
+	}
+	return ""
+}
+
+func (p *parser) has(i int, seq ...string) bool {
+	if i+len(seq) > len(p.ws) {
+		return false
+	}
+	for k, s := range seq {
+		if p.ws[i+k].text != s {
+			return false
+		}
+	}
+	return true
+}
+
+// take consumes one of the given phrases if it comes next.
+func (p *parser) take(phrases ...string) bool {
+	for _, ph := range phrases {
+		if f := strings.Fields(ph); p.has(p.i, f...) {
+			p.i += len(f)
+			return true
+		}
+	}
+	return false
+}
+
+func (p *parser) skipFiller() {
+	for p.i < len(p.ws) && filler[p.ws[p.i].text] {
+		p.i++
+	}
+}
+
+func (p *parser) add(o order.Order) { p.orders = append(p.orders, o) }
+
+func (p *parser) fail(format string, a ...any) {
+	if p.err == "" {
+		p.err = fmt.Sprintf(format, a...)
+	}
+}
+
+// useRunway returns the runway named for an instruction, before or after it.
+func (p *parser) useRunway(what string) (string, string) {
+	if p.runway == "" {
+		p.skipFiller()
+		if p.take("runway") {
+			p.runwayName()
+		}
+	}
+	r, at := p.runway, p.at
+	p.runway, p.at = "", ""
+	if r == "" {
+		p.fail("%s without a runway", what)
+	}
+	return r, at
+}
+
+// runwayName reads a runway after the word itself, and an intersection.
+func (p *parser) runwayName() {
+	r, ok := p.runwayID()
+	if !ok {
+		return
+	}
+	p.runway, p.at = r, ""
+	if p.take("full length") {
+		return
+	}
+	save := p.i
+	if p.take("at taxiway", "at") {
+		if t := p.taxiway(); t != "" {
+			p.at = t
+			p.take("intersection")
+			return
+		}
+		p.i = save
+	}
+}
+
+func (p *parser) runwayID() (string, bool) {
+	n := ""
+	for p.i < len(p.ws) && p.ws[p.i].digit && len(n) < 2 {
+		n += p.ws[p.i].text
+		p.i++
+	}
+	n = strings.TrimLeft(n, "0")
+	if n == "" {
+		p.fail("runway number not heard")
+		return "", false
+	}
+	for side, ph := range map[string][]string{"L": {"left", "l"}, "R": {"right"}, "C": {"center"}} {
+		if slices.Contains(p.ctx.Runways, n+side) && p.take(ph...) {
+			n += side
+		}
+	}
+	if !slices.Contains(p.ctx.Runways, n) {
+		// "runway two zero" where only the first digit is a runway.
+		p.fail("no runway %s", n)
+		return "", false
+	}
+	return n, true
+}
+
+// taxiway reads one taxiway name, preferring the longest that exists.
+func (p *parser) taxiway() string {
+	if p.i >= len(p.ws) || p.ws[p.i].letter == "" {
+		return ""
+	}
+	name, end, best, bestEnd := p.ws[p.i].letter, p.i+1, "", 0
+	if slices.Contains(p.ctx.Taxiways, name) {
+		best, bestEnd = name, end
+	}
+	for end < len(p.ws) && p.ws[end].digit && len(name) < 3 {
+		name += p.ws[end].text
+		end++
+		if slices.Contains(p.ctx.Taxiways, name) {
+			best, bestEnd = name, end
+		}
+	}
+	if best == "" || end > bestEnd {
+		// Taking "M3" for M because there is no M3 would be a guess.
+		p.fail("no taxiway %s", name)
+		p.i = end
+		return ""
+	}
+	p.i = bestEnd
+	return best
+}
+
+// route reads the taxiways and runway instructions of a taxi clearance.
+func (p *parser) route(o *order.Order) {
+	for p.i < len(p.ws) && p.err == "" {
+		switch {
+		case p.take("cross runway", "crossing runway"):
+			if r, ok := p.runwayID(); ok {
+				o.Cross = append(o.Cross, r)
+			}
+		case p.take("hold short of runway", "hold short runway", "holding short of runway", "hold short of"):
+			if r, ok := p.runwayID(); ok {
+				o.HoldShort = append(o.HoldShort, r)
+			}
+		case p.ws[p.i].text == "a" && p.i+1 < len(p.ws) && !p.ws[p.i+1].digit && p.ws[p.i+1].letter == "" && !filler[p.ws[p.i+1].text] && len(o.Via) > 0:
+			return
+		case p.ws[p.i].letter != "":
+			if t := p.taxiway(); t != "" {
+				o.Via = append(o.Via, t)
+			}
+		case p.take("via", "taxiway", "taxiways", "and", "then", "on"):
+		default:
+			return
+		}
+	}
+}
+
+func (p *parser) number(max int) string {
+	n := ""
+	for p.i < len(p.ws) && p.ws[p.i].digit && len(n) < max {
+		n += p.ws[p.i].text
+		p.i++
+	}
+	return n
+}
+
+// frequency reads "121.9" in any of the ways it is said.
+func (p *parser) frequency() string {
+	save := p.i
+	p.skipFiller()
+	a := p.number(3)
+	if len(a) != 3 || a[0] != '1' || !p.take("point") {
+		p.i = save
+		return ""
+	}
+	return a + "." + p.number(3)
+}
+
+func (p *parser) altitude() int {
+	if p.take("flight level") {
+		n, _ := strconv.Atoi(p.number(3))
+		return n * 100
+	}
+	n := p.number(5)
+	v, _ := strconv.Atoi(n)
+	if p.take("thousand") {
+		v *= 1000
+		save := p.i
+		if h, _ := strconv.Atoi(p.number(1)); h > 0 && p.take("hundred") {
+			v += h * 100
+		} else {
+			p.i = save
+		}
+	} else if p.take("hundred") {
+		v *= 100
+	}
+	return v
+}
+
+func (p *parser) run() {
+	for p.i < len(p.ws) && p.err == "" {
+		switch {
+		case p.take("negative", "affirmative", "roger", "correction"):
+		case p.take("disregard"):
+		case p.take("wind"):
+			start := p.i
+			for p.i < len(p.ws) && (p.ws[p.i].digit || slices.Contains([]string{"at", "gust", "gusts", "gusting", "calm", "variable"}, p.ws[p.i].text)) {
+				p.i++
+			}
+			// The runway's own number is not part of the wind.
+			p.wind = windText(p.ws[start:p.i])
+		case p.take("traffic"):
+			// Anything up to the next instruction describes the traffic.
+			start := p.i
+			for p.i < len(p.ws) && !p.instructionNext() {
+				p.i++
+			}
+			p.traffic = "traffic " + strings.Join(text(p.ws[start:p.i]), " ")
+			if n := len(p.orders); n > 0 {
+				p.orders[n-1].Traffic, p.traffic = p.traffic, ""
+			}
+		case p.take("number"):
+			p.seq, _ = strconv.Atoi(p.number(2))
+			for p.i < len(p.ws) && !p.instructionNext() && p.ws[p.i].text != "runway" && p.ws[p.i].text != "wind" {
+				p.i++ // "following a Boeing on two mile final"
+			}
+
+		case p.take("readback correct", "read back correct"):
+			p.add(order.Order{Kind: order.ReadbackCorrect})
+		case p.take("push back approved", "pushback approved", "push approved", "push and start approved",
+			"pushback and start approved", "push at your discretion"):
+			p.add(order.Order{Kind: order.Push})
+		case p.take("cancel takeoff clearance", "cancel take off clearance", "cancel takeoff", "abort takeoff"):
+			p.add(order.Order{Kind: order.CancelTakeoff})
+		case p.take("cleared for takeoff", "cleared for take off", "clear for takeoff", "cleared takeoff", "cleared for the takeoff"):
+			r, at := p.useRunway("takeoff clearance")
+			o := order.Order{Kind: order.Takeoff, Runway: r, At: at, Wind: p.wind}
+			if n := len(p.orders); n > 0 && p.orders[n-1].Kind == order.Radar {
+				o.Heading = p.orders[n-1].Heading
+				p.orders = p.orders[:n-1]
+			}
+			p.add(o)
+			p.wind = ""
+		case p.take("line up and wait", "lineup and wait", "line up wait", "position and hold"):
+			r, at := p.useRunway("line up")
+			p.add(order.Order{Kind: order.LineUp, Runway: r, At: at, Traffic: p.traffic})
+			p.traffic = ""
+		case p.take("cleared to land", "clear to land", "cleared for landing"):
+			r, _ := p.useRunway("landing clearance")
+			p.add(order.Order{Kind: order.Land, Runway: r, Wind: p.wind, Sequence: p.seq})
+			p.wind = ""
+		case p.take("cleared to", "clear to", "cleared"):
+			p.clearance()
+		case p.take("go around"):
+			p.add(order.Order{Kind: order.GoAround})
+		case p.take("fly runway heading", "runway heading"):
+		case p.take("fly heading", "turn left heading", "turn right heading"):
+			h, _ := strconv.Atoi(p.number(3))
+			p.add(order.Order{Kind: order.Radar, Heading: h, Text: fmt.Sprintf("H%03d", h)})
+		case p.take("taxi to parking", "taxi to the ramp", "taxi to ramp", "taxi to the gate", "taxi to gate", "taxi to your gate",
+			"taxi to the terminal", "taxi to stand", "taxi in"):
+			o := order.Order{Kind: order.TaxiPark}
+			p.route(&o)
+			p.add(o)
+		case p.take("continue taxi", "continue taxiing", "resume taxi", "continue via"):
+			p.add(order.Order{Kind: order.Continue})
+		case p.take("continue approach", "continue"):
+			p.add(order.Order{Kind: order.ContinueApch})
+		case p.take("taxi"):
+			p.skipFiller()
+			if p.take("runway") {
+				p.runwayName()
+			}
+			o := order.Order{Kind: order.Taxi, Runway: p.runway, At: p.at}
+			p.runway, p.at = "", ""
+			p.route(&o)
+			if o.Runway == "" {
+				p.fail("taxi without a destination")
+			}
+			p.add(o)
+		case p.take("hold position", "stop"):
+			p.add(order.Order{Kind: order.HoldPosition})
+		case p.take("hold short of runway", "hold short runway", "hold short of", "hold short"):
+			p.skipFiller()
+			if r, ok := p.runwayID(); ok {
+				p.add(order.Order{Kind: order.HoldShort, Runway: r})
+			}
+		case p.take("cross runway", "cross"):
+			if r, ok := p.runwayID(); ok {
+				o := order.Order{Kind: order.Cross, Runway: r}
+				if p.take("at") {
+					o.At = p.taxiway()
+				}
+				p.add(o)
+			}
+		case p.take("turn left at", "turn right at", "turn left on", "turn right on", "exit at", "exit on", "exit left at",
+			"exit right at", "next left at", "turn left", "turn right", "exit"):
+			p.take("taxiway")
+			if t := p.taxiway(); t != "" {
+				p.add(order.Order{Kind: order.Exit, At: t})
+			} else {
+				p.fail("exit where?")
+			}
+		case p.take("contact", "monitor", "switch to"):
+			p.contact()
+		case p.take("say again"):
+			p.add(order.Order{Kind: order.SayAgain})
+		case p.take("stand by", "standby"):
+			p.add(order.Order{Kind: order.StandBy})
+		case p.take("unable"):
+			p.add(order.Order{Kind: order.Unable})
+			p.i = len(p.ws)
+		case p.take("runway"):
+			p.runwayName()
+		case filler[p.ws[p.i].text]:
+			p.i++
+		default:
+			p.skipped = append(p.skipped, p.ws[p.i].text)
+			p.i++
+		}
+	}
+	if p.runway != "" && p.err == "" && len(p.orders) == 0 {
+		p.fail("runway %s, and then what?", p.runway)
+	}
+}
+
+func windText(ws []word) string {
+	var d string
+	var out []string
+	for _, w := range ws {
+		if w.digit {
+			d += w.text
+			continue
+		}
+		if d != "" {
+			out, d = append(out, d), ""
+		}
+		out = append(out, w.text)
+	}
+	if d != "" {
+		out = append(out, d)
+	}
+	return strings.Join(out, " ")
+}
+
+func (p *parser) instructionNext() bool {
+	for _, s := range [][]string{{"runway"}, {"line", "up"}, {"cleared"}, {"hold"}, {"cross"}, {"contact"}, {"taxi"}, {"go", "around"}, {"wind"}, {"number"}} {
+		if p.has(p.i, s...) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *parser) contact() {
+	o := order.Order{Kind: order.Contact}
+	names := []struct{ said, pos string }{{"ground", "ground"}, {"tower", "tower"}, {"departure", "departure"}, {"approach", "approach"},
+		{"clearance delivery", "clearance"}, {"clearance", "clearance"}, {"center", "center"}, {"potomac", "departure"}}
+	for range 3 {
+		for _, n := range names {
+			if o.Position == "" && p.take(n.said) {
+				o.Position = n.pos
+			} else if o.Position != "" && p.take(n.said) {
+				o.Position = n.pos // "potomac approach"
+			}
+		}
+		if o.Position == "" && !p.take("richmond", "washington", "the") {
+			break
+		}
+	}
+	o.Frequency = p.frequency()
+	if o.Position == "ground" && o.Frequency == "" && p.take("point") {
+		// "Contact ground point niner" is 121.9 (7110.65 2-1-17b2(c)).
+		o.Frequency = "121." + p.number(3)
+	}
+	if o.Position == "" && o.Frequency == "" {
+		p.fail("contact whom?")
+		return
+	}
+	p.add(o)
+}
+
+// clearance reads an IFR clearance after "cleared to".
+func (p *parser) clearance() {
+	o := order.Order{Kind: order.ClearIFR}
+	var dest []string
+	for p.i < len(p.ws) && !slices.Contains([]string{"airport", "via", "as", "then", "climb", "maintain", "squawk", "departure"}, p.ws[p.i].text) {
+		dest = append(dest, p.ws[p.i].text)
+		p.i++
+	}
+	o.Dest = strings.Join(dest, " ")
+	for p.i < len(p.ws) && p.err == "" {
+		switch {
+		case p.take("climb and maintain", "maintain", "climb via sid", "climb via the sid"):
+			if a := p.altitude(); a > 0 {
+				o.Altitude = a
+			}
+		case p.take("expect"):
+			for p.i < len(p.ws) && !slices.Contains([]string{"departure", "squawk", "maintain"}, p.ws[p.i].text) {
+				p.i++
+			}
+		case p.take("departure frequency", "departure on", "departure"):
+			o.Frequency = p.frequency()
+		case p.take("squawk"):
+			if o.Squawk = p.number(4); len(o.Squawk) != 4 {
+				p.fail("squawk code not heard")
+			}
+		case p.has(p.i, "contact") || p.has(p.i, "push"):
+			p.add(o)
+			return
+		default:
+			p.i++ // route and departure names are checked against the flight plan
+		}
+	}
+	p.add(o)
+}

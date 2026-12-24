@@ -1,0 +1,300 @@
+package ground
+
+import (
+	"errors"
+	"os"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/mmp/vice/atc/facility"
+)
+
+var t0 = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+
+type rig struct {
+	*Surface
+	t   *testing.T
+	log []Notice
+}
+
+func newRig(t *testing.T, id string) *rig {
+	t.Helper()
+	var f *facility.Facility
+	var err error
+	if id == "TEST_FIELD" {
+		r, e := os.Open("../testdata/synthetic_facility.json")
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer r.Close()
+		f, err = facility.LoadFixture(r)
+	} else {
+		f, err = facility.Builtin(id)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &rig{t: t}
+	r.Surface = New(f, t0, func(n Notice) { r.log = append(r.log, n) })
+	return r
+}
+
+func (r *rig) must(err error) {
+	r.t.Helper()
+	if err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// until steps until the condition holds, checking on every step that nobody
+// jumps and that nobody shares a runway improperly.
+func (r *rig) until(limit time.Duration, what string, done func() bool) {
+	r.t.Helper()
+	for end := r.Now.Add(limit); !done(); {
+		if r.Now.After(end) {
+			for _, a := range r.All() {
+				r.t.Logf("%+v", *a)
+			}
+			r.t.Fatalf("not after %s: %s", limit, what)
+		}
+		r.Step(time.Second)
+		for _, a := range r.All() {
+			if d := a.P.Dist(a.prev); d > 300 {
+				r.t.Fatalf("%s jumped %.0f ft while %s", a.Callsign, d, a.Phase)
+			}
+		}
+		for rw, ts := range r.tokens {
+			for i, x := range ts {
+				for _, y := range ts[i+1:] {
+					if !r.compatible(x, y.Use) && !r.compatible(y, x.Use) {
+						r.t.Fatalf("%s and %s share runway %s (%s, %s)", x.Callsign, y.Callsign, rw, x.Use, y.Use)
+					}
+				}
+			}
+		}
+	}
+}
+
+func (r *rig) phase(c string, p Phase) func() bool {
+	return func() bool { a := r.Get(c); return a != nil && a.Phase == p }
+}
+
+func (r *rig) seen(typ, c string) bool {
+	return slices.ContainsFunc(r.log, func(n Notice) bool { return n.Type == typ && n.Callsign == c })
+}
+
+// taxiOut parks an aircraft, pushes it and taxis it to a runway end.
+func (r *rig) taxiOut(c, stand, end string, via ...string) {
+	r.t.Helper()
+	_, err := r.Park(c, "A320", "F", stand)
+	r.must(err)
+	r.must(r.Push(c))
+	r.until(5*time.Minute, "pushed", r.phase(c, Pushed))
+	n, err := r.DepartureNode(end, "")
+	r.must(err)
+	_, err = r.Taxi(c, n, Options{Via: via})
+	r.must(err)
+	r.SetRunway(c, end)
+}
+
+func TestHoldsShortUntilAuthorized(t *testing.T) {
+	r := newRig(t, "TEST_FIELD")
+	r.taxiOut("SIM101", "PARK_A", "RWY_X")
+	r.until(5*time.Minute, "holding short", r.phase("SIM101", HoldShort))
+	for range 600 {
+		r.Step(time.Second)
+	}
+	if a := r.Get("SIM101"); a.Node() != "HOLD_X" || a.Along != 0 || len(r.Occupants("TEST-R")) != 0 {
+		t.Fatalf("entered the runway without authorization: %+v", a)
+	}
+	r.must(r.Authorize("SIM101", "RWY_X", LineUp))
+	r.until(time.Minute, "lined up", r.phase("SIM101", LinedUp))
+	for range 60 {
+		r.Step(time.Second)
+	}
+	if r.Get("SIM101").Phase != LinedUp || len(r.Occupants("TEST-R")) != 1 {
+		t.Fatal("did not wait in position")
+	}
+	r.must(r.Authorize("SIM101", "RWY_X", Takeoff))
+	r.until(2*time.Minute, "airborne", func() bool { return r.Get("SIM101") == nil })
+	if !r.seen("surface.airborne", "SIM101") || len(r.Occupants("TEST-R")) != 0 {
+		t.Error("the runway was not released")
+	}
+}
+
+func TestRunwayTokenKeepsSecondAircraftOff(t *testing.T) {
+	r := newRig(t, "KRIC")
+	r.taxiOut("AAA1", "T1", "2")
+	r.taxiOut("BBB2", "T5", "2")
+	r.until(20*time.Minute, "first holding short", r.phase("AAA1", HoldShort))
+	r.must(r.Authorize("AAA1", "2", LineUp))
+	r.until(time.Minute, "lined up", r.phase("AAA1", LinedUp))
+	r.until(20*time.Minute, "second holding short", r.phase("BBB2", HoldShort))
+	r.must(r.Authorize("BBB2", "2", LineUp)) // a controller's mistake
+	for range 120 {
+		r.Step(time.Second)
+	}
+	if b := r.Get("BBB2"); b.Node() != "H_U4" || !r.seen("runway.conflict_prevented", "BBB2") {
+		t.Fatalf("BBB2 went onto an occupied runway: %+v", b)
+	}
+	r.must(r.Authorize("AAA1", "2", Takeoff))
+	r.until(3*time.Minute, "second lined up", r.phase("BBB2", LinedUp))
+}
+
+func TestRunway16NeedsCrossingOf20(t *testing.T) {
+	r := newRig(t, "KRIC")
+	r.taxiOut("AAA1", "T1", "16")
+	r.until(20*time.Minute, "holding short", r.phase("AAA1", HoldShort))
+	if n := r.Get("AAA1").Node(); n != "H_U1" {
+		t.Fatalf("holding at %s", n)
+	}
+	r.must(r.Authorize("AAA1", "16", LineUp))
+	for range 60 {
+		r.Step(time.Second)
+	}
+	if r.Get("AAA1").Phase != HoldShort {
+		t.Fatal("crossed runway 20 without a crossing clearance")
+	}
+	r.must(r.Authorize("AAA1", "20", Cross))
+	r.until(2*time.Minute, "lined up", r.phase("AAA1", LinedUp))
+	if len(r.Occupants("2/20")) != 0 || len(r.Occupants("16/34")) != 1 {
+		t.Errorf("tokens: %v %v", r.Occupants("2/20"), r.Occupants("16/34"))
+	}
+}
+
+func TestArrivalRollsOutExitsAndParks(t *testing.T) {
+	for _, end := range []string{"2", "20", "16", "34"} {
+		t.Run(end, func(t *testing.T) {
+			r := newRig(t, "KRIC")
+			_, err := r.Touchdown("ARR1", "B738", "F", end, "T5", 135*knot)
+			r.must(err)
+			if len(r.Occupants(end)) != 1 {
+				t.Fatal("no runway token on landing")
+			}
+			r.until(3*time.Minute, "clear of the runway", r.phase("ARR1", OffRunway))
+			if n := len(r.Occupants("2/20")) + len(r.Occupants("16/34")); n != 0 {
+				t.Fatalf("%d tokens still held clear of the runway at %s", n, r.Get("ARR1").Node())
+			}
+			rt, err := r.Taxi("ARR1", "T5", Options{})
+			r.must(err)
+			for _, x := range Crossings(r.F, rt.Nodes) {
+				r.must(r.Authorize("ARR1", x, Cross))
+			}
+			r.until(20*time.Minute, "parked", r.phase("ARR1", AtStand))
+			if a := r.Get("ARR1"); a.Stand != "T5" || a.Callsign != "ARR1" {
+				t.Errorf("parked wrong: %+v", a)
+			}
+		})
+	}
+}
+
+func TestRequestedExit(t *testing.T) {
+	r := newRig(t, "KRIC")
+	_, err := r.Touchdown("ARR1", "B738", "F", "34", "T5", 135*knot)
+	r.must(err)
+	if err := r.AssignExit("ARR1", "M4", "T5"); err == nil {
+		t.Error("accepted an exit it cannot slow down for")
+	}
+	r.must(r.AssignExit("ARR1", "M2", "T5"))
+	r.until(3*time.Minute, "clear", r.phase("ARR1", OffRunway))
+	if n := r.Get("ARR1").Node(); n != "H_M2" {
+		t.Errorf("exited at %s", n)
+	}
+}
+
+func TestNamedRoutes(t *testing.T) {
+	f, err := facility.Builtin("KRIC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := FindRoute(f, "RAMP_M", "R2_U4", Options{Via: []string{"A2", "u", "U4"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := TaxiwaysOf(f, r.Nodes); !slices.Equal(got, []string{"A2", "U", "U4"}) {
+		t.Errorf("route uses %v", got)
+	}
+	if _, err := FindRoute(f, "RAMP_M", "R2_U4", Options{Via: []string{"M", "U4"}}); !errors.Is(err, ErrNoRoute) {
+		t.Errorf("disconnected route: %v", err)
+	}
+	if _, err := FindRoute(f, "RAMP_M", "R2_U4", Options{Via: []string{"Z"}}); !errors.Is(err, ErrBadTaxiway) {
+		t.Errorf("unknown taxiway: %v", err)
+	}
+	// Every stand can reach every runway end, and get back from it.
+	for _, p := range f.Parking() {
+		for _, rw := range f.Runways {
+			for _, e := range rw.Ends {
+				if _, err := FindRoute(f, p.ID, e.Node, Options{}); err != nil {
+					t.Error(err)
+				}
+			}
+		}
+	}
+}
+
+// A stream of departures and arrivals has to keep moving without anyone
+// sharing a runway or a stand, which until checks on every step.
+func TestBusySurfaceFlows(t *testing.T) {
+	r := newRig(t, "KRIC")
+	for i, st := range []string{"T1", "T4", "T9", "T12", "AF1", "CG1"} {
+		c := string(rune('A'+i)) + "10"
+		r.taxiOut(c, st, "2")
+	}
+	gone := 0
+	cleared := ""
+	r.until(60*time.Minute, "all departed", func() bool {
+		for _, a := range r.All() {
+			if a.Phase == HoldShort && cleared == "" && len(r.Occupants("2")) == 0 {
+				r.must(r.Authorize(a.Callsign, "2", Takeoff))
+				cleared = a.Callsign
+			}
+		}
+		if cleared != "" && r.Get(cleared) == nil {
+			cleared = ""
+			gone++
+		}
+		return gone == 6
+	})
+	for _, n := range r.log {
+		if n.Type == "surface.gridlock" {
+			t.Errorf("gridlock: %+v", n)
+		}
+	}
+}
+
+func TestStandsAndCallsignsAreUnique(t *testing.T) {
+	r := newRig(t, "KRIC")
+	_, err := r.Park("AAA1", "A320", "F", "T1")
+	r.must(err)
+	if _, err := r.Park("BBB1", "A320", "F", "T1"); !errors.Is(err, ErrStandInUse) {
+		t.Errorf("shared stand: %v", err)
+	}
+	if _, err := r.Park("AAA1", "A320", "F", "T2"); !errors.Is(err, ErrDuplicate) {
+		t.Errorf("shared callsign: %v", err)
+	}
+	r.must(r.Rename("AAA1", "AAA2"))
+	if a := r.Get("AAA2"); a == nil || a.Stand != "T1" || r.Get("AAA1") != nil {
+		t.Error("turnaround lost the aircraft")
+	}
+}
+
+func TestClosedPavement(t *testing.T) {
+	r := newRig(t, "KRIC")
+	r.Close("U4", "construction")
+	r.Close("2/20", "snow removal")
+	_, err := r.Park("AAA1", "A320", "F", "T1")
+	r.must(err)
+	r.must(r.Push("AAA1"))
+	r.until(5*time.Minute, "pushed", r.phase("AAA1", Pushed))
+	n, _ := r.DepartureNode("2", "U3")
+	rt, err := r.Taxi("AAA1", n, Options{})
+	r.must(err)
+	if slices.Contains(TaxiwaysOf(r.F, rt.Nodes), "U4") {
+		t.Error("routed over a closed taxiway")
+	}
+	r.SetRunway("AAA1", "2")
+	if err := r.Authorize("AAA1", "2", LineUp); err == nil {
+		t.Error("authorized a closed runway")
+	}
+}

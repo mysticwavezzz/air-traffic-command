@@ -1,0 +1,15 @@
+{
+  "schema_version":1,
+  "fixture_only":true,
+  "description":"Declarative synthetic behavioral tests. Adapt to the real test harness; not real procedures or certified training.",
+  "cases":[
+    {"id":"hold_until_authorized","initial":{"flight":"SIM101","node":"HOLD_X","owner":"TEST_GND","permissions":[]},"actions":[{"type":"request_protected_edge","target":"RWY_X"}],"expect":{"node":"HOLD_X","protected_edge_entered":false}},
+    {"id":"ambiguous_call","initial":{"flights":["SIM101","SIM110"],"clearance_versions":[0,0]},"actions":[{"type":"interpret","input":"SIM one one ...","confidence":0.4}],"expect":{"status":"clarify","clearance_versions":[0,0]}},
+    {"id":"handoff_two_stage","initial":{"flight":"SIM101","owner":"TEST_APP"},"actions":[{"type":"handoff","to":"TEST_CTR"},{"type":"accept","by":"TEST_CTR"},{"type":"transfer_communications"}],"expect":{"owner":"TEST_CTR","old_owner_can_issue":false,"unique_owner":true}},
+    {"id":"invalid_llm","initial":{"flight":"SIM101","clearance_version":5},"actions":[{"type":"llm_result","payload":"malformed schema"}],"expect":{"clearance_version":5,"fallback":true}},
+    {"id":"rotation_delay","initial":{"aircraft":"SIM-A","legs":["LEG-A","LEG-B"],"turnaround_minutes":30},"actions":[{"type":"arrive_late","leg":"LEG-A","minutes":40}],"expect":{"overlapping_aircraft_assignments":false,"next_leg_recomputed":true}},
+    {"id":"offline_cap","initial":{"saved_epoch":1000,"offline_cap_hours":24},"actions":[{"type":"resume","elapsed_hours":72}],"expect":{"processed_hours":24,"unexplained_player_penalty":false,"summary_visible":true}},
+    {"id":"observer_read_only","initial":{"role":"observer","flight":"SIM101","clearance_version":1},"actions":[{"type":"issue_command","payload":"test"}],"expect":{"rejected":true,"clearance_version":1}},
+    {"id":"replay_determinism","initial":{"seed":42,"scenario":"TEST_FIELD"},"actions":[{"type":"run_log_twice_with_same_inputs"}],"expect":{"equivalent_state_digest":true}}
+  ]
+}

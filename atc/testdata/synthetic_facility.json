@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "fixture_only": true,
+  "not_for_navigation": true,
+  "id": "TEST_FIELD",
+  "description": "Fictional metric coordinate airport. Not Richmond or any real facility. Test topology only.",
+  "coordinate_space": "local_meters",
+  "nodes": [
+    {"id":"PARK_A","x":-250,"y":-300,"kind":"parking"},
+    {"id":"TAXI_J","x":-150,"y":-300,"kind":"junction"},
+    {"id":"HOLD_X","x":-30,"y":-300,"kind":"hold"},
+    {"id":"RWY_X","x":0,"y":-300,"kind":"runway_entry"},
+    {"id":"RWY_Y","x":0,"y":300,"kind":"runway_exit"},
+    {"id":"HOLD_Y","x":30,"y":300,"kind":"hold"},
+    {"id":"TAXI_K","x":150,"y":300,"kind":"junction"},
+    {"id":"PARK_B","x":250,"y":300,"kind":"parking"}
+  ],
+  "edges": [
+    {"from":"PARK_A","to":"TAXI_J","kind":"ramp","bidirectional":true},
+    {"from":"TAXI_J","to":"HOLD_X","kind":"taxiway","bidirectional":true},
+    {"from":"HOLD_X","to":"RWY_X","kind":"protected","runway":"TEST-R","requires_authorization":true,"bidirectional":true},
+    {"from":"RWY_X","to":"RWY_Y","kind":"runway","runway":"TEST-R","requires_authorization":true,"bidirectional":true},
+    {"from":"RWY_Y","to":"HOLD_Y","kind":"protected","runway":"TEST-R","requires_authorization":true,"bidirectional":true},
+    {"from":"HOLD_Y","to":"TAXI_K","kind":"taxiway","bidirectional":true},
+    {"from":"TAXI_K","to":"PARK_B","kind":"ramp","bidirectional":true}
+  ],
+  "runways":[{"id":"TEST-R","exclusive_occupancy":true,"entry_ids":["RWY_X","RWY_Y"]}],
+  "positions":[{"id":"TEST_GND","kind":"ground"},{"id":"TEST_TWR","kind":"tower"},{"id":"TEST_APP","kind":"approach"},{"id":"TEST_CTR","kind":"center"}]
+}

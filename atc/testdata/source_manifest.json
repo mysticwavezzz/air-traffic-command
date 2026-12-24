@@ -1,0 +1,21 @@
+{
+  "snapshot_date":"2026-12-24",
+  "disclaimer":"Official-linked URLs located, bytes have not been fetched or validated. Check license, effective cycle and file contents before import or redistribution. Not for real navigation.",
+  "upstream":{"url":"https://github.com/mmp/vice","doc":"https://pharr.org/vice/","license":"GPL-3.0","pin":"resolve in implementation workspace"},
+  "nasr_cycle":"2026-12-24",
+  "nasr_listing":"https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+  "download_candidates":[
+    {"id":"faa_atc_order","url":"https://www.faa.gov/documentLibrary/media/Order/7110.65CC_Basic_dtd_12-24-26_Corrected.pdf","file":"7110.65CC.pdf","kind":"pdf","optional":true},
+    {"id":"nasr_apt","url":"https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_APT_CSV.zip","file":"APT_CSV.zip","kind":"zip","optional":false},
+    {"id":"nasr_atc","url":"https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_ATC_CSV.zip","file":"ATC_CSV.zip","kind":"zip","optional":true},
+    {"id":"nasr_frq","url":"https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_FRQ_CSV.zip","file":"FRQ_CSV.zip","kind":"zip","optional":true},
+    {"id":"nasr_class_airspace","url":"https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_CLS_ARSP_CSV.zip","file":"CLS_ARSP_CSV.zip","kind":"zip","optional":true},
+    {"id":"nasr_fix","url":"https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_FIX_CSV.zip","file":"FIX_CSV.zip","kind":"zip","optional":true},
+    {"id":"nasr_nav","url":"https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_NAV_CSV.zip","file":"NAV_CSV.zip","kind":"zip","optional":true}
+  ],
+  "manual_lookup":[
+    {"id":"dtpp","url":"https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/","note":"Filter RIC / current effective chart set, obtain airport diagram and relevant procedures."},
+    {"id":"cifp","url":"https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/cifp/","note":"Obtain matching cycle only if upstream data insufficient."},
+    {"id":"vzdc_local","url":"https://vzdc.org/publications/downloads","note":"Access Richmond/PCT/JRV and training links listed in research. Reference only, no redistribution of copyright-marked PDFs."}
+  ]
+}

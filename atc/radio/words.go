@@ -1,0 +1,284 @@
+// Package radio turns what is said on a frequency into typed orders and
+// models who can be heard when. It never acts on an aircraft: an
+// interpretation that is uncertain comes back as a question.
+package radio
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+)
+
+var numberWords = map[string]string{
+	"zero": "0", "oh": "0", "one": "1", "won": "1", "wun": "1", "two": "2", "too": "2", "three": "3", "tree": "3",
+	"four": "4", "fower": "4", "five": "5", "fife": "5", "six": "6", "seven": "7", "eight": "8", "ate": "8",
+	"nine": "9", "niner": "9", "ten": "10", "eleven": "11", "twelve": "12", "thirteen": "13", "fourteen": "14",
+	"fifteen": "15", "sixteen": "16", "seventeen": "17", "eighteen": "18", "nineteen": "19",
+}
+
+var tens = map[string]string{"twenty": "2", "thirty": "3", "forty": "4", "fifty": "5", "sixty": "6", "seventy": "7",
+	"eighty": "8", "ninety": "9"}
+
+var letterWords = map[string]string{
+	"alpha": "A", "alfa": "A", "bravo": "B", "charlie": "C", "delta": "D", "echo": "E", "foxtrot": "F", "golf": "G",
+	"hotel": "H", "india": "I", "juliet": "J", "juliett": "J", "kilo": "K", "lima": "L", "mike": "M", "november": "N",
+	"oscar": "O", "papa": "P", "quebec": "Q", "romeo": "R", "sierra": "S", "tango": "T", "uniform": "U", "victor": "V",
+	"whiskey": "W", "whisky": "W", "xray": "X", "yankee": "Y", "zulu": "Z",
+}
+
+// word is a token of a transmission. Digits are single; a letter spelled
+// phonetically, or written alone, has letter set as well.
+type word struct {
+	text   string
+	letter string
+	digit  bool
+}
+
+// words splits a transmission into tokens. Numbers become single digits
+// however they are said or written: "eleven thirty two", "1132" and "one one
+// three two" are the same.
+func words(s string) []word {
+	var fields []string
+	var cur strings.Builder
+	flush := func() {
+		if cur.Len() > 0 {
+			fields = append(fields, cur.String())
+			cur.Reset()
+		}
+	}
+	rs := []rune(strings.ToLower(strings.ReplaceAll(s, "x-ray", "xray")))
+	for i, r := range rs {
+		switch {
+		case unicode.IsDigit(r):
+			// "U4" is a letter and a number, but "4th" stays apart too.
+			if cur.Len() > 0 && !unicode.IsDigit(rs[i-1]) {
+				flush()
+			}
+			cur.WriteRune(r)
+		case unicode.IsLetter(r):
+			if cur.Len() > 0 && i > 0 && unicode.IsDigit(rs[i-1]) {
+				flush()
+			}
+			cur.WriteRune(r)
+		case r == '.' && i > 0 && i+1 < len(rs) && unicode.IsDigit(rs[i-1]) && unicode.IsDigit(rs[i+1]):
+			flush()
+			fields = append(fields, "point")
+		case r == '\'':
+		default:
+			flush()
+		}
+	}
+	flush()
+
+	var out []word
+	digits := func(d string) {
+		for _, c := range d {
+			out = append(out, word{text: string(c), digit: true})
+		}
+	}
+	for i := 0; i < len(fields); i++ {
+		f := fields[i]
+		if f[0] >= '0' && f[0] <= '9' {
+			digits(f)
+		} else if d, ok := tens[f]; ok {
+			// "thirty two" is 32, "thirty" alone is 30.
+			if i+1 < len(fields) {
+				if u, ok := numberWords[fields[i+1]]; ok && len(u) == 1 && u != "0" {
+					digits(d + u)
+					i++
+					continue
+				}
+			}
+			digits(d + "0")
+		} else if d, ok := numberWords[f]; ok && !(f == "too" || f == "won" || f == "ate") {
+			digits(d)
+		} else if f == "decimal" {
+			out = append(out, word{text: "point"})
+		} else if l, ok := letterWords[f]; ok {
+			out = append(out, word{text: f, letter: l})
+		} else if len(f) == 1 {
+			out = append(out, word{text: f, letter: strings.ToUpper(f)})
+		} else {
+			out = append(out, word{text: f})
+		}
+	}
+	return out
+}
+
+func text(ws []word) []string {
+	t := make([]string, len(ws))
+	for i, w := range ws {
+		t[i] = w.text
+	}
+	return t
+}
+
+// Station is an aircraft that could be called.
+type Station struct {
+	Callsign  string // "PDT4821"
+	Telephony string // "piedmont"; empty for a registration
+}
+
+// number returns what follows the operator in a callsign.
+func (s Station) number() string {
+	return strings.TrimLeftFunc(s.Callsign, unicode.IsLetter)
+}
+
+// Match is who a transmission is addressed to.
+type Match struct {
+	Callsign   string
+	Confidence float64
+	Candidates []string // the stations it could be, if there is no single one
+	used       int
+}
+
+// address finds the aircraft called at the start of a transmission.
+func address(ws []word, roster []Station) Match {
+	type cand struct {
+		cs    string
+		score float64
+		used  int
+	}
+	var cs []cand
+	for _, st := range roster {
+		if score, used := matchStation(ws, st); score > 0 {
+			cs = append(cs, cand{st.Callsign, score, used})
+		}
+	}
+	if len(cs) == 0 {
+		return Match{}
+	}
+	slices.SortFunc(cs, func(a, b cand) int {
+		if a.score != b.score {
+			if a.score > b.score {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.cs, b.cs)
+	})
+	best := cs[0]
+	// Another station nearly as good makes the call ambiguous.
+	var close []string
+	for _, c := range cs {
+		if c.score > best.score-0.15 {
+			close = append(close, c.cs)
+		}
+	}
+	if len(close) > 1 {
+		slices.Sort(close)
+		return Match{Confidence: best.score / float64(len(close)), Candidates: close, used: best.used}
+	}
+	return Match{Callsign: best.cs, Confidence: best.score, used: best.used}
+}
+
+// matchStation scores how well the first words of a transmission call a
+// station, and says how many of them do.
+func matchStation(ws []word, st Station) (float64, int) {
+	number := st.number()
+	prefix := strings.ToLower(strings.TrimSuffix(st.Callsign, number))
+	op, used := 0.0, 0
+
+	names := [][]string{strings.Fields(strings.ToLower(st.Telephony)), {prefix}}
+	for _, n := range names {
+		if len(n) == 0 || n[0] == "" || len(ws) < len(n) {
+			continue
+		}
+		score := 1.0
+		for i, w := range n {
+			score = min(score, similarity(ws[i].text, w))
+		}
+		if score > op {
+			op, used = score, len(n)
+		}
+	}
+	// A registration or an ICAO prefix may be spelled out.
+	if used == 0 || op < 1 {
+		i := 0
+		for i < len(prefix) && i < len(ws) && ws[i].letter == strings.ToUpper(prefix[i:i+1]) {
+			i++
+		}
+		if prefix != "" && i == len(prefix) {
+			op, used = 1, i
+		}
+	}
+	if op < 0.7 {
+		op, used = 0, 0
+	}
+
+	// The flight number: digits, then letters for a registration.
+	said, n := "", used
+	for n < len(ws) && len(said) < len(number) && (ws[n].digit || ws[n].letter != "" && said != "") {
+		c := ws[n].letter
+		if ws[n].digit {
+			c = ws[n].text
+		}
+		if !ws[n].digit && (len(said) >= len(number) || number[len(said)] != c[0]) {
+			break // the start of the instruction, like taxiway A
+		}
+		said += c
+		n++
+	}
+	extra := n < len(ws) && ws[n].digit
+	switch {
+	case said == "":
+		if op >= 0.9 {
+			return 0.35, used // only the airline
+		}
+		return 0, 0
+	case said == number && !extra:
+		if op == 0 {
+			return 0.62, n // "4821, ...": accepted if nobody else has it
+		}
+		return 0.4 + 0.6*op, n
+	case op > 0 && len(said) >= 2 && strings.HasSuffix(number, said) && !extra:
+		return 0.7 * op, n // abbreviated to the last digits
+	case op > 0 && hamming(said, number) <= 1:
+		return 0.45 * op, n
+	case op > 0:
+		return 0.2, n
+	}
+	return 0, 0
+}
+
+// hamming counts differing digits; strings of different lengths differ in
+// the missing ones too.
+func hamming(a, b string) int {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	d := len(b) - len(a)
+	for i := range len(a) {
+		if a[i] != b[i] {
+			d++
+		}
+	}
+	return d
+}
+
+// similarity is 1 for equal words and falls with their edit distance.
+func similarity(a, b string) float64 {
+	if a == b {
+		return 1
+	}
+	if len(a) < 4 || len(b) < 4 {
+		return 0
+	}
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		diag := prev[0]
+		prev[0] = i
+		for j := 1; j <= len(b); j++ {
+			c := diag
+			if a[i-1] != b[j-1] {
+				c++
+			}
+			diag = prev[j]
+			prev[j] = min(c, prev[j]+1, prev[j-1]+1)
+		}
+	}
+	return 1 - float64(prev[len(b)])/float64(max(len(a), len(b)))
+}
