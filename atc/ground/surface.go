@@ -49,6 +49,7 @@ const (
 	turnSpeed    = 11 * knot
 	pushSpeed    = 2.5 * knot
 	followGap    = 200.0 // feet between the reference points of taxiing aircraft
+	sideGap      = 90.0  // the same for one that is beside the path
 	conflictTime = 60 * time.Second
 )
 
@@ -811,16 +812,16 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		if o == a || !s.inMovementArea(o) || a.P.Dist(o.P) > look {
 			continue
 		}
-		d := s.pathDistance(a, o.P, look)
+		d := s.pathDistance(a, o.P, look, followGap)
 		if d < 0 || d >= best {
 			continue
 		}
 		// Two that converge would each wait for the other; the one closer
-		// to the point goes, and callsign order settles a tie.
-		if od := s.pathDistance(o, a.P, look); od >= 0 && !s.sameWay(a, o) {
-			// Head-on: neither can pass.
-		} else if od < 0 {
-			if m := s.meet(a, o); m >= 0 && !s.yields(a, o, m) {
+		// to the point goes, and callsign order settles a tie. If they are
+		// head-on, neither can pass.
+		if m := s.meet(a, o); m >= 0 && !s.headOn(a, o) && !s.yields(a, o, m) {
+			// It goes first, but not if the other is in the way already.
+			if d = s.pathDistance(a, o.P, look, sideGap); d < 0 || d >= best {
 				continue
 			}
 		}
@@ -831,38 +832,107 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		if o == a || !s.inMovementArea(o) || a.P.Dist(o.P) > look || o.Speed == 0 && o.Phase != Taxiing || o.Held {
 			continue
 		}
+		if s.headOn(a, o) {
+			continue // see oneWay
+		}
 		if m := s.meet(a, o); m >= 0 && s.yields(a, o, m) && m-followGap < best {
 			best, who = m-followGap, o.Callsign
 		}
 	}
-	return max(0, best-0), who
-}
-
-// sameWay reports whether two aircraft go in the same general direction.
-func (s *Surface) sameWay(a, o *Aircraft) bool {
-	return math.Abs(math.Mod(a.Heading-o.Heading+540, 360)-180) < 90
-}
-
-// pathDistance returns how far along a's path it would first come within
-// followGap of p, or -1 if it would not within look feet.
-func (s *Surface) pathDistance(a *Aircraft, p facility.Point, look float64) float64 {
-	const inc = 25.0
-	d := 0.0
-	along := a.Along
-	start := a.P.Dist(p)
-	for i := a.Leg; i+1 < len(a.Path) && d < look; i++ {
-		x, y := s.F.Node(a.Path[i]).P, s.F.Node(a.Path[i+1]).P
-		n := x.Dist(y)
-		for ; along < n && d < look; along, d = along+inc, d+inc {
-			q := x.Lerp(y, along/n)
-			// Only what is ahead matters: the distance has to be closing.
-			if g := q.Dist(p); g < followGap && (g < start-1 || d == 0 && s.ahead(a, p)) {
-				return d
-			}
+	for _, c := range s.order {
+		o := s.aircraft[c]
+		if o == a || o.Phase == AtStand || o.Phase == Pushing || o.Phase == Landing || o.External {
+			continue
 		}
-		along -= n
+		if d := s.oneWay(a, o); d < best {
+			best, who = d, c
+		}
 	}
-	return -1
+	return max(0, best), who
+}
+
+// oneWay returns how far the aircraft can go before it has to wait for
+// another one that comes the other way on a taxiway they both need. The one
+// that gets to it first goes first. A crew sees that far by day, and hears
+// the other's clearance on the frequency.
+func (s *Surface) oneWay(a, o *Aircraft) float64 {
+	free := math.Inf(1)
+	const near = 1500.0
+	d := -a.Along
+	for i := a.Leg; i+1 < len(a.Path) && d < near; i++ {
+		j := slices.Index(o.Path, a.Path[i+1])
+		e := s.F.EdgeBetween(a.Path[i], a.Path[i+1])
+		if j < o.Leg || j+1 >= len(o.Path) || o.Path[j+1] != a.Path[i] || j < 0 || e.Kind == facility.EdgeRamp {
+			d += e.Length // they pass each other on a ramp
+			continue
+		}
+		if d < 0 {
+			return free // it is on it already
+		}
+		// The other one enters where the shared stretch ends for a.
+		for k := i + 1; k+1 < len(a.Path) && j > 0 && o.Path[j-1] == a.Path[k+1] &&
+			s.F.EdgeBetween(a.Path[k], a.Path[k+1]).Kind != facility.EdgeRamp; k++ {
+			j--
+		}
+		od := -1.0 // it is on it
+		if j >= o.Leg && !(j == o.Leg && o.Along > 0) {
+			od = s.toNode(o, j)
+		}
+		if od > near || od > d || od == d && o.Callsign > a.Callsign {
+			return free
+		}
+		return max(0, d-followGap)
+	}
+	return free
+}
+
+// headOn reports whether two aircraft are to use a taxiway in opposite
+// directions.
+func (s *Surface) headOn(a, o *Aircraft) bool {
+	for i := a.Leg; i+1 < len(a.Path); i++ {
+		if j := slices.Index(o.Path, a.Path[i+1]); j >= o.Leg && j+1 < len(o.Path) && o.Path[j+1] == a.Path[i] &&
+			s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Kind != facility.EdgeRamp {
+			return true
+		}
+	}
+	return false
+}
+
+// pathDistance returns how far along its path the aircraft can go until it
+// is too close to something at p, or -1 if it would not be within look feet.
+// It keeps most behind what is on its path, and sideGap from what is beside
+// it.
+func (s *Surface) pathDistance(a *Aircraft, p facility.Point, look, most float64) float64 {
+	const inc = 25.0
+	lateral := math.Inf(1)
+	walk := func(f func(d float64, q facility.Point) bool) {
+		d, along := 0.0, a.Along
+		for i := a.Leg; i+1 < len(a.Path) && d < look; i++ {
+			x, y := s.F.Node(a.Path[i]).P, s.F.Node(a.Path[i+1]).P
+			n := x.Dist(y)
+			for ; along < n && d < look; along, d = along+inc, d+inc {
+				if f(d, x.Lerp(y, along/n)) {
+					return
+				}
+			}
+			along -= n
+		}
+	}
+	walk(func(_ float64, q facility.Point) bool { lateral = min(lateral, q.Dist(p)); return false })
+	gap := most
+	if lateral > sideGap/2 {
+		gap = min(gap, sideGap)
+	}
+	dist, start := -1.0, a.P.Dist(p)
+	walk(func(d float64, q facility.Point) bool {
+		// Only what is ahead matters: the distance has to be closing.
+		if g := q.Dist(p); g < gap && (g < start-1 || d == 0 && s.ahead(a, p)) {
+			dist = d
+			return true
+		}
+		return false
+	})
+	return dist
 }
 
 // ahead reports whether p is in front of the aircraft.

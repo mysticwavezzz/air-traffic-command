@@ -551,6 +551,25 @@ func (s *Session) runwayState(end, callsign string) policy.Runway {
 			st.Occupied = append(st.Occupied, a.Callsign)
 		}
 	}
+	// What has just been said counts as well, although nobody moves yet.
+	for _, f := range s.Flights() {
+		n := len(f.Clearances)
+		if f.Callsign == callsign || n == 0 || f.Clearances[n-1].Exec != order.Issued || slices.Contains(st.Occupied, f.Callsign) {
+			continue
+		}
+		for _, o := range f.Clearances[n-1].Orders {
+			if s.pair(o.Runway) != pair {
+				continue
+			}
+			switch o.Kind {
+			case order.LineUp, order.Takeoff:
+				st.LinedUp = append(st.LinedUp, f.Callsign)
+				st.Occupied = append(st.Occupied, f.Callsign)
+			case order.Cross:
+				st.Occupied = append(st.Occupied, f.Callsign)
+			}
+		}
+	}
 	for _, f := range s.Flights() {
 		if f.Phase == Final && f.Callsign != callsign && s.F.Dependent(pair, s.pair(f.Runway)) {
 			st.Arrivals = append(st.Arrivals, policy.Arriving{Callsign: f.Callsign, Seconds: f.Seconds,

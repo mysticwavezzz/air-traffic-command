@@ -247,21 +247,9 @@ func (s *Session) clearBehind(f *Flight) bool {
 func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 	busy := map[string]bool{}
 	var nodes []string
-	for _, a := range s.Surf.All() {
-		if a.Callsign != f.Callsign && a.Phase != ground.AtStand {
-			for i := a.Leg; i+1 < len(a.Path); i++ {
-				busy[a.Path[i+1]+">"+a.Path[i]] = true // against its direction
-			}
-		}
-	}
-	// Whoever has just been given a route is not on it yet.
-	var soon [][]string
-	for c, p := range s.promised {
-		if c != f.Callsign && s.Now().Before(p.until) {
-			soon = append(soon, p.nodes)
-			for i := range len(p.nodes) - 1 {
-				busy[p.nodes[i+1]+">"+p.nodes[i]] = true
-			}
+	for _, r := range s.others(f.Callsign) {
+		for i := range len(r) - 1 {
+			busy[r[i+1]+">"+r[i]] = true // against its direction
 		}
 	}
 	try := func(pen func(string, string) float64) bool {
@@ -275,7 +263,7 @@ func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 			return false
 		}
 		cross, nodes = ground.Crossings(s.F, r.Nodes), r.Nodes
-		return len(s.Surf.Opposing(f.Callsign, r.Nodes)) == 0 && !slices.ContainsFunc(soon, func(o []string) bool { return s.headOn(nodes, o) })
+		return s.contested(f.Callsign, r.Nodes, 0) > farAhead
 	}
 	ok = try(nil) || try(func(a, b string) float64 {
 		if busy[a+">"+b] {
@@ -289,14 +277,43 @@ func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 	return via, cross, ok
 }
 
-// headOn reports whether two routes use a taxiway in opposite directions.
-func (s *Session) headOn(a, b []string) bool {
-	for i := range len(a) - 1 {
-		if j := slices.Index(b, a[i+1]); j >= 0 && j+1 < len(b) && b[j+1] == a[i] && s.F.EdgeBetween(a[i], a[i+1]).Kind != facility.EdgeRamp {
-			return true
+// farAhead is how many feet away a taxiway has to be for aircraft coming the
+// other way to be gone by the time somebody gets there.
+const farAhead = 4000
+
+// others returns what is left of the routes of all aircraft but one, and
+// those that have been given out and not begun.
+func (s *Session) others(callsign string) [][]string {
+	var rs [][]string
+	for _, a := range s.Surf.All() {
+		if a.Callsign == callsign || a.Phase == ground.AtStand {
+			continue
+		}
+		if p, ok := s.promised[a.Callsign]; ok && s.Now().Before(p.until) {
+			rs = append(rs, p.nodes)
+		} else if a.Leg+1 < len(a.Path) {
+			rs = append(rs, a.Path[a.Leg:])
 		}
 	}
-	return false
+	return rs
+}
+
+// contested returns how far along a route the first taxiway is that somebody
+// else is going to use in the other direction, or infinity.
+func (s *Session) contested(callsign string, nodes []string, along float64) float64 {
+	first := math.Inf(1)
+	for _, o := range s.others(callsign) {
+		d := -along
+		for i := range len(nodes) - 1 {
+			e := s.F.EdgeBetween(nodes[i], nodes[i+1])
+			if j := slices.Index(o, nodes[i+1]); e.Kind != facility.EdgeRamp && j >= 0 && j+1 < len(o) && o[j+1] == nodes[i] {
+				first = min(first, max(0, d))
+				break
+			}
+			d += e.Length
+		}
+	}
+	return first
 }
 
 // nearRunway reports whether a departure has only its own runway ahead.
@@ -312,6 +329,22 @@ func (s *Session) remaining(a *ground.Aircraft) float64 {
 	return d
 }
 
+// roomBeyond reports whether an aircraft that crosses the runway ahead can
+// get clear of it on the other side.
+func (s *Session) roomBeyond(a *ground.Aircraft) bool {
+	i := a.Leg
+	for i+1 < len(a.Path) && len(s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Protects) > 0 {
+		i++
+	}
+	far := s.F.Node(a.Path[i]).P
+	for _, o := range s.Surf.All() {
+		if o.Callsign != a.Callsign && o.Phase != ground.AtStand && o.P.Dist(far) < 450 {
+			return false
+		}
+	}
+	return s.contested(a.Callsign, a.Path[a.Leg:], a.Along) > 1500
+}
+
 // crossing gets an aircraft across the runway it holds short of. The runway
 // is the tower's: an AI tower agrees whenever the crossing is safe, and a
 // person is asked on the phone.
@@ -321,7 +354,7 @@ func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool 
 		return false
 	}
 	end := s.activeEnd(r)
-	if s.Now().Sub(f.lastTold()) < 10*time.Second || len(s.Surf.Opposing(f.Callsign, a.Path[a.Leg:])) > 0 {
+	if s.Now().Sub(f.lastTold()) < 10*time.Second || !s.roomBeyond(a) {
 		return false // it would have to stop on the runway
 	}
 	// One hold line can protect two runways, which are then crossed together.

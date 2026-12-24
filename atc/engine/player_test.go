@@ -107,7 +107,11 @@ func TestPlayerLandsAnArrival(t *testing.T) {
 	until(t, s, "off the runway", 3*time.Minute, phase(s, "SIM102", ground.OffRunway))
 	say(t, s, "sim one zero two contact ground")
 	until(t, s, "taxi request", 2*time.Minute, asked(s, "SIM102", "parking"))
+	// It left the runway at U3, so this is not a way to the gate.
 	say(t, s, "sim one zero two taxi to parking via charlie uniform alpha two")
+	until(t, s, "unable", time.Minute, func() bool { return s.Flight("SIM102").Clearances[2].Exec == order.Refused })
+	s.Run(15 * time.Second)
+	say(t, s, "sim one zero two taxi to parking via uniform three uniform alpha two")
 	until(t, s, "parked", 10*time.Minute, func() bool { return s.Flight("SIM102").Phase == Parked })
 	// Nobody cleared the second one.
 	if s.Metrics().GoArounds == 0 || s.Metrics().Arrivals != 1 {
@@ -133,7 +137,7 @@ func TestMistakesAreFoundNotHidden(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Surf.SetRunway("SIM101", "20")
-	until(t, s, "SIM102 close in", 5*time.Minute, func() bool { a := s.Flight("SIM102"); return a != nil && a.Seconds > 0 && a.Seconds < 60 })
+	until(t, s, "SIM102 close in", 5*time.Minute, func() bool { a := s.Flight("SIM102"); return a != nil && a.Seconds > 0 && a.Seconds < 52 })
 	until(t, s, "quiet", time.Minute, func() bool { return s.quiet("RIC_TWR") })
 	say(t, s, "sim one zero one runway two zero cleared for takeoff")
 	if !slices.ContainsFunc(s.Findings, func(f Finding) bool { return f.Rule == "same-runway-arr" && f.By == me && f.Callsign == "SIM101" }) {

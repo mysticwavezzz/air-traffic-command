@@ -186,6 +186,9 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 	if !first {
 		switch n {
 		case NeedLanding:
+			if v.Distance > 3 {
+				return "runway " + v.Runway + ", " + miles(v.Distance) + " mile final"
+			}
 			return "short final, runway " + v.Runway + ", confirm cleared to land?"
 		case NeedCrossing:
 			return "still holding short of runway " + v.AtHold

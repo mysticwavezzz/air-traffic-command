@@ -141,3 +141,46 @@ func TestAirportRunsItself(t *testing.T) {
 		})
 	}
 }
+
+// TestManySeeds looks for situations that the four runs above do not reach.
+func TestManySeeds(t *testing.T) {
+	if testing.Short() {
+		t.Skip()
+	}
+	f := richmond(t)
+	for i := range 48 {
+		rwy := []string{"2", "20", "16", "34"}[i%4]
+		t.Run(fmt.Sprintf("%s-%d", rwy, i), func(t *testing.T) {
+			t.Parallel()
+			air := NewSynthetic(start, uint64(1000+i), rwy)
+			air.Interval, air.Max = time.Duration(75+10*(i%5))*time.Second, 50
+			s, err := New(Config{Facility: f, Air: air, Seed: uint64(i), Mode: policy.Sandbox, ErrorRate: float64(i % 4)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 150 * 60 {
+				s.Step()
+				if err := invariants(s); err != nil {
+					dump(t, s, 30)
+					t.Fatalf("%s: %v", s.Now().Format("15:04:05"), err)
+				}
+			}
+			m := s.Metrics()
+			if m.Departures != 25 || m.Arrivals != 25 || count(s, "error") > 0 {
+				for _, a := range s.Surf.All() {
+					if a.Phase != ground.AtStand {
+						t.Logf("%s %s at %s blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
+					}
+				}
+				t.Errorf("%d departures, %d landings, %d go-arounds, %d gridlocks, %d errors", m.Departures, m.Arrivals, m.GoArounds,
+					count(s, "surface.gridlock"), count(s, "error"))
+			}
+			for _, fd := range s.Findings {
+				if fd.Severity >= policy.Major {
+					t.Logf("%s %s %s", fd.Callsign, fd.Rule, fd.Text)
+				}
+			}
+			t.Logf("done: %d go-arounds, %d misheard, %d findings", m.GoArounds, m.Misheard, len(s.Findings))
+		})
+	}
+}

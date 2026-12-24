@@ -74,7 +74,7 @@ func (h *routeHeap) Pop() any {
 
 // crossingPenalty is how many feet of taxiing a runway crossing is worth
 // avoiding.
-const crossingPenalty = 4000
+const crossingPenalty = 9000.0
 
 // FindRoute returns the shortest path from one node to another. If via names
 // taxiways, the path must use them in that order and no others; ramps and
