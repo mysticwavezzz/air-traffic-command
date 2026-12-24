@@ -1,0 +1,48 @@
+# How it is put together
+
+VICE's `sim.Sim` flies every aircraft that is in the air. Everything new is under `atc/`, each package with a comment that says what it is for.
+
+| Package | What it does |
+|---|---|
+| `event` | the log that only grows; everything reported later is derived from it |
+| `facility` | the airport: taxi graph, runways, stands, positions, and where each of these was taken from |
+| `ground` | aircraft on the surface; nobody enters a runway without an authorization for it |
+| `order` | the instructions there are, and clearances |
+| `radio` | text to instructions, and who can be heard when |
+| `pilot` | crews: what they want, how fast they answer, what they get wrong |
+| `coord` | who works which position, who owns each aircraft, handoffs, telephone, relief |
+| `policy` | the procedure library, the checks, and who may work what |
+| `engine` | a session: joins all of the above, with controllers for the positions nobody plays |
+| `viceair` | the engine's view of VICE, and the approach controller |
+| `world` | airlines, rotations, crews, staff, weather, news |
+| `career`, `review`, `replay` | learning and qualifications; assessments and follow-up; looking at sessions again |
+| `store` | the file of saves |
+| `llm`, `voice`, `voice/native` | optional: rewording, push-to-talk, VICE's speech models |
+| `game` | a save with all that belongs to it |
+| `console` | the game by typed commands |
+
+Changes to VICE itself are few: `sim/surface.go` lets departures wait at the runway and arrivals leave it under the control of `ground`, with hooks in
+three other files of `sim`; `wx/model.go` and `util/resources.go` find data more tolerantly.
+
+## Rules that hold everywhere
+
+- A session changes in two ways only: `Step`, which is one second, and `Do`, which takes an `Input`. Typed text, speech and buttons all become an `Input`. A
+  session's configuration and inputs therefore reproduce it exactly, and `Digest` proves it. Saving a shift saves its inputs.
+- A text becomes an instruction only if it names one aircraft for certain and is complete. Otherwise nothing changes and the crew asks.
+- Crews and the played controllers' colleagues only know what they could see or hear.
+- A finding names a rule in `policy` and the events that show it. A rule that could not be checked against its source says so.
+- Nothing waits for a model. Speech and rewording run beside the simulation, with a limit on time and on the number of jobs.
+
+## What a user interface has to do
+
+    env, _ := game.NewEnv(logDir)
+    st, _ := store.Open(path)
+    g, _ := game.Create(env, st, game.Options{...})   // or game.Open
+    s, _ := g.Begin(game.ShiftOptions{Positions: []string{"RIC_GND"}, Relief: true})
+    s.Step()                                          // once a second, or faster, or not at all: that is the pause
+    out, err := s.Act(engine.Input{Kind: engine.DoSay, Text: text, Heard: confidence})
+    rec, _ := g.End()
+
+To draw: `s.Flights()`, `s.Surf.All()`, `s.Air.Targets()`, `s.Channels`, `s.Board`, `s.Log`, and `env.Facility` for the map. For voice: `voice.NewMic` with
+`native.Recognizer()`, `Press`, `Feed`, `Release`; and `voice.NewSpeaker` with `Follow` after each step. After a shift: `g.Debrief(id)`, which has the
+assessment, a recording and a player that can go to any second. None of these types may be used from two goroutines at once, except for `voice`.

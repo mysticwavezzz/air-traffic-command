@@ -1,7 +1,7 @@
 [
  {"area": "Existing VICE", "checks": [
   {"claim": "VICE's own tests for the simulation, navigation, weather, scenarios, server and speech commands", "pkgs": ["./sim", "./nav", "./wx", "./scenario", "./server", "./speech/stt", "./aviation/...", "./traffic/..."]},
-  {"claim": "VICE's scenario runner flies Richmond, both flows", "run": ["./vice", "-runsim", "PCT/JRV - RIC South", "-simseed", "42"]},
+  {"claim": "VICE's scenario runner flies Richmond, landing south", "run": ["./vice", "-runsim", "PCT/JRV - RIC South", "-simseed", "42"]},
   {"claim": "the same, north", "run": ["./vice", "-runsim", "PCT/JRV - RIC North", "-simseed", "42"]},
   {"claim": "a server with a client attached over RPC (VICE's multiplayer), on this computer only", "run": ["dist/viceserver", "-smoketest", "10s", "-port", "0"]}],
   "skipped": ["two people playing together through the graphical program: needs a display and people"]},
@@ -83,5 +83,5 @@
   {"claim": "every module in the program is named in THIRD_PARTY_NOTICES.md, and data files match DATA_MANIFEST.json", "run": ["python3", "scripts/check_notices.py"]}]},
  {"area": "Distribution", "checks": [
   {"claim": "the Linux package runs from another directory, without a network", "run": ["scripts/check_package.sh"], "needs": ["dist/air-traffic-command-linux-amd64.tar.gz"]}],
-  "skipped": ["the Windows program was built here but not run: there is no Windows here; the workflow .github/workflows/atc.yml runs it"]}
+  "skipped": ["the Windows package on real Windows: there is none here. It was built here and run under Wine by hand (see below); .github/workflows/atc.yml runs it on Windows"]}
 ]

@@ -691,7 +691,7 @@ func (c *Console) advise(_ []string, _ string) error {
 	if in := c.G.Shift.Advise(c.G.Shift.Player); in != nil {
 		c.printf("> %s\n", describe(in))
 	} else {
-		c.printf("nothing to do now\n")
+		c.printf("nothing to say now; nobody waits, or the frequency is in use\n")
 	}
 	return nil
 }
