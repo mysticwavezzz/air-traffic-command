@@ -103,6 +103,7 @@ func (s *Sim) deleteAtWaypoint(ac *Aircraft, wp av.Waypoint) {
 
 	reason := DeleteAtWaypoint
 	if wp.VFRPhase != av.VFRPhaseNone {
+		s.handleSurfaceLanding(ac, s.vfrRunwayId(ac.ArrivalAirport))
 		s.recordArrivalLanding(ac, s.vfrRunwayId(ac.ArrivalAirport))
 		reason = DeleteLanded
 	}
@@ -127,6 +128,9 @@ func (s *Sim) landAtWaypoint(ac *Aircraft, wp av.Waypoint) bool {
 		runway = ac.Nav.Approach.Assigned.Runway
 	} else {
 		runway = s.vfrRunwayId(ac.ArrivalAirport)
+	}
+	if handled, landed := s.handleSurfaceLanding(ac, runway); handled && !landed {
+		return false
 	}
 	s.lg.Debug("landing at waypoint", slog.Any("waypoint", wp))
 	s.recordArrivalLanding(ac, runway)

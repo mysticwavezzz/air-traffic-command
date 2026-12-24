@@ -1,0 +1,274 @@
+// atcimport builds a facility bundle from FAA NASR data and a digitized
+// airport diagram.
+//
+//	atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -chart kric_taxi_chart.json -o kric.json
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/csv"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/mmp/vice/atc/facility"
+)
+
+type chart struct {
+	Schema   int    `json:"schema_version"`
+	Facility string `json:"facility"`
+	Chart    struct {
+		ID, Title, URL, Effective, SHA256 string
+	} `json:"chart"`
+	Method      string                       `json:"method"`
+	Calibration struct{ X, Y [2][2]float64 } `json:"calibration"`
+	Nodes       []struct {
+		ID, Kind, Label, Area string
+		X                     float64
+		Y                     *float64
+		OnRunway              string `json:"on_runway"`
+	} `json:"nodes"`
+	Edges        []facility.Edge       `json:"edges"`
+	Dependencies []facility.Dependency `json:"runway_dependencies"`
+	Flows        []facility.Flow       `json:"flows"`
+	HotSpots     []facility.HotSpot    `json:"hot_spots"`
+}
+
+func main() {
+	apt := flag.String("apt", "", "NASR APT_CSV.zip")
+	frq := flag.String("frq", "", "NASR FRQ_CSV.zip")
+	chartFile := flag.String("chart", "", "digitized airport diagram")
+	out := flag.String("o", "", "facility bundle to write")
+	flag.Parse()
+	if *apt == "" || *frq == "" || *chartFile == "" || *out == "" {
+		flag.Usage()
+		os.Exit(2)
+	}
+	if err := run(*apt, *frq, *chartFile, *out); err != nil {
+		fmt.Fprintln(os.Stderr, "atcimport:", err)
+		os.Exit(1)
+	}
+}
+
+func run(apt, frq, chartFile, out string) error {
+	raw, err := os.ReadFile(chartFile)
+	if err != nil {
+		return err
+	}
+	var c chart
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return fmt.Errorf("%s: %w", chartFile, err)
+	}
+	f, err := build(c, apt, frq)
+	if err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(f, "", " ")
+	if err != nil {
+		return err
+	}
+	// Loading it back runs every lint check, so a bad bundle is never written.
+	loaded, err := facility.Load(bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s: %d nodes, %d edges, %d runways, %d stands, taxiways %s\n", loaded.ID, len(loaded.Nodes),
+		len(loaded.Edges), len(loaded.Runways), len(loaded.Parking()), strings.Join(loaded.Taxiways(), " "))
+	return os.WriteFile(out, append(b, '\n'), 0o644)
+}
+
+// rows returns the records of a CSV in a NASR archive whose column has the
+// given value, the archive's hash, and the effective date the records carry.
+func rows(file, name, column, value string) ([]map[string]string, string, string, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, "", "", err
+	}
+	sum := sha256.Sum256(data)
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, "", "", fmt.Errorf("%s: %w", file, err)
+	}
+	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return path.Base(f.Name) == name })
+	if i < 0 {
+		return nil, "", "", fmt.Errorf("%s has no %s", file, name)
+	}
+	r, err := z.File[i].Open()
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer r.Close()
+	cr := csv.NewReader(r)
+	head, err := cr.Read()
+	if err != nil {
+		return nil, "", "", err
+	}
+	if !slices.Contains(head, column) {
+		return nil, "", "", fmt.Errorf("%s has no column %s: the format has changed", name, column)
+	}
+	var found []map[string]string
+	effective := ""
+	for {
+		rec, err := cr.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			return nil, "", "", fmt.Errorf("%s: %w", name, err)
+		}
+		m := make(map[string]string, len(head))
+		for i, h := range head {
+			m[h] = rec[i]
+		}
+		if m[column] == value {
+			found, effective = append(found, m), m["EFF_DATE"]
+		}
+	}
+	if len(found) == 0 {
+		return nil, "", "", fmt.Errorf("%s: nothing for %s", name, value)
+	}
+	return found, hex.EncodeToString(sum[:]), effective, nil
+}
+
+func build(c chart, apt, frq string) (*facility.Facility, error) {
+	lid := strings.TrimPrefix(c.Facility, "K")
+	base, aptHash, eff, err := rows(apt, "APT_BASE.csv", "ARPT_ID", lid)
+	if err != nil {
+		return nil, err
+	}
+	rwys, _, _, err := rows(apt, "APT_RWY.csv", "ARPT_ID", lid)
+	if err != nil {
+		return nil, err
+	}
+	ends, _, _, err := rows(apt, "APT_RWY_END.csv", "ARPT_ID", lid)
+	if err != nil {
+		return nil, err
+	}
+	freqs, frqHash, _, err := rows(frq, "FRQ.csv", "SERVICED_FACILITY", lid)
+	if err != nil {
+		return nil, err
+	}
+
+	var numErr error
+	num := func(m map[string]string, k string) float64 {
+		v, err := strconv.ParseFloat(m[k], 64)
+		if err != nil && numErr == nil {
+			numErr = fmt.Errorf("%s %q: %w", k, m[k], err)
+		}
+		return v
+	}
+
+	const nasrURL = "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/"
+	const usGov = "US Government work, public domain (17 USC 105)"
+	f := &facility.Facility{
+		Schema: 1, ID: c.Facility, Name: base[0]["ARPT_NAME"],
+		Notice: "SIMULATION ONLY. NOT FOR NAVIGATION. " + c.Method,
+		Sources: []facility.Source{
+			{ID: "nasr-apt", Title: "FAA NASR APT", URL: nasrURL, Effective: eff, SHA256: aptHash, License: usGov,
+				Covers: "airport reference point, runway ends, lengths, headings, elevations", Verification: facility.Official},
+			{ID: "nasr-frq", Title: "FAA NASR FRQ", URL: nasrURL, Effective: eff, SHA256: frqHash, License: usGov,
+				Covers: "tower, ground and clearance delivery frequencies", Verification: facility.Official},
+			{ID: c.Chart.ID, Title: c.Chart.Title, URL: c.Chart.URL, Effective: c.Chart.Effective, SHA256: c.Chart.SHA256,
+				License: usGov, Covers: "taxiway names, topology, positions, hold lines, hot spot", Verification: facility.ChartDerived},
+			{ID: "stands", Title: "Stand placement", License: "project", Covers: "parking stands and ramp paths",
+				Verification: facility.Approximate},
+		},
+		RefLat: num(base[0], "LAT_DECIMAL"), RefLon: num(base[0], "LONG_DECIMAL"), ElevationFt: num(base[0], "ELEV"),
+		Edges: c.Edges, Dependencies: c.Dependencies, Flows: c.Flows, HotSpots: c.HotSpots,
+	}
+	f.MagVarWest = num(base[0], "MAG_VARN")
+	if base[0]["MAG_HEMIS"] == "E" {
+		f.MagVarWest = -f.MagVarWest
+	}
+
+	trim := func(s string) string { return strings.TrimLeft(s, "0") }
+	byPair := map[string]*facility.Runway{}
+	for _, r := range rwys {
+		a, b, _ := strings.Cut(r["RWY_ID"], "/")
+		rw := facility.Runway{ID: trim(a) + "/" + trim(b), LengthFt: num(r, "RWY_LEN"), WidthFt: num(r, "RWY_WIDTH")}
+		n := 0
+		for _, id := range []string{a, b} {
+			for _, e := range ends {
+				if e["RWY_END_ID"] == id && n < 2 {
+					rw.Ends[n] = facility.RunwayEnd{ID: trim(id), TrueHdg: num(e, "TRUE_ALIGNMENT"),
+						Lat: num(e, "LAT_DECIMAL"), Lon: num(e, "LONG_DECIMAL"), ElevFt: num(e, "RWY_END_ELEV")}
+					n++
+				}
+			}
+		}
+		if n != 2 {
+			return nil, fmt.Errorf("runway %s: %d ends published", rw.ID, n)
+		}
+		f.Runways = append(f.Runways, rw)
+	}
+	for i := range f.Runways {
+		byPair[f.Runways[i].ID] = &f.Runways[i]
+	}
+
+	interp := func(cal [2][2]float64, v float64) float64 {
+		return cal[0][1] + (v-cal[0][0])*(cal[1][1]-cal[0][1])/(cal[1][0]-cal[0][0])
+	}
+	for i, n := range c.Nodes {
+		node := facility.Node{ID: n.ID, Kind: n.Kind, Label: n.Label, Area: n.Area}
+		if n.OnRunway == "" {
+			node.Lon, node.Lat = interp(c.Calibration.X, n.X), interp(c.Calibration.Y, *n.Y)
+		} else {
+			rw := byPair[n.OnRunway]
+			if rw == nil {
+				return nil, fmt.Errorf("node %s is on unpublished runway %s", n.ID, n.OnRunway)
+			}
+			// Nodes are listed from Ends[0]; those without a y are the ends.
+			t := 0.0
+			if n.Y != nil {
+				t = (interp(c.Calibration.Y, *n.Y) - rw.Ends[0].Lat) / (rw.Ends[1].Lat - rw.Ends[0].Lat)
+			} else if len(rw.Nodes) > 0 {
+				t = 1
+			}
+			if t < 0 || t > 1 {
+				return nil, fmt.Errorf("node %s is off the end of runway %s", n.ID, rw.ID)
+			}
+			node.Lat = rw.Ends[0].Lat + t*(rw.Ends[1].Lat-rw.Ends[0].Lat)
+			node.Lon = rw.Ends[0].Lon + t*(rw.Ends[1].Lon-rw.Ends[0].Lon)
+			if n.Y == nil {
+				rw.Ends[int(t)].Node = c.Nodes[i].ID
+			}
+			rw.Nodes = append(rw.Nodes, n.ID)
+		}
+		f.Nodes = append(f.Nodes, node)
+	}
+
+	// Civil VHF primary frequencies.
+	pick := func(use string) string {
+		for _, r := range freqs {
+			if v, _ := strconv.ParseFloat(r["FREQ"], 64); r["FACILITY"] == lid && r["FREQ_USE"] == use && v >= 118 && v < 137 {
+				return r["FREQ"]
+			}
+		}
+		return ""
+	}
+	for _, p := range []struct{ id, kind, name, use string }{
+		{"RIC_DEL", "delivery", "Richmond Clearance", "CD PRE TAXI CLNC"},
+		{"RIC_GND", "ground", "Richmond Ground", "GND/P"},
+		{"RIC_TWR", "tower", "Richmond Tower", "LCL/P"},
+	} {
+		fr := pick(p.use)
+		if fr == "" {
+			return nil, fmt.Errorf("no published frequency for %s", p.use)
+		}
+		f.Positions = append(f.Positions, facility.Position{ID: p.id, Kind: p.kind, RadioName: p.name, Frequency: fr, Verified: true})
+	}
+	// The radar positions' frequencies come from the scenario at run time.
+	f.Positions = append(f.Positions,
+		facility.Position{ID: "PCT_RIC", Kind: "approach", RadioName: "Potomac Approach", Frequency: "126.75", Verified: true},
+		facility.Position{ID: "ZDC", Kind: "center", RadioName: "Washington Center"})
+	return f, numErr
+}

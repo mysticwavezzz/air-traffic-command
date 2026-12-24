@@ -76,6 +76,10 @@ type Sim struct {
 	eventStream *EventStream
 	lg          *log.Logger
 
+	// surface holds the handlers that work airports' runways in place of the
+	// automatic tower; see SetSurfaceHandler.
+	surface map[av.ICAOAirportCode]SurfaceHandler
+
 	// Airport -> runway -> state
 	DepartureState map[av.ICAOAirportCode]map[av.RunwayID]*RunwayLaunchState
 	// LastExitLaunch records when a departure last left each airport over

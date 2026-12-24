@@ -447,6 +447,9 @@ func (s *Sim) updateDepartureQueues() {
 	for airport, runways := range util.SortedMap(s.DepartureState) {
 		for depRunway, depState := range util.SortedMap(runways) {
 			depState.filterDeleted(s.Aircraft)
+			if s.surface[airport] != nil {
+				continue // the handler moves and launches them
+			}
 			s.processGateDepartures(depState, now)
 			s.processHeldDepartures(depState, now)
 			s.voidMissedReleases(depState, now)
@@ -522,7 +525,13 @@ func (s *Sim) launchNextDeparture(depState *RunwayLaunchState, airport av.ICAOAi
 	dep := (*queue)[idx]
 	*queue = util.DeleteSliceElement(*queue, idx)
 
-	ac := s.Aircraft[dep.ADSBCallsign]
+	s.startTakeoff(s.Aircraft[dep.ADSBCallsign], dep, depState, airport, depRunway, now)
+}
+
+// startTakeoff has a departure that has left the runway's queues begin its
+// takeoff roll.
+func (s *Sim) startTakeoff(ac *Aircraft, dep DepartureAircraft, depState *RunwayLaunchState,
+	airport av.ICAOAirportCode, depRunway av.RunwayID, now Time) {
 	ac.WaitingForLaunch = false
 	s.printDepartureStrip(ac)
 	dep.LaunchTime = now

@@ -1,0 +1,1831 @@
+{
+ "schema_version": 1,
+ "facility": "KRIC",
+ "chart": {
+  "id": "d-tpp-2613-00347AD",
+  "title": "FAA Airport Diagram, Richmond Intl (RIC), AL-347",
+  "url": "https://aeronav.faa.gov/d-tpp/2613/00347AD.PDF",
+  "effective": "2026-12-24 to 2027-01-21",
+  "sha256": "cda514eb852a95ec576376679cc722150755c61ae8602dc41cf06bc2b1fb2afe"
+ },
+ "method": "Points read from the chart rendered at 170 dpi. The longitude and latitude graticule gives the scale. Points on a runway are placed on the published centerline instead. Expect errors of about 30-60 ft. Hold points are placed near the taxiway side of the runway safety area unless the chart draws a hold line. Terminal, cargo and general aviation stands are approximate: the chart publishes no stand positions or numbers.",
+ "calibration": {
+  "x": [
+   [
+    190,
+    -77.3333333333
+   ],
+   [
+    555,
+    -77.3166666667
+   ]
+  ],
+  "y": [
+   [
+    411,
+    37.5166666667
+   ],
+   [
+    869,
+    37.5
+   ]
+  ]
+ },
+ "nodes": [
+  {
+   "id": "R2_U4",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": null
+  },
+  {
+   "id": "R2_U3",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": 872
+  },
+  {
+   "id": "R2_E",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": 742
+  },
+  {
+   "id": "R2_C",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": 600
+  },
+  {
+   "id": "R2_U2",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": 512
+  },
+  {
+   "id": "R2_N",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": 462
+  },
+  {
+   "id": "R2_20",
+   "kind": "runway",
+   "on_runway": "2/20",
+   "y": null
+  },
+  {
+   "id": "R16_U1",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": null
+  },
+  {
+   "id": "R16_N",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": 473
+  },
+  {
+   "id": "R16_M2",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": 535
+  },
+  {
+   "id": "R16_C",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": 645
+  },
+  {
+   "id": "R16_M3",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": 697
+  },
+  {
+   "id": "R16_H",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": 785
+  },
+  {
+   "id": "R16_M4",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": 863
+  },
+  {
+   "id": "R16_34",
+   "kind": "runway",
+   "on_runway": "16/34",
+   "y": null
+  },
+  {
+   "id": "U1_R",
+   "x": 326.7,
+   "y": 420,
+   "kind": "junction"
+  },
+  {
+   "id": "U1_U2",
+   "x": 345,
+   "y": 420,
+   "kind": "junction"
+  },
+  {
+   "id": "H_U1",
+   "x": 363,
+   "y": 418,
+   "kind": "hold"
+  },
+  {
+   "id": "R_V",
+   "x": 293,
+   "y": 418,
+   "kind": "junction"
+  },
+  {
+   "id": "A_N",
+   "x": 318,
+   "y": 480,
+   "kind": "junction"
+  },
+  {
+   "id": "A_V",
+   "x": 303,
+   "y": 533,
+   "kind": "junction"
+  },
+  {
+   "id": "A_A2",
+   "x": 287,
+   "y": 612,
+   "kind": "junction"
+  },
+  {
+   "id": "A_A3",
+   "x": 264,
+   "y": 713,
+   "kind": "junction"
+  },
+  {
+   "id": "A_A4",
+   "x": 243,
+   "y": 787,
+   "kind": "junction"
+  },
+  {
+   "id": "A_G",
+   "x": 233,
+   "y": 835,
+   "kind": "junction"
+  },
+  {
+   "id": "A_J",
+   "x": 231,
+   "y": 853,
+   "kind": "junction"
+  },
+  {
+   "id": "A_U4",
+   "x": 228,
+   "y": 887,
+   "kind": "junction"
+  },
+  {
+   "id": "A_K",
+   "x": 227,
+   "y": 905,
+   "kind": "junction"
+  },
+  {
+   "id": "U_U2",
+   "x": 337,
+   "y": 463,
+   "kind": "junction"
+  },
+  {
+   "id": "H_U2",
+   "x": 349,
+   "y": 488,
+   "kind": "hold"
+  },
+  {
+   "id": "U_V",
+   "x": 328,
+   "y": 533,
+   "kind": "junction"
+  },
+  {
+   "id": "U_C",
+   "x": 317,
+   "y": 597,
+   "kind": "junction"
+  },
+  {
+   "id": "U_A2",
+   "x": 308,
+   "y": 626,
+   "kind": "junction"
+  },
+  {
+   "id": "U_A3",
+   "x": 282,
+   "y": 718,
+   "kind": "junction"
+  },
+  {
+   "id": "U_E",
+   "x": 277,
+   "y": 740,
+   "kind": "junction"
+  },
+  {
+   "id": "U_A4",
+   "x": 262,
+   "y": 793,
+   "kind": "junction"
+  },
+  {
+   "id": "U_G",
+   "x": 251,
+   "y": 840,
+   "kind": "junction"
+  },
+  {
+   "id": "U_U3",
+   "x": 245,
+   "y": 866,
+   "kind": "junction"
+  },
+  {
+   "id": "U_U4",
+   "x": 241,
+   "y": 888,
+   "kind": "junction"
+  },
+  {
+   "id": "H_C_W",
+   "x": 324,
+   "y": 598,
+   "kind": "hold"
+  },
+  {
+   "id": "H_E_W",
+   "x": 289,
+   "y": 741,
+   "kind": "hold"
+  },
+  {
+   "id": "H_U3",
+   "x": 258,
+   "y": 869,
+   "kind": "hold"
+  },
+  {
+   "id": "H_U4",
+   "x": 252,
+   "y": 892,
+   "kind": "hold"
+  },
+  {
+   "id": "H_N_W",
+   "x": 394,
+   "y": 463,
+   "kind": "hold"
+  },
+  {
+   "id": "H_N_E",
+   "x": 424,
+   "y": 470,
+   "kind": "hold"
+  },
+  {
+   "id": "H_C_M",
+   "x": 361,
+   "y": 599,
+   "kind": "hold"
+  },
+  {
+   "id": "C_L",
+   "x": 473,
+   "y": 613,
+   "kind": "junction"
+  },
+  {
+   "id": "H_C_E",
+   "x": 533,
+   "y": 632,
+   "kind": "hold"
+  },
+  {
+   "id": "H_E_M",
+   "x": 327,
+   "y": 745,
+   "kind": "hold"
+  },
+  {
+   "id": "E_L",
+   "x": 552,
+   "y": 760,
+   "kind": "junction"
+  },
+  {
+   "id": "L_H",
+   "x": 593,
+   "y": 813,
+   "kind": "junction"
+  },
+  {
+   "id": "L_S",
+   "x": 657,
+   "y": 913,
+   "kind": "junction"
+  },
+  {
+   "id": "L_C",
+   "x": 717,
+   "y": 1010,
+   "kind": "junction"
+  },
+  {
+   "id": "H_L",
+   "x": 748,
+   "y": 995,
+   "kind": "hold"
+  },
+  {
+   "id": "H_H_E",
+   "x": 625,
+   "y": 796,
+   "kind": "hold"
+  },
+  {
+   "id": "H_H_S",
+   "x": 289,
+   "y": 904,
+   "kind": "hold"
+  },
+  {
+   "id": "H_SE",
+   "x": 363,
+   "y": 962,
+   "kind": "junction"
+  },
+  {
+   "id": "H_M1",
+   "x": 420,
+   "y": 404,
+   "kind": "hold"
+  },
+  {
+   "id": "M_M1",
+   "x": 443,
+   "y": 395,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M6",
+   "x": 462,
+   "y": 402,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M7",
+   "x": 482,
+   "y": 437,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M2",
+   "x": 523,
+   "y": 517,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M8",
+   "x": 571,
+   "y": 590,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M9",
+   "x": 597,
+   "y": 632,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M10",
+   "x": 616,
+   "y": 655,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M3",
+   "x": 622,
+   "y": 672,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M11",
+   "x": 638,
+   "y": 690,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M4",
+   "x": 727,
+   "y": 833,
+   "kind": "junction"
+  },
+  {
+   "id": "M_M5",
+   "x": 803,
+   "y": 950,
+   "kind": "junction"
+  },
+  {
+   "id": "H_M2",
+   "x": 499,
+   "y": 525,
+   "kind": "hold"
+  },
+  {
+   "id": "H_M3",
+   "x": 602,
+   "y": 687,
+   "kind": "hold"
+  },
+  {
+   "id": "H_M4",
+   "x": 708,
+   "y": 850,
+   "kind": "hold"
+  },
+  {
+   "id": "H_M5",
+   "x": 787,
+   "y": 969,
+   "kind": "hold"
+  },
+  {
+   "id": "T_F",
+   "x": 207,
+   "y": 787,
+   "kind": "junction"
+  },
+  {
+   "id": "T_G",
+   "x": 209,
+   "y": 830,
+   "kind": "junction"
+  },
+  {
+   "id": "T_J",
+   "x": 197,
+   "y": 857,
+   "kind": "junction"
+  },
+  {
+   "id": "T_K",
+   "x": 181,
+   "y": 900,
+   "kind": "junction"
+  },
+  {
+   "id": "RAMP_N",
+   "x": 272,
+   "y": 585,
+   "kind": "junction"
+  },
+  {
+   "id": "RAMP_M",
+   "x": 256,
+   "y": 655,
+   "kind": "junction"
+  },
+  {
+   "id": "RAMP_S",
+   "x": 243,
+   "y": 722,
+   "kind": "junction"
+  },
+  {
+   "id": "RAMP_F",
+   "x": 222,
+   "y": 770,
+   "kind": "junction"
+  },
+  {
+   "id": "T1",
+   "x": 262,
+   "y": 578,
+   "kind": "parking",
+   "label": "Terminal stand 1",
+   "area": "terminal"
+  },
+  {
+   "id": "T2",
+   "x": 262,
+   "y": 592,
+   "kind": "parking",
+   "label": "Terminal stand 2",
+   "area": "terminal"
+  },
+  {
+   "id": "T3",
+   "x": 262,
+   "y": 606,
+   "kind": "parking",
+   "label": "Terminal stand 3",
+   "area": "terminal"
+  },
+  {
+   "id": "T4",
+   "x": 248,
+   "y": 625,
+   "kind": "parking",
+   "label": "Terminal stand 4",
+   "area": "terminal"
+  },
+  {
+   "id": "T5",
+   "x": 244,
+   "y": 640,
+   "kind": "parking",
+   "label": "Terminal stand 5",
+   "area": "terminal"
+  },
+  {
+   "id": "T6",
+   "x": 238,
+   "y": 655,
+   "kind": "parking",
+   "label": "Terminal stand 6",
+   "area": "terminal"
+  },
+  {
+   "id": "T7",
+   "x": 240,
+   "y": 670,
+   "kind": "parking",
+   "label": "Terminal stand 7",
+   "area": "terminal"
+  },
+  {
+   "id": "T8",
+   "x": 243,
+   "y": 683,
+   "kind": "parking",
+   "label": "Terminal stand 8",
+   "area": "terminal"
+  },
+  {
+   "id": "T9",
+   "x": 240,
+   "y": 697,
+   "kind": "parking",
+   "label": "Terminal stand 9",
+   "area": "terminal"
+  },
+  {
+   "id": "T10",
+   "x": 238,
+   "y": 709,
+   "kind": "parking",
+   "label": "Terminal stand 10",
+   "area": "terminal"
+  },
+  {
+   "id": "T11",
+   "x": 236,
+   "y": 721,
+   "kind": "parking",
+   "label": "Terminal stand 11",
+   "area": "terminal"
+  },
+  {
+   "id": "T12",
+   "x": 228,
+   "y": 732,
+   "kind": "parking",
+   "label": "Terminal stand 12",
+   "area": "terminal"
+  },
+  {
+   "id": "RAMP_W",
+   "x": 222,
+   "y": 600,
+   "kind": "junction"
+  },
+  {
+   "id": "T13",
+   "x": 240,
+   "y": 590,
+   "kind": "parking",
+   "label": "Terminal stand 13",
+   "area": "terminal"
+  },
+  {
+   "id": "T14",
+   "x": 236,
+   "y": 612,
+   "kind": "parking",
+   "label": "Terminal stand 14",
+   "area": "terminal"
+  },
+  {
+   "id": "T15",
+   "x": 228,
+   "y": 622,
+   "kind": "parking",
+   "label": "Terminal stand 15",
+   "area": "terminal"
+  },
+  {
+   "id": "T16",
+   "x": 214,
+   "y": 612,
+   "kind": "parking",
+   "label": "Terminal stand 16",
+   "area": "terminal"
+  },
+  {
+   "id": "RAMP_AF",
+   "x": 178,
+   "y": 765,
+   "kind": "junction"
+  },
+  {
+   "id": "AF1",
+   "x": 165,
+   "y": 752,
+   "kind": "parking",
+   "label": "Air freight stand 1",
+   "area": "cargo"
+  },
+  {
+   "id": "AF2",
+   "x": 162,
+   "y": 765,
+   "kind": "parking",
+   "label": "Air freight stand 2",
+   "area": "cargo"
+  },
+  {
+   "id": "AF3",
+   "x": 160,
+   "y": 778,
+   "kind": "parking",
+   "label": "Air freight stand 3",
+   "area": "cargo"
+  },
+  {
+   "id": "RAMP_CG",
+   "x": 172,
+   "y": 850,
+   "kind": "junction"
+  },
+  {
+   "id": "CG1",
+   "x": 155,
+   "y": 835,
+   "kind": "parking",
+   "label": "Cargo stand 1",
+   "area": "cargo"
+  },
+  {
+   "id": "CG2",
+   "x": 150,
+   "y": 848,
+   "kind": "parking",
+   "label": "Cargo stand 2",
+   "area": "cargo"
+  },
+  {
+   "id": "CG3",
+   "x": 153,
+   "y": 861,
+   "kind": "parking",
+   "label": "Cargo stand 3",
+   "area": "cargo"
+  },
+  {
+   "id": "RAMP_GN",
+   "x": 290,
+   "y": 398,
+   "kind": "junction"
+  },
+  {
+   "id": "GN1",
+   "x": 272,
+   "y": 392,
+   "kind": "parking",
+   "label": "North general aviation 1",
+   "area": "ga"
+  },
+  {
+   "id": "GN2",
+   "x": 285,
+   "y": 386,
+   "kind": "parking",
+   "label": "North general aviation 2",
+   "area": "ga"
+  },
+  {
+   "id": "GN3",
+   "x": 300,
+   "y": 384,
+   "kind": "parking",
+   "label": "North general aviation 3",
+   "area": "ga"
+  },
+  {
+   "id": "GN4",
+   "x": 312,
+   "y": 388,
+   "kind": "parking",
+   "label": "North general aviation 4",
+   "area": "ga"
+  },
+  {
+   "id": "RAMP_GS",
+   "x": 163,
+   "y": 922,
+   "kind": "junction"
+  },
+  {
+   "id": "GS1",
+   "x": 150,
+   "y": 925,
+   "kind": "parking",
+   "label": "South general aviation 1",
+   "area": "ga"
+  },
+  {
+   "id": "GS2",
+   "x": 152,
+   "y": 938,
+   "kind": "parking",
+   "label": "South general aviation 2",
+   "area": "ga"
+  },
+  {
+   "id": "RAMP_E1",
+   "x": 480,
+   "y": 398,
+   "kind": "junction"
+  },
+  {
+   "id": "E1A",
+   "x": 492,
+   "y": 392,
+   "kind": "parking",
+   "label": "East Ramp 1",
+   "area": "ga"
+  },
+  {
+   "id": "RAMP_E3",
+   "x": 606,
+   "y": 602,
+   "kind": "junction"
+  },
+  {
+   "id": "E3A",
+   "x": 612,
+   "y": 590,
+   "kind": "parking",
+   "label": "East Ramp 3",
+   "area": "ga"
+  },
+  {
+   "id": "RAMP_E4",
+   "x": 655,
+   "y": 655,
+   "kind": "junction"
+  },
+  {
+   "id": "E4A",
+   "x": 670,
+   "y": 648,
+   "kind": "parking",
+   "label": "East Ramp 4",
+   "area": "ga"
+  },
+  {
+   "id": "RAMP_NG",
+   "x": 702,
+   "y": 1035,
+   "kind": "junction"
+  },
+  {
+   "id": "NG1",
+   "x": 690,
+   "y": 1055,
+   "kind": "parking",
+   "label": "Virginia ARNG ramp",
+   "area": "military"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "runway",
+   "from": "R2_U4",
+   "to": "R2_U3",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R2_U3",
+   "to": "R2_E",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R2_E",
+   "to": "R2_C",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R2_C",
+   "to": "R2_U2",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R2_U2",
+   "to": "R2_N",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R2_N",
+   "to": "R2_20",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_U1",
+   "to": "R16_N",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_N",
+   "to": "R16_M2",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_M2",
+   "to": "R16_C",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_C",
+   "to": "R16_M3",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_M3",
+   "to": "R16_H",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_H",
+   "to": "R16_M4",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "runway",
+   "from": "R16_M4",
+   "to": "R16_34",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "U1_R",
+   "to": "U1_U2",
+   "name": "U1"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U1_U2",
+   "to": "H_U1",
+   "name": "U1"
+  },
+  {
+   "kind": "protected",
+   "from": "H_U1",
+   "to": "R2_20",
+   "name": "U1",
+   "protects": [
+    "2/20",
+    "16/34"
+   ]
+  },
+  {
+   "kind": "protected",
+   "from": "R2_20",
+   "to": "R16_U1",
+   "name": "U1",
+   "protects": [
+    "2/20",
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "R_V",
+   "to": "U1_R",
+   "name": "R"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U1_R",
+   "to": "A_N",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_N",
+   "to": "A_V",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_V",
+   "to": "A_A2",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_A2",
+   "to": "A_A3",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_A3",
+   "to": "A_A4",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_A4",
+   "to": "A_G",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_G",
+   "to": "A_J",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_J",
+   "to": "A_U4",
+   "name": "A"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U1_U2",
+   "to": "U_U2",
+   "name": "U2"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_U2",
+   "to": "H_U2",
+   "name": "U2"
+  },
+  {
+   "kind": "protected",
+   "from": "H_U2",
+   "to": "R2_U2",
+   "name": "U2",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_U2",
+   "to": "U_V",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_V",
+   "to": "U_C",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_C",
+   "to": "U_A2",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_A2",
+   "to": "U_A3",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_A3",
+   "to": "U_E",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_E",
+   "to": "U_A4",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_A4",
+   "to": "U_G",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_G",
+   "to": "U_U3",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_U3",
+   "to": "U_U4",
+   "name": "U"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_V",
+   "to": "U_V",
+   "name": "V"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_A2",
+   "to": "U_A2",
+   "name": "A2"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_A3",
+   "to": "U_A3",
+   "name": "A3"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_A4",
+   "to": "U_A4",
+   "name": "A4"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_G",
+   "to": "U_G",
+   "name": "G"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_U4",
+   "to": "U_U4",
+   "name": "U4"
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_C",
+   "to": "H_C_W",
+   "name": "C"
+  },
+  {
+   "kind": "protected",
+   "from": "H_C_W",
+   "to": "R2_C",
+   "name": "C",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_E",
+   "to": "H_E_W",
+   "name": "E"
+  },
+  {
+   "kind": "protected",
+   "from": "H_E_W",
+   "to": "R2_E",
+   "name": "E",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_U3",
+   "to": "H_U3",
+   "name": "U3"
+  },
+  {
+   "kind": "protected",
+   "from": "H_U3",
+   "to": "R2_U3",
+   "name": "U3",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "U_U4",
+   "to": "H_U4",
+   "name": "U4"
+  },
+  {
+   "kind": "protected",
+   "from": "H_U4",
+   "to": "R2_U4",
+   "name": "U4",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "protected",
+   "from": "H_N_W",
+   "to": "R2_N",
+   "name": "N",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "H_N_W",
+   "to": "H_N_E",
+   "name": "N"
+  },
+  {
+   "kind": "protected",
+   "from": "H_N_E",
+   "to": "R16_N",
+   "name": "N",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "protected",
+   "from": "R2_C",
+   "to": "H_C_M",
+   "name": "C",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "H_C_M",
+   "to": "C_L",
+   "name": "C"
+  },
+  {
+   "kind": "taxiway",
+   "from": "C_L",
+   "to": "H_C_E",
+   "name": "C"
+  },
+  {
+   "kind": "protected",
+   "from": "H_C_E",
+   "to": "R16_C",
+   "name": "C",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "protected",
+   "from": "R2_E",
+   "to": "H_E_M",
+   "name": "E",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "H_E_M",
+   "to": "E_L",
+   "name": "E"
+  },
+  {
+   "kind": "taxiway",
+   "from": "L_C",
+   "to": "H_L",
+   "name": "L"
+  },
+  {
+   "kind": "protected",
+   "from": "H_L",
+   "to": "R16_34",
+   "name": "L",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "C_L",
+   "to": "E_L",
+   "name": "L"
+  },
+  {
+   "kind": "taxiway",
+   "from": "E_L",
+   "to": "L_H",
+   "name": "L"
+  },
+  {
+   "kind": "taxiway",
+   "from": "L_H",
+   "to": "L_S",
+   "name": "L"
+  },
+  {
+   "kind": "taxiway",
+   "from": "L_S",
+   "to": "L_C",
+   "name": "L"
+  },
+  {
+   "kind": "taxiway",
+   "from": "L_H",
+   "to": "H_H_E",
+   "name": "H"
+  },
+  {
+   "kind": "protected",
+   "from": "H_H_E",
+   "to": "R16_H",
+   "name": "H",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "protected",
+   "from": "R2_U4",
+   "to": "H_H_S",
+   "name": "H",
+   "protects": [
+    "2/20"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "H_H_S",
+   "to": "H_SE",
+   "name": "H"
+  },
+  {
+   "kind": "taxiway",
+   "from": "H_SE",
+   "to": "L_H",
+   "name": "H"
+  },
+  {
+   "kind": "protected",
+   "from": "R16_U1",
+   "to": "H_M1",
+   "name": "M1",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "H_M1",
+   "to": "M_M1",
+   "name": "M1"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M1",
+   "to": "M_M6",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M6",
+   "to": "M_M7",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M7",
+   "to": "M_M2",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M2",
+   "to": "M_M8",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M8",
+   "to": "M_M9",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M9",
+   "to": "M_M10",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M10",
+   "to": "M_M3",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M3",
+   "to": "M_M11",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M11",
+   "to": "M_M4",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M4",
+   "to": "M_M5",
+   "name": "M"
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M2",
+   "to": "H_M2",
+   "name": "M2"
+  },
+  {
+   "kind": "protected",
+   "from": "H_M2",
+   "to": "R16_M2",
+   "name": "M2",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M3",
+   "to": "H_M3",
+   "name": "M3"
+  },
+  {
+   "kind": "protected",
+   "from": "H_M3",
+   "to": "R16_M3",
+   "name": "M3",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M4",
+   "to": "H_M4",
+   "name": "M4"
+  },
+  {
+   "kind": "protected",
+   "from": "H_M4",
+   "to": "R16_M4",
+   "name": "M4",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "M_M5",
+   "to": "H_M5",
+   "name": "M5"
+  },
+  {
+   "kind": "protected",
+   "from": "H_M5",
+   "to": "R16_34",
+   "name": "M5",
+   "protects": [
+    "16/34"
+   ]
+  },
+  {
+   "kind": "taxiway",
+   "from": "T_F",
+   "to": "T_G",
+   "name": "T"
+  },
+  {
+   "kind": "taxiway",
+   "from": "T_G",
+   "to": "T_J",
+   "name": "T"
+  },
+  {
+   "kind": "taxiway",
+   "from": "T_J",
+   "to": "T_K",
+   "name": "T"
+  },
+  {
+   "kind": "taxiway",
+   "from": "T_G",
+   "to": "A_G",
+   "name": "G"
+  },
+  {
+   "kind": "taxiway",
+   "from": "T_J",
+   "to": "A_J",
+   "name": "J"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_U4",
+   "to": "A_K",
+   "name": "K"
+  },
+  {
+   "kind": "taxiway",
+   "from": "A_K",
+   "to": "T_K",
+   "name": "K"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_N",
+   "to": "A_V"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_N",
+   "to": "A_A2"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_M",
+   "to": "A_A2"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_S",
+   "to": "A_A3"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_N",
+   "to": "RAMP_M"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_M",
+   "to": "RAMP_S"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_S",
+   "to": "RAMP_F"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_F",
+   "to": "T_F"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_F",
+   "to": "A_A4"
+  },
+  {
+   "kind": "ramp",
+   "from": "T1",
+   "to": "RAMP_N"
+  },
+  {
+   "kind": "ramp",
+   "from": "T2",
+   "to": "RAMP_N"
+  },
+  {
+   "kind": "ramp",
+   "from": "T3",
+   "to": "RAMP_N"
+  },
+  {
+   "kind": "ramp",
+   "from": "T4",
+   "to": "RAMP_M"
+  },
+  {
+   "kind": "ramp",
+   "from": "T5",
+   "to": "RAMP_M"
+  },
+  {
+   "kind": "ramp",
+   "from": "T6",
+   "to": "RAMP_M"
+  },
+  {
+   "kind": "ramp",
+   "from": "T7",
+   "to": "RAMP_M"
+  },
+  {
+   "kind": "ramp",
+   "from": "T8",
+   "to": "RAMP_M"
+  },
+  {
+   "kind": "ramp",
+   "from": "T9",
+   "to": "RAMP_S"
+  },
+  {
+   "kind": "ramp",
+   "from": "T10",
+   "to": "RAMP_S"
+  },
+  {
+   "kind": "ramp",
+   "from": "T11",
+   "to": "RAMP_S"
+  },
+  {
+   "kind": "ramp",
+   "from": "T12",
+   "to": "RAMP_S"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_W",
+   "to": "RAMP_N"
+  },
+  {
+   "kind": "ramp",
+   "from": "T13",
+   "to": "RAMP_W"
+  },
+  {
+   "kind": "ramp",
+   "from": "T14",
+   "to": "RAMP_W"
+  },
+  {
+   "kind": "ramp",
+   "from": "T15",
+   "to": "RAMP_W"
+  },
+  {
+   "kind": "ramp",
+   "from": "T16",
+   "to": "RAMP_W"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_AF",
+   "to": "RAMP_F"
+  },
+  {
+   "kind": "ramp",
+   "from": "AF1",
+   "to": "RAMP_AF"
+  },
+  {
+   "kind": "ramp",
+   "from": "AF2",
+   "to": "RAMP_AF"
+  },
+  {
+   "kind": "ramp",
+   "from": "AF3",
+   "to": "RAMP_AF"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_CG",
+   "to": "T_G"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_CG",
+   "to": "T_J"
+  },
+  {
+   "kind": "ramp",
+   "from": "CG1",
+   "to": "RAMP_CG"
+  },
+  {
+   "kind": "ramp",
+   "from": "CG2",
+   "to": "RAMP_CG"
+  },
+  {
+   "kind": "ramp",
+   "from": "CG3",
+   "to": "RAMP_CG"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_GN",
+   "to": "R_V"
+  },
+  {
+   "kind": "ramp",
+   "from": "GN1",
+   "to": "RAMP_GN"
+  },
+  {
+   "kind": "ramp",
+   "from": "GN2",
+   "to": "RAMP_GN"
+  },
+  {
+   "kind": "ramp",
+   "from": "GN3",
+   "to": "RAMP_GN"
+  },
+  {
+   "kind": "ramp",
+   "from": "GN4",
+   "to": "RAMP_GN"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_GS",
+   "to": "T_K"
+  },
+  {
+   "kind": "ramp",
+   "from": "GS1",
+   "to": "RAMP_GS"
+  },
+  {
+   "kind": "ramp",
+   "from": "GS2",
+   "to": "RAMP_GS"
+  },
+  {
+   "kind": "taxiway",
+   "from": "RAMP_E1",
+   "to": "M_M6",
+   "name": "M6"
+  },
+  {
+   "kind": "ramp",
+   "from": "E1A",
+   "to": "RAMP_E1"
+  },
+  {
+   "kind": "taxiway",
+   "from": "RAMP_E3",
+   "to": "M_M9",
+   "name": "M9"
+  },
+  {
+   "kind": "taxiway",
+   "from": "RAMP_E3",
+   "to": "M_M8",
+   "name": "M8"
+  },
+  {
+   "kind": "ramp",
+   "from": "E3A",
+   "to": "RAMP_E3"
+  },
+  {
+   "kind": "taxiway",
+   "from": "RAMP_E4",
+   "to": "M_M10",
+   "name": "M10"
+  },
+  {
+   "kind": "taxiway",
+   "from": "RAMP_E4",
+   "to": "M_M11",
+   "name": "M11"
+  },
+  {
+   "kind": "ramp",
+   "from": "E4A",
+   "to": "RAMP_E4"
+  },
+  {
+   "kind": "ramp",
+   "from": "RAMP_NG",
+   "to": "L_C"
+  },
+  {
+   "kind": "ramp",
+   "from": "NG1",
+   "to": "RAMP_NG"
+  }
+ ],
+ "runway_dependencies": [
+  {
+   "runways": [
+    "2/20",
+    "16/34"
+   ],
+   "reason": "The approach ends of 16 and 20 are about 225 ft apart and share a hold line; departure and go-around paths off 2 and 34 converge."
+  }
+ ],
+ "flows": [
+  {
+   "id": "north",
+   "departures": [
+    "2",
+    "34"
+   ],
+   "arrivals": [
+    "2",
+    "34"
+   ]
+  },
+  {
+   "id": "south",
+   "departures": [
+    "16",
+    "20"
+   ],
+   "arrivals": [
+    "16",
+    "20"
+   ]
+  }
+ ],
+ "hot_spots": [
+  {
+   "id": "HS 1",
+   "text": "Taxiway U1 has one hold line for runways 16 and 20, and reaching 16 from the west crosses the end of 20.",
+   "nodes": [
+    "H_U1",
+    "R2_20",
+    "R16_U1",
+    "H_M1"
+   ]
+  }
+ ]
+}
