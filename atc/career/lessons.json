@@ -1,0 +1,765 @@
+[
+ {
+  "id": "orientation",
+  "title": "Where you are and what matters",
+  "minutes": 6,
+  "body": [
+   "You work at a simulation of Richmond International. Clearance delivery gives departures their route, ground control moves aircraft between the stands and the runways, the tower owns the runways, and approach works the airspace around the airport on radar. One person may work several of these at once.",
+   "Every aircraft has exactly one controller at a time. A handoff is offered, then accepted, and only then does the pilot change frequency. Until that is finished the aircraft is still yours.",
+   "When everything happens at once, keep aircraft apart first. Strips, phone calls and tidy sequences come after.",
+   "Read the weather and the bulletin before you sit down. Runway choice, delays and closures follow from them."
+  ],
+  "rules": [
+   "duty-priority",
+   "first-served",
+   "handoff",
+   "weather-duty",
+   "cross-explicit"
+  ],
+  "quiz": [
+   {
+    "text": "Two aircraft are getting close, a pilot asks for a new altitude, and the phone rings. What is first?",
+    "options": [
+     "The phone",
+     "The two aircraft",
+     "The altitude request"
+    ],
+    "answer": 1,
+    "why": "Separation and safety alerts come before any other duty.",
+    "rule": "duty-priority"
+   },
+   {
+    "text": "You offered a handoff and nobody has accepted it. Who has the aircraft?",
+    "options": [
+     "You",
+     "The next controller",
+     "Nobody until the pilot calls"
+    ],
+    "answer": 0,
+    "why": "Ownership moves only after acceptance and the change of frequency.",
+    "rule": "handoff"
+   },
+   {
+    "text": "Who gives a runway crossing at Richmond in this simulation?",
+    "options": [
+     "Any controller on frequency",
+     "The pilot decides",
+     "Whoever works the runway, or ground after coordinating with the tower"
+    ],
+    "answer": 2,
+    "why": "The tower owns the runways. Ground asks on the phone.",
+    "rule": "cross-explicit"
+   },
+   {
+    "text": "In what order are two similar requests normally served?",
+    "options": [
+     "Airlines first",
+     "As they came in",
+     "The bigger aircraft first"
+    ],
+    "answer": 1,
+    "why": "First come, first served, unless an aircraft is in distress.",
+    "rule": "first-served"
+   }
+  ],
+  "limits": "Positions, frequencies and the split of duties are this game's reading of public data, not the facility's own procedures.",
+  "practice": ""
+ },
+ {
+  "id": "radio",
+  "title": "Talking and listening",
+  "minutes": 8,
+  "body": [
+   "Say who you are calling, who you are if it is the first contact, and then the message: \"Brickyard 4412, Richmond Ground, runway one six, taxi via Alfa.\"",
+   "Numbers are said digit by digit: runway two zero, heading zero niner zero. Altitudes are thousands and hundreds: three thousand five hundred.",
+   "Listen to every readback. A wrong one that nobody corrects is an accepted mistake. Hold-short instructions must always be read back.",
+   "If two stations talk at once, neither is understood. Wait a second after you key, and ask again when something was blocked. The simulation will ask you to say again rather than guess when it did not understand."
+  ],
+  "rules": [
+   "message-format",
+   "numbers",
+   "readback-hold-short",
+   "comm-transfer"
+  ],
+  "quiz": [
+   {
+    "text": "A pilot reads back \"taxi via Alfa\" and leaves out \"hold short of runway two\". What do you do?",
+    "options": [
+     "Nothing, the route was right",
+     "Get the hold short read back",
+     "Cancel the taxi clearance"
+    ],
+    "answer": 1,
+    "why": "A readback of hold-short instructions is always obtained.",
+    "rule": "readback-hold-short"
+   },
+   {
+    "text": "How is 11,000 feet said?",
+    "options": [
+     "One one thousand",
+     "Eleven thousand",
+     "One one zero zero zero"
+    ],
+    "answer": 0,
+    "why": "The digits of the thousands, then the word thousand.",
+    "rule": "numbers"
+   },
+   {
+    "text": "SIM 101 and SIM 110 are both on your frequency. How do you address them?",
+    "options": [
+     "By the last two digits",
+     "By their full callsigns",
+     "By their type"
+    ],
+    "answer": 1,
+    "why": "Callsigns that sound alike are not shortened.",
+    "rule": "message-format"
+   },
+   {
+    "text": "What belongs in a first transmission to an aircraft?",
+    "options": [
+     "Only the instruction",
+     "Your facility only",
+     "Its callsign, your facility, the message"
+    ],
+    "answer": 2,
+    "why": "The facility may be left out later on.",
+    "rule": "message-format"
+   },
+   {
+    "text": "The simulation answers \"say again\". What happened to the instruction?",
+    "options": [
+     "It was carried out anyway",
+     "Nothing changed; it was not understood",
+     "It was sent to the wrong aircraft"
+    ],
+    "answer": 1,
+    "why": "An unclear or ambiguous instruction never changes anything.",
+    "rule": ""
+   }
+  ],
+  "limits": "",
+  "practice": ""
+ },
+ {
+  "id": "clearance",
+  "title": "Clearance delivery",
+  "minutes": 7,
+  "body": [
+   "A departure clearance has five parts: where to, by what procedure and route, the first altitude, the departure frequency and the transponder code.",
+   "Type or say it as you would on the radio: \"Citrus 233, cleared to Atlanta airport, KALLI departure, then as filed, maintain five thousand, departure one two six point seven five, squawk four six two one.\"",
+   "The pilot reads it back. Compare every number. If it is right say so; if not, correct the part that was wrong.",
+   "When a flight has a long wait ahead because of a ground stop, tell it early. It is easier to wait at the gate."
+  ],
+  "rules": [
+   "ifr-clearance",
+   "readback-hold-short"
+  ],
+  "quiz": [
+   {
+    "text": "Which is not part of a departure clearance?",
+    "options": [
+     "The transponder code",
+     "The first altitude",
+     "The taxi route"
+    ],
+    "answer": 2,
+    "why": "Taxi comes later, from ground control.",
+    "rule": "ifr-clearance"
+   },
+   {
+    "text": "The pilot reads back squawk 4612. You gave 4621. What now?",
+    "options": [
+     "Correct it",
+     "Change the plan to 4612",
+     "Leave it for departure"
+    ],
+    "answer": 0,
+    "why": "The controller makes sure that what is read back is right.",
+    "rule": "readback-hold-short"
+   },
+   {
+    "text": "What does \"then as filed\" refer to?",
+    "options": [
+     "The altitude",
+     "The rest of the route",
+     "The frequency"
+    ],
+    "answer": 1,
+    "why": "The route after the departure procedure is the one in the flight plan.",
+    "rule": "ifr-clearance"
+   },
+   {
+    "text": "When is the clearance complete?",
+    "options": [
+     "When you stop talking",
+     "When it was read back correctly and you confirmed",
+     "When the aircraft moves"
+    ],
+    "answer": 1,
+    "why": "A readback is part of it.",
+    "rule": "readback-hold-short"
+   }
+  ],
+  "limits": "",
+  "practice": ""
+ },
+ {
+  "id": "ground",
+  "title": "Ground control",
+  "minutes": 9,
+  "body": [
+   "Name the runway and the route: \"runway two zero, taxi via Alfa, Uniform one\". Then name every runway to hold short of. An instruction to taxi does not include crossing any runway.",
+   "Each crossing is a clearance of its own. At Richmond the runways meet, and most routes to them come by another one.",
+   "Do not make a crossing depend on other traffic, like \"cross behind the landing jet\". Wait, and then clear it.",
+   "Think about where aircraft will meet. Two that face each other on one taxiway cannot pass, so hold one at a junction before it happens.",
+   "If a pilot is lost, stop them, find out where they are, and start again from there."
+  ],
+  "rules": [
+   "taxi-route",
+   "cross-explicit",
+   "no-conditional",
+   "cross-traffic"
+  ],
+  "quiz": [
+   {
+    "text": "\"Runway one six, taxi via Alfa.\" The route meets runway two. May the aircraft cross it?",
+    "options": [
+     "Yes, it was given a route",
+     "No, it needs its own clearance",
+     "Only if it is empty"
+    ],
+    "answer": 1,
+    "why": "A taxi clearance does not authorize any crossing.",
+    "rule": "taxi-route"
+   },
+   {
+    "text": "Which of these is right?",
+    "options": [
+     "Cross runway two behind the landing traffic",
+     "Cross runway two (after the landing traffic has gone by)",
+     "Cross when able"
+    ],
+    "answer": 1,
+    "why": "Conditional crossings are not used.",
+    "rule": "no-conditional"
+   },
+   {
+    "text": "Two crossings lie on the way. How are they normally given?",
+    "options": [
+     "Both at once",
+     "One at a time",
+     "They are included in the taxi clearance"
+    ],
+    "answer": 1,
+    "why": "One runway at a time.",
+    "rule": "cross-explicit"
+   },
+   {
+    "text": "A pilot says they may have missed a turn. First?",
+    "options": [
+     "Have them hold position",
+     "Give the new route quickly",
+     "Send them to the tower"
+    ],
+    "answer": 0,
+    "why": "A lost aircraft near a runway is stopped before anything else.",
+    "rule": ""
+   },
+   {
+    "text": "What does ground do before a crossing if somebody else works the tower?",
+    "options": [
+     "Nothing",
+     "Calls them on the phone and waits for an answer",
+     "Tells the pilot to ask"
+    ],
+    "answer": 1,
+    "why": "The runway belongs to the tower.",
+    "rule": "cross-traffic"
+   }
+  ],
+  "limits": "Taxiways and stands are drawn from the public airport diagram and are approximate.",
+  "practice": ""
+ },
+ {
+  "id": "tower",
+  "title": "The runways",
+  "minutes": 10,
+  "body": [
+   "One runway, one aircraft at a time is the rule to start from. An arrival must be clear of the runway before the next one crosses the threshold or a departure rolls.",
+   "Behind a departure, the next may roll when the first has crossed the end or turned away, or is airborne and far enough down the runway: 3,000 to 6,000 feet, by the size of the two.",
+   "Line up and wait saves time, but only when the takeoff clearance will follow at once. Never leave an aircraft on a runway with somebody on final and nothing decided.",
+   "A heavy aircraft leaves turbulence behind it. A smaller one waits two minutes, or three behind the largest.",
+   "A go-around is a normal way out. Send one early instead of hoping."
+  ],
+  "rules": [
+   "same-runway-dep",
+   "same-runway-arr",
+   "luaw",
+   "wake-dep",
+   "landing-clearance",
+   "takeoff-phrase"
+  ],
+  "quiz": [
+   {
+    "text": "An arrival has just touched down. When may the next departure begin its roll?",
+    "options": [
+     "When the arrival slows down",
+     "When it is clear of the runway",
+     "After one minute"
+    ],
+    "answer": 1,
+    "why": "The arrival has to be clear of the runway.",
+    "rule": "same-runway-arr"
+   },
+   {
+    "text": "Two airliners leave from the same runway. The first is airborne. How far ahead must it be before the second rolls?",
+    "options": [
+     "6,000 feet",
+     "1,000 feet",
+     "It has to be out of sight"
+    ],
+    "answer": 0,
+    "why": "6,000 feet between two of the largest class, unless it has crossed the end or turned away.",
+    "rule": "same-runway-dep"
+   },
+   {
+    "text": "How soon should a takeoff clearance follow \"line up and wait\"?",
+    "options": [
+     "Within about 90 seconds",
+     "Within five minutes",
+     "When the pilot asks"
+    ],
+    "answer": 0,
+    "why": "It is meant for an imminent departure.",
+    "rule": "luaw"
+   },
+   {
+    "text": "A regional jet follows a heavy off the same runway. How long is the wait?",
+    "options": [
+     "None",
+     "30 seconds",
+     "2 minutes"
+    ],
+    "answer": 2,
+    "why": "Behind the heavy categories other than the largest it is two minutes.",
+    "rule": "wake-dep"
+   },
+   {
+    "text": "An aircraft is waiting on the runway and an arrival is three miles out. Traffic will not work. What is best?",
+    "options": [
+     "Say nothing",
+     "Send the arrival around or clear the runway now",
+     "Ask the arrival to hurry"
+    ],
+    "answer": 1,
+    "why": "Decide early. A go-around is routine.",
+    "rule": "same-runway-arr"
+   }
+  ],
+  "limits": "The daylight exceptions that allow less spacing are not modelled, so the simulation is stricter than the book.",
+  "practice": ""
+ },
+ {
+  "id": "sequencing",
+  "title": "Fitting departures between arrivals",
+  "minutes": 7,
+  "body": [
+   "Look at seconds, not miles. At 140 knots an arrival covers a mile in about 26 seconds, so five miles are a little over two minutes.",
+   "A departure at the hold line needs about 15 seconds to line up and 35 more until it lifts off. With an aircraft lined up already, it is much less.",
+   "Runways that cross count as one. An arrival on two zero closes one six for as long as it takes to pass.",
+   "When the gaps do not fit, call approach and ask for more room. That is what the phone is for."
+  ],
+  "rules": [
+   "same-runway-dep",
+   "same-runway-arr",
+   "luaw",
+   "handoff"
+  ],
+  "quiz": [
+   {
+    "text": "An arrival is on a five-mile final. About how long until it lands?",
+    "options": [
+     "One minute",
+     "Two minutes",
+     "Five minutes"
+    ],
+    "answer": 1,
+    "why": "At 140 knots a mile takes about 26 seconds.",
+    "rule": ""
+   },
+   {
+    "text": "Arrivals come every three miles and departures cannot get out. What do you do?",
+    "options": [
+     "Clear them between anyway",
+     "Ask approach for more spacing",
+     "Send every arrival around"
+    ],
+    "answer": 1,
+    "why": "Ask the controller who makes the gaps.",
+    "rule": "handoff"
+   },
+   {
+    "text": "Runway 16 crosses runway 20. An arrival for 20 is one mile out. May a departure roll on 16?",
+    "options": [
+     "Yes, it is another runway",
+     "No, their paths meet",
+     "Only a small one"
+    ],
+    "answer": 1,
+    "why": "Runways that intersect depend on one another.",
+    "rule": "same-runway-arr"
+   },
+   {
+    "text": "What makes line up and wait useful?",
+    "options": [
+     "It shortens the time a departure needs once the gap opens",
+     "It replaces the takeoff clearance",
+     "It lets two aircraft share the runway"
+    ],
+    "answer": 0,
+    "why": "The aircraft is already in place.",
+    "rule": "luaw"
+   }
+  ],
+  "limits": "",
+  "practice": ""
+ },
+ {
+  "id": "radar",
+  "title": "Approach and departure radar",
+  "minutes": 11,
+  "body": [
+   "Work only aircraft you have identified and accepted. Keep three miles or a thousand feet between them, and more behind heavy ones.",
+   "A vector is a heading, or a turn: \"fly heading two seven zero\", \"turn twenty degrees left\". Stay above the minimum vectoring altitude.",
+   "Slow the one behind first. Give a speed once and let it work; do not go up and down.",
+   "Bring arrivals onto the final course a few miles outside the last fix, below the glideslope. Two aircraft on opposite base legs need a thousand feet between them until both are established.",
+   "The approach clearance comes with where the aircraft is, the last vector, and the altitude to keep until it is on the course.",
+   "Climb departures as soon as you can, put them on course, and hand them off before they reach the edge of your airspace."
+  ],
+  "rules": [
+   "radar-separation",
+   "radar-identification",
+   "vectoring",
+   "speed-control",
+   "final-vectors",
+   "approach-clearance"
+  ],
+  "quiz": [
+   {
+    "text": "What keeps two aircraft on your radar separated?",
+    "options": [
+     "Two miles",
+     "Three miles or 1,000 feet",
+     "500 feet"
+    ],
+    "answer": 1,
+    "why": "The minimum in the terminal area; more applies behind heavy aircraft.",
+    "rule": "radar-separation"
+   },
+   {
+    "text": "Two arrivals in trail close up. Whom do you slow first?",
+    "options": [
+     "The first",
+     "The second",
+     "Both"
+    ],
+    "answer": 1,
+    "why": "The trailing aircraft, or the gap shrinks further.",
+    "rule": "speed-control"
+   },
+   {
+    "text": "Up to where may you assign a speed on final?",
+    "options": [
+     "To the threshold",
+     "To the final approach fix or five miles, whichever is closer to the runway",
+     "Never on final"
+    ],
+    "answer": 1,
+    "why": "Inside that point the crew flies its own speed.",
+    "rule": "speed-control"
+   },
+   {
+    "text": "Aircraft approach the final course from both sides. What do they need until established?",
+    "options": [
+     "1,000 feet between them",
+     "Different speeds",
+     "Nothing"
+    ],
+    "answer": 0,
+    "why": "Opposite base legs are kept apart vertically.",
+    "rule": "final-vectors"
+   },
+   {
+    "text": "Where should arrivals join the final course?",
+    "options": [
+     "Over the runway",
+     "Outside the approach gate, below the glideslope",
+     "Anywhere above it"
+    ],
+    "answer": 1,
+    "why": "At least two miles outside the gate, or at it in good weather.",
+    "rule": "final-vectors"
+   }
+  ],
+  "limits": "Minimum vectoring altitudes come from the VICE data set.",
+  "practice": ""
+ },
+ {
+  "id": "coordination",
+  "title": "Working with others",
+  "minutes": 6,
+  "body": [
+   "A handoff has steps: you offer, the other accepts, you tell the pilot the new frequency. If it is rejected or nobody answers, the aircraft stays with you.",
+   "On the phone: say which position you are, what about, and what you need. Do not hang up before the answer is clear, and repeat it if it matters.",
+   "When you take over a position, go through the checklist: weather, runways, closures, combined positions, traffic, what has been coordinated. The one before you leaves only when you have everything.",
+   "Positions may be combined or split. All aircraft of a position move together, at one moment."
+  ],
+  "rules": [
+   "handoff",
+   "comm-transfer",
+   "relief"
+  ],
+  "quiz": [
+   {
+    "text": "Your handoff is rejected. What happens to the aircraft?",
+    "options": [
+     "It goes on into the next airspace",
+     "It stays with you and must stay in your airspace",
+     "It changes frequency"
+    ],
+    "answer": 1,
+    "why": "It may not enter before the handoff is complete.",
+    "rule": "handoff"
+   },
+   {
+    "text": "When may you leave a position you are relieved from?",
+    "options": [
+     "When the other sits down",
+     "When every item has been passed on and they accept",
+     "At the end of the hour"
+    ],
+    "answer": 1,
+    "why": "The briefing follows a checklist and is recorded.",
+    "rule": "relief"
+   },
+   {
+    "text": "You split ground from tower. What happens to the aircraft on the ground?",
+    "options": [
+     "They all move to the new position at once",
+     "Each must be handed off",
+     "They have no controller for a moment"
+    ],
+    "answer": 0,
+    "why": "A split or combination is one step.",
+    "rule": "handoff"
+   },
+   {
+    "text": "What does a pilot need to change to another controller?",
+    "options": [
+     "Whom to call and on what frequency",
+     "Only the frequency",
+     "Nothing"
+    ],
+    "answer": 0,
+    "why": "Name and frequency, unless they can be left out by custom.",
+    "rule": "comm-transfer"
+   }
+  ],
+  "limits": "",
+  "practice": ""
+ },
+ {
+  "id": "degraded",
+  "title": "When things do not work",
+  "minutes": 6,
+  "body": [
+   "Radios fail, displays go dark, taxiways are closed. Slow down: less traffic is the first remedy.",
+   "If a pilot does not answer, try again, try another aircraft or frequency, and watch what they do. Expect the transponder code 7600. Keep others out of the way.",
+   "With no radar, go back to positions reported by pilots and more space.",
+   "If the speech recognizer or the voice does not work in this simulation, everything can be typed and read."
+  ],
+  "rules": [
+   "lost-comm",
+   "weather-duty",
+   "duty-priority"
+  ],
+  "quiz": [
+   {
+    "text": "An aircraft does not answer. What is the first thing?",
+    "options": [
+     "Report the pilot",
+     "Try to reach it by other means",
+     "Ignore it"
+    ],
+    "answer": 1,
+    "why": "All appropriate means are used to re-establish contact.",
+    "rule": "lost-comm"
+   },
+   {
+    "text": "Which code can you expect from an aircraft that lost its radio?",
+    "options": [
+     "7500",
+     "7600",
+     "1200"
+    ],
+    "answer": 1,
+    "why": "7600 stands for a radio failure.",
+    "rule": "lost-comm"
+   },
+   {
+    "text": "Your radar display fails with six aircraft on frequency. What helps most?",
+    "options": [
+     "Fewer aircraft and more space",
+     "Faster instructions",
+     "Waiting for it to come back"
+    ],
+    "answer": 0,
+    "why": "Separation comes first and needs more room without radar.",
+    "rule": "duty-priority"
+   },
+   {
+    "text": "The microphone does not work. Can you go on in this simulation?",
+    "options": [
+     "No",
+     "Yes, by typing the same phrases",
+     "Only on ground"
+    ],
+    "answer": 1,
+    "why": "Text goes through the same path as speech.",
+    "rule": ""
+   }
+  ],
+  "limits": "",
+  "practice": ""
+ },
+ {
+  "id": "exceptions",
+  "title": "Emergencies and other exceptions",
+  "minutes": 7,
+  "body": [
+   "The words mayday and pan-pan settle it, but you do not need them. If it looks like an emergency, treat it as one.",
+   "Three things first: who and what type, what is wrong, what the pilot wants. Fuel and people on board can wait a moment.",
+   "Give the aircraft what it asks for, move the others, and tell those who need to know. Do not talk more than necessary.",
+   "Afterwards there is a report. It is about what happened and why, not about finding somebody to blame."
+  ],
+  "rules": [
+   "emergency",
+   "first-served",
+   "pilot-deviation",
+   "safety-alert"
+  ],
+  "quiz": [
+   {
+    "text": "A pilot says the engine runs rough and would like to come back, but does not declare. What do you do?",
+    "options": [
+     "Wait for a mayday",
+     "Treat it as an emergency",
+     "Put them at the end of the line"
+    ],
+    "answer": 1,
+    "why": "If you believe there is one, handle it as one.",
+    "rule": "emergency"
+   },
+   {
+    "text": "What do you need to know first?",
+    "options": [
+     "The names on board",
+     "Who, what is wrong, what they want",
+     "The filed route"
+    ],
+    "answer": 1,
+    "why": "The least that is needed to begin.",
+    "rule": "emergency"
+   },
+   {
+    "text": "Who has the right of way?",
+    "options": [
+     "The aircraft in distress",
+     "The one on final",
+     "The largest"
+    ],
+    "answer": 0,
+    "why": "An aircraft in distress goes before all others.",
+    "rule": "first-served"
+   },
+   {
+    "text": "You see an aircraft descending toward terrain. What do you do?",
+    "options": [
+     "Issue a safety alert at once",
+     "Make a note",
+     "Call the supervisor first"
+    ],
+    "answer": 0,
+    "why": "An alert is issued as soon as the controller is aware.",
+    "rule": "safety-alert"
+   }
+  ],
+  "limits": "Emergencies in this simulation are rare, end without harm and are entirely made up.",
+  "practice": ""
+ },
+ {
+  "id": "supervision",
+  "title": "Supervising a shift",
+  "minutes": 6,
+  "body": [
+   "A supervisor does not talk to aircraft. The work is staffing, flow, equipment and people.",
+   "Open a position before it is needed. Combine it again when traffic has gone.",
+   "When something went wrong, collect the record first: the transcript, the positions, the weather. Then ask the controller, and only then decide.",
+   "The answer fits the event: a talk, some practice, a check, or nothing at all when the system or the pilot was the cause."
+  ],
+  "rules": [
+   "relief",
+   "pilot-deviation",
+   "duty-priority"
+  ],
+  "quiz": [
+   {
+    "text": "Ground is busy and tower is quiet, both worked by one person. What helps?",
+    "options": [
+     "Splitting ground off",
+     "Waiting",
+     "Closing the runway"
+    ],
+    "answer": 0,
+    "why": "Another position spreads the load.",
+    "rule": ""
+   },
+   {
+    "text": "What comes before a decision about an event?",
+    "options": [
+     "The controller's record",
+     "The evidence and the controller's own report",
+     "A vote"
+    ],
+    "answer": 1,
+    "why": "Both are looked at before anything is decided.",
+    "rule": ""
+   },
+   {
+    "text": "A pilot crossed a hold line after a correct readback. Who made the mistake?",
+    "options": [
+     "The controller",
+     "Most likely the pilot",
+     "Nobody can say, so the controller"
+    ],
+    "answer": 1,
+    "why": "The clearance and the readback show it.",
+    "rule": "pilot-deviation"
+   },
+   {
+    "text": "May a supervisor clear an aircraft to land?",
+    "options": [
+     "Yes, always",
+     "Not from that role; they would have to take the position",
+     "Only at night"
+    ],
+    "answer": 1,
+    "why": "Instructions come from the position that has the aircraft.",
+    "rule": ""
+   }
+  ],
+  "limits": "",
+  "practice": ""
+ }
+]
