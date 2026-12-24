@@ -1,0 +1,495 @@
+package engine
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mmp/vice/atc/event"
+	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/ground"
+	"github.com/mmp/vice/atc/order"
+	"github.com/mmp/vice/atc/pilot"
+	"github.com/mmp/vice/atc/policy"
+	"github.com/mmp/vice/atc/radio"
+)
+
+// scope lists the orders each kind of position gives.
+var scope = map[string][]order.Kind{
+	"delivery": {order.ClearIFR, order.ReadbackCorrect},
+	"ground": {order.Push, order.Taxi, order.TaxiPark, order.HoldPosition, order.Continue, order.HoldShort, order.Cross,
+		order.ReadbackCorrect},
+	"tower": {order.LineUp, order.Takeoff, order.CancelTakeoff, order.Land, order.ContinueApch, order.GoAround, order.Exit,
+		order.HoldShort, order.HoldPosition, order.Cross, order.Continue, order.Taxi, order.ReadbackCorrect},
+	"approach": {order.Radar, order.GoAround},
+	"center":   {order.Radar},
+}
+
+// inScope reports whether a kind of position gives an order. Ground does
+// clearance delivery's work at a field that has none.
+func (s *Session) inScope(kind string, k order.Kind) bool {
+	if kind == "ground" && s.position("delivery") == "" && k == order.ClearIFR {
+		return true
+	}
+	switch k {
+	case order.Contact, order.SayAgain, order.StandBy, order.Unable:
+		return true
+	}
+	return slices.Contains(scope[kind], k)
+}
+
+// stations returns the aircraft on the frequencies somebody works.
+func (s *Session) stations(who string) []radio.Station {
+	var st []radio.Station
+	for _, f := range s.Flights() {
+		if o := s.Board.Owners[f.Callsign]; o != "" && s.Board.Staff(o) == who {
+			st = append(st, radio.Station{Callsign: f.Callsign, Telephony: f.Telephony})
+		}
+	}
+	return st
+}
+
+func (s *Session) runwayEnds() []string {
+	var ends []string
+	for _, r := range s.F.Runways {
+		ends = append(ends, r.Ends[0].ID, r.Ends[1].ID)
+	}
+	return ends
+}
+
+// Interpret says what a transmission by somebody would be taken to mean. It
+// changes nothing.
+func (s *Session) Interpret(who, text string, heard float64) radio.Result {
+	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
+	if r.Status == radio.OK || !s.worksRadar(who) {
+		return r
+	}
+	if f := s.flights[r.Callsign]; f != nil && s.kindOf(s.Board.Owners[f.Callsign]) != "approach" {
+		return r
+	}
+	if heard != 0 && heard < radio.MinConfidence {
+		r.Status, r.Reason, r.Orders = radio.Clarify, "not heard clearly", nil
+		return r
+	}
+	// Not for the surface: the airborne simulation knows radar phraseology.
+	cs, cmds, unsure := s.Air.Interpret(text)
+	if unsure || cs == "" || cmds == "" {
+		if r.Reason == "" {
+			r.Reason = "not understood"
+		}
+		r.Status, r.Orders = radio.Clarify, nil
+		return r
+	}
+	return radio.Result{Status: radio.OK, Callsign: cs, Confidence: 1, Orders: []order.Order{{Kind: order.Radar, Text: cmds}}}
+}
+
+func (s *Session) worksRadar(who string) bool {
+	p := s.position("approach")
+	return p != "" && s.Board.Staff(p) == who
+}
+
+// Say transmits what a controller said and has the crew act on it.
+func (s *Session) Say(who string, role policy.Role, text string, heard float64) (radio.Result, *order.Clearance, error) {
+	if err := policy.MayCommand(role); err != nil {
+		s.log("command.rejected", s.sourceOf(who), who, "", map[string]string{"text": text, "reason": err.Error()})
+		return radio.Result{Status: radio.Clarify, Reason: err.Error()}, nil, err
+	}
+	s.metrics.Commands++
+	r := s.Interpret(who, text, heard)
+	switch r.Status {
+	case radio.Clarify:
+		s.metrics.Clarified++
+		s.log("radio.unclear", s.sourceOf(who), who, r.Callsign, map[string]string{"text": text, "reason": r.Reason,
+			"confidence": strconv.FormatFloat(r.Confidence, 'f', 2, 64)})
+		return r, nil, nil
+	case radio.Cancel:
+		return r, nil, nil
+	}
+	cl, err := s.Instruct(who, role, r.Callsign, r.Orders, text)
+	if err != nil {
+		r.Status, r.Reason = radio.Clarify, err.Error()
+	}
+	return r, cl, err
+}
+
+// Instruct has a controller give an aircraft orders. It checks that the
+// controller may, notes what rules they go against, and transmits them. The
+// crew decides what happens next, once it has heard them.
+func (s *Session) Instruct(who string, role policy.Role, callsign string, orders []order.Order, text string) (*order.Clearance, error) {
+	if err := policy.MayCommand(role); err != nil {
+		s.log("command.rejected", s.sourceOf(who), who, callsign, map[string]string{"reason": err.Error()})
+		return nil, err
+	}
+	if len(orders) == 0 {
+		return nil, fmt.Errorf("no instruction")
+	}
+	f := s.flights[callsign]
+	pos := s.position("approach")
+	if f != nil {
+		pos = s.Board.Owners[callsign]
+	}
+	if radar := orders[0].Kind == order.Radar; radar && (f == nil || s.kindOf(pos) == "approach") {
+		pos = s.position("approach")
+		if pos == "" || s.Board.Staff(pos) != who {
+			return nil, fmt.Errorf("%s does not work %s", who, pos)
+		}
+	} else if err := s.Board.MayIssue(who, callsign); err != nil {
+		s.log("command.rejected", s.sourceOf(who), who, callsign, map[string]string{"reason": err.Error()})
+		return nil, err
+	}
+	for _, o := range orders {
+		ok := false
+		for _, p := range s.Board.Works(who) {
+			ok = ok || s.inScope(s.kindOf(p), o.Kind)
+		}
+		if !ok {
+			err := fmt.Errorf("%s is not for %s to give", strings.ReplaceAll(string(o.Kind), "_", " "), pos)
+			s.log("command.rejected", s.sourceOf(who), who, callsign, map[string]string{"reason": err.Error()})
+			return nil, err
+		}
+	}
+
+	st := order.Written
+	name := callsign
+	if f != nil {
+		name = f.said()
+		s.complete(f, orders)
+	}
+	if text == "" {
+		text = st.Transmission(name, orders)
+	}
+	cl := &order.Clearance{ID: fmt.Sprintf("K%05d", s.nextID), Callsign: callsign, Position: pos, By: who, Issued: s.Now(),
+		Orders: orders, Readback: order.ReadbackPending, Exec: order.Issued, Text: text}
+	s.nextID++
+	ev := s.log("clearance.issued", s.sourceOf(who), who, callsign, map[string]string{"id": cl.ID, "position": pos, "text": text})
+	if f != nil {
+		cl.Version = f.Version
+		f.Clearances = append(f.Clearances, cl)
+		if n := len(f.Clearances); n > 40 {
+			f.Clearances = slices.Clone(f.Clearances[n-40:])
+		}
+		for _, o := range orders {
+			for _, fd := range s.review(f, o) {
+				s.find(fd, who, pos, callsign, ev.Seq)
+			}
+		}
+	}
+	s.Channels[pos].Drop(callsign) // the crew listens instead of finishing its call
+	if f != nil && f.dueCl != nil {
+		// Whatever it was about to do can wait until it has heard this.
+		f.dueAt = s.Now().Add(radio.Duration(text) + 2*time.Second)
+	}
+	s.Channels[pos].Key(radio.Transmission{ID: int(ev.Seq), Speaker: radio.Controller, From: pos, To: callsign, Text: text,
+		Orders: orders, Ref: cl.ID}, s.Now())
+	return cl, nil
+}
+
+// complete fills in what a controller may leave out because it is obvious.
+func (s *Session) complete(f *Flight, orders []order.Order) {
+	for i := range orders {
+		o := &orders[i]
+		if o.Kind == order.Contact && o.Position == "" {
+			for _, p := range s.F.Positions {
+				if p.Frequency == o.Frequency {
+					o.Position = p.Kind
+				}
+			}
+		}
+		if (o.Kind == order.Taxi) && len(o.Via) == 0 && o.At == "" {
+			o.Text = "no route given"
+		}
+	}
+}
+
+// find records a finding.
+func (s *Session) find(fd policy.Finding, who, pos, callsign string, cause uint64) {
+	ev := s.log("rule.finding", event.SourceSystem, who, callsign, map[string]string{"rule": fd.Rule,
+		"severity": fd.Severity.String(), "text": fd.Text, "position": pos}, cause)
+	s.Findings = append(s.Findings, Finding{fd, s.Now(), ev.Seq, who, pos, callsign})
+}
+
+// clearance finds a clearance by its ID.
+func (f *Flight) clearance(id string) *order.Clearance {
+	for i := len(f.Clearances) - 1; i >= 0; i-- {
+		if f.Clearances[i].ID == id {
+			return f.Clearances[i]
+		}
+	}
+	return nil
+}
+
+// heard handles a transmission that has just ended.
+func (s *Session) heard(t radio.Transmission) {
+	s.Radio = append(s.Radio, t)
+	if n := len(s.Radio); n > 4000 {
+		s.Radio = slices.Clone(s.Radio[n-3000:])
+	}
+	src := event.SourceSim
+	if t.Speaker == radio.Controller {
+		src = s.sourceOf(s.Board.Staff(t.From))
+	}
+	typ := "radio.transmission"
+	if t.Blocked {
+		typ = "radio.blocked"
+	}
+	s.log(typ, src, t.From, t.To, map[string]string{"channel": t.Channel, "text": t.Text, "ref": t.Ref,
+		"seconds": strconv.FormatFloat(t.End.Sub(t.Start).Seconds(), 'f', 1, 64)})
+
+	if t.Speaker == radio.Controller {
+		s.toCrew(t)
+		return
+	}
+	f := s.flights[t.From]
+	if f == nil {
+		return
+	}
+	if t.Blocked {
+		if t.Speaker == radio.PilotRequest {
+			f.Crew.Asked, f.Crew.Asks = pilot.NeedNothing, 0 // nobody answered, so they call again
+			f.Crew.HoldUntil = s.Now().Add(time.Duration(2+s.rng.IntN(6)) * time.Second)
+		} else if t.Tries < 3 {
+			t.Tries++
+			t.Blocked, t.NotUntil = false, s.Now().Add(time.Duration(1+s.rng.IntN(3))*time.Second)
+			s.Channels[t.Channel].Add(t)
+		}
+		return
+	}
+	if t.Speaker == radio.PilotRequest {
+		if !f.lastTold().After(t.Start) { // else it has been answered meanwhile
+			f.Request, f.RequestAt = pilot.Need(t.Ref), s.Now()
+		}
+		return
+	}
+	// The end of a readback: the crew starts to do what it read back.
+	if cl := f.clearance(t.Ref); cl != nil && cl == f.dueCl {
+		f.dueAt = s.Now().Add(f.Crew.Delay(0, s.rng))
+	}
+}
+
+// toCrew has a crew take in what a controller said to it.
+func (s *Session) toCrew(t radio.Transmission) {
+	f := s.flights[t.To]
+	if f == nil || t.Orders[0].Kind == order.Radar {
+		s.radar(t)
+		return
+	}
+	cl := f.clearance(t.Ref)
+	if t.Blocked || cl == nil || s.Board.Owners[f.Callsign] != t.Channel || s.Now().Before(f.LostTill) {
+		if cl != nil {
+			cl.Exec, cl.Readback, cl.Reason = order.Lost, order.ReadbackNone, "not heard"
+		}
+		return
+	}
+	v := s.view(f)
+	a := f.Crew.Hear(t.Orders, v, s.feasibility(f), s.Cfg.ErrorRate, s.rng)
+	f.Request = pilot.NeedNothing
+	reply := radio.Transmission{Speaker: radio.PilotReadback, From: f.Callsign, To: t.From, Ref: cl.ID, Orders: a.Orders,
+		NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))}
+	switch {
+	case a.Again:
+		cl.Exec, cl.Readback, cl.Reason = order.Lost, order.ReadbackNone, "the crew asked to say again"
+		reply.Text = "say again for " + f.said()
+	case a.Unable != "":
+		cl.Exec, cl.Readback, cl.Reason = order.Refused, order.ReadbackNone, a.Unable
+		reply.Text = "unable, " + a.Unable + ", " + f.said()
+		s.log("clearance.refused", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "reason": a.Unable})
+	default:
+		reply.Text = order.Written.Readback(f.said(), a.Orders)
+		if f.dueCl != nil {
+			f.dueCl.Exec = order.Superseded
+		}
+		f.Version++
+		cl.Version = f.Version
+		cl.Readback = order.ReadbackOK
+		f.due, f.dueCl = a.Orders, cl
+		f.dueAt = s.Now().Add(time.Minute) // until the readback has been said
+		f.wrong = nil
+		if a.Wrong != "" {
+			s.metrics.Misheard++
+			cl.Readback, f.wrong, f.wrongAt, f.missed = order.ReadbackWrong, cl, s.Now(), a.Wrong
+			s.log("radio.readback_error", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "what": a.Wrong})
+		}
+		s.log("clearance.accepted", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID,
+			"version": strconv.Itoa(f.Version), "readback": string(cl.Readback)})
+	}
+	s.Channels[t.Channel].Add(reply)
+}
+
+// radar passes radar instructions to the airborne simulation.
+func (s *Session) radar(t radio.Transmission) {
+	if t.Blocked || len(t.Orders) == 0 {
+		return
+	}
+	reply, err := s.Air.Radar(t.To, t.Orders[0].Text)
+	d := map[string]string{"commands": t.Orders[0].Text}
+	if err != nil {
+		reply, d["error"] = "say again?", err.Error()
+	}
+	s.log("radar.command", event.SourceSim, t.From, t.To, d)
+	if reply != "" {
+		s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: reply,
+			NotUntil: s.Now().Add(time.Second)})
+	}
+}
+
+// followUp has crews do what they have read back, and notes readback errors
+// that nobody corrected.
+func (s *Session) followUp() {
+	for _, f := range s.Flights() {
+		if f.dueCl != nil && !s.Now().Before(f.dueAt) {
+			due, cl := f.due, f.dueCl
+			f.due, f.dueCl = nil, nil
+			cl.Exec = order.Active
+			for _, o := range due {
+				s.execute(f, o, cl)
+			}
+		}
+		if f.wrong != nil && s.Now().Sub(f.wrongAt) > 25*time.Second {
+			s.find(policy.Finding{Rule: "readback-hold-short", Severity: policy.Minor,
+				Text: "a wrong readback was not corrected: " + f.missed}, f.wrong.By, f.wrong.Position, f.Callsign, 0)
+			f.wrong = nil
+		}
+	}
+}
+
+// view is what a flight's crew knows right now.
+func (s *Session) view(f *Flight) pilot.View {
+	v := pilot.View{Now: s.Now(), Position: s.kindOf(s.Board.Owners[f.Callsign]), Runway: f.Runway, Distance: f.Miles,
+		Ready: !s.Now().Before(f.Filed.Ready)}
+	if f.Phase == Final {
+		v.Phase, v.Workload = "final", 0.7
+		return v
+	}
+	a := s.Surf.Get(f.Callsign)
+	if a == nil {
+		v.Phase, v.Workload = "airborne", 0.5
+		return v
+	}
+	v.Phase = string(a.Phase)
+	v.Workload = map[ground.Phase]float64{ground.AtStand: 0.2, ground.Taxiing: 0.4, ground.LinedUp: 0.6, ground.Rolling: 1,
+		ground.Landing: 0.9}[a.Phase]
+	if n := s.F.Node(f.Stand); n != nil {
+		v.Parking = strings.ToLower(n.Label)
+	}
+	if f.Departure && a.Phase != ground.AtStand {
+		v.Parking = ""
+	}
+	if a.Phase == ground.HoldShort && a.Blocked == "no_authorization" {
+		v.AtHold = s.holdingFor(a)
+	}
+	if a.Speed == 0 {
+		v.Stopped = s.Now().Sub(a.PhaseSince)
+		if a.BlockedBy != "" {
+			v.Stopped = s.Now().Sub(a.BlockedSince)
+		}
+	}
+	if a.Blocked == "traffic" {
+		v.Blocked = "traffic"
+	}
+	return v
+}
+
+// holdingFor returns the runway end or pair that an aircraft stopped at a
+// hold line waits for: the end it departs from if it goes onto that runway to
+// take off, and otherwise the end nearest to where it crosses.
+func (s *Session) holdingFor(a *ground.Aircraft) string {
+	if a.Leg+1 >= len(a.Path) {
+		return ""
+	}
+	to := a.Path[a.Leg+1]
+	r := ground.RunwayAt(s.F, to)
+	if r == nil {
+		return ""
+	}
+	if s.ownHold(a) {
+		return a.Runway
+	}
+	return s.activeEnd(r)
+}
+
+// ownHold reports whether the next hold line on an aircraft's way protects
+// the runway it departs from. At Richmond, taxiway U1 leads to runway 16
+// across runway 2/20 with a single hold line for both.
+func (s *Session) ownHold(a *ground.Aircraft) bool {
+	own := s.pair(a.Runway)
+	if own == "" {
+		return false
+	}
+	if last := ground.RunwayAt(s.F, a.Path[len(a.Path)-1]); last == nil || last.ID != own {
+		return false
+	}
+	for i := a.Leg; i+1 < len(a.Path); i++ {
+		if e := s.F.EdgeBetween(a.Path[i], a.Path[i+1]); len(e.Protects) > 0 && (i > a.Leg || a.Along == 0) {
+			// It is not if another hold line follows, as when an aircraft
+			// crosses the runway to get to its far end.
+			return slices.Contains(e.Protects, own) && !slices.ContainsFunc(a.Path[i+2:], func(n string) bool {
+				return s.F.Node(n).Kind == facility.KindHold
+			})
+		}
+	}
+	return false
+}
+
+// toCross lists the runways an aircraft at its own runway's hold line has to
+// cross on the way and may not yet.
+func (s *Session) toCross(a *ground.Aircraft) []string {
+	var ends []string
+	for _, id := range ground.Crossings(s.F, a.Path[a.Leg:]) {
+		if a.Grants[id] == "" {
+			r, _ := s.F.Runway(id)
+			ends = append(ends, s.activeEnd(r))
+		}
+	}
+	return ends
+}
+
+// activeEnd returns the end of a runway that is in use, by which it is named
+// when somebody crosses it.
+func (s *Session) activeEnd(r *facility.Runway) string {
+	for _, fl := range s.F.Flows {
+		if fl.ID == s.flow {
+			for _, e := range slices.Concat(fl.Arrivals, fl.Departures) {
+				if rw, _ := s.F.Runway(e); rw == r {
+					return e
+				}
+			}
+		}
+	}
+	return r.Ends[0].ID
+}
+
+// atisLetter is the current information letter.
+func (s *Session) atisLetter() string { return order.Spell(string(rune('A' + s.atis%26))) }
+
+// crews lets every crew decide whether to call.
+func (s *Session) crews() {
+	for _, f := range s.Flights() {
+		pos := s.Board.Owners[f.Callsign]
+		if pos == "" || s.Now().Before(f.LostTill) || f.dueCl != nil {
+			continue
+		}
+		c := s.Channels[pos]
+		if f.Crew.ATIS == "" {
+			f.Crew.ATIS = s.atisLetter()
+		}
+		v := s.view(f)
+		q := f.Crew.Think(v, c.Waiting(f.Callsign))
+		if q == nil {
+			continue
+		}
+		name := pos
+		if p := s.F.Position(pos); p != nil {
+			name = p.RadioName
+		}
+		c.Add(radio.Transmission{Speaker: radio.PilotRequest, From: f.Callsign, To: pos, Text: name + ", " + f.said() + ", " + q.Text,
+			Ref: string(q.Need), NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))})
+	}
+	for _, pc := range s.Air.Calls() {
+		p := s.position("approach")
+		if p != "" {
+			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: pc.Text, NotUntil: s.Now()})
+		}
+	}
+}

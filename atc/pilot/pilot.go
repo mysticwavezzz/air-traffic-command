@@ -116,10 +116,7 @@ func (c *Crew) want(v View) Need {
 		case !v.Ready:
 			return NeedNothing
 		case !c.Cleared:
-			if v.Position == "delivery" {
-				return NeedClearance
-			}
-			return NeedNothing
+			return NeedClearance
 		case v.Position == "ground":
 			return NeedPush
 		}

@@ -1,0 +1,468 @@
+package engine
+
+import (
+	"cmp"
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mmp/vice/atc/coord"
+	"github.com/mmp/vice/atc/event"
+	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/ground"
+	"github.com/mmp/vice/atc/order"
+	"github.com/mmp/vice/atc/pilot"
+	"github.com/mmp/vice/atc/policy"
+	"github.com/mmp/vice/atc/radio"
+)
+
+// Phase is where a flight is in its life.
+type Phase string
+
+const (
+	Preflight Phase = "preflight"
+	Surface   Phase = "surface" // moving between the stand and the runway
+	Departing Phase = "departing"
+	Enroute   Phase = "enroute"
+	Final     Phase = "final"
+	Landed    Phase = "landed"
+	Parked    Phase = "parked"
+)
+
+// Flight is one flight from the facility's point of view. It keeps its ID
+// from the gate to the edge of the airspace, or from final to the gate.
+type Flight struct {
+	ID        string `json:"id"`
+	Callsign  string `json:"callsign"`
+	Telephony string `json:"telephony,omitempty"`
+	Type      string `json:"type"`
+	CWT       string `json:"cwt,omitempty"`
+	SRS       int    `json:"srs"`
+	Origin    string `json:"origin,omitempty"`
+	Dest      string `json:"dest,omitempty"`
+	Departure bool   `json:"departure"`
+	Phase     Phase  `json:"phase"`
+
+	// Tail, Leg and Area come from the world, if there is one.
+	Tail string `json:"tail,omitempty"`
+	Leg  string `json:"leg,omitempty"`
+	Area string `json:"area,omitempty"`
+
+	Filed  Filed      `json:"filed,omitzero"`
+	Runway string     `json:"runway,omitempty"`
+	Stand  string     `json:"stand,omitempty"`
+	Crew   pilot.Crew `json:"crew"`
+
+	// Version counts the clearances the crew has accepted. Nothing else
+	// changes what the flight does.
+	Version    int                `json:"clearance_version"`
+	Clearances []*order.Clearance `json:"clearances,omitempty"`
+	// Request is what the crew last asked for that nobody has answered.
+	Request   pilot.Need `json:"request,omitempty"`
+	RequestAt time.Time  `json:"request_at,omitzero"`
+
+	Created   time.Time `json:"created"`
+	Off       time.Time `json:"off,omitzero"` // takeoff
+	On        time.Time `json:"on,omitzero"`  // landing
+	In        time.Time `json:"in,omitzero"`  // at the stand
+	LostTill  time.Time `json:"lost_until,omitzero"`
+	GoArounds int       `json:"go_arounds,omitempty"`
+
+	// Miles is the distance to the runway on final, and Seconds the time.
+	Miles   float64 `json:"final_nm,omitempty"`
+	Seconds float64 `json:"final_s,omitempty"`
+
+	// What the crew has read back and is about to do.
+	dueAt time.Time
+	due   []order.Order
+	dueCl *order.Clearance
+	// wrong is a clearance whose readback was wrong and not corrected.
+	wrong   *order.Clearance
+	wrongAt time.Time
+	missed  string // what they got wrong
+}
+
+func (f *Flight) said() string { return callName(f.Callsign, f.Telephony) }
+
+// callName is how a callsign is written in a transcript.
+func callName(callsign, telephony string) string {
+	if telephony == "" {
+		return callsign
+	}
+	n := strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	return strings.ToUpper(telephony[:1]) + telephony[1:] + " " + n
+}
+
+// World ties the flights of a session to aircraft and crews that exist
+// outside of it.
+type World interface {
+	// Departure says which aircraft flies a departure, and the kind of
+	// stand it uses.
+	Departure(f *Flight)
+	Arrival(f *Flight)
+	Took(f *Flight, now time.Time)   // off
+	Parked(f *Flight, now time.Time) // in
+}
+
+type Config struct {
+	Facility *facility.Facility
+	Air      Air
+	World    World
+	Seed     uint64
+	Mode     policy.Mode
+	// ErrorRate scales how often crews mishear; 1 is normal and 0 never.
+	ErrorRate float64
+	// Player is who the person at the controls is; Positions are what they
+	// work. AI controllers have the rest.
+	Player    string
+	Role      policy.Role
+	Positions []string
+}
+
+// Session is a shift in progress. It is not safe for concurrent use.
+type Session struct {
+	Cfg      Config
+	F        *facility.Facility
+	Air      Air
+	Surf     *ground.Surface
+	Board    *coord.Board
+	Log      *event.Log
+	Channels map[string]*radio.Channel // by position
+	Radio    []radio.Transmission      // what was heard, newest last
+	Findings []Finding
+	Inputs   []Input
+	Start    time.Time
+
+	flights map[string]*Flight // by callsign
+	order   []string           // callsigns, sorted
+	nextID  int
+	rng     *rand.Rand
+	last    map[string]*lastDeparture // by runway pair
+	flow    string
+	hooks   map[int]func(outcome string) // what answered phone calls lead to
+	aiBusy  map[string]time.Time
+	// promised holds the routes that AI ground has given out lately.
+	promised map[string]promise
+	metrics  Metrics
+	atis     int
+}
+
+// Finding is a rule that an instruction or a situation went against. It is an
+// observation: whether anybody was at fault is decided in a review.
+type Finding struct {
+	policy.Finding
+	At       time.Time `json:"at"`
+	Event    uint64    `json:"event"`
+	By       string    `json:"by,omitempty"`
+	Position string    `json:"position,omitempty"`
+	Callsign string    `json:"callsign,omitempty"`
+}
+
+type Metrics struct {
+	Ticks        int             `json:"ticks"`
+	Commands     int             `json:"commands"`
+	Clarified    int             `json:"clarified"`
+	Departures   int             `json:"departures"`
+	Arrivals     int             `json:"arrivals"`
+	GoArounds    int             `json:"go_arounds"`
+	Misheard     int             `json:"misheard"`
+	TickTime     []time.Duration `json:"-"`
+	KeepTickTime bool            `json:"-"`
+}
+
+type lastDeparture struct {
+	callsign, cwt string
+	srs           policy.SRS
+	roll          time.Time
+	end           string
+	crossed       bool
+	airborne      bool
+}
+
+type promise struct {
+	nodes []string
+	until time.Time
+}
+
+// AI is the prefix of the names of AI controllers.
+const AI = "ai:"
+
+// New starts a session with everybody at their stands.
+func New(cfg Config) (*Session, error) {
+	if cfg.Role == "" {
+		cfg.Role = policy.RoleController
+	}
+	s := &Session{Cfg: cfg, F: cfg.Facility, Air: cfg.Air, Log: event.NewLog(), Channels: map[string]*radio.Channel{},
+		Start: cfg.Air.Now(), flights: map[string]*Flight{}, nextID: 1, rng: rand.New(rand.NewPCG(cfg.Seed, 0xa7c)),
+		last: map[string]*lastDeparture{}, hooks: map[int]func(string){}, aiBusy: map[string]time.Time{},
+		promised: map[string]promise{}}
+	s.Surf = ground.New(s.F, s.Start, s.surfaceNotice)
+
+	var ps []coord.Position
+	for _, p := range s.F.Positions {
+		ps = append(ps, coord.Position{ID: p.ID, Kind: p.Kind, Staff: AI + p.ID})
+		s.Channels[p.ID] = &radio.Channel{Name: p.ID}
+	}
+	s.Board = coord.New(ps, func(n coord.Notice) { s.log(n.Type, event.SourceSystem, "", n.Entity, n.Data) })
+	s.log("session.started", event.SourceSystem, cfg.Player, s.F.ID, map[string]string{
+		"seed": strconv.FormatUint(cfg.Seed, 10), "mode": string(cfg.Mode), "fictional": strconv.FormatBool(s.F.Fictional)})
+	if cfg.Player != "" && len(cfg.Positions) > 0 {
+		if err := s.signOn(cfg.Player, cfg.Positions); err != nil {
+			return nil, err
+		}
+	}
+	s.Air.SetLandings(s.mayLand, s.landed)
+	s.chooseFlow()
+	s.takeDepartures()
+	return s, nil
+}
+
+func (s *Session) signOn(who string, positions []string) error {
+	if err := policy.MayCommand(s.Cfg.Role); err != nil {
+		return err
+	}
+	var ch []coord.Change
+	for _, p := range positions {
+		ch = append(ch, coord.Change{Position: p, Staff: who})
+	}
+	if ad, err := policy.For(s.Cfg.Mode); err == nil && ad.TopDown() {
+		// The positions below come along, until somebody opens them.
+		rank := map[string]int{"delivery": 0, "ground": 1, "tower": 2}
+		top := -1
+		into := ""
+		for _, p := range positions {
+			q := s.F.Position(p)
+			if q == nil {
+				continue
+			}
+			if r, ok := rank[q.Kind]; ok && r > top {
+				top, into = r, p
+			}
+		}
+		for _, q := range s.F.Positions {
+			if r, ok := rank[q.Kind]; ok && r < top && !slices.Contains(positions, q.ID) {
+				ch = append(ch, coord.Change{Position: q.ID, Into: into})
+			}
+		}
+	}
+	return s.Board.Reconfigure(ch)
+}
+
+func (s *Session) Now() time.Time { return s.Surf.Now }
+
+func (s *Session) log(typ string, src event.Source, actor, entity string, data map[string]string, causes ...uint64) event.Event {
+	return s.Log.Append(event.Event{Time: s.Now(), Type: typ, Source: src, Actor: actor, Entity: entity, Data: data, Causes: causes})
+}
+
+func (s *Session) sourceOf(who string) event.Source {
+	if strings.HasPrefix(who, AI) {
+		return event.SourceAI
+	}
+	return event.SourcePlayer
+}
+
+func (s *Session) Flight(callsign string) *Flight { return s.flights[callsign] }
+
+// Flights returns the flights in callsign order.
+func (s *Session) Flights() []*Flight {
+	fs := make([]*Flight, 0, len(s.order))
+	for _, c := range s.order {
+		fs = append(fs, s.flights[c])
+	}
+	return fs
+}
+
+func (s *Session) addFlight(f *Flight) {
+	f.ID = fmt.Sprintf("F%05d", s.nextID)
+	s.nextID++
+	f.Created = s.Now()
+	f.Crew = pilot.Crew{ID: "C" + f.ID[1:], Callsign: f.Callsign, Traits: pilot.NewTraits(s.rng)}
+	s.flights[f.Callsign] = f
+	i, _ := slices.BinarySearch(s.order, f.Callsign)
+	s.order = slices.Insert(s.order, i, f.Callsign)
+}
+
+func (s *Session) removeFlight(f *Flight, why string) {
+	s.log("flight.ended", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "reason": why})
+	s.Board.Drop(f.Callsign)
+	s.Surf.Remove(f.Callsign)
+	for _, c := range s.Channels {
+		c.Drop(f.Callsign)
+	}
+	delete(s.flights, f.Callsign)
+	delete(s.promised, f.Callsign)
+	s.order = slices.DeleteFunc(s.order, func(c string) bool { return c == f.Callsign })
+}
+
+// position returns the facility's position of a kind, or "".
+func (s *Session) position(kind string) string {
+	if p := s.F.PositionOf(kind); p != nil {
+		return p.ID
+	}
+	return ""
+}
+
+// first returns the first position that exists of several kinds.
+func (s *Session) first(kinds ...string) string {
+	for _, k := range kinds {
+		if p := s.position(k); p != "" {
+			return p
+		}
+	}
+	return ""
+}
+
+func (s *Session) kindOf(position string) string {
+	if p := s.F.Position(position); p != nil {
+		return p.Kind
+	}
+	return ""
+}
+
+// Step advances everything by one second.
+func (s *Session) Step() {
+	began := time.Now() // for the benchmark only; nothing depends on it
+	s.Air.Step()
+	s.Surf.Step(time.Second)
+	s.metrics.Ticks++
+
+	s.takeDepartures()
+	s.track()
+	s.followUp()
+	for _, id := range s.Board.IDs() {
+		if t := s.Channels[id].Step(s.Now(), s.chance); t != nil {
+			s.heard(*t)
+		}
+	}
+	s.crews()
+	s.Board.ExpireAfter(90*time.Second, s.Now())
+	s.Board.ExpireCalls(s.Now())
+	s.controllers()
+	if s.metrics.Ticks%300 == 0 {
+		s.chooseFlow()
+	}
+	if s.metrics.KeepTickTime {
+		s.metrics.TickTime = append(s.metrics.TickTime, time.Since(began))
+	}
+}
+
+func (s *Session) chance(p float64) bool { return s.rng.Float64() < p }
+
+// Run steps for a time.
+func (s *Session) Run(d time.Duration) {
+	for range int(d / time.Second) {
+		s.Step()
+	}
+}
+
+// chooseFlow picks the runway configuration with the most headwind.
+func (s *Session) chooseFlow() {
+	if len(s.F.Flows) == 0 {
+		return
+	}
+	w := s.Air.Weather()
+	best, bestWind := s.flow, -1000.0
+	for _, fl := range s.F.Flows {
+		h := 1000.0
+		for _, r := range fl.Arrivals {
+			if rw, end := s.F.Runway(r); rw != nil {
+				h = min(h, headwind(rw.Ends[end].TrueHdg, w))
+			}
+		}
+		if h > bestWind {
+			best, bestWind = fl.ID, h
+		}
+	}
+	if s.flow != "" && w.WindKnots < 5 || best == s.flow {
+		return
+	}
+	s.flow = best
+	s.atis++
+	s.log("runway.flow", event.SourceSystem, "", s.F.ID, map[string]string{"flow": best, "metar": w.METAR})
+}
+
+// takeDepartures creates a flight for each departure that the airborne
+// simulation has filed.
+func (s *Session) takeDepartures() {
+	for _, d := range s.Air.Departures() {
+		if s.flights[d.Callsign] != nil {
+			continue
+		}
+		f := &Flight{Callsign: d.Callsign, Telephony: d.Telephony, Type: d.Type, CWT: d.CWT, SRS: d.SRS, Origin: s.F.ID, Dest: d.Dest,
+			Departure: true, Phase: Preflight, Filed: d, Runway: d.Runway}
+		if s.Cfg.World != nil {
+			s.Cfg.World.Departure(f)
+		}
+		if !s.park(f) {
+			continue // no stand is free yet; it is tried again next second
+		}
+		s.addFlight(f)
+		s.log("flight.filed", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "dest": f.Dest, "type": f.Type,
+			"stand": f.Stand, "tail": f.Tail, "leg": f.Leg})
+		must(s.Board.Assume(f.Callsign, s.first("delivery", "ground")))
+	}
+}
+
+// park puts a departure at a stand: where its aircraft already is, if it came
+// in earlier, or else a free one.
+func (s *Session) park(f *Flight) bool {
+	if f.Tail != "" {
+		for _, o := range s.Flights() {
+			if o.Tail == f.Tail && o.Phase != Parked {
+				return false // it has not arrived yet
+			}
+			if o.Tail == f.Tail {
+				stand := o.Stand
+				if s.Surf.Rename(o.Callsign, f.Callsign) != nil {
+					return false
+				}
+				f.Stand = stand
+				s.log("flight.turnaround", event.SourceWorld, "", f.Callsign, map[string]string{"from": o.Callsign, "tail": f.Tail, "stand": stand})
+				s.removeFlight(o, "turned around as "+f.Callsign)
+				return true
+			}
+		}
+	}
+	f.Stand = s.freeStand(f.Area)
+	if f.Stand == "" {
+		return false
+	}
+	_, err := s.Surf.Park(f.Callsign, f.Type, f.CWT, f.Stand)
+	return err == nil
+}
+
+// freeStand finds a stand in an area, or anywhere if it is full. When the
+// whole airport is, the aircraft that has been parked longest is towed away.
+func (s *Session) freeStand(area string) string {
+	if st := s.Surf.FreeStand(area); st != "" {
+		return st
+	}
+	var oldest *Flight
+	for _, f := range s.Flights() {
+		if f.Phase == Parked && (area == "" || f.Area == area || s.F.Node(f.Stand).Area == area) && (oldest == nil || f.In.Before(oldest.In)) {
+			oldest = f
+		}
+	}
+	if oldest != nil && s.Now().Sub(oldest.In) > 20*time.Minute {
+		st := oldest.Stand
+		s.removeFlight(oldest, "towed to remote parking")
+		return st
+	}
+	return s.Surf.FreeStand("")
+}
+
+func must(err error) {
+	if err != nil {
+		panic(err) // an invariant of the engine, not something a user can cause
+	}
+}
+
+// byRequest sorts flights by when they last asked for something.
+func byRequest(fs []*Flight) {
+	slices.SortStableFunc(fs, func(a, b *Flight) int {
+		return cmp.Or(a.RequestAt.Compare(b.RequestAt), strings.Compare(a.Callsign, b.Callsign))
+	})
+}

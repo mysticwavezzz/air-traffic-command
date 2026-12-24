@@ -145,6 +145,10 @@ func FindRoute(f *facility.Facility, from, to string, opt Options) (Route, error
 	return Route{}, fmt.Errorf("%w from %s to %s", ErrNoRoute, from, to)
 }
 
+// rampPenalty is the cost in feet of cutting across a ramp between two named
+// taxiways.
+const rampPenalty = 2500
+
 // step extends a path by an arc, if the arc may be taken.
 func step(f *facility.Facility, k routeKey, a facility.Arc, via []string, to string) (routeKey, float64, bool) {
 	next, c := routeKey{node: a.To, via: k.via}, a.Edge.Length
@@ -163,7 +167,7 @@ func step(f *facility.Facility, k routeKey, a facility.Arc, via []string, to str
 	}
 	if len(via) == 0 || a.Edge.Name == "" {
 		if len(via) > 0 && k.via > 0 && k.via < len(via) && a.Edge.Kind == facility.EdgeRamp {
-			return next, 0, false // the named taxiways are contiguous
+			c += rampPenalty // the named taxiways are expected to be contiguous
 		}
 		return next, c, true
 	}

@@ -41,7 +41,7 @@ const (
 	knot         = 1.68781 // feet per second
 	taxiAccel    = 2.5     // ft/s^2
 	taxiBrake    = 3.5
-	landingBrake = 5.5
+	landingBrake = 8.5
 	takeoffAccel = 6.5
 	exitSpeed    = 18 * knot
 	fastExit     = 30 * knot
@@ -516,13 +516,13 @@ func (s *Surface) occupying(a *Aircraft) []string {
 }
 
 // compatible reports whether two aircraft may be on a runway at once: those
-// crossing may, and one may line up behind a departure that is rolling.
+// crossing may, and one may enter behind a departure that is rolling.
 func (s *Surface) compatible(held Token, use Use) bool {
 	if held.Use == Cross && use == Cross || use == Vacate {
 		return true
 	}
-	if o := s.aircraft[held.Callsign]; o != nil && o.Phase == Rolling && use == LineUp {
-		return true
+	if o := s.aircraft[held.Callsign]; o != nil && o.Phase == Rolling && (use == LineUp || use == Takeoff) {
+		return true // it waits in position until the runway is clear; see move
 	}
 	return false
 }
@@ -627,6 +627,11 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 		return
 	case LinedUp:
 		if r, _ := s.F.Runway(a.Runway); r != nil && a.Grants[r.ID] == Takeoff && !a.Held {
+			// The crew does not roll at an aircraft it can see on the runway.
+			if i := slices.IndexFunc(s.tokens[r.ID], func(t Token) bool { return t.Callsign != a.Callsign }); i >= 0 {
+				s.stopped(a, "runway_occupied", s.tokens[r.ID][i].Callsign)
+				return
+			}
 			s.setPhase(a, Rolling)
 		}
 		return
@@ -648,7 +653,14 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	target := s.targetSpeed(a)
 	if a.Phase == Landing {
 		// Brake to make the exit, whose distance stop does not include.
-		a.Speed = max(min(a.Speed, target), a.Speed-landingBrake*dt)
+		if v := math.Sqrt(2 * 0.8 * landingBrake * max(0, stop)); reason == "traffic" && v < target {
+			target = v
+		}
+		if a.Speed < min(target, exitSpeed) {
+			a.Speed = min(target, exitSpeed, a.Speed+taxiAccel*dt) // it had to wait
+		} else {
+			a.Speed = max(min(a.Speed, target), a.Speed-landingBrake*dt)
+		}
 	} else {
 		if v := math.Sqrt(2 * taxiBrake * max(0, stop)); v < target {
 			target = v
@@ -660,7 +672,7 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 		}
 	}
 	d := a.Speed * dt
-	if a.Phase != Landing && d >= stop-1 {
+	if (a.Phase != Landing || reason == "traffic") && d >= stop-1 {
 		d = max(0, stop)
 		a.Speed = 0
 	}
@@ -734,13 +746,46 @@ func (s *Surface) stopDistance(a *Aircraft) (dist float64, reason, by string) {
 	if reason == "" && i+1 >= len(a.Path) {
 		dist = d
 	}
-	if a.Phase == Landing || a.Phase == Pushing {
+	if a.Phase == Pushing {
+		return dist, reason, by
+	}
+	if a.Phase == Landing {
+		// Somebody may still be waiting at the exit; then there is no room
+		// behind them, and the runway stays occupied.
+		if gap, who := s.exitTaken(a); gap < dist {
+			return gap, "traffic", who
+		}
 		return dist, reason, by
 	}
 	if gap, who := s.traffic(a); gap < dist {
 		return gap, "traffic", who
 	}
 	return dist, reason, by
+}
+
+// exitTaken returns how far a landing aircraft can go when another one waits
+// where it leaves the runway.
+func (s *Surface) exitTaken(a *Aircraft) (float64, string) {
+	end := a.Path[len(a.Path)-1]
+	for _, c := range s.order {
+		if o := s.aircraft[c]; o != a && s.waitsAt(o, end) {
+			return max(0, s.toNode(a, len(a.Path)-1)-followGap), c
+		}
+	}
+	return math.Inf(1), ""
+}
+
+// waitsAt reports whether an aircraft that has left a runway, or is about to
+// enter one, is in the way at a hold line.
+func (s *Surface) waitsAt(o *Aircraft, node string) bool {
+	return !o.External && o.Phase != AtStand && o.Phase != Landing && o.P.Dist(s.F.Node(node).P) < followGap/2
+}
+
+// InMovementArea reports whether an aircraft is on a taxiway or runway rather
+// than on a ramp.
+func (s *Surface) InMovementArea(callsign string) bool {
+	a := s.aircraft[callsign]
+	return a != nil && s.inMovementArea(a)
 }
 
 // inMovementArea reports whether the aircraft is on a taxiway or runway. What
@@ -1092,6 +1137,9 @@ func (s *Surface) planExit(a *Aircraft, toward string) {
 			continue
 		}
 		cost := x.Dist - gone
+		if slices.ContainsFunc(s.order, func(c string) bool { return s.aircraft[c] != a && s.waitsAt(s.aircraft[c], x.Hold) }) {
+			cost += 6000 // only if there is no other
+		}
 		if x.Taxiway == a.ExitVia {
 			cost = -1
 		} else if toward != "" {

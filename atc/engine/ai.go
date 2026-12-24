@@ -1,0 +1,553 @@
+package engine
+
+import (
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mmp/vice/atc/coord"
+	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/ground"
+	"github.com/mmp/vice/atc/order"
+	"github.com/mmp/vice/atc/pilot"
+	"github.com/mmp/vice/atc/policy"
+	"github.com/mmp/vice/atc/radio"
+)
+
+// The AI controllers give the same orders as a person, through the same
+// Instruct, over the same frequencies. They decide from what the position
+// can see and do one thing at a time.
+
+// controllers gives every position that no person works a turn.
+func (s *Session) controllers() {
+	var staff []string
+	for _, id := range s.Board.IDs() {
+		if st := s.Board.Staff(id); strings.HasPrefix(st, AI) && !slices.Contains(staff, st) {
+			staff = append(staff, st)
+		}
+	}
+	for _, who := range staff {
+		s.desk(who)
+		if s.worksRadar(who) {
+			for _, what := range s.Air.Assist() {
+				s.log("radar.assist", s.sourceOf(who), who, "", map[string]string{"what": what})
+			}
+		}
+		busy := s.Now().Before(s.aiBusy[who])
+		for _, pos := range s.Board.Works(who) {
+			if !s.quiet(pos) {
+				continue
+			}
+			if s.corrects(who, pos) {
+				break // a wrong readback cannot wait
+			}
+			if busy {
+				continue
+			}
+			var acted bool
+			switch s.kindOf(pos) {
+			case "delivery":
+				acted = s.delivers(who, pos)
+			case "ground":
+				acted = s.position("delivery") == "" && s.delivers(who, pos) || s.grounds(who, pos)
+			case "tower":
+				acted = s.towers(who, pos)
+			}
+			if acted {
+				break
+			}
+		}
+	}
+}
+
+// quiet reports whether a controller can start talking: nobody is, and
+// nobody is about to read something back.
+func (s *Session) quiet(pos string) bool {
+	c := s.Channels[pos]
+	return c.Current == nil && !slices.ContainsFunc(c.Queue, func(t *radio.Transmission) bool { return t.Speaker == radio.PilotReadback })
+}
+
+// tell transmits orders and keeps the controller busy while it talks.
+func (s *Session) tell(who string, f *Flight, orders ...order.Order) bool {
+	cl, err := s.Instruct(who, policy.RoleController, f.Callsign, orders, "")
+	if err != nil {
+		s.log("error", s.sourceOf(who), who, f.Callsign, map[string]string{"what": "instruction", "error": err.Error()})
+		s.aiBusy[who] = s.Now().Add(20 * time.Second)
+		return true
+	}
+	f.Request = "" // it has been answered
+	s.aiBusy[who] = s.Now().Add(radio.Duration(cl.Text) + time.Duration(1+s.rng.IntN(2))*time.Second)
+	return true
+}
+
+// mine lists the flights on a position's frequency that can be talked to,
+// those waiting longest first.
+func (s *Session) mine(pos string) []*Flight {
+	var fs []*Flight
+	for _, f := range s.Flights() {
+		if s.Board.Owners[f.Callsign] == pos && f.dueCl == nil && !s.Now().Before(f.LostTill) {
+			fs = append(fs, f)
+		}
+	}
+	byRequest(fs)
+	return fs
+}
+
+func (s *Session) contact(pos string) order.Order {
+	p := s.F.Position(pos)
+	k := p.Kind
+	if k == "approach" {
+		k = "departure"
+	}
+	return order.Order{Kind: order.Contact, Position: k, Frequency: p.Frequency}
+}
+
+// corrects repeats a clearance that was read back wrong.
+func (s *Session) corrects(who, pos string) bool {
+	for _, f := range s.Flights() {
+		if f.wrong == nil || s.Board.Owners[f.Callsign] != pos || s.Now().Before(f.LostTill) {
+			continue
+		}
+		os := slices.Clone(f.wrong.Orders)
+		os[0].Correction = true
+		f.wrong = nil
+		// What it has already done since needs no repeating.
+		can := s.feasibility(f)
+		os = slices.DeleteFunc(os, func(o order.Order) bool { return can(o) != "" })
+		if len(os) == 0 {
+			continue
+		}
+		return s.tell(who, f, os...)
+	}
+	return false
+}
+
+func (s *Session) delivers(who, pos string) bool {
+	for _, f := range s.mine(pos) {
+		switch {
+		case !f.Departure:
+		case f.Request == pilot.NeedClearance:
+			dep := ""
+			if p := s.F.PositionOf("approach"); p != nil {
+				dep = p.Frequency
+			}
+			dest := f.Dest
+			if len(f.Filed.DestNames) > 0 {
+				dest = f.Filed.DestNames[0]
+			}
+			return s.tell(who, f, order.Order{Kind: order.ClearIFR, Dest: dest, Procedure: f.Filed.Procedure,
+				Altitude: f.Filed.Altitude, Frequency: dep, Squawk: f.Filed.Squawk})
+		case f.Crew.Cleared && !f.Crew.Confirmed:
+			os := []order.Order{{Kind: order.ReadbackCorrect}}
+			if s.kindOf(pos) == "delivery" {
+				os = append(os, s.contact(s.position("ground")))
+			}
+			return s.tell(who, f, os...)
+		case f.Crew.Confirmed && s.kindOf(pos) == "delivery" && s.Now().Sub(f.lastTold()) > 30*time.Second:
+			return s.tell(who, f, s.contact(s.position("ground")))
+		}
+	}
+	return false
+}
+
+// lastTold is when a flight last got a clearance.
+func (f *Flight) lastTold() time.Time {
+	if n := len(f.Clearances); n > 0 {
+		return f.Clearances[n-1].Issued
+	}
+	return time.Time{}
+}
+
+// maxQueue is how many departures may be moving before the rest wait at
+// their gates, where they are out of the way and burn no fuel.
+const maxQueue = 7
+
+func (s *Session) grounds(who, pos string) bool {
+	moving := 0
+	for _, f := range s.Flights() {
+		if a := s.Surf.Get(f.Callsign); a != nil && f.Departure && a.Phase != ground.AtStand && a.Phase != ground.Rolling {
+			moving++
+		}
+	}
+	for _, f := range s.mine(pos) {
+		a := s.Surf.Get(f.Callsign)
+		if a == nil {
+			continue
+		}
+		if f.Departure && s.nearRunway(a, f) {
+			// Nothing is left to cross; the tower takes it from here.
+			if tw := s.position("tower"); tw != "" && s.Now().Sub(f.lastTold()) > 8*time.Second {
+				return s.tell(who, f, s.contact(tw))
+			}
+			continue
+		}
+		if a.Phase == ground.HoldShort && a.Leg+1 < len(a.Path) {
+			if s.crossing(who, pos, f, a) {
+				return true
+			}
+			continue
+		}
+		switch f.Request {
+		case pilot.NeedPush:
+			if moving < maxQueue && s.clearBehind(f) {
+				return s.tell(who, f, order.Order{Kind: order.Push})
+			}
+		case pilot.NeedTaxi:
+			node, err := s.Surf.DepartureNode(f.Runway, "")
+			if err != nil {
+				continue
+			}
+			if via, cross, ok := s.plan(f, node); ok {
+				o := order.Order{Kind: order.Taxi, Runway: f.Runway, Via: via}
+				if len(cross) > 0 {
+					r, _ := s.F.Runway(cross[0])
+					o.HoldShort = []string{s.activeEnd(r)}
+				}
+				return s.tell(who, f, o)
+			}
+		case pilot.NeedParking:
+			if via, cross, ok := s.plan(f, f.Stand); ok {
+				o := order.Order{Kind: order.TaxiPark, Via: via}
+				if len(cross) > 0 {
+					r, _ := s.F.Runway(cross[0])
+					o.HoldShort = []string{s.activeEnd(r)}
+				}
+				return s.tell(who, f, o)
+			}
+		case pilot.NeedProgress:
+			if s.untangle(who, f, a) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// clearBehind reports whether the ramp a flight pushes onto is free.
+func (s *Session) clearBehind(f *Flight) bool {
+	n := s.F.Node(f.Stand)
+	if n == nil {
+		return false
+	}
+	for _, arc := range s.F.Arcs(f.Stand) {
+		p := s.F.Node(arc.To).P
+		for _, o := range s.Surf.All() {
+			if o.Callsign != f.Callsign && o.Phase != ground.AtStand && o.P.Dist(p) < 350 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// plan finds taxiways to a place that do not lead head-on into anybody. ok
+// is false if there are none now.
+func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
+	busy := map[string]bool{}
+	var nodes []string
+	for _, a := range s.Surf.All() {
+		if a.Callsign != f.Callsign && a.Phase != ground.AtStand {
+			for i := a.Leg; i+1 < len(a.Path); i++ {
+				busy[a.Path[i+1]+">"+a.Path[i]] = true // against its direction
+			}
+		}
+	}
+	// Whoever has just been given a route is not on it yet.
+	var soon [][]string
+	for c, p := range s.promised {
+		if c != f.Callsign && s.Now().Before(p.until) {
+			soon = append(soon, p.nodes)
+			for i := range len(p.nodes) - 1 {
+				busy[p.nodes[i+1]+">"+p.nodes[i]] = true
+			}
+		}
+	}
+	try := func(pen func(string, string) float64) bool {
+		r, err := s.Surf.PlanTaxi(f.Callsign, to, ground.Options{Penalty: pen})
+		if err != nil {
+			return false
+		}
+		via = ground.TaxiwaysOf(s.F, r.Nodes)
+		// The crew will only have the names of the taxiways to go by.
+		if r, err = s.Surf.PlanTaxi(f.Callsign, to, ground.Options{Via: via}); err != nil {
+			return false
+		}
+		cross, nodes = ground.Crossings(s.F, r.Nodes), r.Nodes
+		return len(s.Surf.Opposing(f.Callsign, r.Nodes)) == 0 && !slices.ContainsFunc(soon, func(o []string) bool { return s.headOn(nodes, o) })
+	}
+	ok = try(nil) || try(func(a, b string) float64 {
+		if busy[a+">"+b] {
+			return 6000
+		}
+		return 0
+	})
+	if ok {
+		s.promised[f.Callsign] = promise{nodes, s.Now().Add(50 * time.Second)}
+	}
+	return via, cross, ok
+}
+
+// headOn reports whether two routes use a taxiway in opposite directions.
+func (s *Session) headOn(a, b []string) bool {
+	for i := range len(a) - 1 {
+		if j := slices.Index(b, a[i+1]); j >= 0 && j+1 < len(b) && b[j+1] == a[i] && s.F.EdgeBetween(a[i], a[i+1]).Kind != facility.EdgeRamp {
+			return true
+		}
+	}
+	return false
+}
+
+// nearRunway reports whether a departure has only its own runway ahead.
+func (s *Session) nearRunway(a *ground.Aircraft, f *Flight) bool {
+	return s.ownHold(a) && (a.Phase == ground.HoldShort || a.Phase == ground.Taxiing && s.remaining(a) < 1500)
+}
+
+func (s *Session) remaining(a *ground.Aircraft) float64 {
+	d := -a.Along
+	for i := a.Leg; i+1 < len(a.Path); i++ {
+		d += s.F.Node(a.Path[i]).P.Dist(s.F.Node(a.Path[i+1]).P)
+	}
+	return d
+}
+
+// crossing gets an aircraft across the runway it holds short of. The runway
+// is the tower's: an AI tower agrees whenever the crossing is safe, and a
+// person is asked on the phone.
+func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool {
+	r := ground.RunwayAt(s.F, a.Path[a.Leg+1])
+	if r == nil || a.Grants[r.ID] != "" {
+		return false
+	}
+	end := s.activeEnd(r)
+	if s.Now().Sub(f.lastTold()) < 10*time.Second || len(s.Surf.Opposing(f.Callsign, a.Path[a.Leg:])) > 0 {
+		return false // it would have to stop on the runway
+	}
+	// One hold line can protect two runways, which are then crossed together.
+	ends := []string{end}
+	for _, id := range s.F.EdgeBetween(a.Path[a.Leg], a.Path[a.Leg+1]).Protects {
+		if o, _ := s.F.Runway(id); o != r && a.Grants[id] == "" && slices.Contains(ground.Crossings(s.F, a.Path[a.Leg:]), id) {
+			ends = append(ends, s.activeEnd(o))
+		}
+	}
+	give := func() bool {
+		var os []order.Order
+		for _, e := range ends {
+			os = append(os, order.Order{Kind: order.Cross, Runway: e, At: a.Node()})
+		}
+		return s.tell(who, f, os...)
+	}
+	tw := s.position("tower")
+	if tw == "" || strings.HasPrefix(s.Board.Staff(tw), AI) {
+		for _, e := range ends {
+			if len(s.review(f, order.Order{Kind: order.Cross, Runway: e})) > 0 || len(s.runwayState(e, f.Callsign).Occupied) > 0 {
+				return false
+			}
+		}
+		return give()
+	}
+	for _, c := range s.Board.Calls {
+		if c.Topic == coord.TopicRunway && c.Subject == f.Callsign && (c.State != coord.Ended || s.Now().Sub(c.Since) < 2*time.Minute) {
+			return false // asked already
+		}
+	}
+	c, err := s.Board.Ring(pos, tw, coord.TopicRunway, f.Callsign, "request to cross runway "+strings.Join(ends, " and ")+" with "+f.Callsign, s.Now())
+	if err != nil {
+		return false
+	}
+	s.hooks[c.ID] = func(outcome string) {
+		if f := s.flights[c.Subject]; outcome == "approved" && f != nil && s.Surf.Get(f.Callsign) != nil {
+			give()
+		}
+	}
+	return true
+}
+
+// resolved runs what was waiting for a phone call to end.
+func (s *Session) resolved(id int) {
+	if h := s.hooks[id]; h != nil {
+		delete(s.hooks, id)
+		h(s.Board.Call(id).Outcome)
+	}
+}
+
+// untangle reroutes an aircraft that has been stopped by traffic for long.
+func (s *Session) untangle(who string, f *Flight, a *ground.Aircraft) bool {
+	if len(a.Path) == 0 || a.Blocked != "traffic" || s.Now().Sub(f.lastTold()) < time.Minute {
+		return false
+	}
+	to := a.Path[len(a.Path)-1]
+	now := ground.TaxiwaysOf(s.F, a.Path[a.Leg:])
+	via, _, ok := s.plan(f, to)
+	if !ok || slices.Equal(via, now) {
+		return false
+	}
+	if f.Departure {
+		return s.tell(who, f, order.Order{Kind: order.Taxi, Runway: f.Runway, Via: via})
+	}
+	return s.tell(who, f, order.Order{Kind: order.TaxiPark, Via: via})
+}
+
+// Times in seconds that the tower works with.
+const (
+	clearToLandAt = 150
+	luawMinGap    = 170 // to the next arrival
+)
+
+// gap is how long it is until the next arrival, in seconds.
+func (s *Session) gap(st policy.Runway) float64 {
+	if len(st.Arrivals) == 0 {
+		return math.Inf(1)
+	}
+	return st.Arrivals[0].Seconds
+}
+
+// toRoll is how long a departure takes from being cleared for takeoff to
+// being out of an arrival's way: the talking, getting to the centerline and
+// the takeoff roll.
+func (s *Session) toRoll(a *ground.Aircraft) float64 {
+	return 12 + s.remaining(a)/18 + 50
+}
+
+func (s *Session) towers(who, pos string) bool {
+	fs := s.mine(pos)
+	wind := s.Air.Weather().Spoken(s.F.MagVarWest)
+
+	// Aircraft on final come first.
+	fin := slices.DeleteFunc(slices.Clone(fs), func(f *Flight) bool { return f.Phase != Final })
+	slices.SortStableFunc(fin, func(a, b *Flight) int { return int(math.Copysign(1, a.Seconds-b.Seconds)) })
+	for i, f := range fin {
+		st := s.runwayState(f.Runway, f.Callsign)
+		if f.Seconds < 28 && len(st.Occupied) > 0 && f.Miles > 0.5 {
+			return s.tell(who, f, order.Order{Kind: order.GoAround})
+		}
+		if !f.Crew.Landing && f.Seconds < clearToLandAt && len(policy.CheckLanding(st, f.Seconds)) == 0 {
+			o := order.Order{Kind: order.Land, Runway: f.Runway, Wind: wind}
+			if i > 0 && fin[i-1].Runway == f.Runway {
+				o.Sequence = i + 1
+			}
+			return s.tell(who, f, o)
+		}
+		if f.Request == pilot.NeedLanding && f.Seconds > 60 {
+			return s.tell(who, f, order.Order{Kind: order.ContinueApch, Runway: f.Runway})
+		}
+	}
+	for _, f := range fs {
+		a := s.Surf.Get(f.Callsign)
+		if a == nil || a.Phase != ground.LinedUp || a.Grants[s.pair(f.Runway)] == ground.Takeoff {
+			if f.Phase == Departing && s.kindOf(s.Board.Owners[f.Callsign]) == "tower" {
+				if t, ok := s.Air.Target(f.Callsign); ok && t.Altitude > s.F.ElevationFt+350 && s.position("approach") != "" {
+					return s.tell(who, f, s.contact(s.position("approach")))
+				}
+			}
+			continue
+		}
+		st := s.runwayState(f.Runway, f.Callsign)
+		if s.gap(st) < s.toRoll(a) {
+			continue
+		}
+		if len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
+			return s.tell(who, f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind})
+		}
+	}
+	for _, f := range fs {
+		a := s.Surf.Get(f.Callsign)
+		if a == nil {
+			continue
+		}
+		if a.Phase == ground.OffRunway && s.Now().Sub(a.PhaseSince) > 2*time.Second && s.position("ground") != "" {
+			return s.tell(who, f, s.contact(s.position("ground")))
+		}
+		if a.Phase != ground.HoldShort || a.Leg+1 >= len(a.Path) {
+			continue
+		}
+		r := ground.RunwayAt(s.F, a.Path[a.Leg+1])
+		if r == nil || a.Grants[r.ID] != "" {
+			continue
+		}
+		if s.holdingFor(a) != f.Runway || !f.Departure {
+			if s.crossing(who, pos, f, a) {
+				return true
+			}
+			continue
+		}
+		if s.Surf.Closed(r.ID) != "" {
+			continue
+		}
+		at := ""
+		if e, end := s.F.Runway(f.Runway); e.Ends[end].Node != a.Path[len(a.Path)-1] {
+			if tws := ground.TaxiwaysOf(s.F, a.Path); len(tws) > 0 {
+				at = tws[len(tws)-1]
+			}
+		}
+		st := s.runwayState(f.Runway, f.Callsign)
+		bad := policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))
+		var os []order.Order
+		for _, end := range s.toCross(a) {
+			o := order.Order{Kind: order.Cross, Runway: end}
+			os = append(os, o)
+			bad = append(bad, s.review(f, o)...)
+		}
+		if len(bad) == 0 && s.gap(st) > s.toRoll(a) {
+			return s.tell(who, f, append(os, order.Order{Kind: order.Takeoff, Runway: f.Runway, At: at, Wind: wind})...)
+		}
+		if len(policy.CheckLineUp(st, true)) > 0 || s.gap(st) < luawMinGap || len(bad) == 0 ||
+			slices.ContainsFunc(bad, func(b policy.Finding) bool { return b.Rule != "same-runway-dep" }) {
+			continue
+		}
+		o := order.Order{Kind: order.LineUp, Runway: f.Runway, At: at}
+		if len(st.Arrivals) > 0 && st.Arrivals[0].Seconds < 360 {
+			if t := s.flights[st.Arrivals[0].Callsign]; t != nil {
+				o.Traffic = "a " + t.Type + " on a " + strconv.Itoa(int(math.Round(t.Miles))) + " mile final"
+			}
+		}
+		return s.tell(who, f, append(os, o)...)
+	}
+	return false
+}
+
+// desk has an AI controller see to handoffs and the phone, which it can do
+// while listening to the frequency.
+func (s *Session) desk(who string) {
+	for _, h := range s.Board.Handoffs {
+		if h.State == coord.Offered && s.Board.Staff(h.To) == who && s.Now().Sub(h.At) > 4*time.Second {
+			_ = s.Board.Accept(who, h.Callsign)
+		}
+	}
+	for _, c := range s.Board.Calls {
+		if s.Board.Staff(c.To) != who {
+			continue
+		}
+		wait := s.Now().Sub(c.Since)
+		switch {
+		case c.State == coord.Ringing && wait > 4*time.Second:
+			_ = s.Board.Answer(c.ID, who, s.Now())
+		case c.State == coord.Talking && wait > 5*time.Second:
+			out, text := "noted", "roger"
+			switch c.Topic {
+			case coord.TopicRunway:
+				out, text = s.crossingAnswer(c)
+			case coord.TopicRelease, coord.TopicPointOut, coord.TopicSpacing:
+				out, text = "approved", "approved"
+			}
+			if s.Board.Resolve(c.ID, who, out, text+", "+s.Board.Working(c.To), s.Now()) == nil {
+				s.resolved(c.ID)
+			}
+		}
+	}
+}
+
+func (s *Session) crossingAnswer(c *coord.Call) (outcome, text string) {
+	f := s.flights[c.Subject]
+	if f == nil {
+		return "noted", "roger"
+	}
+	if a := s.Surf.Get(f.Callsign); a != nil && a.Leg+1 < len(a.Path) {
+		if r := ground.RunwayAt(s.F, a.Path[a.Leg+1]); r != nil &&
+			len(s.review(f, order.Order{Kind: order.Cross, Runway: s.activeEnd(r)})) > 0 {
+			return "denied", "not now, traffic"
+		}
+	}
+	return "approved", "approved"
+}
