@@ -24,6 +24,9 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md DATA_MANIFEST.json READM
 	ls resources/videomaps/ZDC*
 	grep -l '"tracon": *"PCT"' resources/scenarios/*.json
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
+mkdir -p "$stage/docs"
+cp -r docs/pictures docs/ARCHITECTURE.md "$stage/docs/"
+cp IMPLEMENTATION_STATUS.md TEST_RESULTS.md "$stage/"
 find "$stage" -exec touch -h -d "@$stamp" {} +
 pack() {
 	os=$1 exe=atc

@@ -69,7 +69,11 @@
  {"area": "Observer", "checks": [
   {"claim": "an observer cannot change anything (fixture observer_read_only)", "pkgs": ["./atc/engine", "./atc/game"], "test": "TestFixtureObserverReadOnly|TestObserverAndSandbox"},
   {"claim": "VICE's server still works", "pkgs": ["./server"]}]},
- {"area": "UI", "skipped": ["views, resizing, focus, accessibility: there is no new user interface yet; it was put last, and its design is the owner's"]},
+ {"area": "UI", "checks": [
+  {"claim": "the displays' connection: only this computer and only with the token, live state, captions, suggestions, saving on the way out", "pkgs": ["./atc/ui"]},
+  {"claim": "each position worked in a real browser with nothing but the page's own buttons, until the pilot has read back and done it", "run": ["node", "scripts/ui_test.js", "delivery", "ground", "tower", "landing", "approach"], "alone": true, "show": true},
+  {"claim": "every page at several window sizes with nothing cut off; back; keyboard alone; focus; names for screen readers; contrast", "run": ["node", "scripts/ui_test.js", "pages"], "alone": true, "show": true}],
+  "skipped": ["a person using a screen reader; browsers other than Chromium"]},
  {"area": "Resilience", "checks": [
   {"claim": "a whole shift in a process that has no network at all", "run": ["unshare", "-rn", "dist/atc", "selftest"]},
   {"claim": "no language model, a late one or a malformed one: templates; only this computer may be asked", "pkgs": ["./atc/llm"]},
@@ -77,8 +81,9 @@
   {"claim": "no speech models: typing goes on", "pkgs": ["./atc/voice"], "test": "TestNothingInstalled"},
   {"claim": "newer saves are refused, older ones migrated after a backup, damage is reported", "pkgs": ["./atc/store"]}]},
  {"area": "Performance", "checks": [
-  {"claim": "about 25 and 100 aircraft: tick times, time from text to clearance, memory", "run": ["dist/atc", "bench", "1200"], "alone": true, "show": true}],
-  "skipped": ["frame times: there is no user interface yet"]},
+  {"claim": "about 25 and 100 aircraft: tick times, time from text to clearance, memory", "run": ["dist/atc", "bench", "1200"], "alone": true, "show": true},
+  {"claim": "drawing and frame times of the displays, everything worked at eight times the speed", "run": ["node", "scripts/ui_test.js", "frames"], "alone": true, "show": true}],
+  "skipped": ["a computer with a graphics card"]},
  {"area": "Licensing", "checks": [
   {"claim": "every module in the program is named in THIRD_PARTY_NOTICES.md, and data files match DATA_MANIFEST.json", "run": ["python3", "scripts/check_notices.py"]}]},
  {"area": "Distribution", "checks": [

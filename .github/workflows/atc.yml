@@ -54,6 +54,13 @@ jobs:
     - name: Measure
       run: ./dist/atc bench 600
 
+    - name: Use the displays in a browser
+      if: runner.os == 'Linux'
+      run: |
+        npm install --no-save --no-package-lock playwright
+        npx playwright install --with-deps chromium
+        node scripts/ui_test.js
+
   package:
     needs: test
     runs-on: ubuntu-24.04

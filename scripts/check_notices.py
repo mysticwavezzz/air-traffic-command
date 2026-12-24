@@ -11,6 +11,8 @@ mods = {l for l in out.splitlines() if l and not l.startswith("github.com/mmp/vi
 for m in sorted(mods):
     if f"| {m} |" not in notices:
         bad.append(f"THIRD_PARTY_NOTICES.md lacks {m}")
+if any((ROOT / "atc/ui/web/fonts").glob("*.woff2")) and "SIL OPEN FONT LICENSE" not in notices.upper():
+    bad.append("THIRD_PARTY_NOTICES.md lacks the license of the fonts")
 files = 0
 for s in json.loads((ROOT / "DATA_MANIFEST.json").read_text())["sets"]:
     for need in ("source", "license", "status"):

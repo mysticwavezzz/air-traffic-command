@@ -19,6 +19,7 @@ VICE's `sim.Sim` flies every aircraft that is in the air. Everything new is unde
 | `store` | the file of saves |
 | `llm`, `voice`, `voice/native` | optional: rewording, push-to-talk, VICE's speech models |
 | `game` | a save with all that belongs to it |
+| `ui` | the displays: a server for this computer only, and the pages in `ui/web` |
 | `console` | the game by typed commands |
 
 Changes to VICE itself are few: `sim/surface.go` lets departures wait at the runway and arrivals leave it under the control of `ground`, with hooks in
@@ -33,7 +34,17 @@ three other files of `sim`; `wx/model.go` and `util/resources.go` find data more
 - A finding names a rule in `policy` and the events that show it. A rule that could not be checked against its source says so.
 - Nothing waits for a model. Speech and rewording run beside the simulation, with a limit on time and on the number of jobs.
 
-## What a user interface has to do
+## The displays
+
+`atc ui` listens on 127.0.0.1 and opens a browser. `server.go` lets in only who has the token it made at the start, from its own address; `snapshot.go` turns the
+session into what windows show, sent as server-sent events after every step; `verbs.go` has one function for each thing a window can do. The pages are plain
+JavaScript modules without a build step: `work.js` is a position's desk, `surface.js` the airport, `scope.js` the radar, `view.js` what both share (panning, labels),
+`office.js` everything outside of a shift. They keep no state of their own but what is selected and half written, so several windows can be open at once. They never
+decide anything: a button sends the same `Input` as a typed sentence would become. An input from a display waits until the frequency is free (`Input.Wait`).
+
+All colours, fonts and sizes are variables at the top of `app.css`.
+
+## What another user interface has to do
 
     env, _ := game.NewEnv(logDir)
     st, _ := store.Open(path)

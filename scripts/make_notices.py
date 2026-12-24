@@ -60,6 +60,11 @@ They are used by VICE's graphical program and by `atc/voice/native`. They are **
 | Kokoro 82M voices v1.0 | Apache-2.0 | resources/models/kokoro-multi-lang-v1_0/LICENSE |
 | ggml-rasr-parakeet-v1-q8_0 (VICE's fine-tuned recognizer) | **not stated where it is downloaded**; its base, NVIDIA Parakeet TDT, is CC-BY-4.0 | downloaded by VICE's build; not to be passed on until VICE's author has said how it is licensed |
 
+## Fonts of the displays
+
+B612 and B612 Mono, Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612), are part of the `atc` program under the SIL Open
+Font License, version 1.1. Its text is in atc/ui/web/fonts/OFL.txt and at the end of this file.
+
 ## Data
 
 See DATA_MANIFEST.json.
@@ -87,6 +92,7 @@ See DATA_MANIFEST.json.
     out.append("\n## License texts of the modules in the `atc` program\n")
     goroot = subprocess.run(["go", "env", "GOROOT"], check=True, capture_output=True, text=True).stdout.strip()
     body.append(f"\n### The Go standard library\n\n```text\n{(pathlib.Path(goroot) / 'LICENSE').read_text().strip()}\n```\n")
+    body.append(f"\n### B612 and B612 Mono\n\n```text\n{(ROOT / 'atc/ui/web/fonts/OFL.txt').read_text().strip()}\n```\n")
     (ROOT / "THIRD_PARTY_NOTICES.md").write_text("".join(out + body))
 
 

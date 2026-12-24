@@ -9,18 +9,18 @@ person. All people, incidents and messages in the game are fictional. It is not 
 It is built on [VICE](https://github.com/mmp/vice), which flies the aircraft, and is under the same license, GPL version 3
 ([LICENSE.txt](LICENSE.txt), [CREDITS.txt](CREDITS.txt), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
-> **What there is so far.** All systems behind the game work and are tested, but **there is no graphical interface yet**. What you can run is `atc`,
-> a program with typed commands. VICE's own graphical radar program still builds and runs beside it. See
-> [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is done and what is not, and [TEST_RESULTS.md](TEST_RESULTS.md) for the evidence.
+![The tower: a departure rolling on runway 2, an arrival eight miles out, and what was said on the radio](docs/pictures/tower.png)
+
+The other positions: [clearance delivery](docs/pictures/delivery.png), [ground](docs/pictures/ground.png), [approach](docs/pictures/approach.png).
+See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is done and what is not, and [TEST_RESULTS.md](TEST_RESULTS.md) for the evidence.
 
 ## Run a package
 
-Unpack `air-traffic-command-linux-amd64.tar.gz` or `air-traffic-command-windows-amd64.zip` anywhere, and in that directory:
+Unpack `air-traffic-command-windows-amd64.zip` or `air-traffic-command-linux-amd64.tar.gz` anywhere and start `atc.exe` (Windows) or `./atc` (Linux). The
+displays open in your browser. They come from the program itself and are reachable from this computer only; no network is needed, ever. If no browser
+opens, use the address that the program prints. Close its window, or press Ctrl+C in it, to stop; the game is saved then.
 
-    ./atc selftest          Linux
-    .\atc.exe selftest      Windows
-
-works a shift, saves, resumes and replays it, in a few seconds. Then `./atc play`. No network is needed, ever.
+`atc selftest` works a shift, saves, resumes and replays it, in a few seconds.
 
 ## Build it
 
@@ -39,7 +39,19 @@ recent compiler, run `scripts/fix-onnxruntime-symbols.sh` after it and build aga
 
 ## A first shift
 
-`./atc play` reads one command per line. `help` lists them all. This is the beginning of a practice session on clearance delivery and ground:
+Start a new sandbox save, choose *Practice* and one position, and press *Start*. The clock waits until you press *Run*.
+
+- **Strips** show each flight and what it wants. Click one, or its aircraft on the map or radar, and the panel offers what you can tell it.
+- **Suggestions** say what a colleague would do now; *Do this* does it. Turn them off when you do not need them.
+- **Captions** at the bottom show both sides of the radio. You can also type there: `United 931, runway 2, taxi via A, U4`.
+- **On the ground**, a taxi route is drawn before you give it; click taxiways to choose another. **On radar**, drag from an aircraft to give it a heading.
+- **Another person** at the same computer can open the address in a second window and work another position of yours. Any position you do not take is worked by the
+  computer, and *Facility* changes that during the shift.
+
+Alt+1 to Alt+4 change the position, `/` goes to the radio, Ctrl+Enter does what is suggested, Escape goes back a step. *End shift* leads to the assessment and a
+replay.
+
+The rest of this section is about typed commands, which can do the same. `./atc play` reads one command per line. `help` lists them all. This is the beginning of a practice session on clearance delivery and ground:
 
     new demo sandbox 42 Demo
     practice RIC_DEL+RIC_GND 30 20
@@ -77,8 +89,8 @@ Instructions are understood in standard phraseology, digits said singly or not. 
     Piedmont 4821, hold position
 
 If a call could be for two aircraft, or something is missing, the answer is "say again", and nothing happens. With voice, the same text comes from the
-push-to-talk microphone (`atc/voice`). Recognition runs on your computer; audio is wiped once it is recognized, and is never stored or sent. There
-is no microphone input in `atc play`: that needs the graphical interface.
+push-to-talk microphone (`atc/voice`). Recognition runs on your computer; audio is wiped once it is recognized, and is never stored or sent. The
+displays and `atc play` do not open a microphone or play voices yet: you click or type, and read the captions.
 
 ## A language model, if you like
 
@@ -93,5 +105,6 @@ has been made.
 
 ## For developers
 
-`atc/game` is what a user interface talks to; `atc/console` is a small example of one. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the parts.
+`atc/game` is what a user interface talks to; `atc/ui` serves the displays, and `atc/console` is a small example of another one. The look of the displays is in the
+variables at the top of `atc/ui/web/app.css`. `node scripts/ui_test.js` uses them in a real browser (it needs Playwright). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the parts.
 `go run ./cmd/atcaccept` runs the acceptance matrix.
