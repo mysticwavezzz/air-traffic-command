@@ -265,9 +265,14 @@ func TestCases(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Whoever holds short goes at once.
+		said := map[string]time.Time{}
 		for range 2400 {
 			for _, f := range s.Flights() {
 				if s.Board.Owners[f.Callsign] == "RIC_TWR" && f.Request == "takeoff" {
+					if s.Now().Sub(said[f.Callsign]) < 15*time.Second {
+						continue
+					}
+					said[f.Callsign] = s.Now()
 					if _, err := s.Act(engine.Input{Kind: engine.DoSay, Callsign: f.Callsign, Text: f.Callsign + " runway " + f.Runway + " cleared for takeoff"}); err != nil {
 						t.Fatal(err)
 					}

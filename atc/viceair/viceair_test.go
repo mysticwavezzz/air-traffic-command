@@ -82,7 +82,9 @@ func TestRichmond(t *testing.T) {
 			if s.Flow() != flow {
 				t.Errorf("flow %s, want %s", s.Flow(), flow)
 			}
-			if m.Departures < 19 || m.Arrivals < 18 || m.GoArounds > 2 {
+			// One arrival in forty goes around over many days (see TestStress); a
+			// single day may have a few.
+			if m.Departures < 19 || m.Arrivals < 18 || m.GoArounds > 3 {
 				t.Error("traffic is not getting through")
 			}
 			major := 0

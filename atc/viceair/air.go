@@ -89,8 +89,9 @@ type Air struct {
 	cleared func(string, string) bool
 	landed  func(engine.Landing)
 
-	radar radar
-	calls []engine.PilotCall
+	radar   radar
+	calls   []engine.PilotCall
+	written map[string]string // how to write what a pilot said, for captions
 }
 
 // Open sets up the airspace with the given traffic and runs it up to the
@@ -139,7 +140,7 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 	if err := s.SignOn(sim.TCW(root), s.AllScenarioPositions()); err != nil {
 		return nil, err
 	}
-	a := &Air{Sim: s, cfg: cfg, airport: av.ICAOAirportCode(cfg.Airport), tcw: sim.TCW(root), lg: lg, sub: s.Subscribe(), stt: stt.NewTranscriber(nil)}
+	a := &Air{Sim: s, cfg: cfg, airport: av.ICAOAirportCode(cfg.Airport), tcw: sim.TCW(root), lg: lg, sub: s.Subscribe(), stt: stt.NewTranscriber(nil), written: map[string]string{}}
 	a.ap = s.State.Airports[a.airport]
 	if a.ap == nil {
 		return nil, fmt.Errorf("%s is not in the scenario", cfg.Airport)
@@ -223,11 +224,17 @@ func airportNames(icao av.ICAOAirportCode) []string {
 	if !ok {
 		return nil
 	}
-	names := []string{strings.TrimSuffix(strings.ToLower(ap.Name), " airport")}
-	for _, f := range strings.FieldsFunc(strings.ToLower(ap.Name), func(r rune) bool { return r == '/' || r == '-' || r == ',' }) {
+	trim := func(name, end string) string {
+		if n := len(name) - len(end); n >= 0 && strings.EqualFold(name[n:], end) {
+			return name[:n]
+		}
+		return name
+	}
+	names := []string{trim(ap.Name, " airport")}
+	for _, f := range strings.FieldsFunc(ap.Name, func(r rune) bool { return r == '/' || r == '-' || r == ',' }) {
 		f = strings.TrimSpace(f)
 		for _, s := range []string{" airport", " intl", " international", " regional"} {
-			f = strings.TrimSuffix(f, s)
+			f = trim(f, s)
 		}
 		if f != "" && !slices.Contains(names, f) {
 			names = append(names, f)
@@ -295,6 +302,14 @@ func (a *Air) GoAround(callsign string) error {
 func (a *Air) Radar(callsign, commands string) (string, error) {
 	res := a.Sim.RunAircraftControlCommands(a.tcw, av.ADSBCallsign(callsign), commands, 0, 0, "")
 	a.radar.told(callsign, commands)
+	for _, e := range a.sub.Get() {
+		if e.Type == sim.RadioTransmissionEvent && string(e.ADSBCallsign) == callsign && res.ReadbackSpokenText != "" {
+			if len(a.written) > 500 {
+				clear(a.written)
+			}
+			a.written[res.ReadbackSpokenText] = e.WrittenText
+		}
+	}
 	return res.ReadbackSpokenText, res.Error
 }
 

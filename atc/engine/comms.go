@@ -184,8 +184,12 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 		// Whatever it was about to do can wait until it has heard this.
 		f.dueAt = s.Now().Add(radio.Duration(text) + 2*time.Second)
 	}
-	s.Channels[pos].Key(radio.Transmission{ID: int(ev.Seq), Speaker: radio.Controller, From: pos, To: callsign, Text: text,
-		Orders: orders, Ref: cl.ID}, s.Now())
+	t := radio.Transmission{ID: int(ev.Seq), Speaker: radio.Controller, From: pos, To: callsign, Text: text, Orders: orders, Ref: cl.ID}
+	if c := s.Channels[pos]; s.waits && c.Busy() {
+		c.Add(t)
+	} else if k := c.Key(t, s.Now()); k.Blocked {
+		s.heard(*k) // by nobody
+	}
 	return cl, nil
 }
 
@@ -203,7 +207,28 @@ func (s *Session) complete(f *Flight, orders []order.Order) {
 		if (o.Kind == order.Taxi) && len(o.Via) == 0 && o.At == "" {
 			o.Text = "no route given"
 		}
+		if o.Kind == order.ClearIFR {
+			for _, n := range f.Filed.DestNames {
+				if strings.EqualFold(n, o.Dest) {
+					o.Dest = n
+				}
+			}
+			if sameProcedure(o.Procedure, f.Filed.Procedure) {
+				o.Procedure = f.Filed.Procedure
+			}
+		}
 	}
+}
+
+// sameProcedure reports whether a departure procedure is the one that is
+// filed, however a recognizer has spelled it: Kallie seven is KALLI7.
+func sameProcedure(said, filed string) bool {
+	const digits = "0123456789"
+	a, b := strings.TrimRight(said, digits), strings.TrimRight(filed, digits)
+	if len(a) < 3 || len(b) < 3 || said[len(a):] != filed[len(b):] {
+		return false
+	}
+	return strings.EqualFold(a, b) || len(b) > 3 && strings.EqualFold(a[:3], b[:3])
 }
 
 // find records a finding.
@@ -392,6 +417,9 @@ func (s *Session) view(f *Flight) pilot.View {
 	}
 	if a.Phase == ground.HoldShort && a.Blocked == "no_authorization" {
 		v.AtHold = s.holdingFor(a)
+		if _, ok := a.Grants[s.pair(v.AtHold)]; ok {
+			v.AtHold = "" // just told to go; it has not moved yet
+		}
 	}
 	if a.Speed == 0 {
 		v.Stopped = s.Now().Sub(a.PhaseSince)
@@ -421,6 +449,23 @@ func (s *Session) holdingFor(a *ground.Aircraft) string {
 		return a.Runway
 	}
 	return s.activeEnd(r)
+}
+
+// Awaits returns what the tower has yet to tell an aircraft stopped at a hold
+// line, and nothing if it stands elsewhere or has been told.
+func (s *Session) Awaits(f *Flight) pilot.Need {
+	a := s.Surf.Get(f.Callsign)
+	if a == nil || a.Phase != ground.HoldShort {
+		return pilot.NeedNothing
+	}
+	at := s.holdingFor(a)
+	if _, ok := a.Grants[s.pair(at)]; ok || at == "" {
+		return pilot.NeedNothing
+	}
+	if f.Departure && at == f.Runway {
+		return pilot.NeedTakeoff
+	}
+	return pilot.NeedCrossing
 }
 
 // ownHold reports whether the next hold line on an aircraft's way protects

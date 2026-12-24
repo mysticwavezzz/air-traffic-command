@@ -1,19 +1,23 @@
-// Command atc runs Air Traffic Command without a graphical interface: it
-// plays from typed commands, checks itself and measures how fast it is.
+// Command atc runs Air Traffic Command: with its displays in a browser, or
+// from typed commands. It also checks itself and measures how fast it is.
 //
 // Simulation only. Not for real-world ATC, flight planning or certification.
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/mmp/vice/atc/console"
@@ -22,11 +26,14 @@ import (
 	"github.com/mmp/vice/atc/llm"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/store"
+	"github.com/mmp/vice/atc/ui"
 	"github.com/mmp/vice/util"
 )
 
 const usage = `usage: atc [flags] command
 
+  ui                   show the controller's displays in a browser on this computer;
+                       this is what happens without a command
   play                 read commands from the standard input ("help" lists them)
   selftest             start, work a shift, save, replay and compare
   bench [SECONDS]      measure the simulation with about 25 and 100 aircraft
@@ -46,19 +53,22 @@ func main() {
 	saves := flag.String("saves", filepath.Join(dir, "AirTrafficCommand", "saves.db"), "the file of saves")
 	llmURL := flag.String("llm", "", "chat completions address of a language model on this computer; off if empty")
 	llmModel := flag.String("llm-model", "local", "its name")
+	port := flag.Int("port", 0, "for the displays; any free one if 0")
+	browser := flag.Bool("browser", true, "open the displays in the browser")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage); flag.PrintDefaults() }
 	flag.Parse()
-	if flag.NArg() == 0 {
-		flag.Usage()
-		os.Exit(2)
+	args := flag.Args()
+	if len(args) == 0 {
+		args = []string{"ui"}
 	}
-	if err := run(*saves, *llmURL, *llmModel, flag.Args()); err != nil {
+	show := func(env *game.Env, st *store.Store) error { return display(env, st, *port, *browser) }
+	if err := run(*saves, *llmURL, *llmModel, args, show); err != nil {
 		fmt.Fprintln(os.Stderr, "atc:", err)
 		os.Exit(1)
 	}
 }
 
-func run(saves, llmURL, llmModel string, args []string) error {
+func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *store.Store) error) error {
 	if _, err := util.FindResources(); err != nil {
 		return err
 	}
@@ -90,6 +100,8 @@ func run(saves, llmURL, llmModel string, args []string) error {
 	}
 	defer st.Close()
 	switch {
+	case args[0] == "ui" && len(args) == 1:
+		return show(env, st)
 	case args[0] == "play":
 		c := &console.Console{Env: env, St: st, Out: os.Stdout}
 		return c.Run(os.Stdin)
@@ -115,6 +127,44 @@ func run(saves, llmURL, llmModel string, args []string) error {
 	}
 	flag.Usage()
 	return errors.New("unknown command")
+}
+
+// display serves the interface until the program is told to stop.
+func display(env *game.Env, st *store.Store, port int, browser bool) error {
+	s, err := ui.New(env, st)
+	if err != nil {
+		return err
+	}
+	l, address, err := s.Listen(port)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Air Traffic Command. Simulation only.\n\nOpen this address in a browser on this computer:\n\n  %s\n\nIt works until this window is closed or Ctrl+C is pressed. The game is saved then.\n", address)
+	if browser {
+		if err := openBrowser(address); err != nil {
+			fmt.Println("\nThe browser could not be opened:", err)
+		}
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return s.Serve(ctx, l)
+}
+
+func openBrowser(address string) error {
+	var c *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		c = exec.Command("rundll32", "url.dll,FileProtocolHandler", address)
+	case "darwin":
+		c = exec.Command("open", address)
+	default:
+		c = exec.Command("xdg-open", address)
+	}
+	if err := c.Start(); err != nil {
+		return err
+	}
+	go func() { _ = c.Wait() }()
+	return nil
 }
 
 // explain adds what the player can do about a file that cannot be read.

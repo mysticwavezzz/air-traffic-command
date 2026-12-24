@@ -542,8 +542,14 @@ func (p *parser) clearance() {
 			for p.i < len(p.ws) && !slices.Contains([]string{"departure", "squawk", "maintain"}, p.ws[p.i].text) {
 				p.i++
 			}
-		case p.take("departure frequency", "departure on", "departure"):
+		case p.take("departure frequency", "departure on"):
 			o.Frequency = p.frequency()
+		case p.take("departure"):
+			if fq := p.frequency(); fq != "" {
+				o.Frequency = fq
+			} else if o.Procedure == "" {
+				o.Procedure = p.procedure()
+			}
 		case p.take("squawk"):
 			if o.Squawk = p.number(4); len(o.Squawk) != 4 {
 				p.fail("squawk code not heard")
@@ -552,8 +558,24 @@ func (p *parser) clearance() {
 			p.add(o)
 			return
 		default:
-			p.i++ // route and departure names are checked against the flight plan
+			p.i++ // the rest of the route is as filed
 		}
 	}
 	p.add(o)
+}
+
+// procedure returns the name before the word "departure" that was just read,
+// such as KALLI7.
+func (p *parser) procedure() string {
+	name := ""
+	for i := p.i - 2; i >= 0; i-- {
+		w := p.ws[i].text
+		if name = w + name; w[0] < '0' || w[0] > '9' {
+			if slices.Contains([]string{"airport", "via", "the", "then", "filed", "vectors", "heading"}, w) {
+				return ""
+			}
+			return strings.ToUpper(name)
+		}
+	}
+	return ""
 }

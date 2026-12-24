@@ -66,7 +66,7 @@ func (s *Session) controllers() {
 // nobody is about to read something back.
 func (s *Session) quiet(pos string) bool {
 	c := s.Channels[pos]
-	return c.Current == nil && !slices.ContainsFunc(c.Queue, func(t *radio.Transmission) bool { return t.Speaker == radio.PilotReadback })
+	return c.Current == nil && !slices.ContainsFunc(c.Queue, func(t *radio.Transmission) bool { return t.Speaker != radio.PilotRequest })
 }
 
 // tell transmits orders and keeps the controller busy while it talks.

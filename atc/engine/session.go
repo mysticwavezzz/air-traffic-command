@@ -85,15 +85,22 @@ type Flight struct {
 	missed  string // what they got wrong
 }
 
-func (f *Flight) said() string { return callName(f.Callsign, f.Telephony) }
+// Said is what the flight is called on the radio, as written in a transcript.
+func (f *Flight) Said() string { return f.said() }
 
-// callName is how a callsign is written in a transcript.
-func callName(callsign, telephony string) string {
+func (f *Flight) said() string { return CallName(f.Callsign, f.Telephony) }
+
+// CallName is how a callsign is written in a transcript.
+func CallName(callsign, telephony string) string {
 	if telephony == "" {
 		return callsign
 	}
 	n := strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-	return strings.ToUpper(telephony[:1]) + telephony[1:] + " " + n
+	ws := strings.Fields(telephony)
+	for i, w := range ws {
+		ws[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(append(ws, n), " ")
 }
 
 // World ties the flights of a session to aircraft and crews that exist
@@ -150,6 +157,7 @@ type Session struct {
 	promised map[string]promise
 	metrics  Metrics
 	advise   *Input // set while a suggestion is worked out
+	waits    bool   // set while somebody transmits who listens first
 	atis     int
 	close    map[string]bool // pairs that have lost radar separation
 }

@@ -35,7 +35,7 @@ func TestParse(t *testing.T) {
 		{"american 17 hold position", "AAL17", "hold position"},
 		{"american 17 cancel takeoff clearance, hold position", "AAL17", "cancel takeoff clearance hold position"},
 		{"american 17 cleared to charlotte airport, kallie seven departure, then as filed, maintain five thousand, departure frequency one two six point seven five, squawk four six two one",
-			"AAL17", "cleared to charlotte airport then as filed maintain 5000 departure frequency 126.75 squawk 4621"},
+			"AAL17", "cleared to charlotte airport KALLIE7 departure then as filed maintain 5000 departure frequency 126.75 squawk 4621"},
 		{"american 17 readback correct", "AAL17", "readback correct"},
 		{"american 17 runway 16 taxi via A correction runway 2 taxi via A, U4", "AAL17", "runway 2 taxi via A U4"},
 		{"amerikan 17 hold position", "AAL17", "hold position"},

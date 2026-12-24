@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
@@ -158,13 +159,21 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 
 // isDest reports whether a clearance limit is a flight's destination.
 func (s *Session) isDest(f *Flight, said string) bool {
-	said = strings.ToLower(strings.ReplaceAll(said, " ", ""))
+	plain := func(t string) string {
+		return strings.Map(func(r rune) rune {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				return unicode.ToLower(r)
+			}
+			return -1
+		}, t)
+	}
+	said = plain(said)
 	if said == strings.ToLower(f.Dest) || len(f.Dest) > 1 && said == strings.ToLower(f.Dest[1:]) {
 		return true
 	}
 	return len(f.Filed.DestNames) == 0 || slices.ContainsFunc(f.Filed.DestNames, func(n string) bool {
-		n = strings.ToLower(strings.ReplaceAll(n, " ", ""))
-		return n != "" && (strings.Contains(said, n) || strings.Contains(n, said))
+		n = plain(n)
+		return n != "" && said != "" && (strings.Contains(said, n) || strings.Contains(n, said))
 	})
 }
 
@@ -266,6 +275,9 @@ func (s *Session) do(f *Flight, o order.Order) error {
 		if to == "" {
 			// Nobody answers there. They come back.
 			f.LostTill = s.Now().Add(40 * time.Second)
+			if f.wrong != nil && s.Now().Sub(f.wrongAt) < 8*time.Second {
+				f.wrong = nil // it was gone before anybody could correct it
+			}
 			s.log("radio.wrong_frequency", event.SourceSim, "", cs, map[string]string{"frequency": o.Frequency})
 			return nil
 		}
@@ -609,6 +621,9 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 		}
 		if o.Frequency == "" {
 			miss = append(miss, "departure frequency")
+		}
+		if o.Procedure != "" && f.Filed.Procedure != "" && o.Procedure != f.Filed.Procedure {
+			miss = append(miss, "departure "+o.Procedure+" instead of "+f.Filed.Procedure)
 		}
 		if len(miss) > 0 {
 			return []policy.Finding{{Rule: "ifr-clearance", Severity: policy.Minor, Text: "clearance items missing or wrong: " + strings.Join(miss, ", ")}}

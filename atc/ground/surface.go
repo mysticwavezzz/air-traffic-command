@@ -981,6 +981,9 @@ func (s *Surface) yields(a, o *Aircraft, m float64) bool {
 	if stop, why, _ := s.stopAtRunway(o); why != "" && stop < od {
 		return false // o stops before it gets there
 	}
+	if !s.inMovementArea(a) && s.inMovementArea(o) && (o.Speed > 0 || od < followGap) {
+		return true // whoever leaves the ramp gives way to who taxies past
+	}
 	if math.Abs(od-m) > 1 {
 		return od < m
 	}

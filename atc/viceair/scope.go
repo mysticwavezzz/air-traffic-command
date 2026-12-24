@@ -219,13 +219,22 @@ type Exchange struct {
 // Exchanges returns the latest ones, newest last.
 func (a *Air) Exchanges() []Exchange { return a.radar.said }
 
+// Written returns how to write a reply that a pilot has spoken: speech has
+// "heading one 95", which nobody wants to read. It affects nothing else.
+func (a *Air) Written(spoken string) string {
+	if w := a.written[spoken]; w != "" {
+		return w
+	}
+	return spoken
+}
+
 // Name is what an aircraft is called on the radio.
 func (a *Air) Name(callsign string) string {
 	t := telephony(av.ADSBCallsign(callsign))
 	if t == "" {
 		return callsign
 	}
-	return strings.ToUpper(t[:1]) + t[1:] + " " + strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	return engine.CallName(callsign, t)
 }
 
 // Words puts radar commands for an aircraft into the words a controller

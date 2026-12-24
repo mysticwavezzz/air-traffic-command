@@ -1,0 +1,354 @@
+// Package ui is the graphical interface. It serves the controller's displays
+// to a browser on the same computer, and nothing to anybody else: it listens
+// on the loopback address only and wants a token with every request.
+//
+// The server owns the game. It steps the shift by the clock, sends every
+// open window the state after each step, and passes on what the windows ask
+// for one at a time. The windows hold no state that matters: closing or
+// reloading one changes nothing, and several can each show a position.
+package ui
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mmp/vice/atc/game"
+	"github.com/mmp/vice/atc/store"
+)
+
+//go:embed web
+var files embed.FS
+
+// Rates are how fast a shift can go, in simulated seconds per second.
+var Rates = []int{0, 1, 2, 4, 8}
+
+// saveEvery is how often a shift in progress is saved.
+const saveEvery = 2 * time.Minute
+
+// Server is the interface to one file of saves.
+type Server struct {
+	env   *game.Env
+	st    *store.Store
+	token string
+	host  string // what the browser has to call it
+
+	mu      sync.Mutex // guards the rest
+	g       *game.Game
+	rate    int
+	office  int // counts changes outside of the shift
+	saved   time.Time
+	trouble string // the last thing that went wrong by itself
+	chart   *chart
+	subs    map[chan []byte]bool
+	last    []byte
+}
+
+// New returns a server that is not yet listening.
+func New(env *game.Env, st *store.Store) (*Server, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	return &Server{env: env, st: st, token: hex.EncodeToString(b), subs: map[chan []byte]bool{}}, nil
+}
+
+// Listen opens a port on the loopback address, a free one if port is 0, and
+// returns the address to open in a browser.
+func (s *Server) Listen(port int) (net.Listener, string, error) {
+	l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return nil, "", err
+	}
+	s.host = l.Addr().String()
+	return l, "http://" + s.host + "/?token=" + s.token, nil
+}
+
+// Serve works until ctx is done. It saves what is open before it returns.
+func (s *Server) Serve(ctx context.Context, l net.Listener) error {
+	hs := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	hs.BaseContext = func(net.Listener) context.Context { return ctx }
+	done := make(chan struct{})
+	go func() {
+		s.run(ctx)
+		close(done)
+	}()
+	go func() {
+		<-ctx.Done()
+		c, stop := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stop()
+		_ = hs.Shutdown(c)
+	}()
+	err := hs.Serve(l)
+	if errors.Is(err, http.ErrServerClosed) {
+		err = nil
+	}
+	cancel()
+	<-done
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.g != nil {
+		err = errors.Join(err, s.g.Store())
+		s.g = nil
+	}
+	return err
+}
+
+// run steps the shift by the clock.
+func (s *Server) run(ctx context.Context) {
+	const beat = 25 * time.Millisecond
+	t := time.NewTicker(beat)
+	defer t.Stop()
+	var owed float64 // simulated seconds
+	var sent time.Time
+	was := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		now := time.Now()
+		dt := min(now.Sub(was).Seconds(), 1) // after a suspend it goes on where it was
+		was = now
+		s.mu.Lock()
+		if s.g == nil || s.g.Shift == nil || s.rate == 0 {
+			owed = 0
+			s.mu.Unlock()
+			continue
+		}
+		owed += dt * float64(s.rate)
+		stepped := false
+		for owed >= 1 && time.Since(now) < 200*time.Millisecond {
+			s.g.Shift.Step()
+			owed--
+			stepped = true
+		}
+		owed = min(owed, 1) // a slow computer slows time down
+		if stepped && time.Since(sent) >= 200*time.Millisecond {
+			s.publish()
+			sent = time.Now()
+		}
+		if time.Since(s.saved) > saveEvery {
+			s.save()
+		}
+		s.mu.Unlock()
+	}
+}
+
+// save stores the game. The shift goes on if it cannot be done, and the
+// player is told.
+func (s *Server) save() {
+	s.saved, s.trouble = time.Now(), ""
+	if err := s.g.Store(); err != nil {
+		s.trouble = "The shift could not be saved: " + err.Error()
+	}
+}
+
+// publish sends the state to every window. One that is slow gets the latest
+// only.
+func (s *Server) publish() {
+	b, err := json.Marshal(s.snapshot())
+	if err != nil {
+		b, _ = json.Marshal(map[string]string{"error": err.Error()})
+	}
+	s.last = b
+	for c := range s.subs {
+		select {
+		case <-c:
+		default:
+		}
+		c <- b
+	}
+}
+
+// Handler answers the browser.
+func (s *Server) Handler() http.Handler {
+	web, err := fs.Sub(files, "web")
+	if err != nil {
+		panic(err)
+	}
+	static := http.FileServerFS(web)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/stream", s.stream)
+	mux.HandleFunc("POST /api/{verb}", s.call)
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		static.ServeHTTP(w, r)
+	})
+	return s.guard(mux)
+}
+
+const cookie = "atc_token"
+
+// guard turns away everybody but the browser that was given the address:
+// other computers cannot connect, and other sites open in the same browser
+// have neither the token nor the right host name.
+func (s *Server) guard(next http.Handler) http.Handler {
+	same := func(got string) bool { return subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) == 1 }
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		if r.Host != s.host {
+			http.Error(w, "unknown host", http.StatusForbidden)
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+s.host {
+			http.Error(w, "unknown origin", http.StatusForbidden)
+			return
+		}
+		if t := r.URL.Query().Get("token"); t != "" && r.Method == http.MethodGet {
+			if !same(t) {
+				http.Error(w, "this address is from an earlier start of the program", http.StatusForbidden)
+				return
+			}
+			// Take it out of the address, which ends up in the history.
+			http.SetCookie(w, &http.Cookie{Name: cookie, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			q := r.URL.Query()
+			q.Del("token")
+			to := url.URL{Path: "/", RawQuery: q.Encode()}
+			http.Redirect(w, r, to.String(), http.StatusSeeOther)
+			return
+		}
+		if c, err := r.Cookie(cookie); err != nil || !same(c.Value) {
+			http.Error(w, "Open the address that the program printed when it started.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// stream sends the state as server-sent events.
+func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "cannot stream", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	c := make(chan []byte, 1)
+	s.mu.Lock()
+	s.subs[c] = true
+	s.publish()
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.subs, c)
+		s.mu.Unlock()
+	}()
+	alive := time.NewTicker(15 * time.Second)
+	defer alive.Stop()
+	for {
+		var b []byte
+		select {
+		case <-r.Context().Done():
+			return
+		case b = <-c:
+			b = bytes.Join([][]byte{[]byte("data: "), b, []byte("\n\n")}, nil)
+		case <-alive.C:
+			b = []byte(": still here\n\n")
+		}
+		if _, err := w.Write(b); err != nil {
+			return
+		}
+		fl.Flush()
+	}
+}
+
+// call does what a window asks for.
+func (s *Server) call(w http.ResponseWriter, r *http.Request) {
+	reply := func(code int, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	fail := func(code int, err error) { reply(code, map[string]string{"error": err.Error()}) }
+	v, ok := verbs[r.PathValue("verb")]
+	if !ok {
+		fail(http.StatusNotFound, errors.New("no such request"))
+		return
+	}
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		fail(http.StatusUnsupportedMediaType, errors.New("not JSON"))
+		return
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	var body json.RawMessage
+	if err := d.Decode(&body); err != nil {
+		fail(http.StatusBadRequest, err)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case v.need >= needGame && s.g == nil:
+		fail(http.StatusConflict, errors.New("no save is open"))
+		return
+	case v.need >= needShift && s.g.Shift == nil:
+		fail(http.StatusConflict, errors.New("no shift is going on"))
+		return
+	}
+	out, err := v.do(s, body)
+	var bad badRequest
+	switch {
+	case errors.As(err, &bad):
+		fail(http.StatusBadRequest, err)
+		return
+	case err != nil:
+		fail(http.StatusUnprocessableEntity, err)
+	default:
+		reply(http.StatusOK, out)
+	}
+	if v.changes {
+		if v.need != needShift {
+			s.office++
+		}
+		s.publish()
+	}
+}
+
+type badRequest struct{ error }
+
+const (
+	needNothing = iota
+	needGame
+	needShift
+)
+
+type verb struct {
+	need    int
+	changes bool
+	do      func(*Server, json.RawMessage) (any, error)
+}
+
+// on makes a verb from a function that takes its request decoded.
+func on[T any](need int, changes bool, f func(*Server, T) (any, error)) verb {
+	return verb{need, changes, func(s *Server, b json.RawMessage) (any, error) {
+		var q T
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&q); err != nil {
+			return nil, badRequest{err}
+		}
+		return f(s, q)
+	}}
+}

@@ -29,6 +29,7 @@ type Input struct {
 	Text     string         `json:"text,omitempty"`
 	Heard    float64        `json:"heard,omitempty"` // confidence of the speech recognizer; 0 for text
 	Orders   []order.Order  `json:"orders,omitempty"`
+	Wait     bool           `json:"wait,omitempty"` // transmit when nobody else is talking, not at once
 	To       string         `json:"to,omitempty"`   // a position or a person
 	From     string         `json:"from,omitempty"` // a position
 	ID       int            `json:"id,omitempty"`   // a call or a relief
@@ -81,7 +82,9 @@ func (s *Session) Do(in Input) (Output, error) {
 		s.log("command.rejected", event.SourcePlayer, in.Who, in.Callsign, map[string]string{"kind": in.Kind, "reason": ErrReadOnly.Error()})
 		return Output{}, ErrReadOnly
 	}
+	s.waits = in.Wait
 	out, err := s.do2(in)
+	s.waits = false
 	if err != nil && in.Kind != DoSay && in.Kind != DoInstruct {
 		s.log("command.rejected", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"kind": in.Kind, "reason": err.Error()})
 	}

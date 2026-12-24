@@ -89,6 +89,11 @@ func (c *Channel) Key(t Transmission, now time.Time) *Transmission {
 	return &t
 }
 
+// Busy reports whether somebody is talking or a controller waits to.
+func (c *Channel) Busy() bool {
+	return c.Current != nil || slices.ContainsFunc(c.Queue, func(t *Transmission) bool { return t.Speaker == Controller })
+}
+
 // Drop discards what a station has yet to say.
 func (c *Channel) Drop(from string) {
 	c.Queue = slices.DeleteFunc(c.Queue, func(t *Transmission) bool { return t.From == from })
