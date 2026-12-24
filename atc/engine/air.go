@@ -5,6 +5,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -40,6 +41,15 @@ type Air interface {
 	// Calls returns what pilots have said to radar controllers since the
 	// last time.
 	Calls() []PilotCall
+	// SetLanding says which runway ends arrivals are to use, the preferred
+	// one first.
+	SetLanding(runways []string)
+	// Offered returns the aircraft that other facilities hand to the radar
+	// position, sorted. Accept takes one, and HandOff offers one to the
+	// facility it goes to next, which it names.
+	Offered() []string
+	Accept(callsign string) error
+	HandOff(callsign string) (to string, err error)
 	// Assist works the radar positions for one tick, as an AI controller.
 	Assist() []string
 }
@@ -81,6 +91,8 @@ type Target struct {
 	Runway   string  `json:"runway,omitempty"`
 	Final    float64 `json:"final_nm,omitempty"`
 	Owner    string  `json:"owner,omitempty"` // the radar position that has it
+	Ours     bool    `json:"ours,omitempty"`  // which is one of the facility's
+	VFR      bool    `json:"vfr,omitempty"`
 }
 
 type Weather struct {
@@ -225,10 +237,16 @@ func (s *Synthetic) GoAround(callsign string) error {
 	return fmt.Errorf("%s is not on final", callsign)
 }
 
-func (s *Synthetic) Radar(string, string) (string, error)    { return "", fmt.Errorf("no radar here") }
+func (s *Synthetic) Radar(string, string) (string, error)    { return "", errNoRadar }
 func (s *Synthetic) Interpret(string) (string, string, bool) { return "", "", true }
 func (s *Synthetic) Weather() Weather {
 	return Weather{METAR: "SIMULATED CALM", Visibility: 10, Fallback: true}
 }
-func (s *Synthetic) Calls() []PilotCall { c := s.calls; s.calls = nil; return c }
-func (s *Synthetic) Assist() []string   { return nil }
+func (s *Synthetic) Calls() []PilotCall             { c := s.calls; s.calls = nil; return c }
+func (s *Synthetic) Assist() []string               { return nil }
+func (s *Synthetic) SetLanding([]string)            {}
+func (s *Synthetic) Offered() []string              { return nil }
+func (s *Synthetic) Accept(string) error            { return errNoRadar }
+func (s *Synthetic) HandOff(string) (string, error) { return "", errNoRadar }
+
+var errNoRadar = errors.New("no radar here")

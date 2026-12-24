@@ -10,11 +10,13 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	av "github.com/mmp/vice/aviation"
 	"github.com/mmp/vice/aviation/db"
 	"github.com/mmp/vice/math"
 	"github.com/mmp/vice/util"
+	"github.com/mmp/vice/wx"
 )
 
 // SurfaceHandler works an airport's ground and runways in place of the sim's
@@ -245,4 +247,44 @@ func (s *Sim) handleSurfaceLanding(ac *Aircraft, runway av.RunwayID) (handled, l
 		FlightRules: ac.FlightRules, CWT: ac.CWT(),
 	})
 	return true, true
+}
+
+// StartWith begins the sim, in place of Prespawn, with no traffic but what
+// fs lists. The clock is where NewSim left it, PrespawnDuration before the
+// selected start time. The weather then keeps to the sim's clock however fast
+// it runs, so that a run can be repeated.
+func (s *Sim) StartWith(fs FlightSchedule) {
+	s.initDepartureState(s.State.SimTime)
+	fs.ScenarioGeneratedUntil = s.State.SimTime.Add(10 * 365 * 24 * time.Hour)
+	s.Schedule = fs
+	s.Schedule.sortEntries()
+	s.lastSimUpdateTime = time.Now()
+	s.wxModel.SetWait(true)
+}
+
+// AddScheduled adds flights to the ones the sim is to fly.
+func (s *Sim) AddScheduled(deps []ScheduledDeparture, arrs []ScheduledArrival) {
+	s.Schedule.Departures = append(slices.Clone(s.Schedule.Departures), deps...)
+	s.Schedule.Arrivals = append(slices.Clone(s.Schedule.Arrivals), arrs...)
+	s.Schedule.sortEntries()
+}
+
+// StationMETAR returns the airport's report in force, or that of the nearest
+// station that has one.
+func (s *Sim) StationMETAR(airport av.ICAOAirportCode) (wx.METAR, bool) {
+	st, ok := metarStationFor(s.WeatherStations, airport)
+	if !ok {
+		return wx.METAR{}, false
+	}
+	return s.metarAt(st)
+}
+
+// SurfaceFlightPlan returns the flight plan of an aircraft's track, or nil if
+// it has none.
+func (s *Sim) SurfaceFlightPlan(callsign av.ADSBCallsign) *FlightPlan {
+	ac := s.Aircraft[callsign]
+	if ac == nil {
+		return nil
+	}
+	return s.aircraftFlightPlan(ac)
 }

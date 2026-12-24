@@ -1,0 +1,139 @@
+package viceair
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	av "github.com/mmp/vice/aviation"
+	"github.com/mmp/vice/aviation/db"
+	"github.com/mmp/vice/sim"
+	"github.com/mmp/vice/util"
+)
+
+// Route is a flight that the scenarios can fly to or from the airport.
+type Route struct {
+	Airline string   `json:"airline"` // ICAO code
+	Other   string   `json:"other"`   // the airport at the other end
+	Types   []string `json:"types"`   // what the airline flies on it
+	Exit    string   `json:"exit,omitempty"`
+	Flow    string   `json:"flow,omitempty"`
+	// Within is how long an arrival takes from where it enters until it
+	// lands, more or less.
+	Within time.Duration `json:"within,omitempty"`
+
+	index int
+}
+
+// Catalog lists what can be flown. A route that the scenario makes more
+// common is listed more than once.
+type Catalog struct {
+	Airport    string
+	Departures []Route
+	Arrivals   []Route
+}
+
+// Flight is a flight to be flown.
+type Flight struct {
+	Callsign string
+	Type     string
+	Route    Route
+	// At is when a departure is filed, and when an arrival enters.
+	At time.Time
+}
+
+type Traffic struct {
+	Departures, Arrivals []Flight
+}
+
+func (a *Air) catalog() *Catalog {
+	c := &Catalog{Airport: string(a.airport)}
+	types := func(al av.AirlineSpecifier) []string {
+		var ts []string
+		for _, f := range al.Aircraft(db.Lookups{}) {
+			if _, ok := db.DB.AircraftPerformance[f.ICAO]; ok {
+				ts = append(ts, f.ICAO)
+			}
+		}
+		return ts
+	}
+	runways := a.Sim.SurfaceDepartureRunways(a.airport)
+	for i, d := range a.ap.Departures {
+		if slices.ContainsFunc(util.SortedMapKeys(a.Sim.State.LaunchConfig.DepartureRates[a.airport]), func(r av.RunwayID) bool {
+			_, ok := a.ap.DepartureRoutes[r][d.Exit]
+			return !ok
+		}) && len(runways) > 0 {
+			continue
+		}
+		for _, al := range d.Airlines {
+			if ts := types(al.AirlineSpecifier); len(ts) > 0 && al.ICAO != "" {
+				c.Departures = append(c.Departures, Route{Airline: al.ICAO, Other: string(d.Destination), Types: ts, Exit: string(d.Exit), index: i})
+			}
+		}
+	}
+	for _, group := range util.SortedMapKeys(a.Sim.State.LaunchConfig.InboundFlowRates) {
+		if a.Sim.State.LaunchConfig.InboundFlowRates[group][a.cfg.Airport] <= 0 {
+			continue
+		}
+		for i, arr := range a.Sim.State.InboundFlows[group].Arrivals {
+			for _, al := range arr.Airlines[a.airport] {
+				if ts := types(al.AirlineSpecifier); len(ts) > 0 && al.ICAO != "" {
+					c.Arrivals = append(c.Arrivals, Route{Airline: al.ICAO, Other: string(al.Airport), Types: ts, Flow: group,
+						Within: 25 * time.Minute, index: i})
+				}
+			}
+		}
+	}
+	return c
+}
+
+// schedule turns traffic into VICE's schedule entries.
+func (a *Air) schedule(t Traffic) (sim.FlightSchedule, error) {
+	var fs sim.FlightSchedule
+	flight := func(f Flight, from, to av.ICAOAirportCode) (sim.ScheduledFlight, error) {
+		if _, ok := db.DB.AircraftPerformance[f.Type]; !ok {
+			return sim.ScheduledFlight{}, fmt.Errorf("%s: unknown aircraft type %q", f.Callsign, f.Type)
+		}
+		return sim.ScheduledFlight{Callsign: strings.ToUpper(f.Callsign), AircraftType: f.Type, DepartureAirport: from, ArrivalAirport: to,
+			Source: sim.TrafficSourceScenario, SpawnTime: sim.NewSimTime(f.At), Airline: av.AirlineSpecifier{ICAO: f.Route.Airline}}, nil
+	}
+	rates := a.Sim.State.LaunchConfig.DepartureRates[a.airport]
+	for _, f := range t.Departures {
+		sf, err := flight(f, a.airport, av.ICAOAirportCode(f.Route.Other))
+		if err != nil {
+			return fs, err
+		}
+		d := sim.ScheduledDeparture{ScheduledFlight: sf, DepartureIndex: f.Route.index}
+		for _, r := range util.SortedMapKeys(rates) {
+			if len(av.ExitRoutesForAircraft(db.Lookups{}, a.ap.DepartureRoutes[r], f.Type)) > 0 {
+				d.Runway, d.Category = r, util.SortedMapKeys(rates[r])[0]
+				break
+			}
+		}
+		if d.Runway == "" {
+			return fs, fmt.Errorf("%s: no runway to depart from", f.Callsign)
+		}
+		fs.Departures = append(fs.Departures, d)
+	}
+	for _, f := range t.Arrivals {
+		sf, err := flight(f, av.ICAOAirportCode(f.Route.Other), a.airport)
+		if err != nil {
+			return fs, err
+		}
+		fs.Arrivals = append(fs.Arrivals, sim.ScheduledArrival{ScheduledFlight: sf, Group: f.Route.Flow, Index: f.Route.index})
+	}
+	return fs, nil
+}
+
+// Add puts more flights on the schedule while the airspace runs.
+func (a *Air) Add(t Traffic) error {
+	fs, err := a.schedule(t)
+	if err == nil {
+		a.Sim.AddScheduled(fs.Departures, fs.Arrivals)
+	}
+	return err
+}
+
+// Catalog lists the flights the airspace can fly.
+func (a *Air) Catalog() *Catalog { return a.catalog() }

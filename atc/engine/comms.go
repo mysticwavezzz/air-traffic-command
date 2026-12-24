@@ -205,8 +205,12 @@ func (s *Session) complete(f *Flight, orders []order.Order) {
 
 // find records a finding.
 func (s *Session) find(fd policy.Finding, who, pos, callsign string, cause uint64) {
+	var causes []uint64
+	if cause != 0 {
+		causes = append(causes, cause)
+	}
 	ev := s.log("rule.finding", event.SourceSystem, who, callsign, map[string]string{"rule": fd.Rule,
-		"severity": fd.Severity.String(), "text": fd.Text, "position": pos}, cause)
+		"severity": fd.Severity.String(), "text": fd.Text, "position": pos}, causes...)
 	s.Findings = append(s.Findings, Finding{fd, s.Now(), ev.Seq, who, pos, callsign})
 }
 

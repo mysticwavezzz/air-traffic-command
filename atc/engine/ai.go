@@ -521,6 +521,9 @@ func (s *Session) towers(who, pos string) bool {
 			o := order.Order{Kind: order.Cross, Runway: end}
 			os = append(os, o)
 			bad = append(bad, s.review(f, o)...)
+			for _, cs := range s.runwayState(end, f.Callsign).Occupied {
+				bad = append(bad, policy.Finding{Rule: "cross-traffic", Text: cs + " is on runway " + end})
+			}
 		}
 		if len(bad) == 0 && s.gap(st) > s.toRoll(a) {
 			return s.tell(who, f, append(os, order.Order{Kind: order.Takeoff, Runway: f.Runway, At: at, Wind: wind})...)

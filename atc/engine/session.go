@@ -148,6 +148,7 @@ type Session struct {
 	promised map[string]promise
 	metrics  Metrics
 	atis     int
+	close    map[string]bool // pairs that have lost radar separation
 }
 
 // Finding is a rule that an instruction or a situation went against. It is an
@@ -341,6 +342,9 @@ func (s *Session) Step() {
 	s.Board.ExpireAfter(90*time.Second, s.Now())
 	s.Board.ExpireCalls(s.Now())
 	s.controllers()
+	if s.metrics.Ticks%5 == 0 {
+		s.separation()
+	}
 	if s.metrics.Ticks%300 == 0 {
 		s.chooseFlow()
 	}
@@ -381,6 +385,11 @@ func (s *Session) chooseFlow() {
 	}
 	s.flow = best
 	s.atis++
+	for _, fl := range s.F.Flows {
+		if fl.ID == best {
+			s.Air.SetLanding(s.landingOrder(fl.Arrivals, w))
+		}
+	}
 	s.log("runway.flow", event.SourceSystem, "", s.F.ID, map[string]string{"flow": best, "metar": w.METAR})
 }
 
@@ -396,6 +405,7 @@ func (s *Session) takeDepartures() {
 		if s.Cfg.World != nil {
 			s.Cfg.World.Departure(f)
 		}
+		s.toFlow(f)
 		if !s.park(f) {
 			continue // no stand is free yet; it is tried again next second
 		}
@@ -403,6 +413,23 @@ func (s *Session) takeDepartures() {
 		s.log("flight.filed", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "dest": f.Dest, "type": f.Type,
 			"stand": f.Stand, "tail": f.Tail, "leg": f.Leg})
 		must(s.Board.Assume(f.Callsign, s.first("delivery", "ground")))
+	}
+}
+
+// toFlow gives a departure the runway in use, the one more into the wind if
+// there are several, unless it has one of them already.
+func (s *Session) toFlow(f *Flight) {
+	offered := s.Air.DepartureRunways()
+	for _, fl := range s.F.Flows {
+		if fl.ID != s.flow || slices.Contains(fl.Departures, f.Runway) {
+			continue
+		}
+		for _, r := range s.landingOrder(fl.Departures, s.Air.Weather()) {
+			if slices.Contains(offered, r) && s.Air.AssignRunway(f.Callsign, r) == nil {
+				f.Runway = r
+				return
+			}
+		}
 	}
 }
 

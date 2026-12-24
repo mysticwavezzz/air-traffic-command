@@ -1,0 +1,349 @@
+// Package viceair lets the engine work an airport inside VICE's airborne
+// simulation. VICE flies the aircraft, applies the weather and carries out
+// radar commands; this package adds an AI radar controller and the traffic
+// list, and gives the airport's surface to the engine.
+package viceair
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	av "github.com/mmp/vice/aviation"
+	"github.com/mmp/vice/aviation/db"
+	"github.com/mmp/vice/log"
+	vmath "github.com/mmp/vice/math"
+	"github.com/mmp/vice/rand"
+	"github.com/mmp/vice/scenario"
+	"github.com/mmp/vice/sim"
+	"github.com/mmp/vice/speech/stt"
+	"github.com/mmp/vice/util"
+	"github.com/mmp/vice/wx"
+
+	"github.com/mmp/vice/atc/engine"
+)
+
+// Config selects the airspace and when a session in it starts.
+type Config struct {
+	Tracon string // VICE's name for the facility, e.g. PCT
+	// Scenarios are the VICE scenarios whose runways and routes are used.
+	// The first gives the control positions.
+	Scenarios []string
+	Airport   string
+	Start     time.Time
+	Seed      uint64
+	VFR       float64 // scales the VFR traffic around the airport; 0 for none
+	Calm      bool    // no weather
+	LogDir    string
+}
+
+// Richmond is the configuration for KRIC.
+func Richmond(start time.Time, seed uint64) Config {
+	return Config{Tracon: "PCT", Scenarios: []string{"JRV - RIC North", "JRV - RIC South"}, Airport: "KRIC", Start: start, Seed: seed}
+}
+
+// Warmup is how long before the start time the airspace begins to fill.
+const Warmup = sim.PrespawnDuration
+
+var load struct {
+	sync.Mutex
+	tables *scenario.Tables
+	lg     *log.Logger
+}
+
+func tables(logDir string) (*scenario.Tables, *log.Logger, error) {
+	load.Lock()
+	defer load.Unlock()
+	if load.tables == nil {
+		lg := log.New(false, "error", logDir)
+		db.InitDB()
+		wx.Init()
+		var e util.ErrorLogger
+		t := scenario.Load(util.GetResourcesFS(), &e, lg)
+		if e.HaveErrors() {
+			return nil, nil, errors.New("the scenarios have errors: " + e.String())
+		}
+		load.tables, load.lg = t, lg
+	}
+	return load.tables, load.lg, nil
+}
+
+// Air is VICE's airspace as the engine sees it.
+type Air struct {
+	Sim *sim.Sim
+
+	cfg     Config
+	airport av.ICAOAirportCode
+	ap      *av.Airport
+	tcw     sim.TCW
+	lg      *log.Logger
+	sub     *sim.EventsSubscription
+	stt     *stt.Transcriber
+	cleared func(string, string) bool
+	landed  func(engine.Landing)
+
+	radar radar
+	calls []engine.PilotCall
+}
+
+// Open sets up the airspace with the given traffic and runs it up to the
+// start time under the AI radar controller.
+func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
+	t, lg, err := tables(cfg.LogDir)
+	if err != nil {
+		return nil, err
+	}
+	rand.SetMakeSeed(cfg.Seed)
+	var c *sim.NewSimConfiguration
+	for _, name := range cfg.Scenarios {
+		o, err := t.NewSimConfigurationForScenario(cfg.Tracon, name)
+		if err != nil {
+			return nil, err
+		}
+		if c == nil {
+			c = o
+			continue
+		}
+		c.DepartureRunways = append(c.DepartureRunways, o.DepartureRunways...)
+		c.ArrivalRunways = append(c.ArrivalRunways, o.ArrivalRunways...)
+		for _, r := range util.SortedMapKeys(o.LaunchConfig.DepartureRates[av.ICAOAirportCode(cfg.Airport)]) {
+			c.LaunchConfig.DepartureRates[av.ICAOAirportCode(cfg.Airport)][r] = o.LaunchConfig.DepartureRates[av.ICAOAirportCode(cfg.Airport)][r]
+		}
+	}
+	if c == nil {
+		return nil, errors.New("no scenario")
+	}
+	c.StartTime = cfg.Start.UTC()
+	c.LaunchConfig.VFRDepartureRateScale = float32(cfg.VFR)
+	c.LaunchConfig.VFFRequestRate = 0
+	c.LaunchConfig.EmergencyAircraftRate = 0
+	c.LaunchConfig.GoAroundRate = 0 // the engine decides
+	c.PilotErrorInterval = 0
+	if !cfg.Calm {
+		c.WXProvider = wx.MakeProvider("", lg)
+	}
+	root, err := c.ControllerConfiguration.RootPosition()
+	if err != nil {
+		return nil, err
+	}
+
+	s := sim.NewSim(*c, lg)
+	s.Activate(lg, c.WXProvider)
+	if err := s.SignOn(sim.TCW(root), s.AllScenarioPositions()); err != nil {
+		return nil, err
+	}
+	a := &Air{Sim: s, cfg: cfg, airport: av.ICAOAirportCode(cfg.Airport), tcw: sim.TCW(root), lg: lg, sub: s.Subscribe(), stt: stt.NewTranscriber(nil)}
+	a.ap = s.State.Airports[a.airport]
+	if a.ap == nil {
+		return nil, fmt.Errorf("%s is not in the scenario", cfg.Airport)
+	}
+	a.radar.init(a)
+	s.SetSurfaceHandler(a.airport, (*surface)(a))
+	var fs sim.FlightSchedule
+	if traffic != nil {
+		if fs, err = a.schedule(traffic(a.catalog())); err != nil {
+			return nil, err
+		}
+	}
+	s.StartWith(fs)
+	for a.Now().Before(cfg.Start) {
+		a.Step()
+		a.Calls()
+		a.Assist()
+	}
+	return a, nil
+}
+
+// surface is what VICE calls for the airport's runways.
+type surface Air
+
+func (s *surface) ClearedToLand(callsign av.ADSBCallsign, runway av.RunwayID) bool {
+	return s.cleared == nil || s.cleared(string(callsign), string(runway.Base()))
+}
+
+func (s *surface) Landed(l sim.SurfaceLanding) {
+	if s.landed != nil {
+		s.landed(engine.Landing{Callsign: string(l.Callsign), Type: l.AircraftType, CWT: l.CWT, Origin: string(l.Origin),
+			Runway: string(l.Runway.Base()), SpeedKnots: float64(l.GroundSpeed)})
+	}
+}
+
+func (a *Air) SetLandings(cleared func(string, string) bool, landed func(engine.Landing)) {
+	a.cleared, a.landed = cleared, landed
+}
+
+func (a *Air) Now() time.Time { return a.Sim.State.SimTime.Time() }
+
+func (a *Air) Step() { a.Sim.Step(time.Second) }
+
+func (a *Air) Departures() []engine.Filed {
+	var fs []engine.Filed
+	for _, d := range a.Sim.SurfaceDepartures(a.airport) {
+		if d.FlightRules != av.FlightRulesIFR {
+			continue
+		}
+		fs = append(fs, engine.Filed{Callsign: string(d.Callsign), Type: d.AircraftType, CWT: d.CWT, Dest: string(d.Destination),
+			DestNames: airportNames(d.Destination), Runway: string(d.Runway.Base()), Procedure: d.SID, Exit: d.Exit, Route: d.Route,
+			Squawk: d.Squawk.String(), Telephony: telephony(d.Callsign), Altitude: d.InitialAltitude, Cruise: d.CruiseAltitude,
+			SRS: srs(d.AircraftType), Ready: d.ReadyTime.Time()})
+	}
+	return fs
+}
+
+func srs(typ string) int { return db.DB.AircraftPerformance[typ].Category.SRS }
+
+// telephony gives what the callsign's airline is called on the radio.
+func telephony(callsign av.ADSBCallsign) string {
+	cs := string(callsign)
+	if i := strings.IndexAny(cs, "0123456789"); i > 0 {
+		if al, ok := db.DB.Airlines[cs[:i]]; ok {
+			return strings.ToLower(al.Callsign.Name)
+		}
+	}
+	return ""
+}
+
+// airportNames lists what a clearance may call an airport.
+func airportNames(icao av.ICAOAirportCode) []string {
+	ap, ok := db.DB.Airports[icao]
+	if !ok {
+		return nil
+	}
+	names := []string{strings.TrimSuffix(strings.ToLower(ap.Name), " airport")}
+	for _, f := range strings.FieldsFunc(strings.ToLower(ap.Name), func(r rune) bool { return r == '/' || r == '-' || r == ',' }) {
+		f = strings.TrimSpace(f)
+		for _, s := range []string{" airport", " intl", " international", " regional"} {
+			f = strings.TrimSuffix(f, s)
+		}
+		if f != "" && !slices.Contains(names, f) {
+			names = append(names, f)
+		}
+	}
+	return names
+}
+
+func (a *Air) Targets() []engine.Target {
+	var ts []engine.Target
+	for _, cs := range util.SortedMapKeys(a.Sim.Aircraft) {
+		if ac := a.Sim.Aircraft[cs]; !ac.WaitingForLaunch {
+			ts = append(ts, a.target(ac))
+		}
+	}
+	return ts
+}
+
+func (a *Air) Target(callsign string) (engine.Target, bool) {
+	ac := a.Sim.Aircraft[av.ADSBCallsign(callsign)]
+	if ac == nil || ac.WaitingForLaunch {
+		return engine.Target{}, false
+	}
+	return a.target(ac), true
+}
+
+func (a *Air) target(ac *sim.Aircraft) engine.Target {
+	p := ac.Position()
+	t := engine.Target{Callsign: string(ac.ADSBCallsign), Type: ac.AircraftType, CWT: ac.CWT(), Telephony: telephony(ac.ADSBCallsign),
+		Origin: string(ac.DepartureAirport), Dest: string(ac.ArrivalAirport), Lat: float64(p[1]), Lon: float64(p[0]),
+		Altitude: float64(ac.Altitude()), Speed: float64(ac.GS()), Heading: float64(ac.Heading()), Airborne: ac.IsAirborne(),
+		SRS: srs(ac.AircraftType), VFR: ac.FlightRules != av.FlightRulesIFR, Ours: a.radar.known[string(ac.ADSBCallsign)] != nil}
+	if ac.OnTowerFrequency() {
+		t.OnTower = true
+	} else {
+		t.Owner = string(ac.ControllerFrequency)
+	}
+	if ap := ac.Nav.Approach.Assigned; ap != nil && ac.ArrivalAirport == a.airport && ac.Nav.Approach.Cleared {
+		t.Arriving, t.Runway = true, string(ap.Runway.Base())
+		t.Final = float64(vmath.NMDistance2LL(p, ap.Threshold))
+	}
+	return t
+}
+
+func (a *Air) Launch(callsign string, lat, lon float64) (bool, error) {
+	return true, a.Sim.SurfaceLaunch(a.airport, av.ADSBCallsign(callsign), &vmath.Point2LL{float32(lon), float32(lat)})
+}
+
+func (a *Air) DepartureRunways() []string {
+	var rs []string
+	for _, r := range a.Sim.SurfaceDepartureRunways(a.airport) {
+		rs = append(rs, string(r.Base()))
+	}
+	return rs
+}
+
+func (a *Air) AssignRunway(callsign, runway string) error {
+	return a.Sim.SurfaceAssignRunway(a.airport, av.ADSBCallsign(callsign), av.RunwayID(runway))
+}
+
+func (a *Air) GoAround(callsign string) error {
+	return a.Sim.SurfaceGoAround(av.ADSBCallsign(callsign))
+}
+
+func (a *Air) Radar(callsign, commands string) (string, error) {
+	res := a.Sim.RunAircraftControlCommands(a.tcw, av.ADSBCallsign(callsign), commands, 0, 0, "")
+	a.radar.told(callsign, commands)
+	return res.ReadbackSpokenText, res.Error
+}
+
+func (a *Air) Interpret(text string) (callsign, commands string, unsure bool) {
+	// A callsign may be typed the way a flight plan has it.
+	if first, rest, ok := strings.Cut(strings.TrimSpace(text), " "); ok {
+		id := strings.ToUpper(strings.Trim(first, ",."))
+		if a.Sim.Aircraft[av.ADSBCallsign(id)] != nil {
+			if t := telephony(av.ADSBCallsign(id)); t != "" {
+				text = t + " " + strings.TrimLeft(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") + " " + rest
+			}
+		}
+	}
+	up := a.Sim.GetStateUpdate(a.tcw)
+	st := sim.UserState{CommonState: *a.Sim.State, DerivedState: up.DerivedState}
+	out, err := a.stt.DecodeFromState(&st, a.tcw, text)
+	if err != nil || stt.Inconclusive(out) {
+		return "", "", true
+	}
+	callsign, commands, _ = strings.Cut(out, " ")
+	return callsign, commands, commands == ""
+}
+
+func (a *Air) Weather() engine.Weather {
+	m, ok := a.Sim.StationMETAR(a.airport)
+	if a.cfg.Calm || !ok {
+		return engine.Weather{METAR: "no report", Visibility: 10, Fallback: true}
+	}
+	w := engine.Weather{METAR: m.Raw, WindKnots: m.WindSpeed}
+	if m.WindDir != nil {
+		w.WindDir = *m.WindDir
+	}
+	if m.WindGust != nil {
+		w.Gust = *m.WindGust
+	}
+	if v, err := m.Visibility(); err == nil {
+		w.Visibility = float64(v)
+	}
+	if c, ok := m.Ceiling(); ok {
+		w.CeilingFt = c
+	}
+	return w
+}
+
+func (a *Air) Calls() []engine.PilotCall {
+	a.sub.Get()
+	if a.Now().Before(a.radar.free) {
+		return nil
+	}
+	pt := a.Sim.NextPilotTransmission(a.tcw)
+	if pt == nil || !a.Sim.TakePilotTransmission(a.tcw, *pt) {
+		return nil
+	}
+	a.radar.use(pt.Spoken)
+	a.radar.called(string(pt.ADSBCallsign))
+	return []engine.PilotCall{{Callsign: string(pt.ADSBCallsign), Text: pt.Written, Position: string(a.tcw)}}
+}
+
+// Assist has the AI radar controller do one thing, if the frequency is free.
+func (a *Air) Assist() []string { return a.radar.work() }
+
+func round(x, to float64) float64 { return math.Round(x/to) * to }

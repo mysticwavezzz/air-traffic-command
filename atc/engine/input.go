@@ -98,8 +98,14 @@ func (s *Session) do2(in Input) (out Output, err error) {
 	case DoInstruct:
 		out.Clearance, err = s.Instruct(in.Who, in.Role, in.Callsign, slices.Clone(in.Orders), in.Text)
 	case DoHandoff:
+		if in.To == Center {
+			return out, s.toCenter(in)
+		}
 		out.Handoff, err = s.Board.Offer(in.Who, in.Callsign, in.To, now)
 	case DoAccept:
+		if s.Board.Pending(in.Callsign) == nil && slices.Contains(s.Air.Offered(), in.Callsign) {
+			return out, s.fromCenter(in)
+		}
 		err = s.Board.Accept(in.Who, in.Callsign)
 	case DoReject:
 		err = s.Board.Reject(in.Who, in.Callsign, in.Text)
@@ -150,6 +156,41 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		err = fmt.Errorf("unknown input %q", in.Kind)
 	}
 	return out, err
+}
+
+// Center is what the facilities around are called as the receiver of a
+// handoff.
+const Center = "CENTER"
+
+// toCenter hands an aircraft to the facility that it goes to next.
+func (s *Session) toCenter(in Input) error {
+	if err := s.radarOnly(in.Who); err != nil {
+		return err
+	}
+	to, err := s.Air.HandOff(in.Callsign)
+	if err == nil {
+		s.log("handoff.offered", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"from": s.position("approach"), "to": to})
+	}
+	return err
+}
+
+// fromCenter takes an aircraft that another facility offers.
+func (s *Session) fromCenter(in Input) error {
+	if err := s.radarOnly(in.Who); err != nil {
+		return err
+	}
+	err := s.Air.Accept(in.Callsign)
+	if err == nil {
+		s.log("handoff.accepted", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"to": s.position("approach")})
+	}
+	return err
+}
+
+func (s *Session) radarOnly(who string) error {
+	if p := s.position("approach"); p == "" || s.Board.Staff(p) != who {
+		return fmt.Errorf("%w: that is for the radar controller", coord.ErrNotOwner)
+	}
+	return nil
 }
 
 // mayReconfigure lets controllers change the positions that they or nobody

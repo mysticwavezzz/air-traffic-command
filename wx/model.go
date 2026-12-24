@@ -29,8 +29,9 @@ type Model struct {
 	nextFetch time.Time
 	ch        <-chan atmosFetch
 
-	mu sync.Mutex
-	lg *log.Logger
+	mu   sync.Mutex
+	lg   *log.Logger
+	wait bool // see SetWait
 }
 
 // AtmosUpdate is an atmospheric grid for a Model to install, in the form it
@@ -137,12 +138,28 @@ func (m *Model) Advance(t time.Time) {
 		m.ch = m.fetchAtmos(m.nextFetch)
 	}
 
+	if m.wait && m.ch != nil {
+		f := <-m.ch
+		m.ch = nil
+		m.installFetched(f)
+		return
+	}
+
 	select {
 	case f := <-m.ch:
 		m.ch = nil
 		m.installFetched(f)
 	default:
 	}
+}
+
+// SetWait has Advance wait for a fetch it finds under way, so that when a
+// grid is installed depends on the sim's clock alone and a run can be
+// repeated exactly.
+func (m *Model) SetWait(wait bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.wait = wait
 }
 
 // installFetched installs the grid a fetch got, if it got one.
