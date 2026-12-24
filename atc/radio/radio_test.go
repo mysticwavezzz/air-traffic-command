@@ -164,3 +164,23 @@ func BenchmarkParse(b *testing.B) {
 		Parse("american 17 taxi to parking via H, L, C, cross runway 2, U, A2", ric)
 	}
 }
+
+// A recognizer that gets the airline's name wrong is no trouble as long as
+// the number can only be one flight's.
+func TestMisheardName(t *testing.T) {
+	roster := []Station{{"AAY1570", "allegiant"}, {"RPA2452", "brickyard"}, {"DAL318", "delta"}, {"DAL319", "delta"}, {"N345AB", ""}}
+	for in, want := range map[string]string{
+		"legion one five seven zero, pushback approved":   "AAY1570",
+		"LIFEGUARD1570, pushback approved":                "AAY1570",
+		"breck air two four five two, pushback approved":  "RPA2452",
+		"ely one five seven, pushback approved":           "", // a digit is missing
+		"delta one five seven zero, pushback approved":    "", // another airline
+		"dealt three one eight, pushback approved":        "", // or 319
+		"maintain one five seven zero, pushback approved": "",
+	} {
+		r := Parse(in, Context{Stations: roster, Heard: 0.95})
+		if got := r.Callsign; r.Status == OK && got != want || r.Status != OK && want != "" {
+			t.Errorf("%q: %+v, want %q", in, r, want)
+		}
+	}
+}

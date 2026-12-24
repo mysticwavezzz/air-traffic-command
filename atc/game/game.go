@@ -746,3 +746,16 @@ func (g *Game) Offers() []career.Offer {
 	}
 	return g.Profile.Suggest(career.Outlook{Now: g.World.Now, Flights: flights, Empty: duty}, g.Settings.Seed)
 }
+
+// Leave lets the world go on as if the player had been away for a while.
+func (g *Game) Leave(d time.Duration) (*world.Summary, error) {
+	if g.Shift != nil {
+		return nil, ErrBusy
+	}
+	if g.pending != nil {
+		return nil, ErrPending
+	}
+	s := g.World.CatchUp(d, g.Settings.Cap)
+	g.proceed()
+	return &s, g.Store()
+}

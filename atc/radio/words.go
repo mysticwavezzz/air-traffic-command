@@ -146,7 +146,7 @@ func address(ws []word, roster []Station) Match {
 		}
 	}
 	if len(cs) == 0 {
-		return Match{}
+		return misheard(ws, roster)
 	}
 	slices.SortFunc(cs, func(a, b cand) int {
 		if a.score != b.score {
@@ -170,6 +170,56 @@ func address(ws []word, roster []Station) Match {
 		return Match{Confidence: best.score / float64(len(close)), Candidates: close, used: best.used}
 	}
 	return Match{Callsign: best.cs, Confidence: best.score, used: best.used}
+}
+
+// opening are words that begin an instruction, so that the number after them
+// is not a flight's.
+var opening = map[string]bool{"runway": true, "maintain": true, "climb": true, "descend": true, "turn": true, "fly": true, "heading": true, "left": true,
+	"right": true, "contact": true, "taxi": true, "cross": true, "hold": true, "wind": true, "squawk": true, "cleared": true, "line": true, "reduce": true,
+	"increase": true, "speed": true, "altimeter": true, "gate": true, "expect": true, "traffic": true, "caution": true, "and": true, "monitor": true}
+
+// misheard finds the aircraft when the name of the airline makes no sense but
+// the whole flight number is there. Speech recognition gets names wrong far
+// more often than digits. The name must not be another airline's on the
+// frequency, and no other flight may have nearly the same number; then it is
+// better to ask.
+func misheard(ws []word, roster []Station) Match {
+	n := 0
+	for n < len(ws) && n <= 2 && !ws[n].digit {
+		if opening[ws[n].text] {
+			return Match{}
+		}
+		n++
+	}
+	if n == 0 || n > 2 {
+		return Match{}
+	}
+	name := strings.Join(text(ws[:n]), " ")
+	var said strings.Builder
+	end := n
+	for ; end < len(ws) && ws[end].digit; end++ {
+		said.WriteString(ws[end].text)
+	}
+	m := Match{Confidence: 0.65, used: end}
+	near := 0
+	for _, st := range roster {
+		if st.Telephony == "" {
+			continue
+		}
+		if strings.EqualFold(st.Telephony, name) {
+			return Match{}
+		}
+		switch d := hamming(said.String(), st.number()); {
+		case d == 0 && end-n >= 3 && m.Callsign == "":
+			m.Callsign = st.Callsign
+		case d <= 1:
+			near++
+		}
+	}
+	if m.Callsign == "" || near > 0 {
+		return Match{}
+	}
+	return m
 }
 
 // matchStation scores how well the first words of a transmission call a
@@ -228,7 +278,7 @@ func matchStation(ws []word, st Station) (float64, int) {
 		return 0, 0
 	case said == number && !extra:
 		if op == 0 {
-			return 0.62, n // "4821, ...": accepted if nobody else has it
+			return 0.65, n // "4821, ...": accepted if nobody else has it
 		}
 		return 0.4 + 0.6*op, n
 	case op > 0 && len(said) >= 2 && strings.HasSuffix(number, said) && !extra:

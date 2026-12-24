@@ -1,0 +1,200 @@
+package voice
+
+import (
+	"errors"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/mmp/vice/atc/radio"
+)
+
+type fake struct {
+	text  string
+	wait  chan struct{}
+	saw   []int16
+	calls atomic.Int32
+}
+
+func (f *fake) Recognize(a []int16) (string, error) {
+	f.calls.Add(1)
+	f.saw = a
+	if f.wait != nil {
+		<-f.wait
+	}
+	return f.text, nil
+}
+
+func second() []int16 {
+	a := make([]int16, Rate)
+	for i := range a {
+		a[i] = 7
+	}
+	return a
+}
+
+func TestPushToTalk(t *testing.T) {
+	f := &fake{text: " delta one twenty three contact tower "}
+	m := NewMic(f)
+	m.Feed(second()) // not transmitting
+	if err := m.Press(); err != nil || !m.Down() || m.Press() == nil {
+		t.Fatal(err)
+	}
+	m.Feed(second())
+	m.Feed(second())
+	h := <-m.Release()
+	if h.Text != "delta one twenty three contact tower" || h.Audio != 2*time.Second || h.Confidence < radio.MinConfidence || h.Err != nil {
+		t.Errorf("%+v", h)
+	}
+	m.Wait()
+	if len(f.saw) != 2*Rate || slices.ContainsFunc(f.saw, func(s int16) bool { return s != 0 }) {
+		t.Error("audio from outside the transmission was used, or it was not wiped")
+	}
+
+	// A slip of the finger, and a change of mind.
+	_ = m.Press()
+	m.Feed(second()[:1000])
+	if h := <-m.Release(); !h.Cancelled || f.calls.Load() != 1 {
+		t.Errorf("%+v", h)
+	}
+	_ = m.Press()
+	m.Feed(second())
+	m.Cancel()
+	if h := <-m.Release(); h.Err == nil {
+		t.Error("a cancelled transmission was sent")
+	}
+}
+
+func TestSlowRecognition(t *testing.T) {
+	f := &fake{text: "x", wait: make(chan struct{})}
+	m := NewMic(f)
+	m.timeout = 50 * time.Millisecond
+	_ = m.Press()
+	m.Feed(second())
+	first := m.Release()
+	_ = m.Press()
+	m.Feed(second())
+	if h := <-m.Release(); h.Err == nil {
+		t.Error("work piles up")
+	}
+	if h := <-first; h.Err == nil || h.Text != "" {
+		t.Errorf("no timeout: %+v", h)
+	}
+	close(f.wait)
+	m.Wait()
+
+	f = &fake{text: "x", wait: make(chan struct{})}
+	m = NewMic(f)
+	_ = m.Press()
+	m.Feed(second())
+	got := m.Release()
+	m.Cancel()
+	if h := <-got; !h.Cancelled || h.Text != "" {
+		t.Errorf("%+v", h)
+	}
+	close(f.wait)
+}
+
+func TestNothingInstalled(t *testing.T) {
+	m := NewMic(nil)
+	if m.Available() || !errors.Is(m.Press(), ErrNoModel) {
+		t.Error("a microphone without a recognizer")
+	}
+	s := NewSpeaker(nil)
+	s.Say(radio.Transmission{Text: "x"})
+	if _, ok := <-s.Clips(); ok {
+		t.Error("audio out of nowhere")
+	}
+	s.Close()
+}
+
+func TestPlausible(t *testing.T) {
+	if plausible("delta one", 12*time.Second) >= radio.MinConfidence || plausible("a b c d e f g h i j k l", time.Second) >= radio.MinConfidence || plausible("", time.Second) != 0 {
+		t.Error("an implausible text is trusted")
+	}
+}
+
+type syn struct {
+	calls atomic.Int32
+	gate  chan struct{}
+}
+
+func (s *syn) Speak(text, voice string, seed uint32) ([]int16, error) {
+	s.calls.Add(1)
+	if s.gate != nil {
+		<-s.gate
+	}
+	return []int16{1, 2, 3}, nil
+}
+
+func TestSpeaker(t *testing.T) {
+	y := &syn{}
+	s := NewSpeaker(y)
+	for range 3 {
+		s.Say(radio.Transmission{From: "A1", Text: "ready"})
+		if c := <-s.Clips(); c.Err != nil || len(c.Audio) != 3 {
+			t.Errorf("%+v", c)
+		}
+	}
+	if y.calls.Load() != 1 {
+		t.Errorf("the same words were synthesized %d times", y.calls.Load())
+	}
+	s.Close()
+
+	y = &syn{gate: make(chan struct{})}
+	s = NewSpeaker(y)
+	began := time.Now()
+	for i := range 100 {
+		s.Say(radio.Transmission{ID: i, From: "A1", Text: string(rune('a' + i%26))})
+	}
+	if time.Since(began) > time.Second {
+		t.Error("speaking holds up the simulation")
+	}
+	close(y.gate)
+	go s.Close()
+	last := -1
+	for c := range s.Clips() {
+		if c.Transmission.ID < last {
+			t.Error("out of order")
+		}
+		last = c.Transmission.ID
+	}
+	if last != 99 || s.Dropped < 80 {
+		t.Errorf("last %d, dropped %d", last, s.Dropped)
+	}
+}
+
+func TestFollow(t *testing.T) {
+	s := NewSpeaker(&syn{})
+	pilot := &radio.Transmission{From: "A1", Speaker: radio.PilotReadback, Text: "roger", Start: time.Unix(1, 0)}
+	chs := map[string]*radio.Channel{"T": {Current: pilot}, "G": {Current: &radio.Transmission{Speaker: radio.Controller, Text: "x", Start: time.Unix(1, 0)}}}
+	for range 3 {
+		s.Follow(chs, []string{"T", "G", "D"})
+	}
+	go s.Close()
+	n := 0
+	for c := range s.Clips() {
+		if n++; c.Transmission.Text != "roger" {
+			t.Errorf("heard %+v", c.Transmission)
+		}
+	}
+	if n != 1 {
+		t.Errorf("heard %d times", n)
+	}
+}
+
+func TestSpeakable(t *testing.T) {
+	for in, want := range map[string]string{
+		"Sim 229, cleared to zebra airport, maintain 5000, departure frequency 126.75, squawk 4600": "Sim two two niner, cleared to zebra airport, maintain five thousand, departure frequency one two six point seven five, squawk four six zero zero",
+		"runway 16, taxi via A, M10, hold short of runway 2":                                        "runway one six, taxi via alfa, mike one zero, hold short of runway two",
+		"KALLI7 departure, squawk 4600":                                                             "kalli seven departure, squawk four six zero zero",
+		"climb to 12500":                                                                            "climb to one two thousand five hundred",
+		"Sim 1, a B738 on a 5 mile final":                                                           "Sim one, a bravo seven three eight on a five mile final",
+		"runway 34L, wind 340 at 12":                                                                "runway three four left, wind three four zero at one two",
+	} {
+		if got := Speakable(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

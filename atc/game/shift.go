@@ -245,3 +245,25 @@ func (s *Shift) Status() string {
 	return fmt.Sprintf("%s %sZ, %s, runways %s, %d departures and %d arrivals so far", s.ID, s.Now().UTC().Format("Jan 2 15:04:05"),
 		strings.Join(s.Positions, "+"), s.Flow(), m.Departures, m.Arrivals)
 }
+
+// Autoplay has the player do what is suggested for a time, typed out in
+// words like anything they would say. It is for tests and demonstrations.
+// done, if not nil, hears of everything that was done.
+func (s *Shift) Autoplay(d time.Duration, done func(*engine.Input, error)) {
+	var next time.Time
+	for range int(d / time.Second) {
+		if !s.Now().Before(next) {
+			if in := s.Advise(s.Player); in != nil {
+				out, err := s.Act(*in)
+				if err == nil && out.Result != nil && out.Clearance == nil {
+					err = errors.New("not understood: " + out.Result.Reason)
+				}
+				if done != nil {
+					done(in, err)
+				}
+				next = s.Now().Add(4 * time.Second)
+			}
+		}
+		s.Step()
+	}
+}

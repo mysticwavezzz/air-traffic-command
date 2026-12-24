@@ -1,0 +1,414 @@
+// Package voice connects a microphone and a loudspeaker to a session. What
+// is said while the push-to-talk button is held goes to a speech recognizer,
+// and its text to the same interpretation as typed text. What pilots say
+// comes back as audio.
+//
+// Recognition and synthesis happen away from the simulation, which never
+// waits for them. Without a model or a microphone everything can be typed
+// and read. Audio stays in memory until it has been recognized and is then
+// wiped; it is never stored or sent anywhere.
+package voice
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mmp/vice/atc/order"
+	"github.com/mmp/vice/atc/radio"
+)
+
+// Rate is the sample rate of the microphone's audio, in one channel.
+const Rate = 16000
+
+// Recognizer turns audio at Rate into text.
+type Recognizer interface {
+	Recognize(audio []int16) (string, error)
+}
+
+// Synthesizer turns text into audio for the loudspeaker. The same seed gives
+// the same radio.
+type Synthesizer interface {
+	Speak(text, voice string, seed uint32) ([]int16, error)
+}
+
+const (
+	shortest = 250 * time.Millisecond // a slip of the finger
+	longest  = 30 * time.Second
+)
+
+// ErrNoModel means that there is no speech recognition; text still works.
+var ErrNoModel = errors.New("speech recognition is not available; type instead")
+
+// Heard is what the recognizer made of a transmission.
+type Heard struct {
+	Text       string        `json:"text"`
+	Confidence float64       `json:"confidence"`
+	Audio      time.Duration `json:"audio"` // how long the button was held
+	Took       time.Duration `json:"took"`  // from release to text
+	Err        error         `json:"-"`
+	Cancelled  bool          `json:"cancelled,omitempty"`
+}
+
+// Mic is a push-to-talk microphone. Its methods may be called from any
+// goroutine.
+type Mic struct {
+	rec     Recognizer
+	timeout time.Duration
+
+	mu     sync.Mutex
+	down   bool
+	audio  []int16
+	cancel context.CancelFunc
+	busy   bool
+	jobs   sync.WaitGroup
+}
+
+// NewMic makes a microphone. rec is nil if there is no model.
+func NewMic(rec Recognizer) *Mic { return &Mic{rec: rec, timeout: 8 * time.Second} }
+
+// Available reports whether speech can be recognized.
+func (m *Mic) Available() bool { return m.rec != nil }
+
+// Down reports whether the button is held.
+func (m *Mic) Down() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.down }
+
+// Press begins a transmission.
+func (m *Mic) Press() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	switch {
+	case m.rec == nil:
+		return ErrNoModel
+	case m.down:
+		return errors.New("already transmitting")
+	}
+	m.down, m.audio = true, m.audio[:0]
+	return nil
+}
+
+// Feed adds what the microphone picks up. Outside of a transmission it is
+// ignored, so nothing said without the button is ever looked at.
+func (m *Mic) Feed(samples []int16) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.down && len(m.audio) < int(longest.Seconds()*Rate) {
+		m.audio = append(m.audio, samples...)
+	}
+}
+
+// Cancel drops the transmission, or the recognition of the last one.
+func (m *Mic) Cancel() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.down = false
+	wipe(m.audio)
+	m.audio = m.audio[:0]
+	if m.cancel != nil {
+		m.cancel()
+	}
+}
+
+func wipe(a []int16) { clear(a[:cap(a)]) }
+
+// Release ends the transmission and has it recognized. The result comes on
+// the channel; exactly one value is sent.
+func (m *Mic) Release() <-chan Heard {
+	out := make(chan Heard, 1)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.down {
+		out <- Heard{Err: errors.New("not transmitting")}
+		return out
+	}
+	m.down = false
+	held := time.Duration(len(m.audio)) * time.Second / Rate
+	switch {
+	case held < shortest:
+		m.audio = m.audio[:0]
+		out <- Heard{Audio: held, Cancelled: true}
+		return out
+	case m.busy:
+		// One at a time: a slow computer must not pile up work.
+		wipe(m.audio)
+		m.audio = m.audio[:0]
+		out <- Heard{Audio: held, Err: errors.New("still working on the last transmission")}
+		return out
+	}
+	audio := m.audio
+	m.audio, m.busy = nil, true
+	ctx, cancel := context.WithTimeout(context.Background(), m.timeout)
+	m.cancel = cancel
+	m.jobs.Add(1)
+	go func() {
+		defer m.jobs.Done()
+		began := time.Now()
+		type result struct {
+			text string
+			err  error
+		}
+		got := make(chan result, 1)
+		go func() {
+			text, err := m.rec.Recognize(audio)
+			wipe(audio)
+			got <- result{text, err}
+			m.mu.Lock()
+			m.busy = false
+			m.mu.Unlock()
+		}()
+		h := Heard{Audio: held}
+		select {
+		case r := <-got:
+			h.Text, h.Err = strings.TrimSpace(r.text), r.err
+			h.Confidence = plausible(h.Text, held)
+		case <-ctx.Done():
+			h.Cancelled = errors.Is(ctx.Err(), context.Canceled)
+			if !h.Cancelled {
+				h.Err = fmt.Errorf("speech recognition took more than %v", m.timeout)
+			}
+		}
+		cancel()
+		h.Took = time.Since(began)
+		out <- h
+	}()
+	return out
+}
+
+// plausible judges a text by how fast somebody would have had to say it.
+// VICE's recognizer does not say how sure it is; when it goes wrong it tends
+// to leave out most of what was said, or to make up more than fits.
+func plausible(text string, held time.Duration) float64 {
+	words := len(strings.Fields(text))
+	if words == 0 {
+		return 0
+	}
+	perSecond := float64(words) / max(held.Seconds(), 0.3)
+	switch {
+	case perSecond > 7:
+		return 0.3
+	case perSecond < 0.5 && held > 3*time.Second:
+		return 0.4
+	}
+	return 0.95
+}
+
+// Wait waits for recognition that is under way.
+func (m *Mic) Wait() { m.jobs.Wait() }
+
+// Clip is a transmission as audio.
+type Clip struct {
+	Transmission radio.Transmission
+	Audio        []int16
+	Took         time.Duration
+	Err          error
+}
+
+// Speaker synthesizes what is heard on the frequency, one transmission after
+// the other. When it cannot keep up it drops the oldest, so that what is
+// heard is never long past; the text is always there.
+type Speaker struct {
+	syn   Synthesizer
+	queue chan radio.Transmission
+	out   chan Clip
+	done  chan struct{}
+
+	mu      sync.Mutex
+	Dropped int
+	cache   map[string][]int16
+	order   []string
+	closed  bool
+	heard   map[string]time.Time // when what was last heard on a frequency began
+}
+
+const (
+	queued = 8
+	cached = 64
+)
+
+// NewSpeaker starts a synthesizer. syn is nil if there is none; then nothing
+// is ever spoken.
+func NewSpeaker(syn Synthesizer) *Speaker {
+	s := &Speaker{syn: syn, queue: make(chan radio.Transmission, queued), out: make(chan Clip, queued), done: make(chan struct{}), cache: map[string][]int16{},
+		heard: map[string]time.Time{}}
+	if syn == nil {
+		close(s.out)
+		close(s.done)
+		return s
+	}
+	go s.work()
+	return s
+}
+
+// Clips delivers the audio.
+func (s *Speaker) Clips() <-chan Clip { return s.out }
+
+// Say queues a transmission. It never blocks.
+func (s *Speaker) Say(t radio.Transmission) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.syn == nil || s.closed {
+		return
+	}
+	for {
+		select {
+		case s.queue <- t:
+			return
+		default:
+		}
+		select {
+		case <-s.queue:
+			s.Dropped++
+		default:
+		}
+	}
+}
+
+// Follow speaks what has come up on the given frequencies since the last
+// call, except for what the listener says at those positions. Call it after
+// each step of a session.
+func (s *Speaker) Follow(chs map[string]*radio.Channel, positions []string) {
+	for _, p := range positions {
+		c := chs[p]
+		if c == nil || c.Current == nil || c.Current.Start.Equal(s.heard[p]) {
+			continue
+		}
+		s.heard[p] = c.Current.Start
+		if c.Current.Speaker != radio.Controller && c.Current.Text != "" {
+			s.Say(*c.Current)
+		}
+	}
+}
+
+// Close stops after what is queued.
+func (s *Speaker) Close() {
+	s.mu.Lock()
+	if s.syn != nil && !s.closed {
+		s.closed = true
+		close(s.queue)
+	}
+	s.mu.Unlock()
+	<-s.done
+}
+
+func (s *Speaker) work() {
+	defer close(s.done)
+	defer close(s.out)
+	for t := range s.queue {
+		began := time.Now()
+		text, voice := Speakable(t.Text), VoiceFor(t.From)
+		key := voice + "|" + text
+		s.mu.Lock()
+		pcm, ok := s.cache[key]
+		s.mu.Unlock()
+		var err error
+		if !ok {
+			if pcm, err = s.syn.Speak(text, voice, seed(t.From)); err == nil {
+				s.mu.Lock()
+				s.cache[key], s.order = pcm, append(s.order, key)
+				if len(s.order) > cached {
+					delete(s.cache, s.order[0])
+					s.order = s.order[1:]
+				}
+				s.mu.Unlock()
+			}
+		}
+		select {
+		case s.out <- Clip{t, pcm, time.Since(began), err}:
+		default: // nobody plays them
+			s.mu.Lock()
+			s.Dropped++
+			s.mu.Unlock()
+		}
+	}
+}
+
+func seed(who string) uint32 {
+	h := fnv.New32a()
+	h.Write([]byte(who))
+	return h.Sum32()
+}
+
+// voices are the synthetic voices of the model that VICE uses. They are not
+// those of real people whom the game would imitate.
+var voices = []string{"af_alloy", "af_heart", "af_jessica", "af_kore", "af_nova", "af_river", "af_sarah", "am_adam", "am_echo", "am_eric", "am_liam",
+	"am_michael", "am_onyx", "am_puck", "bf_emma", "bf_isabella", "bm_daniel", "bm_george", "bm_lewis"}
+
+// VoiceFor gives a station its voice, always the same one.
+func VoiceFor(who string) string { return voices[int(seed(who)>>3)%len(voices)] }
+
+// Speakable writes a transmission the way it is said: digits one by one,
+// altitudes in thousands and hundreds, and taxiways in the phonetic
+// alphabet.
+func Speakable(text string) string {
+	var out []string
+	fields := strings.Fields(text)
+	for i, w := range fields {
+		core := strings.TrimRight(w, ",.;:?!")
+		tail := w[len(core):]
+		prev := ""
+		if i > 0 {
+			prev = strings.ToLower(strings.Trim(fields[i-1], ",."))
+		}
+		out = append(out, speak(core, prev)+tail)
+	}
+	return strings.Join(out, " ")
+}
+
+func speak(w, prev string) string {
+	var digits, letters int
+	upper := true
+	for _, r := range w {
+		switch {
+		case r >= '0' && r <= '9':
+			digits++
+		case r >= 'A' && r <= 'Z':
+			letters++
+		default:
+			upper = upper && r == '.'
+		}
+	}
+	if letters == len(w)-1 && letters >= 4 && digits == 1 && w[letters] >= '0' && w[letters] <= '9' { // a procedure, like KALLI7
+		return strings.ToLower(w[:letters]) + " " + order.Spell(w[letters:])
+	}
+	switch {
+	case digits == 0 && letters == 1 && len(w) == 1 && (w != "A" && w != "I" || prev == "via" || prev == "at" || prev == "taxiway" || prev == "on"):
+		return order.Spell(w)
+	case digits == 0:
+		return w
+	case letters == 0 && digits == len(w):
+		if n := atoi(w); n >= 1000 && n <= 17900 && n%100 == 0 && prev != "squawk" && len(w) >= 4 {
+			t, h := n/1000, n%1000/100
+			s := order.Spell(fmt.Sprint(t)) + " thousand"
+			if h > 0 {
+				s += " " + order.Spell(fmt.Sprint(h)) + " hundred"
+			}
+			return s
+		}
+		return order.Spell(w)
+	case letters == 0 && upper && strings.Count(w, ".") == 1:
+		a, b, _ := strings.Cut(w, ".")
+		return order.Spell(a) + " point " + order.Spell(b)
+	case digits <= 2 && letters == 1 && w[len(w)-1] >= 'A': // a runway
+		side := map[byte]string{'L': "left", 'R': "right", 'C': "center"}[w[len(w)-1]]
+		if side != "" {
+			return order.Spell(w[:len(w)-1]) + " " + side
+		}
+	}
+	return order.Spell(w)
+}
+
+func atoi(s string) int {
+	n := 0
+	for _, r := range s {
+		n = n*10 + int(r-'0')
+		if n > math.MaxInt32 {
+			return 0
+		}
+	}
+	return n
+}

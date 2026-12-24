@@ -1,0 +1,331 @@
+// Command atc runs Air Traffic Command without a graphical interface: it
+// plays from typed commands, checks itself and measures how fast it is.
+//
+// Simulation only. Not for real-world ATC, flight planning or certification.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/mmp/vice/atc/console"
+	"github.com/mmp/vice/atc/engine"
+	"github.com/mmp/vice/atc/game"
+	"github.com/mmp/vice/atc/llm"
+	"github.com/mmp/vice/atc/policy"
+	"github.com/mmp/vice/atc/store"
+)
+
+const usage = `usage: atc [flags] command
+
+  play                 read commands from the standard input ("help" lists them)
+  selftest             start, work a shift, save, replay and compare
+  bench [SECONDS]      measure the simulation with about 25 and 100 aircraft
+  export SAVE FILE     write a save to a file
+  import FILE [ID]     read a save from a file
+  check-saves          look for damage in the file of saves
+
+Simulation only. Not for real-world ATC, flight planning or certification.
+
+`
+
+func main() {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		dir = "."
+	}
+	saves := flag.String("saves", filepath.Join(dir, "AirTrafficCommand", "saves.db"), "the file of saves")
+	llmURL := flag.String("llm", "", "chat completions address of a language model on this computer; off if empty")
+	llmModel := flag.String("llm-model", "local", "its name")
+	flag.Usage = func() { fmt.Fprint(os.Stderr, usage); flag.PrintDefaults() }
+	flag.Parse()
+	if flag.NArg() == 0 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	if err := run(*saves, *llmURL, *llmModel, flag.Args()); err != nil {
+		fmt.Fprintln(os.Stderr, "atc:", err)
+		os.Exit(1)
+	}
+}
+
+func run(saves, llmURL, llmModel string, args []string) error {
+	logs, err := os.MkdirTemp("", "atc-log")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(logs)
+	env, err := game.NewEnv(logs)
+	if err != nil {
+		return err
+	}
+	if env.LLM, err = llm.New(llm.Config{Enabled: llmURL != "", URL: llmURL, Model: llmModel}); err != nil {
+		return err
+	}
+	switch args[0] {
+	case "selftest":
+		return selftest(env, logs)
+	case "bench":
+		return bench(env, args[1:])
+	}
+
+	if err := os.MkdirAll(filepath.Dir(saves), 0o755); err != nil {
+		return err
+	}
+	st, err := store.Open(saves)
+	if err != nil {
+		return explain(saves, err)
+	}
+	defer st.Close()
+	switch {
+	case args[0] == "play":
+		c := &console.Console{Env: env, St: st, Out: os.Stdout}
+		return c.Run(os.Stdin)
+	case args[0] == "export" && len(args) == 3:
+		return export(st, args[1], args[2])
+	case args[0] == "import" && (len(args) == 2 || len(args) == 3):
+		return load(st, args[1:])
+	case args[0] == "check-saves":
+		if err := st.Integrity(); err != nil {
+			return explain(saves, err)
+		}
+		ss, err := st.List()
+		if err != nil {
+			return explain(saves, err)
+		}
+		for _, s := range ss {
+			if _, err := game.Open(env, st, s.ID); err != nil {
+				return fmt.Errorf("save %s: %w", s.ID, err)
+			}
+			fmt.Printf("%s: good\n", s.ID)
+		}
+		return nil
+	}
+	flag.Usage()
+	return errors.New("unknown command")
+}
+
+// explain adds what the player can do about a file that cannot be read.
+func explain(path string, err error) error {
+	switch {
+	case errors.Is(err, store.ErrNewer):
+		return fmt.Errorf("%w\nThe saves were written by a newer version of this program. Nothing was changed. Use that version, or give another file with -saves", err)
+	case errors.Is(err, store.ErrCorrupt):
+		return fmt.Errorf("%w\nThe file %s is damaged and was left as it is. Backups made before upgrades end in .bak; one of them, or an exported save, can be used with -saves or import", err, path)
+	}
+	return err
+}
+
+func selftest(env *game.Env, dir string) error {
+	step := func(name string, f func() error) error {
+		began := time.Now()
+		if err := f(); err != nil {
+			fmt.Printf("FAIL %s: %v\n", name, err)
+			return fmt.Errorf("%s failed", name)
+		}
+		fmt.Printf("ok   %-46s %6.1f s\n", name, time.Since(began).Seconds())
+		return nil
+	}
+	path := filepath.Join(dir, "selftest.db")
+	var st *store.Store
+	var g *game.Game
+	var r *game.Record
+	defer func() {
+		if st != nil {
+			st.Close()
+		}
+	}()
+	for _, x := range []struct {
+		name string
+		f    func() error
+	}{
+		{"start with no save and no network", func() (err error) {
+			if st, err = store.Open(path); err != nil {
+				return err
+			}
+			g, err = game.Create(env, st, game.Options{ID: "t", Name: "Self-test", Mode: policy.Sandbox, Seed: 5})
+			return err
+		}},
+		{"work ground and delivery for 20 minutes", func() error {
+			s, err := g.Begin(game.ShiftOptions{Positions: []string{"RIC_GND", "RIC_DEL"}, Length: 30 * time.Minute})
+			if err != nil {
+				return err
+			}
+			var bad error
+			s.Autoplay(20*time.Minute, func(in *engine.Input, err error) {
+				if err != nil && bad == nil {
+					bad = fmt.Errorf("%q: %w", in.Text, err)
+				}
+			})
+			return bad
+		}},
+		{"save in the middle, close and resume", func() (err error) {
+			want := g.Shift.Digest()
+			if err = g.Store(); err != nil {
+				return err
+			}
+			if err = st.Close(); err != nil {
+				return err
+			}
+			if st, err = store.Open(path); err != nil {
+				return err
+			}
+			if g, err = game.Open(env, st, "t"); err != nil {
+				return err
+			}
+			if err = g.Resume(); err == nil && g.Shift.Digest() != want {
+				err = errors.New("the shift is different")
+			}
+			return err
+		}},
+		{"finish and assess the shift", func() (err error) {
+			g.Shift.Autoplay(10*time.Minute, nil)
+			if r, err = g.End(); err == nil && r.Report.Instructions == 0 {
+				err = errors.New("no instruction was given")
+			}
+			return err
+		}},
+		{"replay it and compare every event", func() error {
+			d, err := g.Debrief(r.Setup.ID)
+			if err != nil {
+				return err
+			}
+			return d.Player.Verify(r.Digest)
+		}},
+		{"run the world for a day", func() error {
+			if _, err := g.Leave(24 * time.Hour); err != nil {
+				return err
+			}
+			return g.World.Check()
+		}},
+	} {
+		if err := step(x.name, x.f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func percentile(ds []time.Duration, p float64) time.Duration {
+	if len(ds) == 0 {
+		return 0
+	}
+	ds = slices.Clone(ds)
+	slices.Sort(ds)
+	return ds[min(len(ds)-1, int(p*float64(len(ds))))]
+}
+
+func bench(env *game.Env, args []string) error {
+	secs := 1800
+	if len(args) > 0 {
+		if _, err := fmt.Sscan(args[0], &secs); err != nil || secs < 60 {
+			return errors.New("bench takes a number of seconds, at least 60")
+		}
+	}
+	dir, err := os.MkdirTemp("", "atc-bench")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	st, err := store.Open(filepath.Join(dir, "bench.db"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	g, err := game.Create(env, st, game.Options{ID: "b", Name: "Benchmark", Mode: policy.Sandbox, Seed: 1})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%-9s %10s %10s %10s %10s %12s %14s %14s\n", "aircraft", "tick p50", "tick p95", "tick p99", "tick max", "x real time", "text p50", "text p95")
+	for _, rate := range []int{40, 190} {
+		s, err := g.Begin(game.ShiftOptions{Kind: game.Practice, Positions: []string{"RIC_GND", "RIC_DEL"}, Rate: rate, Length: time.Duration(secs) * time.Second, Calm: true})
+		if err != nil {
+			return err
+		}
+		m := s.Metrics()
+		m.KeepTickTime = true
+		n, samples := 0, 0
+		var text []time.Duration
+		next := time.Time{}
+		began := time.Now()
+		for i := range secs {
+			if !s.Now().Before(next) {
+				if in := s.Advise(s.Player); in != nil {
+					t := time.Now()
+					if _, err := s.Act(*in); err != nil {
+						return err
+					}
+					if in.Kind == engine.DoSay {
+						text = append(text, time.Since(t))
+					}
+					next = s.Now().Add(4 * time.Second)
+				}
+			}
+			s.Step()
+			if i%60 == 0 {
+				all := map[string]bool{}
+				for _, t := range s.Air.Targets() {
+					all[t.Callsign] = true
+				}
+				for _, a := range s.Surf.All() {
+					all[a.Callsign] = true
+				}
+				n, samples = n+len(all), samples+1
+			}
+		}
+		speed := float64(secs) / time.Since(began).Seconds()
+		ts := m.TickTime
+		us := func(d time.Duration) string { return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000) }
+		fmt.Printf("%-9d %10s %10s %10s %10s %12.0f %14s %14s\n", n/samples, us(percentile(ts, .5)), us(percentile(ts, .95)), us(percentile(ts, .99)), us(slices.Max(ts)),
+			speed, us(percentile(text, .5)), us(percentile(text, .95)))
+		if err := g.Abandon(); err != nil {
+			return err
+		}
+	}
+	fmt.Println("\nA tick is one simulated second; in real time there is one a second. The text time is from the typed line to the issued clearance.")
+	return nil
+}
+
+func export(st *store.Store, id, file string) error {
+	x, err := st.Export(id)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(json.NewEncoder(f).Encode(x), f.Close()); err != nil {
+		return err
+	}
+	fmt.Printf("%s was written to %s\n", id, file)
+	return nil
+}
+
+func load(st *store.Store, a []string) error {
+	f, err := os.Open(a[0])
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	x := &store.Export{}
+	if err := json.NewDecoder(io.LimitReader(f, 1<<31)).Decode(x); err != nil {
+		return fmt.Errorf("%s is not an exported save: %w", a[0], err)
+	}
+	id := x.Save.ID
+	if len(a) > 1 {
+		id = a[1]
+	}
+	if err := st.Import(x, id); err != nil {
+		return err
+	}
+	fmt.Printf("save %s was imported\n", id)
+	return nil
+}
