@@ -117,6 +117,7 @@ type Message struct {
 	Text string    `json:"text"`
 	Ref  string    `json:"ref,omitempty"` // a case, session or event
 	Read bool      `json:"read,omitempty"`
+	Key  string    `json:"key,omitempty"` // what it is about, so that it is said once
 }
 
 // Profile is a player in one save.

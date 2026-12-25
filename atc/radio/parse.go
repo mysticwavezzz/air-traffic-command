@@ -73,6 +73,11 @@ func Parse(s string, ctx Context) Result {
 	}
 	s = TidyFor(s, ctx.Stations)
 	ws := words(s)
+	if len(ws) > 3 && (ws[0].text == "good" && slices.Contains([]string{"morning", "afternoon", "evening", "day"}, ws[1].text) || ws[0].text == "hello") {
+		if ws = ws[1:]; slices.Contains([]string{"morning", "afternoon", "evening", "day"}, ws[0].text) {
+			ws = ws[1:]
+		}
+	}
 	m := address(ws, ctx.Stations)
 	if m.Confidence < MinConfidence {
 		if c := counted(ws); c != nil {
@@ -96,6 +101,11 @@ func Parse(s string, ctx Context) Result {
 	}
 
 	p := parser{ws: ws[m.used:], ctx: ctx}
+	if i := slices.IndexFunc(p.ws, func(w word) bool { return w.text == "correction" }); i > 0 {
+		if whole := mend(p.ws, i); whole != nil {
+			p.ws = whole
+		}
+	}
 	// What comes before "correction" is withdrawn.
 	for i, w := range p.ws {
 		switch w.text {
@@ -140,6 +150,36 @@ func Parse(s string, ctx Context) Result {
 		r.Orders[0].Correction = corrected
 	}
 	return r
+}
+
+// mend puts a correction of one item in the place of what it corrects: another
+// route after "via", or other numbers after numbers. It returns nil if more
+// than that was said again, which then stands by itself.
+func mend(ws []word, at int) []word {
+	before, after := ws[:at], ws[at+1:]
+	if len(after) == 0 || slices.ContainsFunc(after, func(w word) bool { return w.text == "correction" }) {
+		return nil
+	}
+	numeral := func(w word) bool { return w.digit || w.text == "point" || w.text == "decimal" }
+	from := -1
+	switch {
+	case after[0].text == "via":
+		for i, w := range before {
+			if w.text == "via" {
+				from = i
+			}
+		}
+	case !slices.ContainsFunc(after, func(w word) bool { return !numeral(w) }):
+		for from = len(before); from > 0 && numeral(before[from-1]); from-- {
+		}
+		if from == len(before) {
+			from = -1
+		}
+	}
+	if from < 0 {
+		return nil
+	}
+	return append(slices.Clone(before[:from]), after...)
 }
 
 // grave are words that may not go missing from what is understood, however
@@ -554,7 +594,11 @@ func (p *parser) run() {
 			}
 		case p.take("altimeter setting", "altimeter"):
 			p.take("is", "now")
-			if n := p.number(4); len(n) == 4 && (n[:2] == "28" || n[:2] == "29" || n[:2] == "30" || n[:2] == "31") {
+			n := p.number(4)
+			if len(n) == 2 && p.take("point", "decimal") {
+				n += p.number(2)
+			}
+			if len(n) == 4 && (n[:2] == "28" || n[:2] == "29" || n[:2] == "30" || n[:2] == "31") {
 				if k := len(p.orders) - 1; k >= 0 && p.orders[k].Kind == order.Information && p.orders[k].Altimeter == "" {
 					p.orders[k].Altimeter = n[:2] + "." + n[2:]
 				} else {

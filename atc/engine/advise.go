@@ -2,6 +2,7 @@ package engine
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,7 +74,7 @@ func (s *Session) Advise(who string) *Input {
 		case "tower":
 			ok = s.towers(who, pos)
 		case "approach":
-			ok = s.answersAir(who, pos) || s.passes(who, pos) || s.vectors(who, &in)
+			ok = s.answersAir(who, pos) || s.passes(who, pos) || s.checksCodes(who, pos) || s.vectors(who, &in)
 		}
 		ok = ok || s.notifies(who, pos)
 		if ok && in.Kind != "" {
@@ -103,6 +104,10 @@ func (s *Session) vectors(who string, in *Input) bool {
 // advised notes an instruction instead of giving it.
 func (s *Session) advised(f *Flight, orders []order.Order) bool {
 	s.advise.Kind, s.advise.Callsign = DoSay, f.Callsign
+	k := orders[0].Kind
+	if o := s.informs(f); o != nil && (k == order.ReadbackCorrect || k == order.Push || k == order.Taxi) {
+		orders = append(slices.Clone(orders), *o)
+	}
 	s.advise.Text = order.Written.Transmission(f.said(), orders)
 	return true
 }

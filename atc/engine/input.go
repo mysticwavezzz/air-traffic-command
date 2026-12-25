@@ -75,6 +75,7 @@ const (
 	DoReopen       = "reopen"
 	DoIdentify     = "identify"     // track ID is Callsign
 	DoPushControl  = "push_control" // Outcome: on or off
+	DoFault        = "fault"        // To, a part of the avionics of Callsign, stops working; for exercises
 	DoRunways      = "runways"      // To, a configuration, or "" to let the wind decide
 )
 
@@ -211,6 +212,11 @@ func (s *Session) do2(in Input) (out Output, err error) {
 			return out, fmt.Errorf("%w: whoever is in charge or works ground decides on pushbacks", coord.ErrNotOwner)
 		}
 		s.controlPushes(in.Who, in.Outcome == "on")
+	case DoFault:
+		if !manager {
+			return out, fmt.Errorf("%w: only an exercise does that", coord.ErrNotOwner)
+		}
+		err = s.fault(in.Callsign, in.To)
 	case DoRunways:
 		if tw := s.position("tower"); !manager && s.Board.Staff(tw) != in.Who {
 			return out, fmt.Errorf("%w: whoever is in charge or works the tower chooses the runways", coord.ErrNotOwner)

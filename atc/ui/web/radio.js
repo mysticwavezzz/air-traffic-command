@@ -12,7 +12,7 @@ const WAITING = 3;             // voices that may queue; older ones are read onl
 
 /** What is set about sound, for every display. */
 export const sound = {
-  get all() { return prefs('sound', { voices: true, effect: true, volume: 1, mic: '', out: '' }); },
+  get all() { return prefs('sound', { voices: true, effect: true, strength: .65, volume: 1, station: 1, phone: 1, mic: '', out: '' }); },
   get(k) { return this.all[k]; },
   set(k, v) { const a = this.all; a[k] = v; keep('sound'); window.dispatchEvent(new CustomEvent('sound', { detail: k })); },
 };
@@ -29,6 +29,7 @@ export class Radio {
     this.heard = e => { // the settings were changed
       if (e.detail === 'mic') { this.opening?.then(({ stream, ctx }) => { stream.getTracks().forEach(t => t.stop()); ctx.close(); }).catch(() => {}); this.opening = null; this.open().catch(() => {}); }
       if (e.detail === 'volume' && this.gain) this.gain.gain.value = sound.get('volume');
+      if (['station', 'phone'].includes(e.detail)) this.levels();
       if (e.detail === 'out') this.route();
     };
     window.addEventListener('sound', this.heard);
@@ -108,15 +109,16 @@ export class Radio {
    *  the frequencies shown; mine tells which of them this player speaks on. */
   hear(captions, mine) {
     for (const c of captions) {
-      if (!c.now || c.blocked || !c.speech || !c.pilot && mine(c.ch)) continue;
-      this.say(this.air, c.ch + '|' + c.from + '|' + c.at, { who: c.voice || c.from, text: c.speech, tone: c.tone || '', clear: !sound.get('effect') });
+      if (!c.now || !c.speech || !c.pilot && mine(c.ch)) continue;
+      this.say(this.air, c.ch + '|' + c.from + '|' + c.at, { who: c.voice || c.from, text: c.speech, tone: c.tone || '', blocked: !!c.blocked, ...this.through() });
     }
   }
+  through() { return { clear: !sound.get('effect'), effect: Math.max(.05, sound.get('strength')) }; }
   /** Plays the recorded information, as a crew hears it. */
-  broadcast(a) { this.say(this.line, 'atis|' + a.letter + a.at + '|' + Date.now(), { who: 'ATIS', text: a.text, tone: '', clear: !sound.get('effect') }); }
+  broadcast(a) { this.say(this.line, 'atis|' + a.letter + a.at + '|' + Date.now(), { who: 'ATIS', text: a.text, tone: '', ...this.through() }); }
   /** Plays what others say on the telephone, in the other ear as it were: it
    *  has a queue of its own, and the radio is turned down for it. */
-  phone(call, line, who) { this.say(this.line, 'call|' + call + '|' + line.at + line.text, { who, text: line.text, tone: '', clear: true }); }
+  phone(call, line, who) { this.say(this.line, 'call|' + call + '|' + line.at + line.text, { who, text: line.text, tone: '', phone: sound.get('effect'), clear: !sound.get('effect') }); }
 
   say(q, key, what) {
     if (!app.state.voice?.speaks || !sound.get('voices') || this.played.has(key)) return;
@@ -139,17 +141,22 @@ export class Radio {
         this.out = new AudioContext();
         this.gain = this.out.createGain(); this.gain.gain.value = sound.get('volume'); this.gain.connect(this.out.destination);
         for (const x of [this.air, this.line]) { x.gain = this.out.createGain(); x.gain.connect(this.gain); }
+        this.levels();
         this.route();
       }
       if (this.out.state === 'suspended') await this.out.resume();
       this.spoken++;
       window.atcSpoken = (window.atcSpoken || 0) + 1;
-      if (q === this.line) this.air.gain.gain.value = 0.3;
+      if (q === this.line) this.levels(0.3);
       await this.stream(clip, q);
-      if (q === this.line) this.air.gain.gain.value = 1;
+      if (q === this.line) this.levels();
     }
     q.playing = false;
   }
+
+  /** How loud the radio and the telephone are; the radio is turned down while
+   *  somebody talks on the telephone. */
+  levels(low) { this.low = low; if (this.air.gain) { this.air.gain.gain.value = sound.get('station') * (low || 1); this.line.gain.gain.value = sound.get('phone'); } }
 
   /** Plays a transmission while it is still being made: each piece begins
    *  where the one before it ends. */

@@ -647,6 +647,197 @@
   "practice": ""
  },
  {
+  "id": "surveillance",
+  "title": "What the display knows",
+  "minutes": 6,
+  "body": [
+   "The display does not show where aircraft are. It shows what the sensors found: the echo of the aircraft itself, the answer of its transponder, and the position that it broadcasts. A data block is there because the code matched a flight plan.",
+   "When a transponder stops, the data block goes and an echo stays. If the echo goes too, the track coasts: it is moved along by guess, and may be wrong. Do not separate anything by a track that nobody has seen for some time.",
+   "Say what you see: \"reset transponder, squawk four six two one\". If the code is wrong, give the right one. If no altitude is shown, \"squawk altitude\", and ask the crew what it reads until the display shows it again.",
+   "An aircraft whose identification was lost has to be identified again before you vector it: by its code, by an ident, or by a turn that you gave it.",
+   "You are judged by what your display could show you. What only the simulation knew is told in the review as something that you could not have seen."
+  ],
+  "rules": [
+   "radar-identification",
+   "vectoring"
+  ],
+  "quiz": [
+   {
+    "text": "A data block disappears and an echo stays in its place. What happened most likely?",
+    "options": [
+     "The aircraft landed",
+     "The transponder stopped answering",
+     "The handoff was accepted"
+    ],
+    "answer": 1,
+    "why": "The radar still sees the aircraft. Its transponder no longer says who it is.",
+    "rule": "radar-identification"
+   },
+   {
+    "text": "A track has been coasting for half a minute. What may you conclude from its position?",
+    "options": [
+     "Nothing certain: it was moved along by guess",
+     "That the aircraft is there",
+     "That it has landed"
+    ],
+    "answer": 0,
+    "why": "A coasting track shows where the aircraft would be if it had gone on as before.",
+    "rule": "radar-identification"
+   },
+   {
+    "text": "The display shows code 4612, and you assigned 4621. What do you say?",
+    "options": [
+     "Nothing, it is close enough",
+     "\"Contact the tower\"",
+     "\"Squawk four six two one\""
+    ],
+    "answer": 2,
+    "why": "With another code the flight plan is not matched, and the next controller cannot see who it is.",
+    "rule": "radar-identification"
+   },
+   {
+    "text": "When may you vector an aircraft whose track was lost?",
+    "options": [
+     "As soon as it answers on the radio",
+     "After it is identified again",
+     "After five minutes"
+    ],
+    "answer": 1,
+    "why": "Only an identified aircraft may be vectored.",
+    "rule": "vectoring"
+   }
+  ],
+  "limits": "Coverage and failure rates are estimates. The sensors at the real facility were not checked.",
+  "practice": ""
+ },
+ {
+  "id": "pushback",
+  "title": "From the gate to the taxiway",
+  "minutes": 5,
+  "body": [
+   "Before a flight can move, its doors have to be closed, the tug connected and the crew ready. The times in the flight list say when that is expected, and they move when fuel, bags or passengers are late. A crew that calls early may still not be ready to go.",
+   "The ramp is not yours. Crews push at their own discretion there. What you control begins at the taxiways, so a push that comes out on a taxiway needs your word, and so does all taxiing beyond the ramp.",
+   "Whoever works ground can ask that every push is called in, when so many leave at once that the taxiways fill up. Then you decide the order: \"pushback approved, tail south\", or \"hold position, expect five minutes\".",
+   "Two aircraft at neighboring stands cannot push together, and one that is pushing blocks the stands behind it. Hold an arrival off the ramp before it meets a tug coming out.",
+   "Sometimes a flight wants to go back to its gate. Give it a route like any other. It will call again when it is ready."
+  ],
+  "rules": [
+   "taxi-route",
+   "first-served"
+  ],
+  "quiz": [
+   {
+    "text": "Who decides about a push that stays on the ramp?",
+    "options": [
+     "The tower",
+     "The crew and its ramp, unless pushes are called in",
+     "Approach"
+    ],
+    "answer": 1,
+    "why": "The ramp is a nonmovement area. The push needs your word only where it comes out on a taxiway.",
+    "rule": "taxi-route"
+   },
+   {
+    "text": "A push will end up on a taxiway. What does the crew need?",
+    "options": [
+     "Approval from ground",
+     "Nothing",
+     "A takeoff clearance"
+    ],
+    "answer": 0,
+    "why": "The taxiway is a part of the movement area.",
+    "rule": "taxi-route"
+   },
+   {
+    "text": "Four flights at neighboring stands want to push at once. What helps?",
+    "options": [
+     "Approve all of them",
+     "Do not answer",
+     "Give them an order, and tell the others how long they wait"
+    ],
+    "answer": 2,
+    "why": "They would block one another. Whoever called first normally goes first.",
+    "rule": "first-served"
+   },
+   {
+    "text": "A crew that has pushed wants to go back to its gate. What do you do?",
+    "options": [
+     "Tell it to take off first",
+     "Give it a route back, and expect it to call again later",
+     "Refuse"
+    ],
+    "answer": 1,
+    "why": "It is a taxi instruction like any other. The flight is not over, only late.",
+    "rule": "taxi-route"
+   }
+  ],
+  "limits": "Where the ramps end is read from the public airport diagram. The ramp rules of the real airport were not available.",
+  "practice": ""
+ },
+ {
+  "id": "information",
+  "title": "The recorded information",
+  "minutes": 4,
+  "body": [
+   "The ATIS tells every crew the weather, the runways in use and what is closed, so that you do not have to. Each new recording gets the next letter.",
+   "A crew says which letter it has when it first calls. If it has an old one, tell it that a newer one is there, or read it what changed: \"information delta is current, altimeter two niner niner two\".",
+   "If it does not say a letter, ask, or give it the wind, the runway and the altimeter yourself. A wrong altimeter setting means a wrong altitude all the way up.",
+   "A new recording is made each hour with the weather report, and in between when the runways change or the weather changes much. Right after that nearly everybody has the old one."
+  ],
+  "rules": [
+   "atis",
+   "weather-duty"
+  ],
+  "quiz": [
+   {
+    "text": "Information Echo is current, and a crew says it has Delta. What do you do?",
+    "options": [
+     "Send it back to the gate",
+     "Tell it that Echo is current, or what changed",
+     "Nothing"
+    ],
+    "answer": 1,
+    "why": "The crew has to know the present weather and altimeter setting.",
+    "rule": "atis"
+   },
+   {
+    "text": "Why does the altimeter setting matter?",
+    "options": [
+     "With a wrong one the aircraft flies at another altitude than it shows",
+     "It sets the clock",
+     "It is only for landing"
+    ],
+    "answer": 0,
+    "why": "The altitude that the crew and your display read rests on it.",
+    "rule": "atis"
+   },
+   {
+    "text": "When is there a new letter?",
+    "options": [
+     "Once a day",
+     "When a crew asks for it",
+     "With each new recording: the hourly weather, or a change in between"
+    ],
+    "answer": 2,
+    "why": "The letter tells old and new recordings apart.",
+    "rule": "atis"
+   },
+   {
+    "text": "A crew calls and says no letter at all. What is right?",
+    "options": [
+     "Assume that it has the newest",
+     "Ask, or give it the wind, runway and altimeter",
+     "Wait until it asks"
+    ],
+    "answer": 1,
+    "why": "You cannot know what it has heard unless it says so.",
+    "rule": "atis"
+   }
+  ],
+  "limits": "The recording is put together from the weather report of that hour, the runways in use and the closures of the simulation.",
+  "practice": ""
+ },
+ {
   "id": "degraded",
   "title": "When things do not work",
   "minutes": 6,

@@ -214,6 +214,7 @@ type Session struct {
 	// Eyes is what the sensors make of the traffic. told holds the crews that
 	// were told about their transponder, noted what was last recorded of each
 	// track, and the others what AI controllers have asked about one and when.
+	sure     float64 // of what is being instructed, if it was spoken
 	Eyes     *surveil.System
 	told     map[string]bool
 	noted    map[int]string

@@ -172,6 +172,7 @@ type World struct {
 	Troubles  []*Trouble `json:"troubles,omitempty"`
 	People    []*Person  `json:"people,omitempty"`
 	Projects  []*Project `json:"projects,omitempty"`
+	Yesterday float64    `json:"yesterday,omitempty"` // share that was on time in the last daily summary
 	Bulletin  []*Item    `json:"bulletin,omitempty"`
 	Days      []Day      `json:"days,omitempty"`
 	Next      int        `json:"next"` // number of the next leg

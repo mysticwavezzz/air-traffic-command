@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"regexp"
 
 	"slices"
 	"strconv"
@@ -183,6 +184,23 @@ func (s *Session) informs(f *Flight) *order.Order {
 	}
 	return &order.Order{Kind: order.Information, Text: now.Letter, Altimeter: now.Weather.Setting()}
 }
+
+// ownLetter puts the letter of the recording that a crew in the air has
+// listened to in the place of the one that the airborne simulation gives it.
+// Who listened just before a new one came has the one before.
+func (s *Session) ownLetter(callsign, text string) string {
+	n := len(s.Broadcasts)
+	if n == 0 {
+		return text
+	}
+	now := s.Broadcasts[n-1]
+	if n > 1 && s.Now().Sub(now.At) < time.Duration(3+12*s.of(callsign, "listened"))*time.Minute {
+		now = s.Broadcasts[n-2]
+	}
+	return airLetter.ReplaceAllString(text, "information "+order.Spell(now.Letter))
+}
+
+var airLetter = regexp.MustCompile(`\binformation [A-Z]\b`)
 
 // instructed has a crew take in that another letter is current. It listens to it
 // when there is a minute.

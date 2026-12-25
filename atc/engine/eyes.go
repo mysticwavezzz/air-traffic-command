@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -68,6 +69,44 @@ func (s *Session) avionics(callsign, typ string, flying bool, assigned string) *
 	}
 	s.Eyes.Avionics[callsign] = v
 	return v
+}
+
+// Faulty returns an aircraft in the air for which an exercise can have
+// something go wrong: one that somebody at a position works, that is not yet
+// about to land, and whose equipment works. It is "" if there is none now.
+func (s *Session) Faulty(who string) string {
+	best, most := "", -1.0
+	for _, t := range s.Air.Targets() {
+		v := s.Eyes.Avionics[t.Callsign]
+		if !t.Ours || !t.Airborne || v == nil || v.Fault != "" || !v.Transmits() || v.Code != v.Assigned || v.Assigned == "" || t.Altitude < 3500 || s.Board.Staff(s.radarOf(t.Callsign)) != who {
+			continue
+		}
+		if o := s.of(t.Callsign, "exercise"); o > most {
+			best, most = t.Callsign, o
+		}
+	}
+	return best
+}
+
+// fault has a part of an aircraft's avionics stop working. Each is one that
+// the crew can put right when it is asked to.
+func (s *Session) fault(callsign, what string) error {
+	v := s.Eyes.Avionics[callsign]
+	if v == nil {
+		return fmt.Errorf("no aircraft %q", callsign)
+	}
+	switch what {
+	case "transponder":
+		v.Failed, v.Fault, v.Resets = true, "the transponder has stopped", true
+	case "altitude":
+		v.Encoder, v.Fault, v.Resets = false, "no altitude is reported", true
+	case "code":
+		v.Code = swapped(v.Code)
+	default:
+		return fmt.Errorf("nothing called %q can fail", what)
+	}
+	s.log("avionics.fault", event.SourceSystem, "", callsign, map[string]string{"what": what})
+	return nil
 }
 
 // swapped is a code with two neighboring digits the wrong way round.
@@ -225,6 +264,9 @@ func (s *Session) transpond(t radio.Transmission) bool {
 			continue
 		}
 		s.told[t.To] = true
+		for _, need := range []string{"code", "wrong", "altitude"} {
+			s.asked2[t.To+need] = s.Now()
+		}
 		if o.Squawk != "" {
 			set := o.Squawk
 			if s.Cfg.ErrorRate > 0 && s.rng.Float64() < 0.006*s.Cfg.ErrorRate {
@@ -295,8 +337,10 @@ func (s *Session) checksCodes(who, pos string) bool {
 		if at, ok := s.asked2[key]; ok && s.Now().Sub(at) < 90*time.Second || s.asks2[key] >= 3 {
 			return false
 		}
-		s.asked2[key] = s.Now()
-		s.asks2[key]++
+		if s.advise == nil {
+			s.asked2[key] = s.Now()
+			s.asks2[key]++
+		}
 		if f := s.flights[cs]; f != nil && s.Board.Owners[cs] == pos {
 			return s.tell(who, f, o)
 		}

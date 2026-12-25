@@ -121,6 +121,7 @@ func (g *Game) proceed() {
 		}
 	}
 	g.World.Farewells = nil
+	defer g.mail()
 	g.conclude()
 	now := g.World.Now
 	for _, c := range g.Cases {

@@ -82,24 +82,18 @@ func (w *World) hourly() {
 	from := w.Now.Add(-24 * time.Hour)
 	all, home := w.Stats(from, w.Now, ""), w.Stats(from, w.Now, w.Net.Home)
 	src := []uint64{}
-	worst := ""
-	sev := 0
+	var worst *Trouble
 	for _, t := range w.Troubles {
 		if t.Event != 0 && t.To.After(from) {
 			src = append(src, t.Event)
-			if t.Severity > sev {
-				worst, sev = t.Text, t.Severity
+			if worst == nil || t.Severity > worst.Severity {
+				worst = t
 			}
 		}
 	}
 	e := w.log("bulletin.daily", "", map[string]string{"flown": fmt.Sprint(all.Flown), "late": fmt.Sprint(all.Late), "cancelled": fmt.Sprint(all.Cancelled),
 		"diverted": fmt.Sprint(all.Diverted)}, src...)
-	text := fmt.Sprintf("In the last 24 hours the simulated airlines flew %d flights, %.0f%% of them on time. %d were cancelled and %d diverted.",
-		all.Flown, all.OnTime*100, all.Cancelled, all.Diverted)
-	if worst != "" {
-		text += " The biggest cause of delay was " + worst + "."
-	}
-	text += fmt.Sprintf(" %s handled %d flights, %.0f%% on time.", w.Net.Airports[w.Net.Home].Name, home.Flown, home.OnTime*100)
+	text := w.daily(from, all, home, worst)
 	w.post("National summary for "+from.Format("January 2"), text, "national", append([]uint64{e.Seq}, src...)...)
 }
 

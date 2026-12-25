@@ -454,17 +454,20 @@ func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool 
 		}
 		return s.tell(who, f, os...)
 	}
+	safe := func() bool {
+		return !slices.ContainsFunc(ends, func(e string) bool {
+			return len(s.review(f, order.Order{Kind: order.Cross, Runway: e})) > 0 || len(s.runwayState(e, f.Callsign).Occupied) > 0
+		})
+	}
 	tw := s.position("tower")
-	if tw == "" || strings.HasPrefix(s.Board.Staff(tw), AI) {
-		for _, e := range ends {
-			if len(s.review(f, order.Order{Kind: order.Cross, Runway: e})) > 0 || len(s.runwayState(e, f.Callsign).Occupied) > 0 {
-				return false
-			}
-		}
-		return give()
+	if tw == "" || strings.HasPrefix(s.Board.Staff(tw), AI) && strings.HasPrefix(who, AI) {
+		return safe() && give()
 	}
 	for _, c := range s.Board.Calls {
 		if c.Topic == coord.TopicRunway && c.Subject == f.Callsign && (c.State != coord.Ended || s.Now().Sub(c.Since) < 2*time.Minute) {
+			if s.advise != nil && c.State == coord.Ended && c.Outcome == "approved" && safe() {
+				return give()
+			}
 			return false // asked already
 		}
 	}

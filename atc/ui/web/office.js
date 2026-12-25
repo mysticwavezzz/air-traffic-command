@@ -17,6 +17,10 @@ const MODES = {
 const HOUR = 3600e3, DAY = 24 * HOUR;
 
 /** The list of saves. */
+// What the people involved could know, in parts that are opened when wanted.
+const known = k => k ? h('div.known', [['What the display showed', k.display], ['What was understood of what you said', k.heard], ['Who had the aircraft', k.owners], ['On the telephone', k.phone]]
+  .filter(x => x[1]?.length).map(([t, ls]) => h('details', h('summary', `${t} (${ls.length})`), h('ol.transcript', ls.map(l => h('li', l))))), k.rule ? h('p.src', 'Judged by: ' + k.rule) : null) : null;
+
 export class Start {
   constructor(root) {
     this.body = h('div.saves');
@@ -286,7 +290,7 @@ export class Office {
     const scope = i => i.scope === 'local' ? 'Richmond' : capital(i.scope), tease = i => h('a.story' + (i.read ? '' : '.new'), { href: '#/office/news/' + i.id, 'data-key': 'n' + i.id }, h('small', `${scope(i)} · ${when(i.at)}`), h('b', i.title));
     if (item) {
       mark(item);
-      return h('div.paper', h('article.reading', h('small.kicker', scope(item)), h('h2.headline', item.title), h('p.src', `${when(item.at)} · Simulated news`), item.text.split(/(?<=[.!?]) (?=[A-Z])/).reduce((p, s, i) => { if (i % 2) p[p.length - 1] += ' ' + s; else p.push(s); return p; }, []).map(p => h('p', p)), h('p.src', 'It happened in the simulated world only.')), h('aside', h('h3', 'Latest'), all.filter(i => i !== item).slice(0, 7).map(tease)));
+      return h('div.paper', h('article.reading', h('small.kicker', scope(item)), h('h2.headline', item.title), h('p.src', `${when(item.at)} · Simulated news`), item.text.split('\n\n').map(p => h('p', p)), h('p.src', 'It happened in the simulated world only.')), h('aside', h('h3', 'Latest'), all.filter(i => i !== item).slice(0, 7).map(tease)));
     }
     const f = this.scope || '', list = all.filter(i => !f || i.scope === f), [lead, ...rest] = list;
     this.tools = segments('Section', [['', 'All'], ['local', 'Richmond'], ['national', 'National']], f, v => { this.scope = v; this.load(); });
@@ -347,7 +351,7 @@ export class Office {
     const show = (t, d) => d ? h('section.card', h('h2', t), h('p', `${d.by}: cause ${words(d.cause)}, remedy ${words(d.remedy)}.`), h('ul', (d.reasons || []).map(x => h('li', sentence(x)))), d.lesson ? h('a', { href: '#/office/lessons/' + d.lesson }, 'The lesson') : null) : null;
     this.name = 'Review ' + k.id;
     return h('div.reading', h('h2', k.text), h('p.src', `${when(k.opened)}, ${words(k.state)}, `, h('a', { href: '#/office/library/' + k.rule }, 'the rule'), ', ', h('a', { href: '#/office/sessions/' + k.session }, 'the session')),
-      h('section', h('h2', 'What is known'), h('p', `${k.evidence.aircraft} aircraft on your frequencies. Weather: ${k.evidence.weather || 'none recorded'}.`), (k.evidence.doubts || []).length ? h('p', 'Doubts: ' + k.evidence.doubts.join('; ') + '.') : null, h('ol.transcript', (k.evidence.transcript || []).map(l => h('li', l)))),
+      h('section', h('h2', 'What is known'), h('p', `${k.evidence.aircraft} aircraft on your frequencies. Weather: ${k.evidence.weather || 'none recorded'}.`), (k.evidence.doubts || []).length ? h('p', 'Doubts: ' + k.evidence.doubts.join('; ') + '.') : null, h('ol.transcript', (k.evidence.transcript || []).map(l => h('li', l))), known(k.evidence.known)),
       k.form ? h('section.card', h('h2', 'Your report'), h('p', k.form.text), k.form.factors?.length ? h('p.src', k.form.factors.join(', ')) : null) : null,
       k.state === 'awaiting_report' ? h('form', { onsubmit: e => again(() => api('report', { id: k.id, text: text.value, factors: factors.map(l => l.firstChild).filter(i => i.checked).map(i => i.value) }))(e) }, h('h2', 'Your view'), h('p', 'Say what happened and why, in your own words.'), text, h('fieldset', h('legend', 'What played a part'), factors), h('button.main', { type: 'submit' }, 'Hand in')) : null,
       show('Decision', k.decision), k.appeal ? h('section.card', h('h2', 'Your appeal'), h('p', k.appeal.text)) : null, show('Second review', k.second),
@@ -360,7 +364,7 @@ export class Office {
     const text = h('textarea', { rows: 4, required: true, 'aria-label': 'Your statement' }), r = q.outcome;
     this.name = 'Pilot deviation ' + q.id;
     return h('div.reading', h('h2', q.text), h('p.src', `${when(q.opened)}, ${words(q.state)}, `, h('a', { href: '#/office/sessions/' + q.session }, 'the shift')),
-      h('section', h('h2', 'On the radio'), h('ol.transcript', (q.evidence.transcript || []).map(l => h('li', l)))),
+      h('section', h('h2', 'On the radio'), h('ol.transcript', (q.evidence.transcript || []).map(l => h('li', l))), known(q.evidence.known)),
       (q.statements || []).length ? h('section', h('h2', 'Statements'), h('ul.list', q.statements.map(x => h('li', h('b', x.by || x.from), h('span', x.text))))) : null,
       r ? h('section.card', h('h2', 'What was found'), h('p', `${r.by}: cause ${words(r.cause)}.`), h('ul', (r.findings || []).map(x => h('li', sentence(x)))), h('p', sentence(r.action || '')), r.lesson ? h('a', { href: '#/office/lessons/' + r.lesson }, 'A lesson about it') : null)
         : h('form', { onsubmit: async e => { e.preventDefault(); if (await attempt(() => api('state', { id: q.id, text: text.value }))) { this.drawn = false; this.load(); } } }, h('h2', 'Your statement'), h('p', 'Say what you said, heard and saw.'), text, h('button.main', { type: 'submit' }, 'Hand in')));

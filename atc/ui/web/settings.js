@@ -19,7 +19,10 @@ export function soundSettings(quiet = () => {}) {
     for (const [el, kind, k] of [[mics, 'audioinput', 'mic'], [outs, 'audiooutput', 'out']]) el.append(...ds.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default').map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === sound.get(k) }, d.label || `Device ${i + 1}`)));
   }).catch(() => {});
   return [h('h3', 'Sound'), h('div.fields', h('label', 'Microphone', mics), 'setSinkId' in AudioContext.prototype ? h('label', 'Headset or speaker', outs) : h('p.none', 'This browser plays sound where the system does.'),
-    h('label', 'Volume of the voices', h('input', { type: 'range', min: 0, max: 100, value: Math.round(sound.get('volume') * 100), oninput: e => sound.set('volume', e.target.value / 100) }))),
+    h('label', 'Volume of the voices', h('input', { type: 'range', min: 0, max: 100, value: Math.round(sound.get('volume') * 100), oninput: e => sound.set('volume', e.target.value / 100) })),
+    h('label', 'Radio', h('input', { type: 'range', min: 0, max: 100, 'data-key': 'station', value: Math.round(sound.get('station') * 100), oninput: e => sound.set('station', e.target.value / 100) })),
+    h('label', 'Telephone and ATIS', h('input', { type: 'range', min: 0, max: 100, 'data-key': 'phone', value: Math.round(sound.get('phone') * 100), oninput: e => sound.set('phone', e.target.value / 100) })),
+    h('label', 'Strength of the radio effect', h('input', { type: 'range', min: 5, max: 100, 'data-key': 'strength', value: Math.round(sound.get('strength') * 100), oninput: e => sound.set('strength', e.target.value / 100) }))),
   h('label.check', h('input', { type: 'checkbox', 'data-key': 'voices', checked: sound.get('voices'), onchange: e => { sound.set('voices', e.target.checked); if (!e.target.checked) quiet(); } }), 'Pilots and controllers can be heard'),
   h('label.check', h('input', { type: 'checkbox', 'data-key': 'effect', checked: sound.get('effect'), onchange: e => sound.set('effect', e.target.checked) }), 'They sound as on a radio; off, the voices are clear')];
 }

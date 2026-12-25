@@ -263,12 +263,19 @@ type Clip struct {
 // Style is how a station sounds. It stays the same for as long as the station
 // is on the air, so that a listener can tell the crews apart.
 type Style struct {
-	Voice string
-	Speed float32 // 1 is the usual pace
-	Pitch float32 // 1 is the voice's own
-	Seed  uint32  // of the radio
-	Low   bool    // may wait for others
-	Plain bool    // without the sound of a radio: a telephone, or as somebody likes it
+	Voice  string
+	Speed  float32 // 1 is the usual pace
+	Pitch  float32 // 1 is the voice's own
+	Seed   uint32  // of the radio
+	Low    bool    // may wait for others
+	Level  float32 // how loud it comes in, to 1
+	Breath float32 // seconds between phrases
+	// Effect is how strong the radio's sound is, 0 for the usual. Phone is a
+	// telephone line, and Blocked two stations at once.
+	Effect  float32
+	Phone   bool
+	Blocked bool
+	Plain   bool // without the sound of a radio: a telephone, or as somebody likes it
 }
 
 // Tone is how things stand for whoever speaks.
@@ -286,9 +293,11 @@ func (st Style) With(t Tone) Style {
 	switch t {
 	case Busy:
 		st.Speed *= 1.07
+		st.Breath *= 0.6
 	case Urgent:
 		st.Speed *= 1.1
 		st.Pitch *= 1.03
+		st.Breath *= 0.5
 	}
 	return st
 }
@@ -485,11 +494,19 @@ func (s *Speaker) Speak(who, words string) ([]int16, error) {
 // it is being made.
 func (s *Speaker) Stream(who, words string) (*Audio, error) { return s.start(who, words, false) }
 
-// StreamAs is Stream in a tone, and plain if it does not come by radio.
-func (s *Speaker) StreamAs(who, words string, t Tone, plain bool) (*Audio, error) {
+// StreamAs is Stream in a tone, through something.
+func (s *Speaker) StreamAs(who, words string, t Tone, how Sound) (*Audio, error) {
 	st := StyleFor(who).With(t)
-	st.Plain = plain
+	st.Plain, st.Phone, st.Blocked, st.Effect = how.Clear, how.Phone, how.Blocked, how.Effect
 	return s.make(who, words, st)
+}
+
+// Sound is what a transmission comes through.
+type Sound struct {
+	Clear   bool    // nothing at all
+	Phone   bool    // a telephone line
+	Blocked bool    // somebody else transmits as well
+	Effect  float32 // how strong the radio's sound is; 0 for the usual
 }
 
 func (s *Speaker) start(who, words string, low bool) (*Audio, error) {
@@ -503,7 +520,7 @@ func (s *Speaker) make(who, words string, st Style) (*Audio, error) {
 		return nil, ErrNoVoices
 	}
 	text := Pronounced(who, Speakable(words))
-	key := fmt.Sprint(who, "|", text, "|", st.Speed, st.Pitch, st.Plain)
+	key := fmt.Sprint(who, "|", text, "|", st.Speed, st.Pitch, st.Plain, st.Phone, st.Blocked, st.Effect)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if a := s.cache[key]; a != nil {
@@ -573,16 +590,33 @@ func seed(who string) uint32 {
 var Voices = []string{"af_alloy", "af_aoede", "af_bella", "af_heart", "af_jessica", "af_kore", "af_nova", "af_river", "af_sarah", "af_sky", "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam",
 	"am_michael", "am_onyx", "am_puck", "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis"}
 
-// StyleFor gives a station its way of speaking, always the same one. A crew
-// gets a voice that says its airline's name so that it is understood, and a
-// pace and pitch of its own.
+// Profiles are all voices that a station can have: those of the model, and
+// those between two of them. There are 53, all of them synthetic.
+func Profiles() []string {
+	vs := slices.Clone(Voices)
+	for _, b := range callsign.Blends {
+		vs = append(vs, b.Name)
+	}
+	return vs
+}
+
+// StyleFor gives a station its way of speaking, always the same one: a voice
+// that says its airline's name so that it is understood, a pace, a rhythm and
+// a microphone.
 func StyleFor(who string) Style {
 	h := seed(who)
 	vs := Voices
 	if n := callsign.ByICAO(callsign.Prefix(who)); n != nil && len(n.Voices) > 0 {
 		vs = n.Voices
 	}
-	return Style{Voice: vs[int(h>>3)%len(vs)], Speed: 0.93 + 0.14*float32(h>>9%100)/99, Pitch: 0.95 + 0.1*float32(h>>17%100)/99, Seed: h}
+	all := slices.Clone(vs)
+	for _, b := range callsign.Blends { // it says a name as well as both of its voices do
+		if slices.Contains(vs, b.A) && slices.Contains(vs, b.B) {
+			all = append(all, b.Name)
+		}
+	}
+	part := func(shift int) float32 { return float32(seed(who+string(rune('a'+shift)))>>8%1000) / 999 }
+	return Style{Voice: all[int(h>>3)%len(all)], Speed: 0.9 + 0.2*part(0), Pitch: 0.97 + 0.06*part(1), Level: 0.68 + 0.32*part(2), Breath: 0.04 + 0.12*part(3), Seed: h}
 }
 
 // VoiceFor gives a station its voice, always the same one.

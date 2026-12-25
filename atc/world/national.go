@@ -56,25 +56,15 @@ func (w *World) national() {
 	w.Troubles = append(w.Troubles, t)
 }
 
-// after reports what a major event did, once it is over.
+// after reports what a trouble did, once it is over. A smaller one that did
+// nothing worth telling is left out.
 func (w *World) after(t *Trouble) {
-	n, cancelled, diverted := 0, 0, 0
-	for _, l := range w.Legs {
-		if l.EstOut.Before(t.From) || l.SchedOut.After(t.To.Add(2*time.Hour)) || !w.touches(t, l) {
-			continue
-		}
-		switch {
-		case l.Status == Cancelled:
-			cancelled++
-		case l.Diverted != "":
-			diverted++
-		case l.Delay() >= 15*time.Minute:
-			n++
-		}
+	n := w.tally(t, t.From, t.To.Add(2*time.Hour))
+	if !t.Major && n.late+n.cancelled+n.diverted < 8 && !w.covers(t, w.Net.Home) {
+		return
 	}
-	e := w.log("event.closed", t.ID, map[string]string{"text": t.Text, "delayed": fmt.Sprint(n), "cancelled": fmt.Sprint(cancelled), "diverted": fmt.Sprint(diverted)}, t.Event)
-	w.post("Over: "+t.Text, fmt.Sprintf("It lasted %s. %d simulated flights were late, %d were cancelled and %d diverted. Aircraft and crews are out of place, so delays go on for a while.",
-		hours(t.To.Sub(t.From)), n, cancelled, diverted), "national", e.Seq, t.Event)
+	e := w.log("event.closed", t.ID, map[string]string{"text": t.Text, "delayed": fmt.Sprint(n.late), "cancelled": fmt.Sprint(n.cancelled), "diverted": fmt.Sprint(n.diverted)}, t.Event)
+	w.post("Over: "+t.Text, w.ends(t, n), w.scope(t), e.Seq, t.Event)
 }
 
 func (w *World) touches(t *Trouble, l *Leg) bool {

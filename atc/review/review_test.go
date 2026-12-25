@@ -107,6 +107,13 @@ func TestTheCauseIsNotAlwaysTheController(t *testing.T) {
 		"just began":  {[][]string{{"550", "relief.complete", "", "TWR", "on", "me", "off", "AI:TWR"}, bad}, Undetermined},
 		"handed over": {[][]string{{"550", "ownership.transferred", "", "A1", "to", "TWR"}, bad}, Undetermined},
 		"readback":    {[][]string{{"550", "clearance.issued", "me", "A1", "id", "K1"}, {"560", "radio.readback_error", "", "A1", "id", "K1"}, bad}, Undetermined},
+		"dark": {[][]string{{"590", "clearance.issued", "me", "A1", "id", "K1"}, {"580", "surveillance.track", "", "A2", "state", "coasting"},
+			finding("600", "radar-separation", "A1", "A2 is too close")}, Unobservable},
+		"seen again": {[][]string{{"570", "surveillance.track", "", "A2", "state", "coasting"}, {"580", "surveillance.track", "", "A2", "state", "associated"}, {"590", "clearance.issued", "me", "A1", "id", "K1"},
+			finding("600", "radar-separation", "A1", "A2 is too close")}, Controller},
+		"unsure":   {[][]string{{"590", "clearance.issued", "me", "A1", "id", "K1", "text", "x", "understood", "y", "confidence", "0.60"}, bad}, Recognition},
+		"sure":     {[][]string{{"590", "clearance.issued", "me", "A1", "id", "K1", "text", "x", "understood", "y", "confidence", "0.93"}, bad}, Controller},
+		"computer": {[][]string{{"590", "clearance.issued", "ai:APP", "A2", "id", "K1"}, bad}, Computer},
 		// Trouble with an aircraft that has nothing to do with it is no excuse.
 		"other": {[][]string{{"560", "radio.readback_error", "", "B9", "id", "K1"}, bad}, Controller},
 	} {

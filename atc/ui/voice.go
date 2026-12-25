@@ -449,6 +449,11 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		// Tone is calm, busy or urgent; Clear leaves out the radio's sound.
 		Tone  voice.Tone `json:"tone"`
 		Clear bool       `json:"clear"`
+		// Phone is the sound of a telephone line, Blocked that of two stations
+		// at once, and Effect how strong the radio's is, from 0 to 1.
+		Phone   bool    `json:"phone"`
+		Blocked bool    `json:"blocked"`
+		Effect  float32 `json:"effect"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil || q.Text == "" || len(q.Text) > 900 {
 		reply(w, http.StatusBadRequest, problem{"nothing to say", "invalid"})
@@ -461,7 +466,7 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, problem{voice.ErrNoVoices.Error(), "no_speech"})
 		return
 	}
-	a, err := speaker.StreamAs(q.Who, q.Text, q.Tone, q.Clear)
+	a, err := speaker.StreamAs(q.Who, q.Text, q.Tone, voice.Sound{Clear: q.Clear, Phone: q.Phone, Blocked: q.Blocked, Effect: min(max(q.Effect, 0), 1)})
 	var pcm []int16
 	if err == nil {
 		pcm, err = a.Next(0)

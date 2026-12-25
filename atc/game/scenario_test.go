@@ -2,6 +2,7 @@ package game
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,8 +46,12 @@ func TestScenarios(t *testing.T) {
 	for i := range games { // making an airport ready is not for several at once
 		games[i], _ = start(t, policy.Sandbox)
 	}
+	only := os.Getenv("ATC_SCENARIO")
 	for i, x := range Scenarios {
-		if os.Getenv("ATC_LONG") == "" && x.ID != "closed-taxiway" && x.ID != "wrong-altitude" && x.ID != "fog-crossing" {
+		if only != "" && !strings.Contains(only, x.ID) {
+			continue
+		}
+		if only == "" && os.Getenv("ATC_LONG") == "" && x.ID != "closed-taxiway" && x.ID != "wrong-altitude" && x.ID != "fog-crossing" {
 			continue
 		}
 		t.Run(x.ID, func(t *testing.T) {
@@ -76,7 +81,7 @@ func TestScenarios(t *testing.T) {
 			}
 			closed := 0
 			for _, in := range s.Inputs {
-				if in.Who == "facility" && (in.Kind == engine.DoClose || in.Kind == engine.DoReopen) {
+				if in.Who == "facility" && slices.Contains([]string{engine.DoClose, engine.DoReopen, engine.DoFault, engine.DoRunways, engine.DoPushControl}, in.Kind) {
 					closed++
 				}
 			}

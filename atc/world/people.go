@@ -97,7 +97,8 @@ func (w *World) roster(d *Day) {
 		if len(short) > 0 {
 			e := w.log("staffing.short", w.Net.Home, map[string]string{"shift": s.name, "positions": strings.Join(short, ",")})
 			w.post("Staffing: nobody for "+strings.Join(short, " and ")+" on the "+s.name+" shift",
-				"The positions are combined with others until somebody can take them. Volunteers are welcome.", "local", e.Seq)
+				article(fmt.Sprintf("Nobody is left who may work %s from %s to %s: those who are qualified are on duty already, resting between shifts, or called in sick.", list(short), zulu(from), zulu(to)),
+					"The positions are combined with others until somebody can take them. Volunteers are welcome."), "local", e.Seq)
 		}
 	}
 	for i, p := range w.People {
@@ -201,7 +202,13 @@ func (w *World) advance() {
 		if state == p.State {
 			if p.State == "planned" && p.From.Sub(w.Now) == 48*time.Hour {
 				e := w.log("project.announced", p.ID, map[string]string{"title": p.Title, "from": p.From.Format(time.DateOnly), "to": p.To.Format(time.DateOnly)})
-				w.post("Coming up: "+p.Title, "Work is planned from "+p.From.Format("January 2")+" to "+p.To.Format("January 2")+".", "local", e.Seq)
+				body := "Work is planned from " + p.From.Format("January 2") + " to " + p.To.Format("January 2") + ", " + span(p.To.Sub(p.From)) + "."
+				if p.Close != "" {
+					body = article(body, "Taxiway "+p.Close+" will be closed for all of that time. Ground control has to route aircraft around it, and the shifts in those days begin with it closed.")
+				} else {
+					body = article(body, "No taxiway or runway is closed for it.")
+				}
+				w.post("Coming up: "+p.Title, body, "local", e.Seq)
 			}
 			continue
 		}
@@ -210,7 +217,7 @@ func (w *World) advance() {
 		p.Event = e.Seq
 		body := map[string]string{"active": "Work has begun.", "done": "Work is complete and everything is open again."}[state]
 		if state == "active" && p.Close != "" {
-			body += " Taxiway " + p.Close + " is closed until " + p.To.Format("January 2") + "."
+			body = article(body+" Taxiway "+p.Close+" is closed until "+p.To.Format("January 2")+".", "Until then ground control takes aircraft around it, which makes some taxi routes longer.")
 		}
 		w.post(p.Title, body, "local", e.Seq)
 	}

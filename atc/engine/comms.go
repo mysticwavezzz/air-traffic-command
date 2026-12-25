@@ -182,7 +182,9 @@ func (s *Session) Say(who string, role policy.Role, text string, heard float64) 
 	case radio.Cancel:
 		return r, nil, nil
 	}
+	s.sure = heard
 	cl, err := s.Instruct(who, role, r.Callsign, r.Orders, text)
+	s.sure = 0
 	if err != nil {
 		r.Status, r.Reason = radio.Clarify, err.Error()
 	}
@@ -239,7 +241,11 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	cl := &order.Clearance{ID: fmt.Sprintf("K%05d", s.nextID), Callsign: callsign, Position: pos, By: who, Issued: s.Now(),
 		Orders: orders, Readback: order.ReadbackPending, Exec: order.Issued, Text: text}
 	s.nextID++
-	ev := s.log("clearance.issued", s.sourceOf(who), who, callsign, map[string]string{"id": cl.ID, "position": pos, "text": text})
+	data := map[string]string{"id": cl.ID, "position": pos, "text": text}
+	if s.sure > 0 { // it was spoken: what was made of it, and how certain that was
+		data["understood"], data["confidence"] = st.Transmission(name, orders), strconv.FormatFloat(s.sure, 'f', 2, 64)
+	}
+	ev := s.log("clearance.issued", s.sourceOf(who), who, callsign, data)
 	if f != nil {
 		cl.Version = f.Version
 		f.Clearances = append(f.Clearances, cl)
@@ -905,7 +911,7 @@ func (s *Session) crews() {
 	for _, pc := range s.Air.Calls() {
 		p := s.radarOf(pc.Callsign)
 		if p != "" {
-			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: pc.Text, NotUntil: s.Now()})
+			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: s.ownLetter(pc.Callsign, pc.Text), NotUntil: s.Now()})
 		}
 	}
 }

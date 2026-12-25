@@ -783,6 +783,9 @@ func (g *Game) End() (*Record, error) {
 		}
 	case s.Scenario != "":
 		ok, notes := ScenarioFor(s.Scenario).Judge(r.Report)
+		if l := ScenarioFor(s.Scenario).Lacks(events, s.Player); len(l) > 0 {
+			ok, notes = false, append(notes, l...)
+		}
 		if !s.Over() {
 			ok, notes = false, append(notes, "it was ended early")
 		}
@@ -790,6 +793,13 @@ func (g *Game) End() (*Record, error) {
 	case s.Kind == Work && len(pos) > 0 && s.Mode != policy.Sandbox && !s.Override:
 		g.inquire(r, s, events)
 		g.opened(r, s, events, kinds)
+		for _, p := range g.World.People { // who was there gets to know the player
+			if slices.ContainsFunc(g.World.Days, func(d world.Day) bool {
+				return slices.ContainsFunc(d.Roster, func(x world.Duty) bool { return x.Person == p.ID && x.From.Before(r.End) && x.To.After(s.Start()) })
+			}) || p.ID == s.Mentor {
+				p.Worked++
+			}
+		}
 		g.feedback(s, r)
 	}
 	if len(r.Cases) == 0 && s.Kind == Work {
@@ -849,7 +859,6 @@ func (g *Game) feedback(s *Shift, r *Record) {
 	} else if r.Report.Score >= 85 {
 		by = 2
 	}
-	who.Worked++
 	if by > 0 {
 		g.World.Trusts(who.ID, by, "worked together in "+s.ID)
 	}

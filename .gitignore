@@ -72,3 +72,4 @@ windows/*.dll
 /reference_downloads/
 /dist/
 __pycache__/
+/resources/models/*/voices-atc-*.bin

@@ -20,7 +20,14 @@ type Style struct {
 	Pitch float32 // relative to the voice's own
 	Seed  uint32  // of the radio
 	Plain bool    // leave out the sound of the radio
-	Low   bool    // yield to other synthesis
+	Phone bool    // a telephone line instead of a radio
+	// Effect is how strong the sound of the radio is, from 0 to 1; zero means
+	// the usual. Level is how loud the station comes in, Breath how long it
+	// pauses between parts, in seconds, and Blocked that somebody else
+	// transmits at the same time.
+	Effect, Level, Breath float32
+	Blocked               bool
+	Low                   bool // yield to other synthesis
 }
 
 // SynthesizeStream speaks parts of one transmission after another and hands
@@ -37,7 +44,7 @@ func SynthesizeStream(parts []string, st Style, emit func([]int16) error) error 
 	if e == nil {
 		return fmt.Errorf("no voices: %w", t.loadErr)
 	}
-	id := slices.Index(kokoroVoiceNames, st.Voice)
+	id := voiceID(st.Voice)
 	if id < 0 {
 		return fmt.Errorf("%s: invalid voice", st.Voice)
 	}
@@ -49,7 +56,7 @@ func SynthesizeStream(parts []string, st Style, emit func([]int16) error) error 
 		pitch = st.Pitch
 	}
 	kokoro := math.Clamp(speed, 0.8, maxKokoroSpeed)
-	radio := newRadioStream(t.targetSampleRate, st.Seed)
+	radio := newRadioStream(t.targetSampleRate, st)
 	for i, part := range parts {
 		mu.Lock()
 		audio, err := e.Generate(part, id, kokoro)
@@ -59,7 +66,7 @@ func SynthesizeStream(parts []string, st Style, emit func([]int16) error) error 
 		}
 		samples := audio.Samples
 		if len(parts) > 1 {
-			samples = trimSilence(samples, audio.SampleRate, i == 0, i == len(parts)-1)
+			samples = trimSilence(samples, audio.SampleRate, i == 0, i == len(parts)-1, st.Breath)
 		}
 		// Played faster it sounds higher; the time stretch makes up for it.
 		samples = timeStretch(samples, audio.SampleRate, kokoroTempo(speed)/kokoroTempo(kokoro)/pitch)
@@ -83,9 +90,12 @@ func SynthesizeStream(parts []string, st Style, emit func([]int16) error) error 
 
 // trimSilence shortens the quiet that the model leaves around every part to a
 // breath, except where the transmission begins and ends.
-func trimSilence(s []float32, rate int, first, last bool) []float32 {
+func trimSilence(s []float32, rate int, first, last bool, breath float32) []float32 {
 	const quiet = 0.01
-	pause := rate * 60 / 1000
+	if breath == 0 {
+		breath = 0.06
+	}
+	pause := int(float32(rate) * breath)
 	from, to := 0, len(s)
 	for from < len(s) && math.Abs(s[from]) < quiet {
 		from++
@@ -111,16 +121,43 @@ type radioStream struct {
 	hp, lp1, lp2                   biquad
 	nhp, nlp1, nlp2, elp           biquad
 	noise                          *rand.Rand
+	level                          float32
+	crackle                        float32 // how often a second, of a station far away
+	blocked, phone                 bool
 	at                             int
+	burst                          int
 }
 
-func newRadioStream(rate int, seed uint32) *radioStream {
+// usual is how strong the sound of the radio is if nobody sets it.
+const usual = 0.65
+
+func newRadioStream(rate int, st Style) *radioStream {
 	p := rand.Make()
-	p.Seed(uint64(seed))
-	hp, lp := float32(p.IntRange(340, 400)), float32(p.IntRange(2300, 2550))
-	r := &radioStream{rate: rate, static: p.Float32Range(0.10, 0.20), engine: p.Float32Range(0.025, 0.075), drive: p.Float32Range(1.45, 2.05),
-		hp: highpassBiquad(rate, hp), lp1: lowpassBiquad(rate, lp), lp2: lowpassBiquad(rate, lp),
-		nhp: highpassBiquad(rate, hp), nlp1: lowpassBiquad(rate, lp), nlp2: lowpassBiquad(rate, lp), elp: lowpassBiquad(rate, 230), noise: rand.Make()}
+	p.Seed(uint64(st.Seed))
+	e := st.Effect
+	if e <= 0 {
+		e = usual
+	}
+	e = math.Clamp(e, 0.05, 1)
+	hp, lp := float32(p.IntRange(280, 400)), float32(p.IntRange(2300, 2900))
+	r := &radioStream{rate: rate, static: p.Float32Range(0.05, 0.20), engine: p.Float32Range(0.015, 0.075), drive: p.Float32Range(1.3, 2.05),
+		noise: rand.Make(), level: st.Level, blocked: st.Blocked, phone: st.Phone}
+	if p.Float32Range(0, 1) < 0.2 {
+		r.crackle = p.Float32Range(0.5, 2)
+	}
+	// Weaker, the band is wider, the noise less and the microphone cleaner.
+	hp, lp = hp*(0.4+0.6*e), lp+(1-e)*2600
+	r.static, r.engine, r.drive = r.static*e*e, r.engine*e*e, 1+(r.drive-1)*e
+	r.crackle *= e
+	if st.Phone {
+		hp, lp = 300, 3400
+		r.static, r.engine, r.drive, r.crackle = 0.012, 0, 1.15, 0
+	}
+	if r.level == 0 {
+		r.level = 1
+	}
+	r.hp, r.lp1, r.lp2 = highpassBiquad(rate, hp), lowpassBiquad(rate, lp), lowpassBiquad(rate, lp)
+	r.nhp, r.nlp1, r.nlp2, r.elp = highpassBiquad(rate, hp), lowpassBiquad(rate, lp), lowpassBiquad(rate, lp), lowpassBiquad(rate, 230)
 	r.inverse = 1 / tanhApprox(r.drive)
 	return r
 }
@@ -154,6 +191,22 @@ func (r *radioStream) process(pcm []int16, first, last bool) {
 				se = float32(left) / float32(speechRelease)
 			}
 		}
-		pcm[i] = int16(math.Clamp(int((speech*se+noise*ne)*32767), -32768, 32767))
+		r.at++
+		if r.crackle > 0 && r.burst == 0 && r.noise.Float32Range(0, float32(r.rate)) < r.crackle {
+			r.burst = r.rate * r.noise.IntRange(4, 30) / 1000
+		}
+		if r.burst > 0 { // the signal drops for a moment
+			r.burst--
+			speech, noise = speech*0.25, noise*2.2
+		}
+		x := (speech*se + noise*ne) * r.level
+		if r.blocked {
+			// Two carriers beat against each other, which is all that is heard
+			// of either transmission.
+			t := float32(r.at%r.rate) / float32(r.rate)
+			beat := math.Sin(2 * math.Pi * 870 * t)
+			x = (0.35*x*beat + 0.3*tanhApprox(2*beat) + 0.1*noise) * ne
+		}
+		pcm[i] = int16(math.Clamp(int(x*32767), -32768, 32767))
 	}
 }

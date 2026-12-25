@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/engine"
+	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/review"
@@ -36,8 +39,8 @@ type Scenario struct {
 // Happens is something the facility does during a session.
 type Happens struct {
 	After int    `json:"after_s"`
-	Kind  string `json:"kind"` // close or reopen
-	What  string `json:"what"` // a runway, a taxiway, or "taxiway" or "other-runway" for a suitable one
+	Kind  string `json:"kind"` // close, reopen, fault, push_control or runways
+	What  string `json:"what"` // a runway, a taxiway, or "taxiway" or "other-runway" for a suitable one; what fails; on or off
 	Text  string `json:"text,omitempty"`
 }
 
@@ -46,6 +49,36 @@ type Goals struct {
 	Score    int      `json:"score"`
 	Aircraft int      `json:"aircraft"`
 	Without  []string `json:"without,omitempty"` // findings on these rules
+	Shows    []Shown  `json:"shows,omitempty"`
+}
+
+// Shown is something that the log has to show the player did.
+type Shown struct {
+	What  string `json:"what"`          // in words
+	Event string `json:"event"`         // its type
+	Has   string `json:"has,omitempty"` // in its data
+	Any   bool   `json:"any,omitempty"` // it need not be the player who is behind it
+	Least int    `json:"least"`
+}
+
+// Lacks lists what was to be done and is not in the log.
+func (x Scenario) Lacks(events []event.Event, who string) []string {
+	var out []string
+	for _, w := range x.Goals.Shows {
+		n := 0
+		for _, e := range events {
+			if e.Type != w.Event || !w.Any && e.Actor != who {
+				continue
+			}
+			if w.Has == "" || slices.ContainsFunc(slices.Collect(maps.Values(e.Data)), func(v string) bool { return strings.Contains(v, w.Has) }) {
+				n++
+			}
+		}
+		if n < w.Least {
+			out = append(out, fmt.Sprintf("%s: done %d times, %d are needed", w.What, n, w.Least))
+		}
+	}
+	return out
 }
 
 //go:embed scenarios.json
@@ -102,6 +135,10 @@ func (g *Game) scenario(u *Setup, o *ShiftOptions) error {
 	u.Role, u.Relief = policy.RoleController, false
 	for _, h := range x.Events {
 		var err error
+		if h.Kind != "close" && h.Kind != "reopen" {
+			u.Events = append(u.Events, h)
+			continue
+		}
 		if h.What, err = suitable(at, h.What); err != nil {
 			return err
 		}
@@ -129,17 +166,34 @@ func suitable(f *facility.Facility, what string) (string, error) {
 	return what, nil
 }
 
+// id tells the faults of an exercise apart.
+func (h Happens) id() string { return fmt.Sprintf("exercise %d", h.After) }
+
 // happens does what is due in the facility at this second.
 func (s *Shift) happens() {
 	for _, h := range s.Events {
-		if h.After != s.Metrics().Ticks {
+		in := engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: engine.DoClose, To: h.What, Text: h.Text}
+		switch h.Kind {
+		case "reopen":
+			in.Kind = engine.DoReopen
+		case "push_control":
+			in.Kind, in.Outcome, in.To = engine.DoPushControl, h.What, ""
+		case "runways":
+			in.Kind = engine.DoRunways
+		case "fault":
+			// It waits for an aircraft that it can happen to.
+			if s.Metrics().Ticks < h.After || slices.ContainsFunc(s.Inputs, func(o engine.Input) bool { return o.Kind == engine.DoFault && o.Text == h.id() }) {
+				continue
+			}
+			if in.Callsign = s.Faulty(s.Player); in.Callsign != "" {
+				in.Kind, in.Text = engine.DoFault, h.id()
+				_, _ = s.Do(in)
+			}
 			continue
 		}
-		kind := engine.DoClose
-		if h.Kind == "reopen" {
-			kind = engine.DoReopen
+		if h.After == s.Metrics().Ticks {
+			_, _ = s.Do(in)
 		}
-		_, _ = s.Do(engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: kind, To: h.What, Text: h.Text})
 	}
 }
 

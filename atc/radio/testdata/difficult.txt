@@ -1,0 +1,52 @@
+# Difficult ways to say things, and what has to come of them: the orders in
+# short, or ? if the right answer is to ask. TestDifficultCalls reads them as
+# text and TestDifficultSpoken has them spoken.
+# Corrections: the last word counts.
+delta twelve forty runway two correction runway two zero taxi via alpha | DAL1240 taxi 20 A
+delta twelve forty runway two zero taxi via alpha correction via echo | DAL1240 taxi 20 E
+delta twelve forty contact tower one two one point niner correction one two one point one | DAL1240 contact tower 121.1
+delta twelve forty disregard | ?
+# Fillers and hesitation.
+uh delta twelve forty uh pushback approved | DAL1240 push
+okay delta twelve forty um hold position | DAL1240 hold_position
+and delta twelve forty continue taxi thank you | DAL1240 continue_taxi
+good morning delta twelve forty pushback approved | DAL1240 push
+# Several things at once.
+delta twelve forty readback correct information charlie is current altimeter three zero one two | DAL1240 readback_correct; information C 30.12
+delta twelve forty pushback approved tail south | DAL1240 push
+delta twelve forty runway two zero taxi via alpha hold short of runway one six information delta is current | DAL1240 taxi 20 A; information D
+endeavor three eighty two cross runway two contact ground point niner | EDV382 cross 2; contact ground 121.9
+endeavor three eighty two wind three four zero at one two gust two zero runway three four cleared to land | EDV382 land 34
+# Callsigns that sound alike: the one that was said, or a question.
+endeavor three eighty three hold position | EDV383 hold_position
+endeavor three eight hold position | ?
+endeavor hold position | ?
+three eighty two hold position | EDV382 hold_position
+# No callsign, or nobody's.
+cleared for takeoff runway two zero | ?
+spirit niner niner one hold position | ?
+# Broken off.
+delta twelve forty runway two zero | ?
+delta twelve forty taxi via | ?
+delta twelve forty cross | ?
+delta twelve forty contact | ?
+delta twelve forty altimeter three zero | ?
+delta twelve forty squawk one two | ?
+delta twelve forty cleared for | ?
+# Contradictions.
+delta twelve forty runway two zero cleared for takeoff hold position | ?
+delta twelve forty runway two zero line up and wait cleared for takeoff | ?
+# Runways and taxiways that do not exist.
+delta twelve forty runway two seven taxi via alpha | ?
+delta twelve forty runway two zero taxi via quebec | ?
+# Transponder and questions.
+delta twelve forty squawk four three two one | DAL1240 transponder 4321
+delta twelve forty squawk four three niner one | ?
+delta twelve forty reset transponder squawk four three two one | DAL1240 transponder 4321 reset
+delta twelve forty squawk altitude | DAL1240 transponder altitude
+delta twelve forty verify you have information golf | DAL1240 information G
+delta twelve forty say souls on board | DAL1240 say souls
+delta twelve forty wind three four zero at one two | DAL1240 information
+delta twelve forty altimeter two niner niner two | DAL1240 information 29.92
+delta twelve forty altimeter two niner point niner two | DAL1240 information 29.92
+delta twelve forty, altimeter 30.06 | DAL1240 information 30.06

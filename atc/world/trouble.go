@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -113,14 +114,18 @@ func (w *World) trouble() {
 		}
 		if t.Event == 0 && !t.From.After(w.Now) {
 			t.Event = w.log("trouble.began", t.ID, data()).Seq
-			if t.Severity >= 2 || t.Major || t.Airport == w.Net.Home {
-				w.post("Delays: "+t.Text, w.effect(t), w.scope(t), t.Event)
+			if t.Major || t.Airport == w.Net.Home || t.Severity >= 2 && w.tally(t, w.Now, t.To).legs > 0 {
+				w.post(headline(t), w.begins(t), w.scope(t), t.Event)
 			}
+		}
+		// A trouble that takes most of a day is reported on once more.
+		if t.Event != 0 && !t.Over && t.Severity >= 2 && t.To.Sub(t.From) >= 8*time.Hour && w.Now.Equal(t.From.Add(t.To.Sub(t.From)/2).Truncate(Tick)) && w.tally(t, t.From, w.Now).legs > 0 {
+			w.post("Update: "+t.Text, w.goesOn(t), w.scope(t), t.Event)
 		}
 		if t.Event != 0 && !t.Over && !t.To.After(w.Now) {
 			t.Over = true
 			w.log("trouble.ended", t.ID, data(), t.Event)
-			if t.Major {
+			if t.Major || t.Severity >= 2 {
 				w.after(t)
 			}
 		}
@@ -155,24 +160,13 @@ func (w *World) scope(t *Trouble) string {
 	return "national"
 }
 
-// effect says which flights a trouble touches.
-func (w *World) effect(t *Trouble) string {
-	legs, home := 0, 0
-	for _, l := range w.Legs {
-		if l.done() || l.EstOut.After(t.To) || l.EstIn.Before(w.Now) || !w.touches(t, l) {
-			continue
-		}
-		legs++
-		if l.From == w.Net.Home || l.To == w.Net.Home {
-			home++
-		}
+// headline says what an article about a trouble is about.
+func headline(t *Trouble) string {
+	what := map[int]string{1: "some delays", 2: "long delays", 3: "traffic stopped"}[t.Severity]
+	if t.Airline != "" && t.Severity == 3 {
+		what = "its flights held"
 	}
-	what := map[int]string{1: "some delays", 2: "long delays", 3: "a full stop of traffic"}[t.Severity]
-	if t.Airline != "" {
-		return fmt.Sprintf("Expect %s until about %s. %d flights of the airline are affected, %d of them to or from %s.", what, t.To.UTC().Format("15:04Z"), legs, home, w.Net.Airports[w.Net.Home].Name)
-	}
-	return fmt.Sprintf("Expect %s until about %s. %d flights are scheduled through the area, %d of them to or from %s.",
-		what, t.To.UTC().Format("15:04Z"), legs, home, w.Net.Airports[w.Net.Home].Name)
+	return strings.ToUpper(t.Text[:1]) + t.Text[1:] + ": " + what
 }
 
 // Rate is the severity of an observation by ceiling, visibility and wind.

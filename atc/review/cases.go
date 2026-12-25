@@ -53,6 +53,7 @@ type Evidence struct {
 	Doubts     []string          `json:"doubts,omitempty"`
 	Track      []Fix             `json:"track,omitempty"`      // where the aircraft concerned were
 	Statements []Statement       `json:"statements,omitempty"` // of the crews
+	Known      Known             `json:"known,omitzero"`
 }
 
 // Form is the controller's own report.
@@ -207,6 +208,9 @@ func gather(events []event.Event, i int, who string) Evidence {
 	if !owned.IsZero() && f.Time.Sub(owned) < 2*time.Minute && on[f.Entity].Before(owned) {
 		ev.Inherited = true
 	}
+	var more []string
+	ev.Known, more = knew(events, f, who, about)
+	ev.Doubts = append(ev.Doubts, more...)
 	if r := policy.ByID(f.Data["rule"]); r != nil && r.Status == policy.Simplified {
 		ev.Doubts = append(ev.Doubts, "the rule is checked in a simplified form")
 	}
@@ -234,6 +238,9 @@ func (c *Case) Submit(text string, factors []string, at time.Time) error {
 // Busy is how many aircraft count as a heavy load.
 const Busy = 8
 
+// watched are the rules that a controller keeps by looking at the display.
+var watched = []string{"radar-separation", "sector-boundary", "handoff", "same-runway-arr"}
+
 // Cause works out the reason of the event from the evidence, not from who
 // was on position.
 func (c *Case) cause() (Cause, []string) {
@@ -245,6 +252,12 @@ func (c *Case) cause() (Cause, []string) {
 		return Pilot, []string{"the crew did not do what it was told and had read back"}
 	case doubt("reported an error"):
 		return System, []string{"the simulation had a fault at the time"}
+	case doubt("the display did not show") && slices.Contains(watched, c.Rule):
+		return Unobservable, []string{"the display did not show the aircraft, or not where it was"}
+	case doubt("recognizer was not certain"):
+		return Recognition, []string{"the instruction was understood with little certainty, so it may not be what was said"}
+	case doubt("the last instruction to"):
+		return Computer, []string{"it followed from what a simulated controller had told the aircraft"}
 	case c.Evidence.Inherited:
 		return Undetermined, []string{"the situation had only just been taken over"}
 	case doubt("read something back wrongly") && !strings.HasPrefix(c.Rule, "readback"):
@@ -266,7 +279,7 @@ func (c *Case) Decide(by string, past int, at time.Time) error {
 	d := &Decision{By: by, At: at}
 	d.Cause, d.Reasons = c.cause()
 	switch d.Cause {
-	case Pilot, System:
+	case Pilot, System, Recognition, Computer, Unobservable:
 		d.Remedy = NoAction
 	case Undetermined:
 		d.Remedy = NoAction

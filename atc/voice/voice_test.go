@@ -253,7 +253,7 @@ func TestTones(t *testing.T) {
 		tone  Tone
 		plain bool
 	}{{Calm, false}, {Busy, false}, {Urgent, false}, {Calm, true}, {Calm, false}} {
-		a, err := s.StreamAs("JIA1", "ready for taxi", c.tone, c.plain)
+		a, err := s.StreamAs("JIA1", "ready for taxi", c.tone, Sound{Clear: c.plain})
 		if err != nil {
 			t.Fatal(err)
 		}

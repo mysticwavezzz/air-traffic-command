@@ -7,7 +7,6 @@ package tts
 import (
 	"fmt"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -149,7 +148,8 @@ func (t *localTTS) load() {
 	modelDir := util.GetResourcePath(modelPath)
 
 	// Load model weights once for sharing between instances
-	shared, err := NewSharedWeights(modelDir+"/model.onnx", modelDir+"/voices.bin")
+	voices := blend(modelDir)
+	shared, err := NewSharedWeights(modelDir+"/model.onnx", voices)
 	if err != nil {
 		t.loadErr = err
 		t.lg.Errorf("TTS unavailable: %v", t.loadErr)
@@ -159,7 +159,7 @@ func (t *localTTS) load() {
 	makeConfig := func(lowPriority bool) Config {
 		return Config{
 			ModelPath:    modelDir + "/model.onnx",
-			VoicesPath:   modelDir + "/voices.bin",
+			VoicesPath:   voices,
 			TokensPath:   modelDir + "/tokens.txt",
 			DataDir:      modelDir + "/espeak-ng-data",
 			DictDir:      modelDir + "/dict",
@@ -224,8 +224,8 @@ func (t *localTTS) synthesize(mu *sync.Mutex, ttsEngine *OfflineTts, kind, text,
 		return nil, nil
 	}
 
-	voiceID := slices.Index(kokoroVoiceNames, voice)
-	if voiceID < 0 {
+	id := voiceID(voice)
+	if id < 0 {
 		return nil, fmt.Errorf("%s: invalid voice", voice)
 	}
 
@@ -238,7 +238,7 @@ func (t *localTTS) synthesize(mu *sync.Mutex, ttsEngine *OfflineTts, kind, text,
 	kokoroSpeed := min(speed, maxKokoroSpeed)
 
 	genStart := time.Now()
-	audio, err := ttsEngine.Generate(text, voiceID, kokoroSpeed)
+	audio, err := ttsEngine.Generate(text, id, kokoroSpeed)
 	if err != nil {
 		return nil, err
 	}
