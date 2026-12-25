@@ -10,6 +10,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"time"
+
+	"github.com/mmp/vice/atc/pilot"
 )
 
 // Air is the airborne simulation. The engine is the only one to step it.
@@ -52,9 +54,29 @@ type Air interface {
 	HandOff(callsign string) (to string, err error)
 	// Assist works the radar positions for one tick, as an AI controller.
 	Assist() []string
+	// Deck is what a flight deck looks like, Limits what a type can do and
+	// Storms the weather that crews go around.
+	Deck(callsign string) (pilot.Deck, bool)
+	Limits(typ string) pilot.Limits
+	Storms() []Storm
+	// Check says whether radar commands would keep an aircraft clear of the
+	// others, Deviate turns it around weather, and Prioritize has the AI
+	// controller land it first.
+	Check(callsign, commands string) bool
+	Deviate(callsign string, heading int) (string, error)
+	Prioritize(callsign string)
 	// Suggest says what the AI controller would do next, or nil. It changes
 	// nothing.
 	Suggest() *Hint
+}
+
+// Storm is a thunderstorm cell. Synthetic says that its place is made up.
+type Storm struct {
+	ID        string  `json:"id"`
+	Lat       float64 `json:"lat"`
+	Lon       float64 `json:"lon"`
+	Radius    float64 `json:"radius_nm"`
+	Synthetic bool    `json:"synthetic,omitempty"`
 }
 
 // Hint is a suggestion for the radar position: something to say, or a
@@ -261,5 +283,19 @@ func (s *Synthetic) Suggest() *Hint                 { return nil }
 func (s *Synthetic) Offered() []string              { return nil }
 func (s *Synthetic) Accept(string) error            { return errNoRadar }
 func (s *Synthetic) HandOff(string) (string, error) { return "", errNoRadar }
+
+func (s *Synthetic) Deck(callsign string) (pilot.Deck, bool) {
+	t, ok := s.Target(callsign)
+	if !ok {
+		return pilot.Deck{}, false
+	}
+	return pilot.Deck{Altitude: int(t.Altitude), Heading: int(t.Heading), Speed: int(t.Speed), Runway: t.Runway, Cleared: t.Arriving,
+		Lateral: "LOC", Vertical: "GLIDEPATH"}, true
+}
+func (s *Synthetic) Limits(typ string) pilot.Limits      { return pilot.LimitsOf(typ, 0) }
+func (s *Synthetic) Storms() []Storm                     { return nil }
+func (s *Synthetic) Check(string, string) bool           { return true }
+func (s *Synthetic) Deviate(string, int) (string, error) { return "", errNoRadar }
+func (s *Synthetic) Prioritize(string)                   {}
 
 var errNoRadar = errors.New("no radar here")

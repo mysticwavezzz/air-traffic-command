@@ -32,8 +32,10 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 			parts = append(parts, pick(r, "going around", "go around"))
 		case order.Push:
 			parts = append(parts, pick(r, "pushback approved", "push approved"))
-		case order.Unable:
+		case order.Unable, order.Approve, order.Roger:
 			parts = append(parts, "roger")
+		case order.PilotDeviation:
+			parts = append(parts, "roger, copied the number, we'll call")
 		case order.SayAgain:
 			parts = append(parts, "saying again")
 		case order.Contact:

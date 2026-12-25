@@ -34,7 +34,10 @@ const (
 	SayAgain        Kind = "say_again"
 	StandBy         Kind = "stand_by"
 	Unable          Kind = "unable"
-	Radar           Kind = "radar" // Text holds a command for the airborne simulation
+	Approve         Kind = "approve" // what the crew asked for
+	Roger           Kind = "roger"
+	PilotDeviation  Kind = "pilot_deviation" // tells the crew to call the facility
+	Radar           Kind = "radar"           // Text holds a command for the airborne simulation
 )
 
 // Order is one instruction to one aircraft. Only the fields its kind uses
@@ -292,7 +295,18 @@ func (st Style) Phrase(o Order) string {
 	case SayAgain:
 		add("say again")
 	case StandBy:
-		add("stand by")
+		if o.Text != "" {
+			add("%s", o.Text)
+		} else {
+			add("stand by")
+		}
+	case Approve:
+		add("approved as requested")
+	case Roger:
+		add("roger")
+	case PilotDeviation:
+		// The number is one of those set aside for fiction.
+		add("possible pilot deviation, advise you contact %s at 804-555-0142", o.Position)
 	case Unable:
 		add("unable")
 		if o.Text != "" {
@@ -327,7 +341,7 @@ func (st Style) Readback(callsign string, orders []Order) string {
 	for _, o := range orders {
 		o.Wind, o.Traffic, o.Sequence = "", "", 0
 		switch o.Kind {
-		case ReadbackCorrect, StandBy, ContinueApch, Continue:
+		case ReadbackCorrect, StandBy, ContinueApch, Continue, Approve, Roger:
 			parts = append(parts, "roger")
 		case Contact:
 			parts = append(parts, strings.TrimSpace("over to "+o.Position+" "+st.spell(o.Frequency)))

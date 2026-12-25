@@ -122,6 +122,9 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		if !is(ground.HoldShort, ground.Taxiing) {
 			return "we're not ready"
 		}
+		if why := s.windOut(f.Type, o.Runway); why != "" {
+			return why
+		}
 		if n, err := s.Surf.DepartureNode(o.Runway, o.At); o.At != "" && (err != nil || a.Path[len(a.Path)-1] != n) {
 			return "we're not at " + o.At
 		}
@@ -551,11 +554,13 @@ func (s *Session) track() {
 
 // shortFinal has a crew that cannot land go around while there is room to.
 func (s *Session) shortFinal(f *Flight) {
-	if f.Miles > 0.45 || s.mayLand(f.Callsign, f.Runway) {
+	why := s.unstable(f)
+	if why == "" && (f.Miles > 0.45 || s.mayLand(f.Callsign, f.Runway)) {
 		return
 	}
-	why := "no landing clearance"
-	if f.Crew.Landing {
+	if why != "" {
+		s.log("pilot.decision", event.SourceSim, "", f.Callsign, map[string]string{"what": "go around", "why": why})
+	} else if why = "no landing clearance"; f.Crew.Landing {
 		why = "traffic on the runway"
 	}
 	if s.goAround(f, why) == nil {

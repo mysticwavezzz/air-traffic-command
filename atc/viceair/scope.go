@@ -374,7 +374,7 @@ func (a *Air) Suggest() *engine.Hint {
 func (r *radar) restart() {
 	for cs, v := range r.known {
 		if ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]; ac.Instructions.WentAround && v.cleared && !v.around {
-			*v = vector{since: v.since, called: v.called, expect: v.expect, again: true, around: true}
+			*v = vector{since: v.since, called: v.called, expect: v.expect, again: true, around: true, first: v.first}
 		}
 	}
 }

@@ -58,6 +58,12 @@ const (
 	NeedLanding   Need = "landing"
 	NeedParking   Need = "parking"
 	NeedProgress  Need = "progress" // stopped behind traffic for long
+	NeedEstimate  Need = "estimate" // how long it is going to take
+
+	// These come from the air.
+	NeedDeviation Need = "deviation" // around weather
+	NeedFuel      Need = "minimum_fuel"
+	NeedPriority  Need = "priority" // an emergency
 )
 
 // Crew is the state of one flight deck.
@@ -134,6 +140,9 @@ func (c *Crew) want(v View) Need {
 			return NeedNothing
 		}
 		if v.AtHold == v.Runway && c.Landing == false && v.Parking == "" {
+			if v.Position == "tower" && v.Stopped > 10*time.Minute {
+				return NeedEstimate
+			}
 			if v.Position == "tower" {
 				return NeedTakeoff
 			}
@@ -177,7 +186,7 @@ func (c *Crew) Think(v View, busy bool) *Request {
 	}
 	first := c.Asks == 0
 	c.Asked, c.AskedAt, c.Asks = n, v.Now, c.Asks+1
-	if !first && n == NeedTakeoff {
+	if !first && (n == NeedTakeoff || n == NeedEstimate && c.Asks > 3) {
 		return nil // everyone holding short is waiting; saying so again does not help
 	}
 	text := c.phrase(n, v, first)
@@ -197,6 +206,8 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 				return "runway " + v.Runway + ", " + miles(v.Distance) + " mile final"
 			}
 			return "short final, runway " + v.Runway + ", confirm cleared to land?"
+		case NeedEstimate:
+			return "still holding short of runway " + v.Runway + ", any update?"
 		case NeedCrossing:
 			return "still holding short of runway " + v.AtHold
 		}
@@ -212,6 +223,8 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 		return "ready to taxi"
 	case NeedTakeoff:
 		return "holding short of runway " + v.Runway + ", ready"
+	case NeedEstimate:
+		return "any idea how long it's going to be?"
 	case NeedCrossing:
 		return "holding short of runway " + v.AtHold
 	case NeedLanding:

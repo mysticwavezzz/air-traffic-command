@@ -70,8 +70,9 @@ func (s *Session) Advise(who string) *Input {
 		case "tower":
 			ok = s.towers(who, pos)
 		case "approach":
-			ok = s.vectors(&in)
+			ok = s.answersAir(who, pos) || s.vectors(&in)
 		}
+		ok = ok || s.notifies(who, pos)
 		if ok && in.Kind != "" {
 			return &in
 		}

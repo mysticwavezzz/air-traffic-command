@@ -116,7 +116,18 @@ func (a *Air) schedule(t Traffic) (sim.FlightSchedule, error) {
 		}
 		fs.Departures = append(fs.Departures, d)
 	}
-	for _, f := range t.Arrivals {
+	// The center feeds each flow with room between the aircraft.
+	in := slices.Clone(t.Arrivals)
+	slices.SortStableFunc(in, func(a, b Flight) int { return a.At.Compare(b.At) })
+	for i := range in {
+		if last := a.fed[in[i].Route.Flow]; !last.IsZero() && in[i].At.Sub(last) < feed {
+			if in[i].At.After(last.Add(-feed)) {
+				in[i].At = last.Add(feed)
+			}
+		}
+		a.fed[in[i].Route.Flow] = in[i].At
+	}
+	for _, f := range in {
 		sf, err := flight(f, av.ICAOAirportCode(f.Route.Other), a.airport)
 		if err != nil {
 			return fs, err
@@ -137,3 +148,7 @@ func (a *Air) Add(t Traffic) error {
 
 // Catalog lists the flights the airspace can fly.
 func (a *Air) Catalog() *Catalog { return a.catalog() }
+
+// feed is the least time between two arrivals of a flow as they come in: ten
+// miles in trail at 300 knots or so, and never less than five.
+const feed = 100 * time.Second

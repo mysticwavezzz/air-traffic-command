@@ -146,7 +146,9 @@ type Session struct {
 	Radio    []radio.Transmission      // what was heard, newest last
 	Findings []Finding
 	Inputs   []Input
-	Start    time.Time
+	// Deviations are the aircraft that did not do as they were cleared to.
+	Deviations []*Deviation
+	Start      time.Time
 
 	flights map[string]*Flight // by callsign
 	order   []string           // callsigns, sorted
@@ -165,7 +167,8 @@ type Session struct {
 	ago      time.Duration        // since the key was let go
 	keyed    map[string]time.Time // who holds the key down, and since when
 	atis     int
-	close    map[string]bool // pairs that have lost radar separation
+	cockpits map[string]*Cockpit // of aircraft in the air
+	close    map[string]bool     // pairs that have lost radar separation
 }
 
 // Finding is a rule that an instruction or a situation went against. It is an
@@ -216,7 +219,7 @@ func New(cfg Config) (*Session, error) {
 	s := &Session{Cfg: cfg, F: cfg.Facility, Air: cfg.Air, Log: event.NewLog(), Channels: map[string]*radio.Channel{},
 		Start: cfg.Air.Now(), flights: map[string]*Flight{}, nextID: 1, rng: rand.New(rand.NewPCG(cfg.Seed, 0xa7c)),
 		last: map[string]*lastDeparture{}, hooks: map[int]func(string){}, aiBusy: map[string]time.Time{},
-		promised: map[string]promise{}}
+		promised: map[string]promise{}, cockpits: map[string]*Cockpit{}}
 	s.Surf = ground.New(s.F, s.Start, s.surfaceNotice)
 
 	var ps []coord.Position
@@ -355,6 +358,9 @@ func (s *Session) Step() {
 
 	s.takeDepartures()
 	s.track()
+	if s.metrics.Ticks%look == 0 {
+		s.flightDecks()
+	}
 	s.followUp()
 	for _, id := range s.Board.IDs() {
 		c := s.Channels[id]
@@ -380,6 +386,8 @@ func (s *Session) Step() {
 }
 
 func (s *Session) chance(p float64) bool { return s.rng.Float64() < p }
+
+func newRand(seed uint64) *rand.Rand { return rand.New(rand.NewPCG(seed, 0xc4e)) }
 
 // Run steps for a time.
 func (s *Session) Run(d time.Duration) {

@@ -47,7 +47,7 @@ type Context struct {
 var filler = map[string]bool{"and": true, "the": true, "a": true, "to": true, "on": true, "please": true, "uh": true,
 	"um": true, "er": true, "your": true, "you": true, "are": true, "is": true, "of": true, "at": true, "then": true,
 	"now": true, "good": true, "day": true, "morning": true, "afternoon": true, "evening": true, "thanks": true,
-	"thank": true, "sir": true, "maam": true, "for": true, "with": true, "ground": true, "tower": true, "roger": true,
+	"thank": true, "sir": true, "maam": true, "for": true, "with": true, "ground": true, "tower": true,
 	"richmond": true, "airport": true, "full": true, "length": true, "taxiway": true, "taxiways": true, "hello": true}
 
 type parser struct {
@@ -62,6 +62,7 @@ type parser struct {
 	runway  string // named before the instruction that uses it
 	at      string
 	seq     int
+	roger   bool
 }
 
 // Parse interprets a controller's transmission.
@@ -101,6 +102,9 @@ func Parse(s string, ctx Context) Result {
 	}
 	corrected := p.i > 0 || len(p.ws) > 0 && (p.ws[0].text == "negative")
 	p.run()
+	if p.roger && len(p.orders) == 0 && len(p.skipped) == 0 && p.err == "" {
+		p.orders = []order.Order{{Kind: order.Roger}}
+	}
 	r.Orders = p.orders
 	switch {
 	case p.err != "":
@@ -343,7 +347,23 @@ func (p *parser) altitude() int {
 func (p *parser) run() {
 	for p.i < len(p.ws) && p.err == "" {
 		switch {
-		case p.take("negative", "affirmative", "roger", "correction"):
+		case p.take("possible pilot deviation"):
+			p.add(order.Order{Kind: order.PilotDeviation})
+			p.i = len(p.ws)
+		case p.take("approved as requested", "deviation approved", "deviations approved", "deviation right approved", "deviation left approved",
+			"request approved", "cleared to deviate", "approved"):
+			p.add(order.Order{Kind: order.Approve})
+			p.i = len(p.ws) // how far and until when is up to the crew
+		case p.take("expect"):
+			if n, _ := strconv.Atoi(p.number(3)); n > 0 && p.take("minutes", "minute", "more minutes", "minute delay") {
+				p.add(order.Order{Kind: order.StandBy, Text: fmt.Sprintf("expect %d minutes", n)})
+				p.take("delay")
+			} else {
+				p.skipped = append(p.skipped, "expect")
+			}
+		case p.take("roger"):
+			p.roger = true
+		case p.take("negative", "affirmative", "correction"):
 		case p.take("disregard"):
 		case p.take("wind"):
 			start := p.i

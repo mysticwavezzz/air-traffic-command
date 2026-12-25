@@ -91,7 +91,8 @@ type Air struct {
 
 	radar   radar
 	calls   []engine.PilotCall
-	written map[string]string // how to write what a pilot said, for captions
+	fed     map[string]time.Time // when the last arrival of a flow comes in
+	written map[string]string    // how to write what a pilot said, for captions
 }
 
 // Open sets up the airspace with the given traffic and runs it up to the
@@ -140,7 +141,7 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 	if err := s.SignOn(sim.TCW(root), s.AllScenarioPositions()); err != nil {
 		return nil, err
 	}
-	a := &Air{Sim: s, cfg: cfg, airport: av.ICAOAirportCode(cfg.Airport), tcw: sim.TCW(root), lg: lg, sub: s.Subscribe(), stt: stt.NewTranscriber(nil), written: map[string]string{}}
+	a := &Air{Sim: s, cfg: cfg, airport: av.ICAOAirportCode(cfg.Airport), tcw: sim.TCW(root), lg: lg, sub: s.Subscribe(), stt: stt.NewTranscriber(nil), written: map[string]string{}, fed: map[string]time.Time{}}
 	a.ap = s.State.Airports[a.airport]
 	if a.ap == nil {
 		return nil, fmt.Errorf("%s is not in the scenario", cfg.Airport)

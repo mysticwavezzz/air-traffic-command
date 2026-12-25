@@ -308,6 +308,10 @@ func (s *Session) Digest() string {
 		must(e.Encode(a))
 		must(e.Encode([]float64{a.P.X, a.P.Y}))
 	}
+	for _, c := range s.Cockpits() {
+		must(e.Encode(c))
+	}
+	must(e.Encode(s.Deviations))
 	must(e.Encode(s.Board))
 	must(e.Encode(s.Air.Targets()))
 	must(e.Encode(s.Log.Digest()))

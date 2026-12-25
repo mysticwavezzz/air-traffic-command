@@ -50,6 +50,7 @@ type vector struct {
 	passed  bool          // another was let past it
 	around  bool          // it began again after going around
 	left    bool          // it was sent to another frequency
+	first   bool          // it needs to land before the others
 	keep    time.Time     // until when a heading for separation stands
 }
 
@@ -380,7 +381,8 @@ func (r *radar) sequence() {
 		}
 		at := len(r.order)
 		for at > 0 {
-			if v := r.known[r.order[at-1]]; v == nil || v.direct || v.cleared || !v.due.After(due.Add(20*time.Second)) {
+			me := r.known[cs]
+			if v := r.known[r.order[at-1]]; v == nil || v.direct || v.cleared || !v.due.After(due.Add(20*time.Second)) && (me == nil || !me.first) {
 				break
 			}
 			at--
@@ -452,7 +454,7 @@ func (r *radar) arrival(ac *sim.Aircraft, v *vector) *proposal {
 	x, y := r.place(f, ac.Position())
 	alt := float64(ac.Altitude())
 	if ac.Instructions.WentAround && v.cleared && !v.around {
-		*v = vector{since: v.since, called: v.called, expect: v.expect, again: true} // start again
+		*v = vector{since: v.since, called: v.called, expect: v.expect, again: true, first: v.first} // start again
 	}
 	if v.expect != f.approach && !v.cleared && !v.direct {
 		a := r.level(ac, r.descendTo(f, x, v))

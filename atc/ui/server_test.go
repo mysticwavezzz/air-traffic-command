@@ -405,48 +405,73 @@ func TestInstructionsAreSpoken(t *testing.T) {
 	}
 }
 
-// TestWaitsForAGap checks that a controller does not talk over a pilot.
-func TestWaitsForAGap(t *testing.T) {
+// key presses or releases the microphone's key.
+func (w *window) key(down string) {
+	w.t.Helper()
+	r, err := w.c.Post(w.url+"/api/key?down="+down, "", nil)
+	if err != nil || r.StatusCode != 200 {
+		w.t.Fatalf("key %s: %v %v", down, r, err)
+	}
+	r.Body.Close()
+}
+
+// TestKeyTakesTheFrequency checks what pressing the key does on a busy
+// frequency: a pilot who has just begun is stepped on and calls again, nobody
+// begins to talk while the key is down, and what was said is on the air once.
+func TestKeyTakesTheFrequency(t *testing.T) {
 	w := open(t)
 	w.begin(`"RIC_DEL"`)
 	e := w.speech()
-	for i := 0; ; i++ {
-		if i > 900 {
-			t.Fatal("no pilot was talking while another one waited")
-		}
-		s := w.state(1)
-		talking := false
+	talks := func(s *shift) string {
 		for _, c := range s.Radio {
-			talking = talking || c.Channel == "RIC_DEL" && c.Now && c.Pilot
+			if c.Channel == "RIC_DEL" && c.Now && c.Pilot {
+				return c.Text
+			}
 		}
-		if !talking {
-			continue
+		return ""
+	}
+	cut := ""
+	for i := 0; cut == ""; i++ {
+		if i > 900 {
+			t.Fatal("no pilot ever talked")
 		}
+		cut = talks(w.state(1))
+	}
+	w.key("1")
+	for range 12 {
+		if x := talks(w.state(1)); x != "" {
+			t.Fatalf("%q was said while the key was down", x)
+		}
+	}
+	w.key("0")
+	again := false
+	for i := 0; i < 120 && !again; i++ {
+		again = talks(w.state(1)) != ""
+	}
+	if !again {
+		t.Error("whoever was stepped on never called again")
+	}
+	for i := 0; i < 900; i++ {
+		s := w.state(1)
 		for _, f := range s.Flights {
 			if f.Wants != "clearance" {
 				continue
 			}
+			w.key("1")
 			w.say(e, 0, f.Said+", stand by")
-			waiting := 0
+			n := 0
 			for _, c := range w.state(0).Radio {
-				if c.Waiting {
-					waiting++
-				}
-				if c.Blocked && !c.Pilot {
-					t.Error("it was transmitted over the pilot")
-				}
-			}
-			if waiting != 1 {
-				t.Errorf("%d transmissions wait", waiting)
-			}
-			for _, c := range w.state(30).Radio {
 				if !c.Pilot && c.Channel == "RIC_DEL" && strings.Contains(c.Text, "stand by") && !c.Blocked && !c.Waiting {
-					return
+					n++
 				}
 			}
-			t.Fatal("it was never transmitted")
+			if n != 1 {
+				t.Errorf("it is on the air %d times", n)
+			}
+			return
 		}
 	}
+	t.Fatal("nobody wanted a clearance")
 }
 
 // TestTelephone calls the position below and talks on the line.

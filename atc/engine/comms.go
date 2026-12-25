@@ -34,7 +34,7 @@ func (s *Session) inScope(kind string, k order.Kind) bool {
 		return true
 	}
 	switch k {
-	case order.Contact, order.SayAgain, order.StandBy, order.Unable:
+	case order.Contact, order.SayAgain, order.StandBy, order.Unable, order.Approve, order.Roger, order.PilotDeviation:
 		return true
 	}
 	return slices.Contains(scope[kind], k)
@@ -66,6 +66,9 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if r.Status == radio.OK || !s.worksRadar(who) {
 		return r
 	}
+	if a := s.airReply(text, heard); a != nil {
+		return *a
+	}
 	if f := s.flights[r.Callsign]; f != nil && s.kindOf(s.Board.Owners[f.Callsign]) != "approach" {
 		return r
 	}
@@ -83,6 +86,22 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		return r
 	}
 	return radio.Result{Status: radio.OK, Callsign: cs, Confidence: 1, Orders: []order.Order{{Kind: order.Radar, Text: cmds}}}
+}
+
+// airReply reads what a radar controller said as an answer to a crew in the
+// air, or returns nil if it is not one.
+func (s *Session) airReply(text string, heard float64) *radio.Result {
+	var st []radio.Station
+	for _, t := range s.Air.Targets() {
+		if t.Ours && t.Airborne {
+			st = append(st, radio.Station{Callsign: t.Callsign, Telephony: t.Telephony})
+		}
+	}
+	r := radio.Parse(text, radio.Context{Stations: st, Heard: heard})
+	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && r.Orders[0].Kind != order.PilotDeviation {
+		return nil
+	}
+	return &r
 }
 
 func (s *Session) worksRadar(who string) bool {
@@ -133,7 +152,8 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	if f != nil {
 		pos = s.Board.Owners[callsign]
 	}
-	if radar := orders[0].Kind == order.Radar; radar && (f == nil || s.kindOf(pos) == "approach") {
+	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || orders[0].Kind == order.PilotDeviation)
+	if air && (f == nil || s.kindOf(pos) == "approach") {
 		pos = s.position("approach")
 		if pos == "" || s.Board.Staff(pos) != who {
 			return nil, fmt.Errorf("%s does not work %s", who, pos)
@@ -346,6 +366,17 @@ func (s *Session) heard(t radio.Transmission) {
 		return
 	}
 	f := s.flights[t.From]
+	if c := s.cockpits[t.From]; c != nil && t.Speaker == radio.PilotRequest {
+		switch n := pilot.Need(t.Ref); n {
+		case pilot.NeedDeviation, pilot.NeedFuel, pilot.NeedPriority:
+			if t.Blocked {
+				c.AskedAt = s.Now().Add(-35 * time.Second) // again soon
+			} else {
+				c.Request = n
+			}
+			return
+		}
+	}
 	if f == nil {
 		return
 	}
@@ -378,6 +409,9 @@ func (s *Session) heard(t radio.Transmission) {
 // toCrew has a crew take in what a controller said to it.
 func (s *Session) toCrew(t radio.Transmission) {
 	f := s.flights[t.To]
+	if s.notified(t) || s.airAnswer(t) {
+		return
+	}
 	if f == nil || t.Orders[0].Kind == order.Radar {
 		s.radar(t)
 		return
@@ -429,8 +463,25 @@ func (s *Session) radar(t radio.Transmission) {
 	if t.Blocked || len(t.Orders) == 0 {
 		return
 	}
-	reply, err := s.Air.Radar(t.To, t.Orders[0].Text)
-	d := map[string]string{"commands": t.Orders[0].Text}
+	said := t.Orders[0].Text
+	heard, lapse, what := s.slip(t.To, said)
+	reply, err := s.Air.Radar(t.To, heard)
+	d := map[string]string{"commands": said}
+	if c := s.cockpits[t.To]; c != nil && err == nil {
+		c.told(said)
+		c.by = s.Board.Staff(t.From)
+		c.wrong, c.wrongAt, c.lapse, c.watched = "", time.Time{}, "", false // this may be the correction
+		if strings.ContainsAny(said, "HLR") {
+			c.Request = ""
+		}
+		if what != "" && lapse == "" {
+			s.metrics.Misheard++
+			c.wrong, c.wrongAt = what, s.Now().Add(4*time.Second)
+			s.log("radio.readback_error", event.SourceSim, "", t.To, map[string]string{"what": what})
+		} else if lapse != "" {
+			c.lapse, c.lapseAt = lapse, s.Now().Add(12*time.Second)
+		}
+	}
 	if err != nil {
 		reply, d["error"] = "say again?", err.Error()
 	}
@@ -438,6 +489,15 @@ func (s *Session) radar(t radio.Transmission) {
 	if reply != "" {
 		s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: reply,
 			NotUntil: s.Now().Add(time.Second - s.ago)})
+	}
+}
+
+// told notes the altitude in a radar instruction.
+func (c *Cockpit) told(commands string) {
+	for _, f := range strings.Fields(commands) {
+		if n, err := strconv.Atoi(f[1:]); err == nil && (f[0] == 'C' || f[0] == 'D') {
+			c.Told = n * 100
+		}
 	}
 }
 
@@ -450,6 +510,9 @@ func (s *Session) followUp() {
 			f.due, f.dueCl = nil, nil
 			cl.Exec = order.Active
 			for _, o := range due {
+				if o.Kind == order.Taxi || o.Kind == order.TaxiPark {
+					o = s.slipTaxi(f, o)
+				}
 				s.execute(f, o, cl)
 			}
 		}

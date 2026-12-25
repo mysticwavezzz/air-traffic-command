@@ -54,7 +54,10 @@ func (s *Session) controllers() {
 				acted = s.position("delivery") == "" && s.delivers(who, pos) || s.grounds(who, pos)
 			case "tower":
 				acted = s.towers(who, pos)
+			case "approach":
+				acted = s.answersAir(who, pos)
 			}
+			acted = acted || s.notifies(who, pos)
 			if acted {
 				break
 			}
@@ -487,17 +490,27 @@ func (s *Session) towers(who, pos string) bool {
 			continue
 		}
 		st := s.runwayState(f.Runway, f.Callsign)
-		if s.gap(st) < s.toRoll(a) {
+		if s.gap(st) < s.toRoll(a) || s.inTheWay() != "" {
 			continue
 		}
 		if len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
 			return s.tell(who, f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind})
 		}
 	}
+	low := s.inTheWay()
 	for _, f := range fs {
 		a := s.Surf.Get(f.Callsign)
 		if a == nil {
 			continue
+		}
+		if f.Request == pilot.NeedEstimate {
+			n := 0
+			for _, o := range fs {
+				if o != f && o.Departure && o.RequestAt.Before(f.RequestAt) {
+					n++
+				}
+			}
+			return s.tell(who, f, order.Order{Kind: order.StandBy, Text: "expect " + strconv.Itoa(5+3*n) + " minutes"})
 		}
 		if a.Phase == ground.OffRunway && s.Now().Sub(a.PhaseSince) > 2*time.Second && s.position("ground") != "" {
 			return s.tell(who, f, s.contact(s.position("ground")))
@@ -515,7 +528,7 @@ func (s *Session) towers(who, pos string) bool {
 			}
 			continue
 		}
-		if s.Surf.Closed(r.ID) != "" {
+		if s.Surf.Closed(r.ID) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
 			continue
 		}
 		at := ""
