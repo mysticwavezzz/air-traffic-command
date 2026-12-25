@@ -34,7 +34,7 @@ func (s *Session) inScope(kind string, k order.Kind) bool {
 		return true
 	}
 	switch k {
-	case order.Contact, order.SayAgain, order.StandBy, order.Unable, order.Approve, order.Roger, order.PilotDeviation:
+	case order.Contact, order.SayAgain, order.Say, order.StandBy, order.Unable, order.Approve, order.Roger, order.PilotDeviation:
 		return true
 	}
 	return slices.Contains(scope[kind], k)
@@ -98,7 +98,7 @@ func (s *Session) airReply(text string, heard float64) *radio.Result {
 		}
 	}
 	r := radio.Parse(text, radio.Context{Stations: st, Heard: heard})
-	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && r.Orders[0].Kind != order.PilotDeviation {
+	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && !toAnyone(r.Orders[0].Kind) {
 		return nil
 	}
 	return &r
@@ -152,7 +152,7 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	if f != nil {
 		pos = s.Board.Owners[callsign]
 	}
-	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || orders[0].Kind == order.PilotDeviation)
+	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || toAnyone(orders[0].Kind))
 	if air && (f == nil || pos == s.radarPosition()) {
 		pos = s.radarPosition()
 		if pos == "" || s.Board.Staff(pos) != who {
@@ -406,10 +406,96 @@ func (s *Session) heard(t radio.Transmission) {
 	}
 }
 
+// toAnyone are what any controller can say to an aircraft, wherever it is.
+func toAnyone(k order.Kind) bool { return k == order.PilotDeviation || k == order.Say }
+
+// asked has a crew answer a question from what it knows of its flight.
+func (s *Session) asked(t radio.Transmission) bool {
+	if len(t.Orders) != 1 || t.Orders[0].Kind != order.Say {
+		return false
+	}
+	f, c := s.flights[t.To], s.cockpits[t.To]
+	if f != nil && f.clearance(t.Ref) != nil {
+		cl := f.clearance(t.Ref)
+		cl.Exec, cl.Readback = order.Active, order.ReadbackOK
+		if t.Blocked {
+			cl.Exec, cl.Readback = order.Lost, order.ReadbackNone
+		}
+	}
+	x, inAir := s.Air.Target(t.To)
+	if t.Blocked || f == nil && !inAir || f != nil && s.Now().Before(f.LostTill) {
+		return true
+	}
+	name, typ := "", x.Type
+	if inAir {
+		name = CallName(x.Callsign, x.Telephony)
+	}
+	if f != nil {
+		name, typ = f.said(), f.Type
+	}
+	var text string
+	switch what := t.Orders[0].Text; what {
+	case "fuel":
+		// What is left before the reserve, and the reserve of 45 minutes.
+		left := 180 + int(s.stable(t.To, "fuel")%12)*5
+		if c != nil && x.Dest == s.F.ID {
+			left = max(10, int(c.Fuel)+45)
+		}
+		text = fmt.Sprintf("%d hours %d minutes of fuel", left/60, left/5*5%60)
+		if left < 60 {
+			text = fmt.Sprintf("%d minutes of fuel", left)
+		}
+	case "souls":
+		text = fmt.Sprintf("%d souls on board", souls(typ, s.stable(t.To, "souls")))
+	case "intentions":
+		text = "we'd like to continue as filed"
+		if c != nil && c.Deck.Intention != "" {
+			text = "we intend to " + c.Deck.Intention
+		} else if f != nil && f.Request != "" {
+			text = "we'd like to continue, " + strings.ReplaceAll(string(f.Request), "_", " ")
+		}
+	case "conditions":
+		w := s.Air.Weather()
+		text = "in the clear"
+		if c != nil && c.Weather != "" {
+			text = "in the clear, buildups " + c.Weather
+		} else if inAir && w.CeilingFt > 0 && x.Altitude > float64(w.CeilingFt)+s.F.ElevationFt && x.Altitude < float64(w.CeilingFt)+4000 {
+			text = "in the clouds"
+		}
+	case "gate":
+		text = "we don't have a gate yet"
+		if f != nil && f.Stand != "" {
+			text = "we park at " + f.Stand
+			if n := s.F.Node(f.Stand); n != nil && n.Label != "" {
+				text = "gate " + n.Label
+			}
+		}
+	}
+	s.log("pilot.answered", event.SourceSim, "", t.To, map[string]string{"need": "question", "answer": text})
+	s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: text + ", " + name,
+		NotUntil: s.Now().Add(2*time.Second - s.ago)})
+	return true
+}
+
+// souls is how many people are on board, by the size of the type.
+func souls(typ string, r uint32) int {
+	seats := 150
+	switch {
+	case typ == "":
+	case strings.HasPrefix(typ, "C1"), strings.HasPrefix(typ, "P28"), strings.HasPrefix(typ, "SR2"), strings.HasPrefix(typ, "BE"):
+		return 1 + int(r%3)
+	case strings.HasPrefix(typ, "CRJ"), strings.HasPrefix(typ, "E1"), strings.HasPrefix(typ, "E7"), strings.HasPrefix(typ, "DH"), strings.HasPrefix(typ, "AT"):
+		seats = 66
+	case strings.HasPrefix(typ, "C"), strings.HasPrefix(typ, "GL"), strings.HasPrefix(typ, "LJ"), strings.HasPrefix(typ, "F"), strings.HasPrefix(typ, "H25"), strings.HasPrefix(typ, "E5"), strings.HasPrefix(typ, "GA"):
+		return 3 + int(r%5)
+	}
+	return seats*6/10 + int(r)%(seats*4/10)
+}
+
 // toCrew has a crew take in what a controller said to it.
 func (s *Session) toCrew(t radio.Transmission) {
 	f := s.flights[t.To]
-	if s.notified(t) || s.airAnswer(t) {
+	if s.asked(t) || s.notified(t) || s.airAnswer(t) {
 		return
 	}
 	if f == nil || t.Orders[0].Kind == order.Radar {

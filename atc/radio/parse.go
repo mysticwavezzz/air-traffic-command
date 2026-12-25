@@ -468,6 +468,17 @@ func (p *parser) run() {
 			p.contact()
 		case p.take("say again"):
 			p.add(order.Order{Kind: order.SayAgain})
+		case p.take("say fuel remaining", "say your fuel remaining", "say remaining fuel", "say fuel"):
+			p.add(order.Order{Kind: order.Say, Text: "fuel"})
+			p.take("in minutes", "in time")
+		case p.take("say souls on board", "say souls", "say number of souls on board", "say people on board"):
+			p.add(order.Order{Kind: order.Say, Text: "souls"})
+		case p.take("say intentions", "say your intentions", "what are your intentions"):
+			p.add(order.Order{Kind: order.Say, Text: "intentions"})
+		case p.take("say flight conditions", "say your flight conditions"):
+			p.add(order.Order{Kind: order.Say, Text: "conditions"})
+		case p.take("say gate number", "say your gate number", "say gate", "say parking"):
+			p.add(order.Order{Kind: order.Say, Text: "gate"})
 		case p.take("stand by", "standby"):
 			p.add(order.Order{Kind: order.StandBy})
 		case p.take("unable"):

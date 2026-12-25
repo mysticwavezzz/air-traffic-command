@@ -17,6 +17,7 @@ import (
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/game"
+	"github.com/mmp/vice/atc/llm"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/replay"
 	"github.com/mmp/vice/atc/review"
@@ -168,6 +169,39 @@ func (s *Server) current(w http.ResponseWriter, _ *http.Request) {
 	reply(w, http.StatusOK, s.snapshot())
 }
 
+// tell explains something in words. A language model may take seconds for
+// it, and nothing else waits meanwhile.
+func (s *Server) tell(w http.ResponseWriter, r *http.Request) {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		refuse(w, http.StatusUnsupportedMediaType, "not_json", errors.New("not JSON"))
+		return
+	}
+	var q struct {
+		What string `json:"what"`
+		ID   string `json:"id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil {
+		refuse(w, http.StatusBadRequest, "not_json", err)
+		return
+	}
+	s.mu.Lock()
+	if s.g == nil {
+		s.mu.Unlock()
+		refuse(w, http.StatusConflict, "no_save", errors.New("no save is open"))
+		return
+	}
+	t, err := s.g.Tell(q.What, q.ID)
+	s.mu.Unlock()
+	if err != nil {
+		refuse(w, http.StatusUnprocessableEntity, "invalid", err)
+		return
+	}
+	reply(w, http.StatusOK, struct {
+		game.Told
+		Said llm.Text `json:"said"`
+	}{t, s.env.Word(r.Context(), t)})
+}
+
 // cockpits shows what goes on in the flight decks. Controllers do not know
 // that, so it is for instructors, supervisors and the sandbox.
 func (s *Server) cockpits(none) (any, error) {
@@ -225,6 +259,8 @@ func contract() any {
 			{"path": "GET /api/v1/events?after=&types=", "observer": true, "about": "entries of the log as they are made; the id is session:number and can be sent back as Last-Event-ID", "data": shape(reflect.TypeFor[event.Event](), nil)},
 		},
 		"state": "GET /api/v1/state",
+		"tell": map[string]any{"path": "POST /api/v1/tell", "about": "an explanation in words; what is debrief, inquiry, bulletin, rule, lesson, progress or question, id which one or the question itself; said.text is to be shown, text is what it was made from",
+			"body": map[string]string{"what": "string", "id": "string"}},
 		"audio": []map[string]any{
 			{"path": "POST /api/v1/key?down=1|0", "about": "the key of the microphone is pressed, or let go without a word"},
 			{"path": "POST /api/v1/radio?call=", "about": "what was said while the key was down: 16 bit little-endian mono samples at 16 kHz, application/octet-stream; call is a telephone call"},

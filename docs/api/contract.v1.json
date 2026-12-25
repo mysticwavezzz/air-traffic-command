@@ -659,5 +659,13 @@
    "path": "GET /api/v1/events?after=\u0026types="
   }
  ],
+ "tell": {
+  "about": "an explanation in words; what is debrief, inquiry, bulletin, rule, lesson, progress or question, id which one or the question itself; said.text is to be shown, text is what it was made from",
+  "body": {
+   "id": "string",
+   "what": "string"
+  },
+  "path": "POST /api/v1/tell"
+ },
  "version": 1
 }

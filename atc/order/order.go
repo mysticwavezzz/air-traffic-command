@@ -32,6 +32,7 @@ const (
 	Exit            Kind = "exit"
 	Contact         Kind = "contact"
 	SayAgain        Kind = "say_again"
+	Say             Kind = "say" // asks the crew: Text is fuel, souls, intentions, conditions or gate
 	StandBy         Kind = "stand_by"
 	Unable          Kind = "unable"
 	Approve         Kind = "approve" // what the crew asked for
@@ -62,6 +63,9 @@ type Order struct {
 	Sequence   int      `json:"sequence,omitempty"`
 	Correction bool     `json:"correction,omitempty"`
 }
+
+// Asks are the questions to a crew, as they are said.
+var Asks = map[string]string{"fuel": "fuel remaining", "souls": "souls on board", "intentions": "intentions", "conditions": "flight conditions", "gate": "gate number"}
 
 // Safety reports whether an order has to be read back: anything about a
 // runway, and the items of a clearance.
@@ -294,6 +298,8 @@ func (st Style) Phrase(o Order) string {
 		}
 	case SayAgain:
 		add("say again")
+	case Say:
+		add("say %s", Asks[o.Text])
 	case StandBy:
 		if o.Text != "" {
 			add("%s", o.Text)
