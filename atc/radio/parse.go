@@ -71,7 +71,8 @@ func Parse(s string, ctx Context) Result {
 	if heard == 0 {
 		heard = 1
 	}
-	ws := words(TidyFor(s, ctx.Stations))
+	s = TidyFor(s, ctx.Stations)
+	ws := words(s)
 	m := address(ws, ctx.Stations)
 	if m.Confidence < MinConfidence {
 		if c := counted(ws); c != nil {
@@ -144,6 +145,9 @@ func Parse(s string, ctx Context) Result {
 // grave are words that may not go missing from what is understood, however
 // well the rest was: they are what keeps aircraft off a runway.
 var grave = []string{"short", "hold", "cross", "stop", "cancel", "not", "negative", "abort", "unable"}
+
+// goesOn are the words that may come after a "continue" that stands alone.
+var goesOn = []string{"runway", "inbound", "number", "traffic", "wind", "expect", "straight", "caution", "you", "for"}
 
 // contradiction returns why the orders of one transmission cannot all be
 // meant.
@@ -466,9 +470,18 @@ func (p *parser) run() {
 			o := order.Order{Kind: order.TaxiPark}
 			p.route(&o)
 			p.add(o)
-		case p.take("continue taxi", "continue taxiing", "resume taxi", "continue via"):
+		case p.take("continue taxi", "continue taxiing", "continue taxing", "continue your taxi", "continue the taxi", "resume taxi", "continue via"):
 			p.add(order.Order{Kind: order.Continue})
-		case p.take("continue approach", "continue"):
+		case p.take("continue approach"):
+			p.add(order.Order{Kind: order.ContinueApch})
+		case p.take("continue"):
+			// What it is that goes on is one word, and one that is not
+			// recognized must not turn a taxi into an approach.
+			if p.i < len(p.ws) && !slices.Contains(goesOn, p.ws[p.i].text) && !filler[p.ws[p.i].text] {
+				p.fail("continue what?")
+				p.i++
+				continue
+			}
 			p.add(order.Order{Kind: order.ContinueApch})
 		case p.take("taxi"):
 			p.skipFiller()

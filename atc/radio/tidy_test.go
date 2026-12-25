@@ -1,6 +1,10 @@
 package radio
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mmp/vice/atc/order"
+)
 
 func TestTidy(t *testing.T) {
 	for in, want := range map[string]string{
@@ -103,6 +107,26 @@ func TestNothingGraveIsLost(t *testing.T) {
 	for _, s := range []string{"Brickyard 3150, Runway 16, taxi via Charlie Echo, bowl short of runway 20", "Brickyard 3150, fly heading 1", "Brickyard 3150, turn right heading way"} {
 		if r := Parse(Tidy(s), c); r.Status == OK {
 			t.Errorf("%q: %+v", s, r)
+		}
+	}
+}
+
+// TestContinue: a taxi that goes on is not taken for an approach that does,
+// whatever became of the word on the way.
+func TestContinue(t *testing.T) {
+	ctx := Context{Stations: []Station{{"DAL3317", "Delta"}, {"EDV3798", "Endeavor"}}, Runways: []string{"2", "20", "16", "34"}, Heard: 0.95}
+	for s, want := range map[string]order.Kind{
+		"Delta 3317, continue taxi":         order.Continue,
+		"Delta 3317, continue taxing.":      order.Continue,
+		"Delta 3317, continue approach":     order.ContinueApch,
+		"Delta 3317, continue, number two":  order.ContinueApch,
+		"Delta 3317, continue texting":      "",
+		"Delta 3317, continue tax he":       "",
+		"Endeavor 379 or 8, hold position.": order.HoldPosition, // niner
+	} {
+		r := Parse(s, ctx)
+		if got := r.Status == OK; got != (want != "") || got && r.Orders[0].Kind != want {
+			t.Errorf("%s: %s %v %s", s, r.Status, r.Orders, r.Reason)
 		}
 	}
 }

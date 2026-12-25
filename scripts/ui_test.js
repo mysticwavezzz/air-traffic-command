@@ -3,12 +3,12 @@
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
-//        [center] [windows] [pages] [frames]
+//        [center] [windows] [pages] [dense] [frames]
 //
-// All parts run, two side by side, if none is named; "frames", which measures
-// drawing, goes last. It needs Playwright with Chromium and dist/atc (or
+// All parts run, one after the other, if none is named; "dense" and
+// "frames", which measure drawing, go last. It needs Playwright with Chromium and dist/atc (or
 // ATC_EXE). The parts that talk need a program built with -tags speech and the
-// speech models; "windows", "pages" and "frames" do not. Pictures go to the directory in
+// speech models; "windows", "pages", "dense" and "frames" do not. Pictures go to the directory in
 // ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
@@ -432,6 +432,46 @@ const parts = {
     // Ending asks first.
     await t.click('end'); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape'); must((await t.state()).shift, 'the shift ended without being asked');
     return `strips written on and moved, windows moved, closed, kept and on another monitor; the radar has ${Math.round(covered * 100)}% of the window`;
+  },
+
+  // More traffic than there ever is: what the program sends is multiplied on
+  // the way to the page, to 120 aircraft on radar and 60 on the ground.
+  async dense(t) {
+    const p = t.page;
+    await begin(t, ['RIC_DEL', 'RIC_GND', 'RIC_TWR', 'PCT_RIC']);
+    await t.click('rate8');
+    await t.until('traffic', s => s.targets.length > 6 && s.surface.length > 4, 120);
+    await t.click('rate1');
+    await p.evaluate(() => {
+      const parse = JSON.parse, many = (l, n, change) => { const out = [...l]; for (let i = 0; out.length < n && l.length; i++) out.push(change({ ...l[i % l.length] }, i)); return out; };
+      JSON.parse = (...a) => {
+        const v = parse(...a), s = v?.shift;
+        if (s?.targets && s.surface) {
+          s.targets = many(s.targets, 120, (x, i) => ({ ...x, cs: 'SIM' + (100 + i), lat: 37.505 + Math.sin(i * 2.4) * (.05 + i / 220), lon: -77.32 + Math.cos(i * 2.4) * (.06 + i / 180), alt: 1500 + i * 130 }));
+          s.surface = many(s.surface, 60, (x, i) => ({ ...x, cs: 'GND' + (100 + i), x: x.x + Math.sin(i * 2.4) * i * 60, y: x.y + Math.cos(i * 2.4) * i * 60 }));
+        }
+        return v;
+      };
+    });
+    await t.until('all of them', s => s.targets.length >= 120 && s.surface.length >= 60, 10);
+    const said = [], wrong = [];
+    for (const [width, height] of [[1280, 720], [2560, 1440]]) {
+      await p.setViewportSize({ width, height });
+      for (const id of ['RIC_GND', 'RIC_TWR', 'PCT_RIC']) {
+        await p.evaluate(h => { location.hash = h; }, '#/work/' + id);
+        await p.waitForSelector('.desk canvas');
+        await p.evaluate(() => { window.atcPerf.draw.length = window.atcPerf.frame.length = 0; });
+        await sleep(5000);
+        for (const b of await p.evaluate(inspect)) wrong.push(`${id} at ${width}: ${b}`);
+        const { draw, frame } = await p.evaluate(() => window.atcPerf), q = (a, x) => [...a].sort((p, q) => p - q)[Math.floor(a.length * x)];
+        must(draw.length, 'nothing was drawn at ' + id);
+        said.push(`${id} ${width}: drawing p95 ${q(draw, .95).toFixed(1)}, frames p95 ${q(frame, .95).toFixed(0)}`);
+        if (q(draw, .95) > 16) wrong.push(`${id} at ${width}: drawing takes ${q(draw, .95).toFixed(1)} ms`);
+        await t.picture(`${id}-${width}`);
+      }
+    }
+    must(!wrong.length, wrong.slice(0, 12).join('\n  '));
+    return '120 on radar, 60 on the ground; ms: ' + said.join('; ');
   },
 
   // How long drawing takes with every position worked at eight times the speed.
