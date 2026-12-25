@@ -53,6 +53,7 @@ export class Radio {
     if (!this.down || this.closed) return;
     this.chunks = [];
     this.length = 0;
+    fetch('/api/key?down=1', { method: 'POST' }).catch(() => {});
     this.state = 'listening';
     this.result = null;
     this.changed();
@@ -98,7 +99,7 @@ export class Radio {
       if (this.played.size > 400) this.played.delete(this.played.values().next().value);
       if (this.down) continue; // one cannot listen while transmitting
       this.queue.push(fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who: c.from, text: c.speech }) })
-        .then(async r => r.ok ? { rate: +r.headers.get('X-Rate'), pcm: new Int16Array(await r.arrayBuffer()) } : null).catch(() => null));
+        .then(r => r.ok ? { rate: +r.headers.get('X-Rate'), body: r.body.getReader() } : null).catch(() => null));
       while (this.queue.length > WAITING) this.queue.shift();
       this.play();
     }
@@ -112,24 +113,46 @@ export class Radio {
       if (!clip || this.down) continue;
       this.out ||= new AudioContext();
       if (this.out.state === 'suspended') await this.out.resume();
-      const buffer = this.out.createBuffer(1, clip.pcm.length, clip.rate), data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = clip.pcm[i] / 32768;
-      await new Promise(done => {
-        const source = this.source = this.out.createBufferSource();
-        source.buffer = buffer;
-        source.connect(this.out.destination);
-        source.onended = done;
-        source.start();
-        this.spoken++;
-        window.atcSpoken = (window.atcSpoken || 0) + 1;
-      });
+      this.spoken++;
+      window.atcSpoken = (window.atcSpoken || 0) + 1;
+      await this.stream(clip);
     }
     this.playing = false;
   }
 
+  /** Plays a transmission while it is still being made: each piece begins
+   *  where the one before it ends. */
+  async stream({ rate, body }) {
+    const sources = this.sources = new Set();
+    let at = 0, odd = null, last = Promise.resolve();
+    for (;;) {
+      const { done, value } = await body.read().catch(() => ({ done: true }));
+      if (done || this.sources !== sources) break;
+      let bytes = value;
+      if (odd) { bytes = new Uint8Array(odd.length + value.length); bytes.set(odd); bytes.set(value, odd.length); }
+      odd = bytes.length % 2 ? bytes.slice(-1) : null;
+      const pcm = new Int16Array(bytes.slice(0, bytes.length - bytes.length % 2).buffer);
+      if (!pcm.length) continue;
+      const buffer = this.out.createBuffer(1, pcm.length, rate), data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = pcm[i] / 32768;
+      const source = this.out.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.out.destination);
+      sources.add(source);
+      last = new Promise(r => { source.onended = r; });
+      at = Math.max(at, this.out.currentTime + 0.02);
+      source.start(at);
+      at += buffer.duration;
+    }
+    if (this.sources !== sources) body.cancel().catch(() => {});
+    else await last;
+  }
+
   hush() {
     this.queue.length = 0;
-    try { this.source?.stop(); } catch { /* it had ended */ }
+    const playing = this.sources;
+    this.sources = null;
+    playing?.forEach(s => { try { s.stop(); } catch { /* it had ended */ } });
   }
 
   setVoices(on) {

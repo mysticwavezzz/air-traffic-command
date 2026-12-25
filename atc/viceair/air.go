@@ -218,6 +218,10 @@ func telephony(callsign av.ADSBCallsign) string {
 	return ""
 }
 
+// Telephony gives what the airline of a callsign is called on the radio, in
+// lower case, or "" for one that has no name.
+func Telephony(callsign string) string { return telephony(av.ADSBCallsign(callsign)) }
+
 // airportNames lists what a clearance may call an airport.
 func airportNames(icao av.ICAOAirportCode) []string {
 	ap, ok := db.DB.Airports[icao]

@@ -37,6 +37,9 @@ type speech struct {
 	mic     *voice.Mic
 	speaker *voice.Speaker
 	rate    int
+	keyed   bool // the page's key is down
+	waits   []waiting
+	latency []Latency
 	queued  map[string]bool // what has been given to the speaker ahead of time
 }
 
@@ -89,6 +92,44 @@ func (s *Server) prepare() {
 	}
 }
 
+// waiting is an instruction whose answer has not been heard yet.
+type waiting struct {
+	who        string
+	released   time.Time
+	recognized time.Duration
+}
+
+// Latency is how long a controller waited for an answer: from letting go of
+// the key to the words being recognized, and to the first sound of the reply
+// being handed to the browser.
+type Latency struct {
+	Recognized time.Duration `json:"recognized"`
+	Answered   time.Duration `json:"answered"`
+}
+
+// answered notes that a station's voice is about to be heard.
+func (s *Server) answered(who string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.voice.waits, func(w waiting) bool { return w.who == who })
+	if i < 0 {
+		return
+	}
+	w := s.voice.waits[i]
+	s.voice.waits = slices.Delete(s.voice.waits, i, i+1)
+	s.voice.latency = append(s.voice.latency, Latency{w.recognized, time.Since(w.released)})
+	if len(s.voice.latency) > 500 {
+		s.voice.latency = s.voice.latency[1:]
+	}
+}
+
+// Latencies returns the measurements of this session, oldest first.
+func (s *Server) Latencies() []Latency {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.voice.latency)
+}
+
 // longest is what one transmission can be: half a minute at the microphone's
 // rate, two bytes a sample.
 const longest = 30 * voice.Rate * 2
@@ -122,6 +163,7 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "that was more than half a minute"})
 		return
 	}
+	released := time.Now().Add(-tail)
 	audio := make([]int16, len(b)/2)
 	for i := range audio {
 		audio[i] = int16(binary.LittleEndian.Uint16(b[2*i:]))
@@ -141,6 +183,7 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, map[string]string{"error": "speech recognition is not installed"})
 		return
 	}
+	defer s.keyUp()
 	if err := mic.Press(); err != nil {
 		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
@@ -165,17 +208,58 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 		if call != 0 {
 			out.OK, out.Why = s.onPhone(call, h.Text)
 		} else {
-			out.OK, out.Why = s.onRadio(h.Text, h.Confidence)
+			out.OK, out.Why = s.onRadio(h, released)
+			s.prepare() // the answer, which is decided already
 		}
 		s.publish()
 	}
 	reply(w, http.StatusOK, out)
 }
 
-func (s *Server) onRadio(text string, confidence float64) (bool, string) {
-	// The transmission waits for a gap: it was spoken before it could be
-	// recognized, and the frequency may have been taken since.
-	out, err := s.g.Shift.Act(engine.Input{Kind: engine.DoSay, Text: text, Heard: confidence, Wait: true})
+// tail is how long the page goes on recording after the key is let go.
+const tail = 200 * time.Millisecond
+
+// key says that the microphone's key was pressed, or let go without anything
+// said. While it is down nobody else begins to talk.
+func (s *Server) key(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.g == nil || s.g.Shift == nil {
+		reply(w, http.StatusConflict, map[string]string{"error": "no shift is going on"})
+		return
+	}
+	in := engine.Input{Kind: engine.DoKeyDown}
+	if r.URL.Query().Get("down") == "0" {
+		in.Kind = engine.DoKeyUp
+	}
+	if _, err := s.g.Shift.Act(in); err != nil {
+		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+	s.voice.keyed = in.Kind == engine.DoKeyDown
+	reply(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// keyUp gives the frequency back when nothing came of a transmission.
+func (s *Server) keyUp() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.voice.keyed && s.g != nil && s.g.Shift != nil {
+		s.voice.keyed = false
+		_, _ = s.g.Shift.Act(engine.Input{Kind: engine.DoKeyUp})
+	}
+}
+
+func (s *Server) onRadio(h voice.Heard, released time.Time) (bool, string) {
+	s.voice.keyed = false
+	out, err := s.g.Shift.Act(engine.Input{Kind: engine.DoSay, Text: h.Text, Heard: h.Confidence, Spoken: round(h.Audio.Seconds(), 1),
+		Ago: round(time.Since(released).Seconds(), 1)})
+	if out.Clearance != nil {
+		s.voice.waits = append(s.voice.waits, waiting{out.Clearance.Callsign, released, time.Since(released)})
+		if len(s.voice.waits) > 8 {
+			s.voice.waits = s.voice.waits[1:]
+		}
+	}
 	switch {
 	case err != nil:
 		return false, err.Error()
@@ -268,7 +352,11 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, map[string]string{"error": voice.ErrNoVoices.Error()})
 		return
 	}
-	pcm, err := speaker.Speak(q.Who, q.Text)
+	a, err := speaker.Stream(q.Who, q.Text)
+	var pcm []int16
+	if err == nil {
+		pcm, err = a.Next(0)
+	}
 	if err != nil {
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
 		return
@@ -277,12 +365,23 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "no audio"})
 		return
 	}
-	b := make([]byte, 2*len(pcm))
-	for i, v := range pcm {
-		binary.LittleEndian.PutUint16(b[2*i:], uint16(v))
-	}
+	s.answered(q.Who)
+	// The first words are played while the others are still being made.
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Rate", strconv.Itoa(rate))
-	_, _ = w.Write(b)
+	for at := 0; len(pcm) > 0 && err == nil; {
+		b := make([]byte, 2*len(pcm))
+		for i, v := range pcm {
+			binary.LittleEndian.PutUint16(b[2*i:], uint16(v))
+		}
+		if _, err := w.Write(b); err != nil {
+			return
+		}
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		at += len(pcm)
+		pcm, err = a.Next(at)
+	}
 }

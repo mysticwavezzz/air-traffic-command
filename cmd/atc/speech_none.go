@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 
+	"github.com/mmp/vice/atc/game"
 	"github.com/mmp/vice/atc/ui"
 )
 
@@ -17,3 +18,5 @@ func speech(string) func() (ui.Models, error) {
 func speechtest(string, string) error { return errNoSpeech }
 
 func synthesize(string) error { return errNoSpeech }
+
+func measureNames(*game.Env, string, string, []string) error { return errNoSpeech }

@@ -196,6 +196,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/{verb}", s.call)
 	mux.HandleFunc("POST /api/radio", s.transmit)
 	mux.HandleFunc("POST /api/keep", s.keyHeld)
+	mux.HandleFunc("POST /api/key", s.key)
 	mux.HandleFunc("POST /api/speak", s.speak)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")

@@ -15,10 +15,12 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/radio"
 )
@@ -208,22 +210,86 @@ type Clip struct {
 	Err          error
 }
 
+// Style is how a station sounds. It stays the same for as long as the station
+// is on the air, so that a listener can tell the crews apart.
+type Style struct {
+	Voice string
+	Speed float32 // 1 is the usual pace
+	Pitch float32 // 1 is the voice's own
+	Seed  uint32  // of the radio
+	Low   bool    // may wait for others
+}
+
+// Streamer is a Synthesizer that hands over audio while it is still working
+// on the rest, part after part.
+type Streamer interface {
+	Stream(parts []string, st Style, emit func([]int16) error) error
+}
+
+// Audio is a transmission that may still be being made. It can be read from
+// any number of goroutines, from the start each time.
+type Audio struct {
+	mu   sync.Mutex
+	more *sync.Cond
+	pcm  []int16
+	done bool
+	err  error
+}
+
+func newAudio() *Audio { a := &Audio{}; a.more = sync.NewCond(&a.mu); return a }
+
+func (a *Audio) add(pcm []int16) error {
+	a.mu.Lock()
+	a.pcm = append(a.pcm, pcm...)
+	a.mu.Unlock()
+	a.more.Broadcast()
+	return nil
+}
+
+func (a *Audio) finish(err error) {
+	a.mu.Lock()
+	a.done, a.err = true, err
+	a.mu.Unlock()
+	a.more.Broadcast()
+}
+
+// Next returns the samples from an index on, waiting until there are some. At
+// the end it returns none.
+func (a *Audio) Next(from int) ([]int16, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for len(a.pcm) <= from && !a.done {
+		a.more.Wait()
+	}
+	return a.pcm[min(from, len(a.pcm)):len(a.pcm):len(a.pcm)], a.err
+}
+
+// All waits for the whole of it.
+func (a *Audio) All() ([]int16, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for !a.done {
+		a.more.Wait()
+	}
+	return a.pcm, a.err
+}
+
 // Speaker synthesizes what is heard on the frequency, one transmission after
-// the other. When it cannot keep up it drops the oldest, so that what is
-// heard is never long past; the text is always there.
+// the other, readbacks before new calls. When it cannot keep up it drops the
+// oldest, so that what is heard is never long past; the text is always there.
 type Speaker struct {
-	syn   Synthesizer
-	queue chan radio.Transmission
-	out   chan Clip
-	done  chan struct{}
+	syn  Synthesizer
+	out  chan Clip
+	done chan struct{}
 
 	mu      sync.Mutex
+	wake    *sync.Cond
+	queue   []radio.Transmission
 	Dropped int
-	cache   map[string][]int16
+	cache   map[string]*Audio // finished or being made
 	order   []string
 	closed  bool
 	heard   map[string]time.Time // when what was last heard on a frequency began
-	making  map[string]chan struct{}
 }
 
 const (
@@ -234,8 +300,8 @@ const (
 // NewSpeaker starts a synthesizer. syn is nil if there is none; then nothing
 // is ever spoken.
 func NewSpeaker(syn Synthesizer) *Speaker {
-	s := &Speaker{syn: syn, queue: make(chan radio.Transmission, queued), out: make(chan Clip, queued), done: make(chan struct{}), cache: map[string][]int16{},
-		heard: map[string]time.Time{}, making: map[string]chan struct{}{}}
+	s := &Speaker{syn: syn, out: make(chan Clip, queued), done: make(chan struct{}), cache: map[string]*Audio{}, heard: map[string]time.Time{}}
+	s.wake = sync.NewCond(&s.mu)
 	if syn == nil {
 		close(s.out)
 		close(s.done)
@@ -255,18 +321,12 @@ func (s *Speaker) Say(t radio.Transmission) {
 	if s.syn == nil || s.closed {
 		return
 	}
-	for {
-		select {
-		case s.queue <- t:
-			return
-		default:
-		}
-		select {
-		case <-s.queue:
-			s.Dropped++
-		default:
-		}
+	if len(s.queue) >= queued {
+		s.queue = s.queue[1:]
+		s.Dropped++
 	}
+	s.queue = append(s.queue, t)
+	s.wake.Signal()
 }
 
 // Follow speaks what has come up on the given frequencies since the last
@@ -288,20 +348,43 @@ func (s *Speaker) Follow(chs map[string]*radio.Channel, positions []string) {
 // Close stops after what is queued.
 func (s *Speaker) Close() {
 	s.mu.Lock()
-	if s.syn != nil && !s.closed {
-		s.closed = true
-		close(s.queue)
-	}
+	s.closed = true
+	s.wake.Broadcast()
 	s.mu.Unlock()
 	<-s.done
+}
+
+// next takes the most urgent transmission from the queue: a controller waits
+// for a readback, but nobody yet knows of a new call.
+func (s *Speaker) next() (radio.Transmission, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for len(s.queue) == 0 && !s.closed {
+		s.wake.Wait()
+	}
+	if len(s.queue) == 0 {
+		return radio.Transmission{}, false
+	}
+	i := max(0, slices.IndexFunc(s.queue, func(t radio.Transmission) bool { return t.Speaker == radio.PilotReadback }))
+	t := s.queue[i]
+	s.queue = slices.Delete(s.queue, i, i+1)
+	return t, true
 }
 
 func (s *Speaker) work() {
 	defer close(s.done)
 	defer close(s.out)
-	for t := range s.queue {
+	for {
+		t, ok := s.next()
+		if !ok {
+			return
+		}
 		began := time.Now()
-		pcm, err := s.Speak(t.From, t.Text)
+		var pcm []int16
+		a, err := s.start(t.From, t.Text, t.Speaker == radio.PilotRequest)
+		if err == nil {
+			pcm, err = a.All()
+		}
 		select {
 		case s.out <- Clip{t, pcm, time.Since(began), err}:
 		default: // nobody plays them
@@ -318,42 +401,74 @@ var ErrNoVoices = errors.New("there are no voices; read the captions")
 // Speak returns the audio of what a station says, synthesizing it if it has
 // not been made yet. One that is being made is waited for, not made twice.
 func (s *Speaker) Speak(who, words string) ([]int16, error) {
+	a, err := s.start(who, words, false)
+	if err != nil {
+		return nil, err
+	}
+	return a.All()
+}
+
+// Stream returns the audio of what a station says at once, to be read while
+// it is being made.
+func (s *Speaker) Stream(who, words string) (*Audio, error) { return s.start(who, words, false) }
+
+func (s *Speaker) start(who, words string, low bool) (*Audio, error) {
 	if s.syn == nil {
 		return nil, ErrNoVoices
 	}
-	text, voice := Speakable(words), VoiceFor(who)
-	key := voice + "|" + text
-	for {
-		s.mu.Lock()
-		if pcm, ok := s.cache[key]; ok {
-			s.mu.Unlock()
-			return pcm, nil
-		}
-		other, busy := s.making[key]
-		if !busy {
-			break // with the lock held
-		}
-		s.mu.Unlock()
-		<-other
-	}
-	done := make(chan struct{})
-	s.making[key] = done
-	s.mu.Unlock()
-
-	pcm, err := s.syn.Speak(text, voice, seed(who))
-
+	text, st := Pronounced(who, Speakable(words)), StyleFor(who)
+	st.Low = low
+	key := who + "|" + text
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.making, key)
-	close(done)
-	if err == nil {
-		s.cache[key], s.order = pcm, append(s.order, key)
-		if len(s.order) > cached {
-			delete(s.cache, s.order[0])
-			s.order = s.order[1:]
+	if a := s.cache[key]; a != nil {
+		return a, nil
+	}
+	a := newAudio()
+	s.cache[key], s.order = a, append(s.order, key)
+	if len(s.order) > cached {
+		delete(s.cache, s.order[0])
+		s.order = s.order[1:]
+	}
+	go func() {
+		var err error
+		if x, ok := s.syn.(Streamer); ok {
+			err = x.Stream(Parts(text), st, a.add)
+		} else {
+			var pcm []int16
+			if pcm, err = s.syn.Speak(text, st.Voice, st.Seed); err == nil {
+				_ = a.add(pcm)
+			}
+		}
+		a.finish(err)
+		if err != nil { // the next try may work
+			s.mu.Lock()
+			if s.cache[key] == a {
+				delete(s.cache, key)
+				s.order = slices.DeleteFunc(s.order, func(k string) bool { return k == key })
+			}
+			s.mu.Unlock()
+		}
+	}()
+	return a, nil
+}
+
+// Parts divides a transmission where a speaker would take a breath, so that
+// the first words are ready early. Parts are long enough to sound natural.
+func Parts(text string) []string {
+	const enough = 4 // words
+	var out []string
+	from, words := 0, 0
+	for i := 0; i < len(text); i++ {
+		if text[i] == ' ' {
+			words++
+		}
+		if text[i] == ',' && i+1 < len(text) && words+1 >= enough && len(strings.Fields(text[i+1:])) >= enough {
+			out = append(out, strings.TrimSpace(text[from:i+1]))
+			from, words = i+1, -1
 		}
 	}
-	return pcm, err
+	return append(out, strings.TrimSpace(text[from:]))
 }
 
 func seed(who string) uint32 {
@@ -362,13 +477,39 @@ func seed(who string) uint32 {
 	return h.Sum32()
 }
 
-// voices are the synthetic voices of the model that VICE uses. They are not
+// Voices are the synthetic voices of the model that VICE uses. They are not
 // those of real people whom the game would imitate.
-var voices = []string{"af_alloy", "af_heart", "af_jessica", "af_kore", "af_nova", "af_river", "af_sarah", "am_adam", "am_echo", "am_eric", "am_liam",
+var Voices = []string{"af_alloy", "af_heart", "af_jessica", "af_kore", "af_nova", "af_river", "af_sarah", "am_adam", "am_echo", "am_eric", "am_liam",
 	"am_michael", "am_onyx", "am_puck", "bf_emma", "bf_isabella", "bm_daniel", "bm_george", "bm_lewis"}
 
+// StyleFor gives a station its way of speaking, always the same one. A crew
+// gets a voice that says its airline's name so that it is understood, and a
+// pace and pitch of its own.
+func StyleFor(who string) Style {
+	h := seed(who)
+	vs := Voices
+	if n := callsign.ByICAO(callsign.Prefix(who)); n != nil && len(n.Voices) > 0 {
+		vs = n.Voices
+	}
+	return Style{Voice: vs[int(h>>3)%len(vs)], Speed: 0.93 + 0.14*float32(h>>9%100)/99, Pitch: 0.95 + 0.1*float32(h>>17%100)/99, Seed: h}
+}
+
 // VoiceFor gives a station its voice, always the same one.
-func VoiceFor(who string) string { return voices[int(seed(who)>>3)%len(voices)] }
+func VoiceFor(who string) string { return StyleFor(who).Voice }
+
+// Pronounced writes the station's own name the way its voice has to be given
+// it to say it well. It is for the synthesizer and never shown.
+func Pronounced(who, text string) string {
+	n := callsign.ByICAO(callsign.Prefix(who))
+	if n == nil || n.Say == "" {
+		return text
+	}
+	i := strings.Index(strings.ToLower(text), strings.ToLower(n.Telephony)+" ")
+	if i < 0 {
+		return text
+	}
+	return text[:i] + n.Say + text[i+len(n.Telephony):]
+}
 
 // Speakable writes a transmission the way it is said: digits one by one,
 // altitudes in thousands and hundreds, and taxiways in the phonetic

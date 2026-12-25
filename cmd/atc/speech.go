@@ -5,14 +5,18 @@ package main
 import (
 	"bufio"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mmp/vice/log"
 
+	"github.com/mmp/vice/atc/callsign"
+	"github.com/mmp/vice/atc/game"
 	"github.com/mmp/vice/atc/ui"
 	"github.com/mmp/vice/atc/voice"
 	"github.com/mmp/vice/atc/voice/native"
@@ -101,4 +105,50 @@ func synthesize(logs string) error {
 		fmt.Println(file)
 	}
 	return lines.Err()
+}
+
+// measureNames writes the table of how airlines' names are pronounced, by
+// having every voice say them and the recognizer listen. With codes it
+// measures only those and keeps the rest of the table.
+func measureNames(env *game.Env, logs, file string, codes []string) error {
+	rec, err := native.Recognizer()
+	if err != nil {
+		return missing(err)
+	}
+	say, err := native.Synthesizer(log.New(false, "warn", logs), voice.Rate, true)
+	if err != nil {
+		return missing(err)
+	}
+	all, err := env.Airlines()
+	if err != nil {
+		return err
+	}
+	var ns, keep []callsign.Name
+	if len(codes) > 0 {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(b, &keep); err != nil {
+			return err
+		}
+	}
+	var others []string
+	for _, n := range all {
+		others = append(others, n.Telephony)
+		if len(codes) == 0 || slices.Contains(codes, n.ICAO) {
+			keep = slices.DeleteFunc(keep, func(k callsign.Name) bool { return k.ICAO == n.ICAO })
+			ns = append(ns, n)
+		}
+	}
+	if ns, err = native.Measure(rec, say, voice.Voices, ns, others, os.Stdout); err != nil {
+		return err
+	}
+	ns = append(ns, keep...)
+	slices.SortFunc(ns, func(a, b callsign.Name) int { return strings.Compare(a.ICAO, b.ICAO) })
+	b, err := json.MarshalIndent(ns, "", " ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, append(b, '\n'), 0o644)
 }

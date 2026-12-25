@@ -39,6 +39,9 @@ const usage = `usage: atc [flags] command
   selftest             start, work a shift, save, replay and compare
   speechtest [TEXT]    say something with a synthetic voice and recognize it
   synthesize           make a synthetic controller's voice, for tests
+  measure-names FILE [CODE...]
+                       have the voices say airlines' names and write down which
+                       are understood (atc/callsign/names.json)
   bench [SECONDS]      measure the simulation with about 25 and 100 aircraft
   export SAVE FILE     write a save to a file
   import FILE [ID]     read a save from a file
@@ -98,6 +101,11 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 		return speechtest(logs, strings.Join(args[1:], " "))
 	case "synthesize":
 		return synthesize(logs)
+	case "measure-names":
+		if len(args) < 2 {
+			return errors.New("measure-names FILE [CODE...]")
+		}
+		return measureNames(env, logs, args[1], args[2:])
 	}
 
 	if err := os.MkdirAll(filepath.Dir(saves), 0o755); err != nil {

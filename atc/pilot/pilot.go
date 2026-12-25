@@ -96,6 +96,13 @@ func (c *Crew) Delay(workload float64, r *rand.Rand) time.Duration {
 	return time.Duration(math.Min(s, 8) * float64(time.Second))
 }
 
+// Reply is how long the crew takes to answer a transmission. Answering is
+// quicker than doing: most crews have the button down within two seconds.
+func (c *Crew) Reply(workload float64, r *rand.Rand) time.Duration {
+	s := (0.4 + 0.3*c.Traits.Pace*(0.6+0.8*r.Float64())) * (1 + 0.5*workload)
+	return time.Duration(math.Min(s, 4) * float64(time.Second))
+}
+
 // Request is a call the crew wants to make.
 type Request struct {
 	Need Need

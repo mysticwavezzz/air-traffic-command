@@ -90,16 +90,16 @@ func (f *Flight) Said() string { return f.said() }
 
 func (f *Flight) said() string { return CallName(f.Callsign, f.Telephony) }
 
-// CallName is how a callsign is written in a transcript.
+// CallName is how a flight is called on the radio and written in a transcript:
+// the airline's telephony and the number. It is made from the identity and is
+// never parsed back into one. How a voice pronounces it is the voice package's
+// business, and what a recognizer may hear instead is the radio package's.
 func CallName(callsign, telephony string) string {
 	if telephony == "" {
 		return callsign
 	}
 	n := strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 	ws := strings.Fields(telephony)
-	if prefix := callsign[:len(callsign)-len(n)]; prefix != "" && radio.Spelled(telephony) {
-		ws = strings.Fields(order.Spell(prefix))
-	}
 	for i, w := range ws {
 		ws[i] = strings.ToUpper(w[:1]) + w[1:]
 	}
@@ -159,8 +159,11 @@ type Session struct {
 	// promised holds the routes that AI ground has given out lately.
 	promised map[string]promise
 	metrics  Metrics
-	advise   *Input // set while a suggestion is worked out
-	waits    bool   // set while somebody transmits who listens first
+	advise   *Input               // set while a suggestion is worked out
+	waits    bool                 // set while somebody transmits who listens first
+	spoken   time.Duration        // set while something said into a microphone is dealt with
+	ago      time.Duration        // since the key was let go
+	keyed    map[string]time.Time // who holds the key down, and since when
 	atis     int
 	close    map[string]bool // pairs that have lost radar separation
 }
@@ -354,7 +357,10 @@ func (s *Session) Step() {
 	s.track()
 	s.followUp()
 	for _, id := range s.Board.IDs() {
-		if t := s.Channels[id].Step(s.Now(), s.chance); t != nil {
+		c := s.Channels[id]
+		since, down := s.keyed[s.Board.Staff(id)]
+		c.Held = down && s.Now().Sub(since) < keyLimit
+		if t := c.Step(s.Now(), s.chance); t != nil {
 			s.heard(*t)
 		}
 	}

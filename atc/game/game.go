@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/event"
@@ -68,6 +69,24 @@ func (e *Env) catalog() (*viceair.Catalog, error) {
 		}
 	})
 	return e.cat, e.err
+}
+
+// Airlines lists those that fly to or from the facility, with what they are
+// called on the radio.
+func (e *Env) Airlines() ([]callsign.Name, error) {
+	c, err := e.catalog()
+	if err != nil {
+		return nil, err
+	}
+	var ns []callsign.Name
+	for _, r := range slices.Concat(c.Departures, c.Arrivals) {
+		t := viceair.Telephony(r.Airline + "1")
+		if t != "" && !slices.ContainsFunc(ns, func(n callsign.Name) bool { return n.ICAO == r.Airline }) {
+			ns = append(ns, callsign.Name{ICAO: r.Airline, Telephony: t})
+		}
+	}
+	slices.SortFunc(ns, func(a, b callsign.Name) int { return strings.Compare(a.ICAO, b.ICAO) })
+	return ns, nil
 }
 
 func (e *Env) kinds() map[string]string {

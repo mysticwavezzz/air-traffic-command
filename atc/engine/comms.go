@@ -100,6 +100,9 @@ func (s *Session) Say(who string, role policy.Role, text string, heard float64) 
 	r := s.Interpret(who, text, heard)
 	switch r.Status {
 	case radio.Clarify:
+		if s.spoken > 0 {
+			s.query(who, r)
+		}
 		s.metrics.Clarified++
 		s.log("radio.unclear", s.sourceOf(who), who, r.Callsign, map[string]string{"text": text, "reason": r.Reason,
 			"confidence": strconv.FormatFloat(r.Confidence, 'f', 2, 64)})
@@ -185,12 +188,64 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 		f.dueAt = s.Now().Add(radio.Duration(text) + 2*time.Second)
 	}
 	t := radio.Transmission{ID: int(ev.Seq), Speaker: radio.Controller, From: pos, To: callsign, Text: text, Orders: orders, Ref: cl.ID}
-	if c := s.Channels[pos]; s.waits && c.Busy() {
+	if s.spoken > 0 {
+		// It has been said already, in real time.
+		for _, x := range s.Channels[pos].Said(t, s.spoken, s.Now()) {
+			s.heard(x)
+		}
+	} else if c := s.Channels[pos]; s.waits && c.Busy() {
 		c.Add(t)
 	} else if k := c.Key(t, s.Now()); k.Blocked {
 		s.heard(*k) // by nobody
 	}
 	return cl, nil
+}
+
+func seconds(x float64) time.Duration { return time.Duration(x * float64(time.Second)) }
+
+// keyLimit is how long a key can be down, with the recognizer's time, before
+// the frequency is free again whatever happened to the microphone.
+const keyLimit = 45 * time.Second
+
+// key takes the frequencies that somebody works, or gives them back. Whoever
+// was talking is stepped on and has to say it again.
+func (s *Session) key(who string, down bool) {
+	if !down {
+		delete(s.keyed, who)
+		return
+	}
+	if s.keyed == nil {
+		s.keyed = map[string]time.Time{}
+	}
+	s.keyed[who] = s.Now()
+	for _, p := range s.Board.IDs() {
+		if c := s.Channels[p]; c != nil && s.Board.Staff(p) == who {
+			if t := c.SteppedOn(s.Now()); t != nil {
+				s.heard(*t)
+			}
+		}
+	}
+}
+
+// query has a crew ask when something said into the microphone was not
+// understood. If it is not clear who was meant, one of those it could have
+// been asks; if nobody was, nobody answers, as on a real frequency.
+func (s *Session) query(who string, r radio.Result) {
+	cs, ask := r.Callsign, "say again for "
+	if len(r.Candidates) > 0 {
+		cs, ask = r.Candidates[0], "was that for "
+	}
+	f := s.flights[cs]
+	if f == nil || s.Board.Staff(s.Board.Owners[cs]) != who || s.Now().Before(f.LostTill) {
+		return
+	}
+	pos := s.Board.Owners[cs]
+	tail := ""
+	if len(r.Candidates) > 0 {
+		tail = "?"
+	}
+	s.Channels[pos].Add(radio.Transmission{Speaker: radio.PilotReadback, From: cs, To: pos, Text: ask + f.said() + tail,
+		NotUntil: s.Now().Add(f.Crew.Reply(0.3, s.rng) - s.ago)})
 }
 
 // complete fills in what a controller may leave out because it is obvious.
@@ -338,7 +393,7 @@ func (s *Session) toCrew(t radio.Transmission) {
 	a := f.Crew.Hear(t.Orders, v, s.feasibility(f), s.Cfg.ErrorRate, s.rng)
 	f.Request = pilot.NeedNothing
 	reply := radio.Transmission{Speaker: radio.PilotReadback, From: f.Callsign, To: t.From, Ref: cl.ID, Orders: a.Orders,
-		NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))}
+		NotUntil: s.Now().Add(f.Crew.Reply(v.Workload, s.rng) - s.ago)}
 	switch {
 	case a.Again:
 		cl.Exec, cl.Readback, cl.Reason = order.Lost, order.ReadbackNone, "the crew asked to say again"
@@ -348,7 +403,7 @@ func (s *Session) toCrew(t radio.Transmission) {
 		reply.Text = "unable, " + a.Unable + ", " + f.said()
 		s.log("clearance.refused", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "reason": a.Unable})
 	default:
-		reply.Text = order.Written.Readback(f.said(), a.Orders)
+		reply.Text = f.Crew.Readback(f.said(), a.Orders, s.rng)
 		if f.dueCl != nil {
 			f.dueCl.Exec = order.Superseded
 		}
@@ -382,7 +437,7 @@ func (s *Session) radar(t radio.Transmission) {
 	s.log("radar.command", event.SourceSim, t.From, t.To, d)
 	if reply != "" {
 		s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: reply,
-			NotUntil: s.Now().Add(time.Second)})
+			NotUntil: s.Now().Add(time.Second - s.ago)})
 	}
 }
 

@@ -1,0 +1,72 @@
+package pilot
+
+import (
+	"math/rand/v2"
+	"slices"
+	"strings"
+
+	"github.com/mmp/vice/atc/order"
+)
+
+// Readback puts what the crew understood into its own words. Crews differ in
+// how they talk, and the same crew does not always say a thing the same way,
+// but whatever has to be read back (7110.65 2-4-3, AIM 4-4-7) is always in it:
+// the runway, hold short instructions, clearances, codes and frequencies.
+func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string {
+	var parts []string
+	bye := ""
+	for _, o := range orders {
+		o.Wind, o.Traffic, o.Sequence = "", "", 0
+		switch o.Kind {
+		case order.ReadbackCorrect:
+			parts = append(parts, pick(r, "roger", "thanks"))
+		case order.StandBy:
+			parts = append(parts, pick(r, "standing by", "roger"))
+		case order.ContinueApch:
+			parts = append(parts, pick(r, "continuing", "roger, continue"))
+		case order.Continue:
+			parts = append(parts, pick(r, "continuing taxi", "continue taxi"))
+		case order.HoldPosition:
+			parts = append(parts, pick(r, "holding position", "hold position"))
+		case order.GoAround:
+			parts = append(parts, pick(r, "going around", "go around"))
+		case order.Push:
+			parts = append(parts, pick(r, "pushback approved", "push approved"))
+		case order.Unable:
+			parts = append(parts, "roger")
+		case order.SayAgain:
+			parts = append(parts, "saying again")
+		case order.Contact:
+			to := o.Position
+			if o.Frequency != "" {
+				to += " " + o.Frequency
+				if r.Float64() < 0.35 {
+					to = o.Frequency
+				}
+			}
+			parts = append(parts, strings.TrimSpace(pick(r, "over to ", "")+to))
+			if r.Float64() < 0.25+0.4*c.Traits.Chatty {
+				bye = pick(r, "good day", "so long", "have a good one")
+			}
+		default:
+			parts = append(parts, order.Written.Phrase(o))
+		}
+	}
+	text := strings.Join(slices.Compact(parts), ", ")
+	// A crew that is new to this hesitates now and then.
+	if r.Float64() < 0.12*(1-c.Traits.Experience) {
+		text = "uh, " + text
+	}
+	first := 0.15 + 0.2*c.Traits.Experience
+	if len(orders) == 1 && r.Float64() < first {
+		text = name + ", " + text
+	} else {
+		text += ", " + name
+	}
+	if bye != "" {
+		text += ", " + bye
+	}
+	return text
+}
+
+func pick(r *rand.Rand, of ...string) string { return of[r.IntN(len(of))] }

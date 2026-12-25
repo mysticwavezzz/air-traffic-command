@@ -56,6 +56,8 @@ type Channel struct {
 	Blocks  int
 	// BusyFor adds up how long the frequency has been in use.
 	BusyFor time.Duration
+	// Held is set while a controller holds the key down: pilots listen.
+	Held bool
 }
 
 // Chance returns whether something with probability p happens.
@@ -89,6 +91,37 @@ func (c *Channel) Key(t Transmission, now time.Time) *Transmission {
 	return &t
 }
 
+// SteppedOn is called when a controller presses the key. A pilot who has only
+// just begun to talk is not heard and calls again; one who is nearly done is
+// let finish. It returns the transmission that was lost, if one was.
+func (c *Channel) SteppedOn(now time.Time) *Transmission {
+	t := c.Current
+	if t == nil || t.Speaker == Controller || t.End.Sub(now)*2 < t.End.Sub(t.Start) {
+		return nil
+	}
+	c.Blocks++
+	c.BusyFor += now.Sub(t.Start)
+	t.Blocked, t.End, c.Current = true, now, nil
+	return t
+}
+
+// Said puts something on the air that a controller has just finished saying
+// into a microphone. It returns what everybody has heard by now, in order.
+func (c *Channel) Said(t Transmission, took time.Duration, now time.Time) []Transmission {
+	var done []Transmission
+	if c.Current != nil {
+		c.Current.End = now
+		c.BusyFor += now.Sub(c.Current.Start)
+		done = append(done, *c.Current)
+		c.Current = nil
+	}
+	t.Channel, t.Start, t.End = c.Name, now.Add(-took), now
+	c.Uses++
+	c.BusyFor += took
+	c.Held = false
+	return append(done, t)
+}
+
 // Busy reports whether somebody is talking or a controller waits to.
 func (c *Channel) Busy() bool {
 	return c.Current != nil || slices.ContainsFunc(c.Queue, func(t *Transmission) bool { return t.Speaker == Controller })
@@ -113,7 +146,7 @@ func (c *Channel) Step(now time.Time, chance Chance) *Transmission {
 		done, c.Current = c.Current, nil
 		c.BusyFor += done.End.Sub(done.Start)
 	}
-	if c.Current != nil {
+	if c.Current != nil || c.Held {
 		return done
 	}
 	ready := func(t *Transmission) bool { return !now.Before(t.NotUntil) }

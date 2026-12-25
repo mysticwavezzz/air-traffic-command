@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/mmp/vice/atc/callsign"
 )
 
 var numberWords = map[string]string{
@@ -46,7 +48,7 @@ func words(s string) []word {
 			cur.Reset()
 		}
 	}
-	rs := []rune(strings.ToLower(strings.ReplaceAll(s, "x-ray", "xray")))
+	rs := []rune(strings.ReplaceAll(strings.ToLower(s), "x-ray", "xray"))
 	for i, r := range rs {
 		switch {
 		case unicode.IsDigit(r):
@@ -69,6 +71,14 @@ func words(s string) []word {
 		}
 	}
 	flush()
+
+	// The letters at the end of a written registration, N345AB, are letters.
+	for i := 2; i < len(fields); i++ {
+		if fields[i-2] == "n" && fields[i-1][0] >= '0' && fields[i-1][0] <= '9' && len(fields[i]) == 2 &&
+			strings.Contains(strings.ToLower(s), "n"+fields[i-1]+fields[i]) {
+			fields = slices.Replace(fields, i, i+1, fields[i][:1], fields[i][1:])
+		}
+	}
 
 	var out []word
 	digits := func(d string) {
@@ -230,12 +240,22 @@ func matchStation(ws []word, st Station) (float64, int) {
 	op, used := 0.0, 0
 
 	names := [][]string{strings.Fields(strings.ToLower(st.Telephony)), {prefix}}
-	for _, n := range names {
+	for _, a := range callsign.Aliases(st.Telephony) {
+		names = append(names, strings.Fields(strings.ReplaceAll(strings.ToLower(a), "-", " ")))
+	}
+	for k, n := range names {
 		if len(n) == 0 || n[0] == "" || len(ws) < len(n) {
 			continue
 		}
 		score := 1.0
+		if k >= 2 {
+			score = 0.95 // an alias; the name itself is better
+		}
 		for i, w := range n {
+			if k >= 2 && ws[i].text != w {
+				score = 0
+				break
+			}
 			score = min(score, similarity(ws[i].text, w))
 		}
 		if score > op {

@@ -25,23 +25,30 @@ type Input struct {
 	Role policy.Role `json:"role"`
 	Kind string      `json:"kind"`
 
-	Callsign string         `json:"callsign,omitempty"`
-	Text     string         `json:"text,omitempty"`
-	Heard    float64        `json:"heard,omitempty"` // confidence of the speech recognizer; 0 for text
-	Orders   []order.Order  `json:"orders,omitempty"`
-	Wait     bool           `json:"wait,omitempty"` // transmit when nobody else is talking, not at once
-	To       string         `json:"to,omitempty"`   // a position or a person
-	From     string         `json:"from,omitempty"` // a position
-	ID       int            `json:"id,omitempty"`   // a call or a relief
-	Item     int            `json:"item,omitempty"`
-	Topic    coord.Topic    `json:"topic,omitempty"`
-	Outcome  string         `json:"outcome,omitempty"`
-	Changes  []coord.Change `json:"changes,omitempty"`
+	Callsign string        `json:"callsign,omitempty"`
+	Text     string        `json:"text,omitempty"`
+	Heard    float64       `json:"heard,omitempty"` // confidence of the speech recognizer; 0 for text
+	Orders   []order.Order `json:"orders,omitempty"`
+	Wait     bool          `json:"wait,omitempty"` // transmit when nobody else is talking, not at once
+	// Spoken is for how many seconds the key was held to say Text, and Ago how
+	// long ago it was let go; recognizing the words takes time, during which
+	// the crew was already thinking.
+	Spoken  float64        `json:"spoken,omitempty"`
+	Ago     float64        `json:"ago,omitempty"`
+	To      string         `json:"to,omitempty"`   // a position or a person
+	From    string         `json:"from,omitempty"` // a position
+	ID      int            `json:"id,omitempty"`   // a call or a relief
+	Item    int            `json:"item,omitempty"`
+	Topic   coord.Topic    `json:"topic,omitempty"`
+	Outcome string         `json:"outcome,omitempty"`
+	Changes []coord.Change `json:"changes,omitempty"`
 }
 
 // Kinds of input.
 const (
 	DoSay          = "say"           // Text as spoken or typed
+	DoKeyDown      = "key_down"      // the microphone's key is pressed: the frequency is taken
+	DoKeyUp        = "key_up"        // it is let go and nothing came of it
 	DoInstruct     = "instruct"      // Orders to Callsign
 	DoHandoff      = "handoff"       // offer Callsign To
 	DoAccept       = "accept"        // the handoff of Callsign
@@ -83,9 +90,9 @@ func (s *Session) Do(in Input) (Output, error) {
 		s.log("command.rejected", event.SourcePlayer, in.Who, in.Callsign, map[string]string{"kind": in.Kind, "reason": ErrReadOnly.Error()})
 		return Output{}, ErrReadOnly
 	}
-	s.waits = in.Wait
+	s.waits, s.spoken, s.ago = in.Wait, seconds(in.Spoken), seconds(min(max(in.Ago, 0), 10))
 	out, err := s.do2(in)
-	s.waits = false
+	s.waits, s.spoken, s.ago = false, 0, 0
 	if err != nil && in.Kind != DoSay && in.Kind != DoInstruct {
 		s.log("command.rejected", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"kind": in.Kind, "reason": err.Error()})
 	}
@@ -95,7 +102,12 @@ func (s *Session) Do(in Input) (Output, error) {
 func (s *Session) do2(in Input) (out Output, err error) {
 	now, manager := s.Now(), in.Role == policy.RoleSupervisor || in.Role == policy.RoleInstructor
 	switch in.Kind {
+	case DoKeyDown:
+		s.key(in.Who, true)
+	case DoKeyUp:
+		s.key(in.Who, false)
 	case DoSay:
+		s.key(in.Who, false)
 		var r radio.Result
 		r, out.Clearance, err = s.Say(in.Who, in.Role, in.Text, in.Heard)
 		out.Result = &r

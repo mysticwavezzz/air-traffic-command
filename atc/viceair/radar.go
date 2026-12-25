@@ -50,6 +50,7 @@ type vector struct {
 	passed  bool          // another was let past it
 	around  bool          // it began again after going around
 	left    bool          // it was sent to another frequency
+	keep    time.Time     // until when a heading for separation stands
 }
 
 type radar struct {
@@ -61,6 +62,7 @@ type radar struct {
 	known  map[string]*vector
 	order  []string // arrivals in landing order
 	said   []Exchange
+	ps     map[string]*path // where everybody will be, while deciding
 }
 
 func (r *radar) init(a *Air) {
@@ -154,6 +156,7 @@ type proposal struct {
 	callsign string
 	commands []string
 	urgency  int
+	plain    bool // the notes follow from the commands
 	then     func(*vector)
 }
 
@@ -175,6 +178,9 @@ func (r *radar) work() []string {
 	notes := *r.known[best.callsign]
 	reply, err := r.a.Radar(best.callsign, cmds)
 	notes.last, notes.left = now, cmds == "TO" || cmds == "FC"
+	if best.plain {
+		notes = *r.known[best.callsign]
+	}
 	*r.known[best.callsign] = notes // best.then keeps them
 	r.use("one two three four five six " + reply)
 	r.said = append(r.said, Exchange{now, best.callsign, text, reply})
@@ -191,6 +197,13 @@ func (r *radar) work() []string {
 func (r *radar) choose() *proposal {
 	s, now := r.a.Sim, r.a.Now()
 	var best *proposal
+	r.ps = r.paths()
+	defer func() { r.ps = nil }()
+	for _, c := range r.conflicts(r.ps) {
+		if p := r.resolve(r.ps, c); p != nil {
+			return p // keeping aircraft apart comes first
+		}
+	}
 	for _, cs := range util.SortedMapKeys(r.known) {
 		v, ac := r.known[cs], s.Aircraft[av.ADSBCallsign(cs)]
 		if v.left && now.Sub(v.last) < 30*time.Second {
@@ -207,7 +220,9 @@ func (r *radar) choose() *proposal {
 		}
 		if p != nil && (best == nil || p.urgency > best.urgency) {
 			p.callsign = cs
-			best = p
+			if p = r.checked(r.ps, p); p != nil {
+				best = p
+			}
 		}
 	}
 	return best
@@ -453,9 +468,6 @@ func (r *radar) arrival(ac *sim.Aircraft, v *vector) *proposal {
 		}
 		return nil
 	}
-	if p := r.avoid(ac, v); p != nil {
-		return p
-	}
 	toGate := math.Hypot(x-f.gateAt, y)
 	if v.direct {
 		if v.want > 70*time.Second && toGate > 4 || x < f.gateAt+0.5 || alt > 4600+350*toGate {
@@ -473,7 +485,7 @@ func (r *radar) arrival(ac *sim.Aircraft, v *vector) *proposal {
 		}
 		return nil
 	}
-	if now.Sub(v.last) < 12*time.Second {
+	if now.Sub(v.last) < 12*time.Second || now.Before(v.keep) {
 		return nil
 	}
 	var cmds []string
@@ -599,78 +611,15 @@ func (r *radar) level(ac *sim.Aircraft, want int) int {
 	return max(want, int(round(float64(alt), 1000)))
 }
 
-// avoid separates an arrival by altitude from another that it is about to
-// come too close to. The later of the two in the landing order moves.
-func (r *radar) avoid(ac *sim.Aircraft, v *vector) *proposal {
-	now := r.a.Now()
-	if now.Sub(v.last) < 20*time.Second && !v.last.IsZero() {
-		return nil
-	}
-	me := slices.Index(r.order, string(ac.ADSBCallsign))
-	alt := float64(ac.Altitude())
-	for _, cs := range util.SortedMapKeys(r.known) {
-		o, w := r.a.Sim.Aircraft[av.ADSBCallsign(cs)], r.known[cs]
-		if o == ac || w.cleared && v.direct || math.Abs(float64(o.Altitude())-alt) > 900 || r.passes(ac, o) > 4 {
-			continue
-		}
-		if i := slices.Index(r.order, cs); i > me && !w.direct || o.OnTowerFrequency() {
-			continue // the other moves
-		}
-		base := round(alt, 1000)
-		for _, d := range []float64{1000, -1000, 2000, 3000} {
-			a := int(base + d)
-			if a < 3000 || a < 4000 && !v.direct || !r.vacant(ac, float64(a), float64(a)) {
-				continue
-			}
-			return &proposal{commands: r.altitude(ac, a), urgency: 10, then: func(v *vector) { v.alt, v.last = a, now }}
-		}
-	}
-	return nil
-}
-
+// clear says whether an aircraft can go to a level without coming too close
+// to anybody on the way.
 func (r *radar) clear(ac *sim.Aircraft, level int) bool {
-	return r.vacant(ac, min(float64(ac.Altitude()), float64(level)), max(float64(ac.Altitude()), float64(level)))
-}
-
-// vacant says whether nobody near an aircraft's path may use altitudes in a
-// range.
-func (r *radar) vacant(ac *sim.Aircraft, lo, hi float64) bool {
-	for cs, o := range r.a.Sim.Aircraft {
-		if cs == ac.ADSBCallsign || !o.IsAirborne() || o.FlightRules != av.FlightRulesIFR || o.OnTowerFrequency() && o.ArrivalAirport == r.a.airport {
-			continue
-		}
-		a, b := span(o)
-		if a-950 > hi || b+950 < lo {
-			continue
-		}
-		if r.passes(ac, o) < 4.5 {
-			return false
-		}
+	ps := r.ps
+	if ps == nil {
+		ps = r.paths()
 	}
-	return true
-}
-
-// passes predicts how close two aircraft come within two minutes, on their
-// present tracks.
-func (r *radar) passes(a, b *sim.Aircraft) float64 {
-	nm := r.a.Sim.State.NmPerLongitude
-	p, q := vmath.LL2NM(a.Position(), nm), vmath.LL2NM(b.Position(), nm)
-	va, vb := velocity(a), velocity(b)
-	dx, dy := float64(p[0]-q[0]), float64(p[1]-q[1])
-	vx, vy := va[0]-vb[0], va[1]-vb[1]
-	best := math.Hypot(dx, dy)
-	if s := vx*vx + vy*vy; s > 1e-9 {
-		t := min(120, max(0, -(dx*vx+dy*vy)/s))
-		best = min(best, math.Hypot(dx+vx*t, dy+vy*t))
-	}
-	return best
-}
-
-// velocity is in miles a second, by the track over the ground.
-func velocity(ac *sim.Aircraft) [2]float64 {
-	fs := ac.Nav.FlightState
-	h := float64(vmath.MagneticToTrue(fs.Heading, fs.MagneticVariation)) * math.Pi / 180
-	return [2]float64{float64(fs.GS) / 3600 * math.Sin(h), float64(fs.GS) / 3600 * math.Cos(h)}
+	first, _ := r.tried(ps, string(ac.ADSBCallsign), r.altitude(ac, level)...)
+	return first > ahead
 }
 
 func (r *radar) departure(ac *sim.Aircraft, v *vector) *proposal {
@@ -682,7 +631,7 @@ func (r *radar) departure(ac *sim.Aircraft, v *vector) *proposal {
 	if !r.ours(fp.TrackingController) {
 		return &proposal{commands: []string{"FC"}, urgency: 4, then: func(v *vector) { v.last = now }}
 	}
-	if !v.last.IsZero() && now.Sub(v.last) < 15*time.Second {
+	if !v.last.IsZero() && now.Sub(v.last) < 15*time.Second || now.Before(v.keep) {
 		return nil
 	}
 	set := *v
