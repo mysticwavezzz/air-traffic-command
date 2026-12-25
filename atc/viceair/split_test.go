@@ -161,3 +161,47 @@ func TestCombineAndSplit(t *testing.T) {
 		}
 	}
 }
+
+// TestPointOut has a person who never hands anybody over. Those they pointed
+// out to the next sector first may pass through it, and stay theirs; the
+// others are noted.
+func TestPointOut(t *testing.T) {
+	run := func(point bool) (noted []string, s *engine.Session) {
+		s = center(t, "ZDC32", engine.Config{Player: "p1", Role: policy.RoleController, Positions: []string{"ZDC_32"}})
+		asked := map[string]bool{}
+		for range 60 * 60 {
+			for cs, o := range s.Board.Owners {
+				if point && o == "ZDC_32" && !asked[cs] {
+					asked[cs] = true
+					if _, err := s.Do(engine.Input{Who: "p1", Role: policy.RoleController, Kind: engine.DoRing, From: "ZDC_32", To: "ZDC_12",
+						Topic: coord.TopicPointOut, Callsign: cs, Text: "point out"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			s.Step()
+		}
+		for _, f := range s.Findings {
+			if f.Rule == "sector-boundary" && f.By == "p1" {
+				noted = append(noted, f.Text)
+			}
+		}
+		return noted, s
+	}
+	without, _ := run(false)
+	with, s := run(true)
+	if len(without) < 2 || len(with) >= len(without) {
+		t.Errorf("noted without: %v; with: %v", without, with)
+	}
+	for _, c := range s.Board.Calls {
+		if c.Topic != coord.TopicPointOut || c.Outcome != "approved" {
+			continue
+		}
+		for _, e := range s.Log.All() {
+			if e.Type == "ownership.transferred" && e.Entity == c.Subject && e.Data["from"] == "ZDC_32" && e.Data["to"] == "ZDC_12" {
+				t.Errorf("%s changed hands because of a point out", c.Subject)
+			}
+		}
+	}
+	t.Log(without, with)
+}

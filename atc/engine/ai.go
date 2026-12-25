@@ -647,7 +647,9 @@ func (s *Session) desk(who string) {
 			switch c.Topic {
 			case coord.TopicRunway:
 				out, text = s.crossingAnswer(c)
-			case coord.TopicRelease, coord.TopicPointOut, coord.TopicSpacing:
+			case coord.TopicPointOut:
+				out, text = "approved", "point out approved"
+			case coord.TopicRelease, coord.TopicSpacing:
 				out, text = "approved", "approved"
 			}
 			if s.Board.Resolve(c.ID, who, out, text+", "+s.Board.Working(c.To), s.Now()) == nil {

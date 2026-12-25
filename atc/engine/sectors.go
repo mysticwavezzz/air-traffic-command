@@ -191,10 +191,11 @@ func (s *Session) boundary(t Target, own string) {
 		s.inside[t.Callsign] = own
 	}
 	out := !in && s.inside[t.Callsign] == own && x.Edge(t.Lat, t.Lon) > slack
-	if at := s.sectorAt(t.Lat, t.Lon, t.Altitude); at != "" && s.Board.Working(at) == s.Board.Working(own) {
+	at := s.sectorAt(t.Lat, t.Lon, t.Altitude)
+	if at != "" && s.Board.Working(at) == s.Board.Working(own) {
 		out = false
 	}
-	if h := s.Board.Pending(t.Callsign); h != nil || s.Air.Leaving(t.Callsign) || s.pointedOut(t.Callsign) {
+	if h := s.Board.Pending(t.Callsign); h != nil || s.Air.Leaving(t.Callsign) || s.pointedOut(t.Callsign, own, at) {
 		out = false // that somebody else has said yes, or been asked, is enough
 	}
 	if !out {
@@ -213,9 +214,12 @@ func (s *Session) boundary(t Target, own string) {
 	}
 }
 
-func (s *Session) pointedOut(callsign string) bool {
+// pointedOut says whether the one who works sector at, if that is known, has
+// agreed to an aircraft passing through that own keeps talking to.
+func (s *Session) pointedOut(callsign, own, at string) bool {
 	return slices.ContainsFunc(s.Board.Calls, func(c *coord.Call) bool {
-		return c.Topic == coord.TopicPointOut && c.Subject == callsign && c.Outcome == "approved"
+		return c.Topic == coord.TopicPointOut && c.Subject == callsign && c.Outcome == "approved" &&
+			s.Board.Working(c.From) == s.Board.Working(own) && (at == "" || s.Board.Working(c.To) == s.Board.Working(at))
 	})
 }
 
