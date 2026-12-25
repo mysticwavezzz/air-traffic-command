@@ -10,7 +10,7 @@ State of 2026-12-25, branch `atc-backend`, tag `alpha-1`. It replaces [ATC_BACKE
 
 @RESULT@
 - From letting go of the key to the first sound of the answer: 0.90 s in the middle, 1.01 s for 95 of 100 calls. The aim was 1.5 and 2.0 s. Before: 1.5 and 2.1 s.
-- Of 156 synthetic calls 139 were understood, 17 were asked about again, and none led to a wrong instruction.
+- Of 156 synthetic calls 142 were understood, 14 were asked about again, and none led to a wrong instruction.
 - In 40 AI-only shifts of two hours at 14 and 20 flights an hour each way there was no serious loss of separation, and none in 16 shifts at 28 an hour.
 - The recognizer whose license was unknown is gone. Nothing in the packages or in what `get-speech` downloads has an open license question.
 - **Unknown until you try it:** your voice, your microphone, real Windows, your graphics card. Section 7 says how.
@@ -34,6 +34,7 @@ What each system does and does not do is in [IMPLEMENTATION_STATUS.md](IMPLEMENT
 - **Traffic counts.** 38,557 flights to and from Richmond, September 2025 to August 2026, from the US Bureau of Transportation Statistics, summed by hour, airline and place. They set how often who flies. Cargo, private and foreign flights are not in that source and are modeled.
 - **Faults found by the last run at every position, and fixed:**
   - "Envoy" recognized as "and by" was taken for the middle of a sentence, and the crew asked for a repeat each time.
+  - In long clearances "squawk" came out as "SQAC" or "swap", and the clearance was taken without its code: 2 of 30 calls in `TestSpokenShift`, which failed the acceptance run. Such words are understood now, and a clearance whose code or frequency is in doubt is asked for again. A departure name that was only misheard is no longer held against you.
   - The list of aircraft opened in a strip a few letters wide at the right edge of the radar. The page test did not see it, and does now.
   - On a busy computer, starting a shift could leave you on the Home page instead of the position. The page test forces that case now.
   - `atc import-traffic` crashed in the program as shipped, though its test passed. The package check runs it now.
@@ -57,7 +58,7 @@ No test was removed or switched off.
 
 | Kind | Right | Asked again | Wrong |
 |---|---|---|---|
-| Routine | 112 | 4 | 0 |
+| Routine | 115 | 1 | 0 |
 | With noise | 5 | 5 | 0 |
 | Quiet | 10 | 0 | 0 |
 | Cut off | 2 | 8 | 0 |

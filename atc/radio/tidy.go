@@ -20,7 +20,7 @@ var (
 	glued   = regexp.MustCompile(`(?i)\b(cross|for|of|exit|to)-?runway\b`)
 	across  = regexp.MustCompile(`(?i)\bacross runway\b`)
 	holds   = regexp.MustCompile(`(?i)\bhold positions\b`)
-	short   = regexp.MustCompile(`(?i)\b(?:h(?:o|e)ld(?:s|ing)?|(?:f|g|b|c|t|s)old) short(?:er|ly)?\b(?: over)?`)
+	short   = regexp.MustCompile(`(?i)\b(?:h(?:o|e)ld(?:s|ing)?|(?:f|g|b|c|t|s|p)old|pulled) short(?:er|ly)?\b(?: over)?`)
 	win     = regexp.MustCompile(`(?i)\bwin ?(\d)`)
 	number  = regexp.MustCompile(`(?i)\brunway(\d)`)
 	reback  = regexp.MustCompile(`(?i)\bre-?back\b|\bread-back\b`)
@@ -28,7 +28,9 @@ var (
 	// after a nine is the end of niner: 1900 is 190.
 	heading9 = regexp.MustCompile(`(?i)\b(heading )(\d{4})\b`)
 	knots9   = regexp.MustCompile(`(?i)\b(\d{4})( knots)`)
-	squawk9  = regexp.MustCompile(`(?i)\b(squawk )(\d{5})\b`)
+	// No instruction has four digits after a word like these but this one.
+	squawks = regexp.MustCompile(`(?i)\b(?:sq[a-z]{1,6}|skw[a-z]{2,4}|swa[pbtc])[, ]*([0-7]{4,5}|(?:[0-7] ){3}[0-7])\b`)
+	squawk9 = regexp.MustCompile(`(?i)\b(squawk )(\d{5})\b`)
 )
 
 // Tidy undoes what a recognizer is known to do to a controller's words. It
@@ -52,6 +54,7 @@ func Tidy(s string) string {
 	s = win.ReplaceAllString(s, "wind $1")
 	s = reback.ReplaceAllString(s, "readback")
 	s = garble.ReplaceAllString(s, "readback correct")
+	s = squawks.ReplaceAllString(s, "squawk $1")
 	drop := func(re *regexp.Regexp, group int) {
 		s = re.ReplaceAllStringFunc(s, func(m string) string {
 			g := re.FindStringSubmatch(m)

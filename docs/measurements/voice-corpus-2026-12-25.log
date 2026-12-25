@@ -1,26 +1,22 @@
     corpus_test.go:106: recognizer sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
-    corpus_test.go:183: routine: say again: "Lindbergh 3682, continue taxi" was heard as "Limbug3682 continued taxi." (0.95; before "Linbug 3682 continued taxi."): taxi without a destination
-    corpus_test.go:183: routine: say again: "Envoy 4931, runway 16, cleared for takeoff" was heard as "And by 49031, runway 16 cleared for takeoff." (0.95; before "And by 49031, runway 16 cleared for takeoff."): nobody by that callsign
-    corpus_test.go:183: routine: say again: "Envoy 615, runway 16, line up and wait" was heard as "And boy 615, runway 16, line up and wait." (0.95; before "And boy 615, runway 16, line up and wait."): nobody by that callsign
-    corpus_test.go:183: routine: say again: "Brickyard 3865, climb and maintain 14,000" was heard as "Recured 3 at 65. Climb and maintain 14000." (0.95; before "Rickyard 3 at 65. Climb and maintain 14000."): nobody by that callsign
-    corpus_test.go:183: noise: say again: "Delta 3317, continue taxi" was heard as "Delta 3317, continue packaging." (0.95; before "Delta 3317, continue packaging."): continue what?
-    corpus_test.go:183: cut off: say again: "Brickyard 2742, runway 20, cleared for takeoff" was heard as "Brickyard 2742, runway 20." (0.95; before "Brickyard 2742, runway 20"): runway 20, and then what?
-    corpus_test.go:183: cut off: say again: "Delta 3317, runway 16, cleared for takeoff" was heard as "Delta 3317, runway 16 clear." (0.95; before "Delta 3317, runway 16, clear."): runway 16, and then what?
-    corpus_test.go:183: noise: say again: "Endeavor 1587, cross runway 2" was heard as "Devil 1587, crossroom re2." (0.95; before "Debra 1587, Crossburn Way 2."): no instruction recognized
-    corpus_test.go:183: cut off: say again: "Delta 3016, runway 20, line up and wait" was heard as "Delta 3016, runway 20." (0.95; before "Delta 3016 runway 2-0."): runway 20, and then what?
-    corpus_test.go:183: noise: say again: "Brickyard 2742, continue taxi" was heard as "Richard 2742 continued packs." (0.95; before "Rickyard 2742 continue packing."): no instruction recognized
+    corpus_test.go:183: routine: say again: "Brickyard 3865, climb and maintain 14,000" was heard as "Recured 3 at 65. Climb and maintain 14000." (0.95; before "Recurr 3 at 65. Climb and maintain 14000."): nobody by that callsign
+    corpus_test.go:183: cut off: say again: "Brickyard 2742, runway 20, cleared for takeoff" was heard as "Brickyard 2742, runway 20." (0.95; before "Brickyard 2742, runway 20."): runway 20, and then what?
+    corpus_test.go:183: cut off: say again: "Delta 3317, runway 16, cleared for takeoff" was heard as "Delta 3317, runway 16, clear." (0.95; before "Delta 3317, runway 16, clear."): runway 16, and then what?
+    corpus_test.go:183: noise: say again: "Endeavor 1587, cross runway 2" was heard as "Devil 1587, Crossbow May 2." (0.95; before "Double 1587, Crossbow Way 2."): no instruction recognized
+    corpus_test.go:183: cut off: say again: "Delta 3016, runway 20, line up and wait" was heard as "Delta 3016, runway 20." (0.95; before "Delta 3016 runway 20."): runway 20, and then what?
+    corpus_test.go:183: noise: say again: "Brickyard 2742, continue taxi" was heard as "Ricky 2742 continue passing." (0.95; before "Rickyard 2742 continued capture."): continue what?
     corpus_test.go:183: cut off: say again: "Endeavor 1587, pushback approved" was heard as "Endeavour 1587 pushback" (0.95; before "Endeavour 1587 pushback"): no instruction recognized
-    corpus_test.go:183: noise: say again: "Spirit Wings 4978, runway 16, taxi via U, U, hold short of runway 16" was heard as "Spirit Wings 49078, Runway 16, Taxi Bay Uniform, Uniform, Holds Short of Runway 16." (0.95; before "Spirit Wings 49078, Lunway 16, Taxi Builder Uniform Uniform, holds short of runway 16."): the route was not heard
-    corpus_test.go:183: cut off: say again: "Spirit Wings 4978, runway 16, cleared for takeoff" was heard as "Spirit Wings 49078 Runway 16" (0.95; before "Spirit Wings 49078 Runway 16"): runway 16, and then what?
+    corpus_test.go:183: noise: say again: "Spirit Wings 4978, runway 16, taxi via U, U, hold short of runway 16" was heard as "Spirit Wings 4978, Runway 16, Taxi Bill, Uniform Uniform, Hold Short of Runway 16." (0.95; before "Spirit Wings 4978, runway 16, taxi bill, uniform, uniform, holds short of runway 16."): the route was not heard
+    corpus_test.go:183: cut off: say again: "Spirit Wings 4978, runway 16, cleared for takeoff" was heard as "Spirit Wings 49078 Runway 16" (0.95; before "Spirit Wings 49 or 78 Runway 16"): runway 16, and then what?
     corpus_test.go:183: cut off: say again: "Delta 3016, cross runway 16" was heard as "Delta 3016, cross runway." (0.95; before "Delta 3016, cross runway."): runway number not heard
-    corpus_test.go:183: noise: say again: "Brickyard 2742, cross runway 20" was heard as "Rickyard 2742, pass one making 0." (0.95; before "Ricky 2742 Fast 1 May 2"): no instruction recognized
+    corpus_test.go:183: noise: say again: "Brickyard 2742, cross runway 20" was heard as "Rickyard 2742, pass runway 200." (0.95; before "Ricky 2742, pass one way 20."): runway 20, and then what?
     corpus_test.go:183: cut off: say again: "Endeavor 1587, runway 16, cleared for takeoff" was heard as "Endeavour 1587, runway 16, clear" (0.95; before "Endeavour 1587, runway 16, clear."): runway 16, and then what?
-    corpus_test.go:183: cut off: say again: "Brickyard 2742, runway 20, line up and wait" was heard as "Rickyard 2742, runway 20." (0.95; before "Rickyard 2742, runway 2-0."): runway 20, and then what?
-    corpus_test.go:262: routine  112 right,  4 asked again, 0 wrong; release to text p50 120ms, p95 230ms, p99 290ms
-    corpus_test.go:262: noise      5 right,  5 asked again, 0 wrong; release to text p50 180ms, p95 410ms, p99 410ms
-    corpus_test.go:262: quiet     10 right,  0 asked again, 0 wrong; release to text p50 110ms, p95 190ms, p99 190ms
-    corpus_test.go:262: cut off    2 right,  8 asked again, 0 wrong; release to text p50 220ms, p95 310ms, p99 310ms
-    corpus_test.go:262: hum       10 right,  0 asked again, 0 wrong; release to text p50 120ms, p95 180ms, p99 180ms
-    corpus_test.go:265: memory: 31 MB before, 689 MB more to listen, 2571 MB in all
---- PASS: TestCorpus (171.06s)
-ok  	github.com/mmp/vice/atc/voice/native	171.109s
+    corpus_test.go:183: noise: say again: "Brickyard 3150, cross runway 34" was heard as "The care 3150, cost 1834." (0.95; before "Recur 3150, cross run EP4."): no instruction recognized
+    corpus_test.go:183: cut off: say again: "Brickyard 2742, runway 20, line up and wait" was heard as "Rickyard 2742, runway 20." (0.95; before "Rickyard 2742, runway 20."): runway 20, and then what?
+    corpus_test.go:262: routine  115 right,  1 asked again, 0 wrong; release to text p50 170ms, p95 300ms, p99 460ms
+    corpus_test.go:262: noise      5 right,  5 asked again, 0 wrong; release to text p50 250ms, p95 530ms, p99 530ms
+    corpus_test.go:262: quiet     10 right,  0 asked again, 0 wrong; release to text p50 180ms, p95 430ms, p99 430ms
+    corpus_test.go:262: cut off    2 right,  8 asked again, 0 wrong; release to text p50 320ms, p95 360ms, p99 360ms
+    corpus_test.go:262: hum       10 right,  0 asked again, 0 wrong; release to text p50 180ms, p95 300ms, p99 300ms
+    corpus_test.go:265: memory: 30 MB before, 690 MB more to listen, 2569 MB in all
+--- PASS: TestCorpus (260.46s)

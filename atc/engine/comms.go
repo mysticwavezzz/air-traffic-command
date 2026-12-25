@@ -344,7 +344,7 @@ func (s *Session) complete(f *Flight, orders []order.Order) {
 					o.Dest = n[0]
 				}
 			}
-			if sameProcedure(o.Procedure, f.Filed.Procedure) {
+			if sameProcedure(o.Procedure, f.Filed.Procedure) || s.garbledProcedure(o.Procedure, f.Filed.Procedure) {
 				o.Procedure = f.Filed.Procedure
 			}
 		}
@@ -361,6 +361,23 @@ func sameProcedure(said, filed string) bool {
 	}
 	return strings.EqualFold(a, b) || len(b) > 3 && strings.EqualFold(a[:3], b[:3]) ||
 		len(consonants(b)) > 1 && consonants(a) == consonants(b)
+}
+
+// garbledProcedure reports whether what was heard has the number of the filed
+// procedure but a name that nobody here is filed with: "lose out 6" is LUCYL6.
+// It is not held against the controller.
+func (s *Session) garbledProcedure(said, filed string) bool {
+	const digits = "0123456789"
+	stem, number := strings.TrimRight(said, digits), strings.TrimLeft(filed, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	if stem == "" || number == "" || said[len(stem):] != number {
+		return false
+	}
+	for _, f := range s.Flights() {
+		if p := f.Filed.Procedure; p != filed && sameProcedure(stem+p[len(strings.TrimRight(p, digits)):], p) {
+			return false // another one that there is
+		}
+	}
+	return true
 }
 
 // consonants is how a name sounds, roughly: a recognizer is surer of its

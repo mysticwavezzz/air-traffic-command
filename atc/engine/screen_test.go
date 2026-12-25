@@ -41,7 +41,7 @@ func TestProcedureNames(t *testing.T) {
 // TestProcedureIsReadBack checks that a clearance that was typed or spoken
 // loses nothing, and that a wrong departure procedure is noticed.
 func TestProcedureIsReadBack(t *testing.T) {
-	for _, proc := range []string{"kallie seven", "colin eight"} {
+	for _, proc := range []string{"kallie seven", "lose out seven", "colin eight"} {
 		s := session(t, richmond(t), "20", func(c *Config, a *Synthetic) {
 			c.Player, c.Positions = me, []string{"RIC_DEL"}
 			a.AddDeparture("SIM101", 5*time.Second)

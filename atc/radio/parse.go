@@ -633,9 +633,11 @@ func (p *parser) clearance() {
 			}
 		case p.take("departure frequency", "departure on"):
 			o.Frequency = p.frequency()
+			p.wholeFrequency(o.Frequency)
 		case p.take("departure"):
 			if fq := p.frequency(); fq != "" {
 				o.Frequency = fq
+				p.wholeFrequency(fq)
 			} else if o.Procedure == "" {
 				o.Procedure = p.procedure()
 			}
@@ -647,10 +649,33 @@ func (p *parser) clearance() {
 			p.add(o)
 			return
 		default:
-			p.i++ // the rest of the route is as filed
+			// The rest of the route is as filed. Four digits are no part of
+			// one: they are the code, and the word before them was lost.
+			if n := p.digits(); n == 4 && o.Squawk == "" {
+				p.fail("squawk code not heard")
+			} else {
+				p.i += max(n, 1)
+			}
 		}
 	}
 	p.add(o)
+}
+
+// wholeFrequency asks again if more digits follow a frequency, or if there is
+// none like it: then a code runs on from it, and the word between was lost.
+func (p *parser) wholeFrequency(f string) {
+	if f != "" && (!channelled(f) || p.digits() > 0) {
+		p.fail("frequency and squawk code not heard apart")
+	}
+}
+
+// digits counts the digits that come next.
+func (p *parser) digits() int {
+	n := 0
+	for p.i+n < len(p.ws) && p.ws[p.i+n].digit {
+		n++
+	}
+	return n
 }
 
 // procedure returns the name before the word "departure" that was just read,
