@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "id": "ZDC32",
+ "name": "WASHINGTON CENTER, SECTOR 32 (GORDONSVILLE)",
+ "fictional": false,
+ "notice": "SIMULATION ONLY. NOT FOR NAVIGATION. A limited center sector: the airspace, routes, frequencies and traffic flows are VICE's scenario data, whose agreement with current FAA sectorization has not been verified. There are no sector boundaries. Which sector receives an aircraft is chosen by its destination and is approximate.",
+ "sources": [
+  {
+   "id": "vice-zdc1",
+   "title": "VICE scenario data, ZDC 32 - Gordonsville",
+   "url": "https://github.com/mmp/vice",
+   "license": "GPL-3.0",
+   "covers": "sector positions and frequencies, routes, traffic rates",
+   "verification": "approximate"
+  },
+  {
+   "id": "next",
+   "title": "Receiving sectors",
+   "license": "project",
+   "covers": "which sector an aircraft is handed to",
+   "verification": "approximate"
+  }
+ ],
+ "ref_lat": 38.0126,
+ "ref_lon": -78.1531,
+ "elevation_ft": 0,
+ "magnetic_variation_west": 10,
+ "airspace": {
+  "tracon": "ZDC",
+  "scenarios": [
+   "ZDC 32 - Gordonsville"
+  ],
+  "airport": "KRIC",
+  "center": "Washington Center",
+  "next": {
+   "KRIC": "PCT2L",
+   "KIAD": "PCT3M",
+   "KRDU": "36",
+   "KORF": "20",
+   "KCLT": "22",
+   "KPHL": "12",
+   "KEWR": "12",
+   "": "52"
+  },
+  "enroute": true,
+  "traffic": 0.3,
+  "separation_nm": 5
+ },
+ "nodes": [],
+ "edges": [],
+ "runways": [],
+ "positions": [
+  {
+   "id": "ZDC_32",
+   "kind": "center",
+   "radio_name": "Washington Center",
+   "frequency": "133.725",
+   "frequency_verified": false
+  }
+ ]
+}

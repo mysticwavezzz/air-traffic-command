@@ -48,7 +48,7 @@ func (s *Session) controllers() {
 				continue
 			}
 			var acted bool
-			switch s.kindOf(pos) {
+			switch s.job(pos) {
 			case "delivery":
 				acted = s.delivers(who, pos)
 			case "ground":
@@ -64,6 +64,14 @@ func (s *Session) controllers() {
 			}
 		}
 	}
+}
+
+// job is the kind of a position, or "approach" for any that has the radar.
+func (s *Session) job(pos string) string {
+	if pos == s.radarPosition() {
+		return "approach"
+	}
+	return s.kindOf(pos)
 }
 
 // quiet reports whether a controller can start talking: nobody is, and
@@ -468,7 +476,7 @@ const roomy = 8
 // departures pile up behind them, and say when it is no longer needed. It is
 // a phone call if there is a person at either end.
 func (s *Session) spacing() {
-	tw, ap := s.position("tower"), s.position("approach")
+	tw, ap := s.position("tower"), s.radarPosition()
 	if tw == "" || ap == "" || !strings.HasPrefix(s.Board.Staff(tw), AI) {
 		return
 	}
@@ -531,8 +539,8 @@ func (s *Session) towers(who, pos string) bool {
 		a := s.Surf.Get(f.Callsign)
 		if a == nil || a.Phase != ground.LinedUp || a.Grants[s.pair(f.Runway)] == ground.Takeoff {
 			if f.Phase == Departing && s.kindOf(s.Board.Owners[f.Callsign]) == "tower" {
-				if t, ok := s.Air.Target(f.Callsign); ok && t.Altitude > s.F.ElevationFt+350 && s.position("approach") != "" {
-					return s.tell(who, f, s.contact(s.position("approach")))
+				if t, ok := s.Air.Target(f.Callsign); ok && t.Altitude > s.F.ElevationFt+350 && s.radarPosition() != "" {
+					return s.tell(who, f, s.contact(s.radarPosition()))
 				}
 			}
 			continue

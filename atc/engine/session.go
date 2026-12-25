@@ -335,6 +335,14 @@ func (s *Session) position(kind string) string {
 	return ""
 }
 
+// radarPosition is the position whose controller has the radar, or "".
+func (s *Session) radarPosition() string {
+	if p := s.F.Radar(); p != nil {
+		return p.ID
+	}
+	return ""
+}
+
 // first returns the first position that exists of several kinds.
 func (s *Session) first(kinds ...string) string {
 	for _, k := range kinds {

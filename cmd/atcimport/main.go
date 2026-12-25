@@ -42,6 +42,7 @@ type chart struct {
 	Dependencies []facility.Dependency `json:"runway_dependencies"`
 	Flows        []facility.Flow       `json:"flows"`
 	HotSpots     []facility.HotSpot    `json:"hot_spots"`
+	Airspace     facility.Airspace     `json:"airspace"`
 }
 
 func main() {
@@ -169,7 +170,7 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 
 	const nasrURL = "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/"
 	const usGov = "US Government work, public domain (17 USC 105)"
-	f := &facility.Facility{
+	f := &facility.Facility{Airspace: c.Airspace,
 		Schema: 1, ID: c.Facility, Name: base[0]["ARPT_NAME"],
 		Notice: "SIMULATION ONLY. NOT FOR NAVIGATION. " + c.Method,
 		Sources: []facility.Source{

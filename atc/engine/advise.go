@@ -62,7 +62,7 @@ func (s *Session) Advise(who string) *Input {
 			continue
 		}
 		var ok bool
-		switch s.kindOf(pos) {
+		switch s.job(pos) {
 		case "delivery":
 			ok = s.delivers(who, pos)
 		case "ground":
@@ -86,7 +86,7 @@ func (s *Session) vectors(in *Input) bool {
 	switch {
 	case h == nil:
 		return false
-	case !h.HandOff && s.flights[h.Callsign] != nil && s.kindOf(s.Board.Owners[h.Callsign]) != "approach":
+	case !h.HandOff && s.flights[h.Callsign] != nil && s.Board.Owners[h.Callsign] != s.radarPosition():
 		return false // the tower has yet to send it over
 	case h.HandOff:
 		in.Kind, in.Callsign, in.To = DoHandoff, h.Callsign, Center

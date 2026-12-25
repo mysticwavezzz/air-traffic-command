@@ -51,6 +51,7 @@ type vector struct {
 	around  bool          // it began again after going around
 	left    bool          // it was sent to another frequency
 	first   bool          // it needs to land before the others
+	via     bool          // it descends on its arrival
 	keep    time.Time     // until when a heading for separation stands
 }
 
@@ -66,12 +67,13 @@ type radar struct {
 	held   map[string]*holding // arrivals that the center holds
 	let    time.Time           // when it let the last one go
 	space  float64             // miles between arrivals that the tower asked for
+	apart  float64             // miles planned for between aircraft
 	closed bool                // no runway can take arrivals
 	ps     map[string]*path    // where everybody will be, while deciding
 }
 
 func (r *radar) init(a *Air) {
-	*r = radar{a: a, finals: map[string]*final{}, known: map[string]*vector{}, held: map[string]*holding{}}
+	*r = radar{a: a, finals: map[string]*final{}, known: map[string]*vector{}, held: map[string]*holding{}, apart: margin + max(3, a.cfg.Miles)}
 	for _, rw := range a.Sim.State.ArrivalRunways {
 		if rw.Airport == a.airport {
 			if f := r.findFinal(string(rw.Runway.Base())); f != nil {
@@ -219,7 +221,9 @@ func (r *radar) choose() *proposal {
 			continue
 		}
 		var p *proposal
-		if ac.ArrivalAirport == r.a.airport && !ac.DepartedHere() {
+		if r.a.cfg.Enroute {
+			p = r.enroute(ac, v)
+		} else if ac.ArrivalAirport == r.a.airport && !ac.DepartedHere() {
 			p = r.arrival(ac, v)
 		} else {
 			p = r.departure(ac, v)
@@ -343,17 +347,26 @@ func (a *Air) HandOff(callsign string) (string, error) {
 
 // next is the sector a departure goes to.
 func (r *radar) next(fp *sim.FlightPlan) string {
+	if r.a.cfg.Enroute {
+		if to := r.a.cfg.Next[string(fp.ArrivalAirport)]; to != "" {
+			return to
+		}
+		return r.a.cfg.Next[""]
+	}
 	fa := &r.a.Sim.State.FacilityAdaptation
 	if to, ok := fa.AirspaceAwarenessController("2", fp); ok {
 		return to
 	}
-	return "W16"
+	return r.a.cfg.Next[""]
 }
 
 // sequence keeps the landing order and works out how much each arrival has
 // to lose. An arrival gets its place when it comes on the frequency, by how
 // soon it could land, and keeps it; one that goes around gets a new one.
 func (r *radar) sequence() {
+	if r.a.cfg.Enroute {
+		return
+	}
 	f := r.finals[r.land]
 	if f == nil {
 		return
@@ -642,6 +655,12 @@ func (r *radar) departure(ac *sim.Aircraft, v *vector) *proposal {
 		return &proposal{commands: []string{"FC"}, urgency: 4, then: func(v *vector) { v.last = now }}
 	}
 	if !v.last.IsZero() && now.Sub(v.last) < 15*time.Second || now.Before(v.keep) {
+		return nil
+	}
+	if !ac.DepartedHere() { // it passes through
+		if !v.course && r.miles(ac) < 25 {
+			v.course = true
+		}
 		return nil
 	}
 	set := *v

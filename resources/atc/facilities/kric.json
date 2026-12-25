@@ -47,6 +47,21 @@
  "ref_lon": -77.31973861,
  "elevation_ft": 167.5,
  "magnetic_variation_west": 10,
+ "airspace": {
+  "tracon": "PCT",
+  "scenarios": [
+   "JRV - RIC North",
+   "JRV - RIC South"
+  ],
+  "airport": "KRIC",
+  "tower": "Richmond Tower 121.1",
+  "center": "Washington Center",
+  "next": {
+   "": "W16"
+  },
+  "vfr": 1,
+  "overflights": true
+ },
  "nodes": [
   {
    "id": "R2_U4",

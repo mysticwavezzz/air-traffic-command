@@ -188,7 +188,7 @@ func (s *Session) toCenter(in Input) error {
 	}
 	to, err := s.Air.HandOff(in.Callsign)
 	if err == nil {
-		s.log("handoff.offered", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"from": s.position("approach"), "to": to})
+		s.log("handoff.offered", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"from": s.radarPosition(), "to": to})
 	}
 	return err
 }
@@ -200,13 +200,13 @@ func (s *Session) fromCenter(in Input) error {
 	}
 	err := s.Air.Accept(in.Callsign)
 	if err == nil {
-		s.log("handoff.accepted", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"to": s.position("approach")})
+		s.log("handoff.accepted", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"to": s.radarPosition()})
 	}
 	return err
 }
 
 func (s *Session) radarOnly(who string) error {
-	if p := s.position("approach"); p == "" || s.Board.Staff(p) != who {
+	if p := s.radarPosition(); p == "" || s.Board.Staff(p) != who {
 		return fmt.Errorf("%w: that is for the radar controller", coord.ErrNotOwner)
 	}
 	return nil

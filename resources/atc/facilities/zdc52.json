@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "id": "ZDC52",
+ "name": "WASHINGTON CENTER, SECTOR 52 (TECH)",
+ "fictional": false,
+ "notice": "SIMULATION ONLY. NOT FOR NAVIGATION. A limited center sector: the airspace, routes, frequencies and traffic flows are VICE's scenario data, whose agreement with current FAA sectorization has not been verified. There are no sector boundaries. Which sector receives an aircraft is chosen by its destination and is approximate.",
+ "sources": [
+  {
+   "id": "vice-zdc1",
+   "title": "VICE scenario data, ZDC 52 - Tech",
+   "url": "https://github.com/mmp/vice",
+   "license": "GPL-3.0",
+   "covers": "sector positions and frequencies, routes, traffic rates",
+   "verification": "approximate"
+  },
+  {
+   "id": "next",
+   "title": "Receiving sectors",
+   "license": "project",
+   "covers": "which sector an aircraft is handed to",
+   "verification": "approximate"
+  }
+ ],
+ "ref_lat": 37.2,
+ "ref_lon": -79.6,
+ "elevation_ft": 0,
+ "magnetic_variation_west": 10,
+ "airspace": {
+  "tracon": "ZDC",
+  "scenarios": [
+   "ZDC 52 - Tech"
+  ],
+  "airport": "KRIC",
+  "center": "Washington Center",
+  "next": {
+   "KRIC": "PCT2L",
+   "KORF": "20",
+   "KRDU": "36",
+   "": "32"
+  },
+  "enroute": true,
+  "traffic": 0.5,
+  "separation_nm": 5
+ },
+ "nodes": [],
+ "edges": [],
+ "runways": [],
+ "positions": [
+  {
+   "id": "ZDC_52",
+   "kind": "center",
+   "radio_name": "Washington Center",
+   "frequency": "133.575",
+   "frequency_verified": false
+  }
+ ]
+}

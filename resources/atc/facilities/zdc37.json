@@ -1,0 +1,59 @@
+{
+ "schema_version": 1,
+ "id": "ZDC37",
+ "name": "WASHINGTON CENTER, SECTOR 37 (MARLINTON)",
+ "fictional": false,
+ "notice": "SIMULATION ONLY. NOT FOR NAVIGATION. A limited center sector: the airspace, routes, frequencies and traffic flows are VICE's scenario data, whose agreement with current FAA sectorization has not been verified. There are no sector boundaries. Which sector receives an aircraft is chosen by its destination and is approximate.",
+ "sources": [
+  {
+   "id": "vice-zdc3",
+   "title": "VICE scenario data, ZDC 37 - Marlinton",
+   "url": "https://github.com/mmp/vice",
+   "license": "GPL-3.0",
+   "covers": "sector positions and frequencies, routes, traffic rates",
+   "verification": "approximate"
+  },
+  {
+   "id": "next",
+   "title": "Receiving sectors",
+   "license": "project",
+   "covers": "which sector an aircraft is handed to",
+   "verification": "approximate"
+  }
+ ],
+ "ref_lat": 38.2,
+ "ref_lon": -80.1,
+ "elevation_ft": 0,
+ "magnetic_variation_west": 10,
+ "airspace": {
+  "tracon": "ZDC",
+  "scenarios": [
+   "ZDC 37 - Marlinton"
+  ],
+  "airport": "KRIC",
+  "center": "Washington Center",
+  "next": {
+   "KRIC": "52",
+   "KORF": "52",
+   "KDCA": "03",
+   "KBWI": "03",
+   "KIAD": "05",
+   "": "32"
+  },
+  "enroute": true,
+  "traffic": 0.45,
+  "separation_nm": 5
+ },
+ "nodes": [],
+ "edges": [],
+ "runways": [],
+ "positions": [
+  {
+   "id": "ZDC_37",
+   "kind": "center",
+   "radio_name": "Washington Center",
+   "frequency": "133.025",
+   "frequency_verified": false
+  }
+ ]
+}

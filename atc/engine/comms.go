@@ -69,7 +69,7 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if a := s.airReply(text, heard); a != nil {
 		return *a
 	}
-	if f := s.flights[r.Callsign]; f != nil && s.kindOf(s.Board.Owners[f.Callsign]) != "approach" {
+	if f := s.flights[r.Callsign]; f != nil && s.Board.Owners[f.Callsign] != s.radarPosition() {
 		return r
 	}
 	if heard != 0 && heard < radio.MinConfidence {
@@ -105,7 +105,7 @@ func (s *Session) airReply(text string, heard float64) *radio.Result {
 }
 
 func (s *Session) worksRadar(who string) bool {
-	p := s.position("approach")
+	p := s.radarPosition()
 	return p != "" && s.Board.Staff(p) == who
 }
 
@@ -148,13 +148,13 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 		return nil, fmt.Errorf("no instruction")
 	}
 	f := s.flights[callsign]
-	pos := s.position("approach")
+	pos := s.radarPosition()
 	if f != nil {
 		pos = s.Board.Owners[callsign]
 	}
 	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || orders[0].Kind == order.PilotDeviation)
-	if air && (f == nil || s.kindOf(pos) == "approach") {
-		pos = s.position("approach")
+	if air && (f == nil || pos == s.radarPosition()) {
+		pos = s.radarPosition()
 		if pos == "" || s.Board.Staff(pos) != who {
 			return nil, fmt.Errorf("%s does not work %s", who, pos)
 		}
@@ -693,7 +693,7 @@ func (s *Session) crews() {
 			Ref: string(q.Need), NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))})
 	}
 	for _, pc := range s.Air.Calls() {
-		p := s.position("approach")
+		p := s.radarPosition()
 		if p != "" {
 			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: pc.Text, NotUntil: s.Now()})
 		}

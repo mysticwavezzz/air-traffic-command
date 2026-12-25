@@ -119,7 +119,31 @@ type Flow struct {
 	Arrivals   []string `json:"arrivals"`
 }
 
+// Airspace says which of VICE's airspaces surrounds the facility. Everything
+// that differs from one facility to another is data, so that adding one takes
+// a file and no code.
+type Airspace struct {
+	Tracon string `json:"tracon"` // VICE's name for it, e.g. PCT
+	// Scenarios are the VICE scenarios whose runways and routes are used. The
+	// first gives the control positions.
+	Scenarios []string `json:"scenarios"`
+	Airport   string   `json:"airport"` // whose weather is used
+	Tower     string   `json:"tower,omitempty"`
+	Center    string   `json:"center,omitempty"` // what the next facility is called on the radio
+	// Next names the sector that aircraft go to by their destination, and
+	// "" any others.
+	Next map[string]string `json:"next"`
+	// Enroute is a sector of a center: there is no airport to work, and the
+	// traffic is the scenario's own.
+	Enroute     bool    `json:"enroute,omitempty"`
+	Traffic     float64 `json:"traffic,omitempty"`       // scales that traffic; 1 if left out
+	Miles       float64 `json:"separation_nm,omitempty"` // 3 if left out
+	VFR         float64 `json:"vfr,omitempty"`           // scales the VFR traffic at airports nearby
+	Overflights bool    `json:"overflights,omitempty"`
+}
+
 type Facility struct {
+	Airspace     Airspace     `json:"airspace,omitzero"`
 	Schema       int          `json:"schema_version"`
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`
@@ -210,6 +234,22 @@ func (f *Facility) Position(id string) *Position {
 		}
 	}
 	return nil
+}
+
+// Radar returns the position that has the radar, or nil.
+func (f *Facility) Radar() *Position {
+	if f.Airspace.Enroute {
+		return f.PositionOf("center")
+	}
+	return f.PositionOf("approach")
+}
+
+// Separation is how many miles the radar controller keeps between aircraft.
+func (f *Facility) Separation() float64 {
+	if f.Airspace.Miles > 0 {
+		return f.Airspace.Miles
+	}
+	return 3
 }
 
 // PositionOf returns the first position of the given kind.
@@ -308,6 +348,16 @@ func (f *Facility) Lint() []string {
 	var bad []string
 	add := func(format string, a ...any) { bad = append(bad, fmt.Sprintf(format, a...)) }
 
+	if f.Airspace.Enroute {
+		if len(f.Nodes)+len(f.Edges)+len(f.Runways) > 0 || f.Radar() == nil || f.RefLat == 0 {
+			add("a center sector has a center position and a reference point, and no airport")
+		}
+	} else if f.Radar() != nil && f.Airspace.Tracon == "" && !f.Fictional {
+		add("an approach position needs an airspace")
+	}
+	if f.Airspace.Enroute {
+		return bad
+	}
 	if len(f.Nodes) == 0 {
 		return []string{"no nodes"}
 	}

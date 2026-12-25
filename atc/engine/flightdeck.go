@@ -166,7 +166,7 @@ func (c *Cockpit) intends(d pilot.Deck, t Target, arriving bool) string {
 
 // airAsk has a crew call. The request counts once it has been heard.
 func (s *Session) airAsk(c *Cockpit, t Target, need pilot.Need, text string) {
-	pos := s.position("approach")
+	pos := s.radarPosition()
 	if t.OnTower {
 		pos = s.first("tower", "approach")
 	}
@@ -387,7 +387,7 @@ func (s *Session) conforms(c *Cockpit, t Target) {
 	}
 	if c.wrong != "" && s.Now().Sub(c.wrongAt) > 25*time.Second {
 		s.find(policy.Finding{Rule: "readback", Severity: policy.Minor, Text: "a wrong readback was not corrected: " + c.wrong},
-			c.by, s.position("approach"), c.Callsign, 0)
+			c.by, s.radarPosition(), c.Callsign, 0)
 		c.wrong = ""
 	}
 	if c.Told == 0 || c.watched || c.Deck.AssignedAltitude == c.Told || c.Deck.AssignedAltitude == 0 {
@@ -396,7 +396,7 @@ func (s *Session) conforms(c *Cockpit, t Target) {
 	// Past the altitude that it was assigned, on the way to another.
 	if off := math.Abs(t.Altitude - float64(c.Told)); off >= 300 && (t.Altitude-float64(c.Told))*float64(c.Deck.AssignedAltitude-c.Told) > 0 {
 		c.watched = true
-		s.deviates(c.Callsign, s.position("approach"), "altitude", fmt.Sprintf("assigned %d feet, observed at %.0f", c.Told, math.Round(t.Altitude/100)*100),
+		s.deviates(c.Callsign, s.radarPosition(), "altitude", fmt.Sprintf("assigned %d feet, observed at %.0f", c.Told, math.Round(t.Altitude/100)*100),
 			c.wrong == "" && !c.misread(), c.Traits)
 	}
 }
@@ -421,13 +421,13 @@ func (s *Session) notifies(who, pos string) bool {
 		}
 		at := s.Board.Owners[d.Callsign]
 		if t, ok := s.Air.Target(d.Callsign); ok && t.Ours {
-			at = s.position("approach")
+			at = s.radarPosition()
 		}
 		if at != pos {
 			continue
 		}
 		o := order.Order{Kind: order.PilotDeviation, Position: s.F.Position(pos).RadioName}
-		if f := s.flights[d.Callsign]; f != nil && at != s.position("approach") {
+		if f := s.flights[d.Callsign]; f != nil && at != s.radarPosition() {
 			return s.tell(who, f, o)
 		}
 		t, _ := s.Air.Target(d.Callsign)
@@ -507,7 +507,7 @@ func (s *Session) windOut(typ, runway string) string {
 // inTheWay names an arrival that is too low and too close to the airport,
 // and not on final, for a departure to be let go.
 func (s *Session) inTheWay() string {
-	if s.position("approach") == "" {
+	if s.radarPosition() == "" {
 		return ""
 	}
 	var mid facility.Point

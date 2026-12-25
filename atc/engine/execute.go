@@ -248,7 +248,7 @@ func (s *Session) contactPosition(f *Flight, o order.Order) string {
 			}
 		}
 		if f.Departure && o.Position == "departure" {
-			return s.position("approach")
+			return s.radarPosition()
 		}
 		return ""
 	}
@@ -585,7 +585,7 @@ func (s *Session) climbOut(f *Flight, t Target) {
 		s.Surf.Airborne(f.Callsign)
 	}
 	if t.Altitude > s.F.ElevationFt+700 && s.kindOf(s.Board.Owners[f.Callsign]) == "tower" {
-		if to := s.position("approach"); to != "" {
+		if to := s.radarPosition(); to != "" {
 			// The airborne simulation has departures call the radar
 			// controller by themselves, as at many airports.
 			s.Channels[s.Board.Owners[f.Callsign]].Drop(f.Callsign)

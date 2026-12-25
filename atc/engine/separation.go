@@ -16,7 +16,7 @@ const feetPerMile = 6076.12
 // has come closer than they may. Pairs of which the tower has one are the
 // tower's to keep apart by looking.
 func (s *Session) separation() {
-	if s.position("approach") == "" {
+	if s.radarPosition() == "" {
 		return
 	}
 	var ts []Target
@@ -26,6 +26,7 @@ func (s *Session) separation() {
 			ts, at = append(ts, t), append(at, s.F.Project(t.Lat, t.Lon))
 		}
 	}
+	miles := s.F.Separation()
 	close := map[string]bool{}
 	for i, a := range ts {
 		for j := range i {
@@ -34,7 +35,7 @@ func (s *Session) separation() {
 				continue
 			}
 			d := at[i].Dist(at[j]) / feetPerMile
-			if d >= 3 || diverging(a, b, at[i], at[j], s.F.MagVarWest) {
+			if d >= miles || diverging(a, b, at[i], at[j], s.F.MagVarWest) {
 				continue
 			}
 			key := b.Callsign + "/" + a.Callsign
@@ -43,10 +44,10 @@ func (s *Session) separation() {
 				continue
 			}
 			sev := policy.Minor
-			if d < 2.5 && math.Abs(a.Altitude-b.Altitude) < 700 {
+			if d < miles*5/6 && math.Abs(a.Altitude-b.Altitude) < 700 {
 				sev = policy.Major
 			}
-			pos := s.position("approach")
+			pos := s.radarPosition()
 			s.find(policy.Finding{Rule: "radar-separation", Severity: sev,
 				Text: fmt.Sprintf("%s and %s came within %.1f miles and %.0f feet", b.Callsign, a.Callsign, d, math.Abs(a.Altitude-b.Altitude))},
 				s.Board.Staff(pos), pos, a.Callsign, 0)

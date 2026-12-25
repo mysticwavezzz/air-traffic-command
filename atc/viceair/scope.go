@@ -2,6 +2,7 @@ package viceair
 
 import (
 	"fmt"
+	"github.com/mmp/vice/sim"
 	"maps"
 	"math"
 	"slices"
@@ -246,6 +247,10 @@ func (a *Air) Words(callsign, commands string) (string, error) {
 	}
 	parts := []string{a.Name(callsign)}
 	for _, c := range strings.Fields(commands) {
+		if c == "FC" {
+			parts = append(parts, "contact "+a.onto(ac))
+			continue
+		}
 		w, err := a.word(ac.Altitude(), c)
 		if err != nil {
 			return "", err
@@ -258,6 +263,20 @@ func (a *Air) Words(callsign, commands string) (string, error) {
 	return strings.Join(parts, ", "), nil
 }
 
+// onto names who an aircraft has been handed to, and the frequency.
+func (a *Air) onto(ac *sim.Aircraft) string {
+	if fp := a.radar.plan(ac); fp != nil && a.cfg.Enroute && !a.radar.ours(fp.TrackingController) {
+		if c := a.Sim.State.Controllers[fp.TrackingController]; c != nil {
+			name := c.RadioName
+			if name == "" {
+				name = a.cfg.Center
+			}
+			return name + " " + strings.TrimRight(c.Frequency.String(), "0")
+		}
+	}
+	return a.cfg.Center
+}
+
 func (a *Air) word(altitude float32, c string) (string, error) {
 	bad := fmt.Errorf("%q is not an instruction", c)
 	switch c {
@@ -266,7 +285,9 @@ func (a *Air) word(altitude float32, c string) (string, error) {
 	case "TO":
 		return "contact " + a.cfg.Tower, nil
 	case "FC":
-		return "contact Washington Center", nil
+		return "contact " + a.cfg.Center, nil
+	case "DVS":
+		return "descend via the arrival", nil
 	case "H":
 		return "fly present heading", nil
 	case "S":

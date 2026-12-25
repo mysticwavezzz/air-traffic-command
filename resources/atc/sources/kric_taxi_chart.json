@@ -1827,5 +1827,20 @@
     "H_M1"
    ]
   }
- ]
+ ],
+ "airspace": {
+  "tracon": "PCT",
+  "scenarios": [
+   "JRV - RIC North",
+   "JRV - RIC South"
+  ],
+  "airport": "KRIC",
+  "tower": "Richmond Tower 121.1",
+  "center": "Washington Center",
+  "next": {
+   "": "W16"
+  },
+  "vfr": 1,
+  "overflights": true
+ }
 }

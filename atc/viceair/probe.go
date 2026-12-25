@@ -23,7 +23,7 @@ const (
 	ahead   = 150 // seconds
 	every   = 5
 	steps   = ahead / every
-	apart   = 3.6 // miles that are planned for; 3 are required
+	margin  = 0.6 // miles planned for on top of those that are required
 	between = 950 // feet that are planned for
 )
 
@@ -218,7 +218,7 @@ func (r *radar) conflicts(ps map[string]*path) []conflict {
 			if r.known[a] == nil && r.known[b] == nil {
 				continue
 			}
-			if t, _ := meet(ps[a], ps[b], apart-0.4); t >= 0 {
+			if t, _ := meet(ps[a], ps[b], r.apart-0.4); t >= 0 {
 				cs = append(cs, conflict{b, a, t})
 			}
 		}
@@ -236,7 +236,7 @@ func (r *radar) tried(ps map[string]*path, cs string, commands ...string) (int, 
 		if o == cs {
 			continue
 		}
-		if t, d := meet(p, ps[o], apart); t >= 0 {
+		if t, d := meet(p, ps[o], r.apart); t >= 0 {
 			first, worst = min(first, t), min(worst, d)
 		}
 	}
@@ -255,12 +255,12 @@ func (r *radar) resolve(ps map[string]*path, c conflict) *proposal {
 		first int
 		worst float64
 	}
-	was, _ := meet(ps[c.a], ps[c.b], apart)
+	was, _ := meet(ps[c.a], ps[c.b], r.apart)
 	var best *option
 	try := func(o option) {
 		o.first, o.worst = r.tried(ps, o.cs, o.cmds...)
 		clear := o.first > ahead
-		if !clear && o.first <= was+15 && o.worst < 3 {
+		if !clear && o.first <= was+15 && o.worst < r.apart-margin {
 			return // no better than what is coming
 		}
 		if best == nil {
@@ -296,6 +296,9 @@ func (r *radar) resolve(ps map[string]*path, c conflict) *proposal {
 		if v.direct {
 			lowest = 3000
 		}
+		if r.a.cfg.Enroute {
+			lowest, highest = 11000, 41000
+		}
 		var alts []int
 		for d := -4000; d <= 4000; d += 1000 {
 			if a := level + d; a >= lowest && a <= highest && a <= ac.CruiseAltitude && a != v.alt {
@@ -304,6 +307,9 @@ func (r *radar) resolve(ps map[string]*path, c conflict) *proposal {
 		}
 		costOf := func(a int) float64 {
 			c := 1 + math.Abs(float64(a-level))/1500
+			if r.a.cfg.Enroute {
+				return c + map[bool]float64{true: 1}[(a/1000)%2 != (ac.CruiseAltitude/1000)%2]
+			}
 			if arrival && a > int(ac.Altitude())+300 || !arrival && a < int(ac.Altitude())-300 {
 				c += 2 // the wrong way
 			}

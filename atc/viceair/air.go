@@ -7,6 +7,7 @@ package viceair
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"github.com/mmp/vice/wx"
 
 	"github.com/mmp/vice/atc/engine"
+	"github.com/mmp/vice/atc/facility"
 )
 
 // Config selects the airspace and when a session in it starts.
@@ -42,12 +44,27 @@ type Config struct {
 	Overs     bool    // with the scenario's overflights
 	Enroute   bool    // a center sector, with the scenario's own traffic
 	Tower     string  // what the tower is called, and its frequency
+	Center    string  // what the next facility is called
+	Next      map[string]string
+	Traffic   float64 // scales a center's traffic; 1 if zero
+	Miles     float64 // radar separation; 3 if zero
 	LogDir    string
+}
+
+// ConfigFor is the airspace of a facility.
+func ConfigFor(f *facility.Facility, start time.Time, seed uint64) Config {
+	s := f.Airspace
+	return Config{Tracon: s.Tracon, Scenarios: s.Scenarios, Airport: s.Airport, Start: start, Seed: seed, VFR: s.VFR, Tower: s.Tower,
+		Center: s.Center, Next: s.Next, Traffic: s.Traffic, Miles: s.Miles, Overs: s.Overflights, Enroute: s.Enroute}
 }
 
 // Richmond is the configuration for KRIC.
 func Richmond(start time.Time, seed uint64) Config {
-	return Config{Tracon: "PCT", Scenarios: []string{"JRV - RIC North", "JRV - RIC South"}, Airport: "KRIC", Tower: "Richmond Tower 121.1", Start: start, Seed: seed}
+	f, err := facility.Builtin("KRIC")
+	if err != nil {
+		panic(err) // it is part of the program
+	}
+	return ConfigFor(f, start, seed)
 }
 
 // Warmup is how long before the start time the airspace begins to fill.
@@ -126,6 +143,17 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 	}
 	c.StartTime = cfg.Start.UTC()
 	c.LaunchConfig.VFRDepartureRateScale = float32(cfg.VFR)
+	if cfg.Traffic > 0 {
+		flows := map[string]map[string]float32{} // the tables are shared
+		for f, rates := range c.LaunchConfig.InboundFlowRates {
+			flows[f] = maps.Clone(rates)
+			for k := range rates {
+				flows[f][k] *= float32(cfg.Traffic)
+			}
+		}
+		c.LaunchConfig.InboundFlowRates = flows
+		c.LaunchConfig.DepartureRateScale *= float32(cfg.Traffic)
+	}
 	c.LaunchConfig.VFFRequestRate = 0
 	c.LaunchConfig.EmergencyAircraftRate = 0
 	c.LaunchConfig.GoAroundRate = 0 // the engine decides
@@ -157,14 +185,14 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 		}
 	}
 	if cfg.Enroute {
-		s.Prespawn()
+		s.StartScenario(sim.NewSimTime(cfg.Start.Add(12*time.Hour)), a.space)
 	} else {
 		s.StartWith(fs)
 	}
 	if cfg.Overs {
 		s.ScheduleOverflights(sim.NewSimTime(cfg.Start.Add(24 * time.Hour)))
 	}
-	for !cfg.Enroute && a.Now().Before(cfg.Start) {
+	for a.Now().Before(cfg.Start) {
 		a.Step()
 		a.Calls()
 		a.Assist()
@@ -194,7 +222,9 @@ func (a *Air) Now() time.Time { return a.Sim.State.SimTime.Time() }
 
 func (a *Air) Step() {
 	a.Sim.Step(time.Second)
-	a.radar.adjacent()
+	if !a.cfg.Enroute {
+		a.radar.adjacent()
+	}
 	if a.Now().Sub(a.radar.ai) > 30*time.Second { // a person works, who may ask for a suggestion
 		a.radar.watch()
 		a.radar.restart()

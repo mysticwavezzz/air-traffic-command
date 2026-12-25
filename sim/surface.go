@@ -262,6 +262,20 @@ func (s *Sim) StartWith(fs FlightSchedule) {
 	s.wxModel.SetWait(true)
 }
 
+// StartScenario is StartWith with the scenario's own rate-based traffic from
+// now until a time, after space has moved apart the flights that would begin
+// too close to each other.
+func (s *Sim) StartScenario(until Time, space func(*FlightSchedule)) {
+	s.Schedule = FlightSchedule{}
+	s.generateScenarioDepartures(s.State.SimTime, until)
+	s.generateScenarioArrivals(s.State.SimTime, until)
+	s.generateScenarioOverflights(s.State.SimTime, until)
+	s.Schedule.sortEntries()
+	fs := s.Schedule
+	space(&fs)
+	s.StartWith(fs)
+}
+
 // ScheduleOverflights adds the scenario's own overflights from now until a
 // time to a sim that was started with StartWith.
 func (s *Sim) ScheduleOverflights(until Time) {
