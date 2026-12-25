@@ -45,6 +45,7 @@ type Env struct {
 	Airports []*facility.Facility // others, for practice; the world with its airlines goes on at Facility
 	LogDir   string
 	LLM      *llm.Client      // nil for none
+	History  *world.History   // recorded traffic for new worlds, or nil
 	Clock    func() time.Time // the wall clock
 
 	once *sync.Once
@@ -244,6 +245,9 @@ func Create(e *Env, st *store.Store, o Options) (*Game, error) {
 		return nil, err
 	}
 	n.Observed = observed(n.Home)
+	if e.History != nil {
+		e.History.Weigh(&n)
+	}
 	w, err := world.New(world.Config{ID: o.ID, Seed: o.Seed, Start: o.Start, Net: n, Positions: []string{"delivery", "ground", "tower", "approach"},
 		Taxiways: closable(e.Facility), Quiet: o.Quiet || o.Mode == policy.Sandbox})
 	if err != nil {

@@ -129,6 +129,9 @@ func (w *World) expect(a *Aircraft, i int) {
 			}
 			if p.Status != Cancelled && p.EstIn.Add(20*time.Minute).After(out) {
 				out = p.EstIn.Add(20 * time.Minute)
+				if why == 0 {
+					why = p.Why
+				}
 			}
 		}
 	}

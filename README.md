@@ -20,8 +20,9 @@ Unpack `air-traffic-command-windows-amd64.zip` or `air-traffic-command-linux-amd
 displays open in your browser. They come from the program itself and are reachable from this computer only; no network is needed, ever. If no browser
 opens, use the address that the program prints. A second address that it prints is for somebody who only watches. Close its window, or press Ctrl+C in it, to stop; the game is saved then.
 
-To talk and to hear pilots, run `get-speech.bat` (Windows) or `./get-speech.sh` (Linux) once. It downloads the speech models, about 1 GB, from VICE's server and checks
-them; after that no network is needed. They are not in the package because the author of one states no license.
+To talk and to hear pilots, run `get-speech.bat` (Windows) or `./get-speech.sh` (Linux) once. It downloads the speech models, about 800 MB, from the sherpa-onnx project's
+releases on GitHub and checks them; after that no network is needed. *Settings* in the program does the same, and goes on where a download stopped. The recognizer is
+NVIDIA's Parakeet TDT 0.6B v2 (CC-BY-4.0) and the voices are Kokoro 82M (Apache-2.0).
 
 `atc selftest` works a shift, saves, resumes and replays it, in a few seconds. `atc bench` measures how fast your computer is.
 

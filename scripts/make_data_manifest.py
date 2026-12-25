@@ -61,7 +61,7 @@ sets = [
      "status": "fetched separately; used by VICE's scenarios, not by this project's world, which makes its own flights", "synthetic": False, "files": upstream("resources/traffic")},
     {"id": "vice-text", "title": "Scenarios, aircraft performance, airlines, airports", "source": f"https://github.com/mmp/vice at {man['commit']}, in this repository", "license": "GPL-3.0-only; parts from openScope (MIT)",
      "status": "included", "synthetic": False},
-    {"id": "vice-models", "title": "Speech models", "source": "downloaded by VICE's build.sh", "license": "Kokoro: Apache-2.0; recognizer: not stated, see THIRD_PARTY_NOTICES.md", "status": "optional; not included in packages", "synthetic": False},
+    {"id": "vice-models", "title": "Speech models", "source": "https://github.com/k2-fsa/sherpa-onnx/releases, with hashes in atc/models/models.go", "license": "Kokoro: Apache-2.0; Parakeet TDT 0.6B v2: CC-BY-4.0, NVIDIA; Whisper base.en: MIT", "status": "optional; not included in packages, downloaded by get-speech", "synthetic": False},
 ]
 (ROOT / "DATA_MANIFEST.json").write_text(json.dumps({
     "schema_version": 1, "notice": "Simulation only. Not for real-world ATC, flight planning or certification.",

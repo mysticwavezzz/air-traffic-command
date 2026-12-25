@@ -51,14 +51,16 @@ This file is written by `scripts/make_notices.py` and checked by `scripts/check_
 
 The libraries are part of the `atc` program in its packages, which is how it hears and speaks. The Windows package also has
 `onnxruntime.dll` and `libsherpa-onnx-c-api.dll` beside the program, and both are linked with the GCC and MinGW-w64 runtime
-libraries (GCC Runtime Library Exception; MinGW-w64's permissive licenses). Their sources are the submodules `sherpa-onnx` and
-`whisper.cpp` and what sherpa-onnx's build downloads; `scripts/build_windows_voice.sh` builds them. The texts of their licenses are
-at the end of this file. The models are **not** in the packages: `get-speech` downloads them from VICE's server.
+libraries (GCC Runtime Library Exception; MinGW-w64's permissive licenses). Their sources are the submodule `sherpa-onnx`, with
+the patch in scripts/patches, and what its build downloads; `scripts/build_windows_voice.sh` builds them. The texts of their licenses are
+at the end of this file. The models are **not** in the packages: `get-speech`, or *Settings* in the program, downloads them from the
+releases of the sherpa-onnx project (https://github.com/k2-fsa/sherpa-onnx/releases) and checks them against the hashes in
+atc/models/models.go.
 
 | What | License | Where |
 |---|---|---|
 | sherpa-onnx | Apache-2.0 | submodule |
-| whisper.cpp with ggml and the Parakeet port | MIT | submodule |
+| whisper.cpp with ggml | MIT | submodule; **not** part of `atc`, only of VICE's own program |
 | ONNX Runtime | MIT | published with sherpa-onnx |
 | eSpeak NG | GPL-3.0-or-later, with parts under BSD-2-Clause, Apache-2.0 and the Unicode license | built by sherpa-onnx |
 | piper-phonemize | MIT | built by sherpa-onnx |
@@ -66,8 +68,10 @@ at the end of this file. The models are **not** in the packages: `get-speech` do
 | kissfft | BSD-3-Clause | built by sherpa-onnx |
 | Eigen | MPL-2.0 | built by sherpa-onnx |
 | JSON for Modern C++ | MIT | built by sherpa-onnx |
-| Kokoro 82M voices v1.0 (model) | Apache-2.0 | resources/models/kokoro-multi-lang-v1_0/LICENSE |
-| ggml-rasr-parakeet-v1-q8_0 (model, VICE's fine-tuned recognizer) | **not stated where it is downloaded**; its base, NVIDIA Parakeet TDT, is CC-BY-4.0 | downloaded by `get-speech`; not to be passed on until VICE's author has said how it is licensed |
+| Kokoro 82M v1.0 (model of the voices), by hexgrad, converted to ONNX by the sherpa-onnx project | Apache-2.0 | downloaded by `get-speech` |
+| Parakeet TDT 0.6B v2 (model that recognizes speech), by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), converted to ONNX and to 8 bits by the sherpa-onnx project | CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/) | downloaded by `get-speech` |
+| Whisper base.en (model to fall back on), by OpenAI, converted to ONNX by the sherpa-onnx project | MIT | downloaded by `get-speech all` |
+| ggml-rasr-parakeet-v1-q8_0 (VICE's own recognizer) | not stated where VICE downloads it | **not used** by `atc`, its scripts or packages; VICE's own program uses it |
 
 ## Fonts of the displays
 

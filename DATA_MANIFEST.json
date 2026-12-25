@@ -53,8 +53,8 @@
    "files": [
     {
      "path": "resources/atc/facilities/kric.json",
-     "sha256": "58fbc29bd32ff2ad19ff98f5f8fc37cb9416395ff09e73e3de3922fc6a5bdca8",
-     "size": 32218
+     "sha256": "1e5d83ec77f9b5947ca7bf3b93b20d65e5f49b27916fb632a594c8874bf342ff",
+     "size": 32268
     },
     {
      "path": "resources/atc/sources/kric_taxi_chart.json",
@@ -74,8 +74,8 @@
    "files": [
     {
      "path": "resources/atc/facilities/korf.json",
-     "sha256": "e76c7742ce9ea5e2fdfac2090b9154527381954e3de69c672c93eb259ba05bf6",
-     "size": 16429
+     "sha256": "f6dbefffed66fdb04047c7e4dceb97da697347f7810e8fd54f68946fbf843ff6",
+     "size": 16471
     },
     {
      "path": "resources/atc/sources/korf_sketch.json",
@@ -109,13 +109,13 @@
    "files": [
     {
      "path": "atc/callsign/lexicon.txt",
-     "sha256": "3cd62ff833fecb79860a1f91849c7d8760d92d3cc50783d33dfb772a2e9a9e35",
-     "size": 627
+     "sha256": "08e0d0210fd3b9b5e01db07bdb87b7157ca2651a622926066ac74742e9276aae",
+     "size": 659
     },
     {
      "path": "atc/callsign/names.json",
-     "sha256": "4ddfa3325944b013a39752d4541fd59d88c97867bb9da56ab07104b140617a4a",
-     "size": 7125
+     "sha256": "001432b26343c3b36aa84926718a654180d60a10f2e7dc38125db73717d643ce",
+     "size": 12077
     }
    ]
   },
@@ -2739,9 +2739,9 @@
   {
    "id": "vice-models",
    "title": "Speech models",
-   "source": "downloaded by VICE's build.sh",
-   "license": "Kokoro: Apache-2.0; recognizer: not stated, see THIRD_PARTY_NOTICES.md",
-   "status": "optional; not included in packages",
+   "source": "https://github.com/k2-fsa/sherpa-onnx/releases, with hashes in atc/models/models.go",
+   "license": "Kokoro: Apache-2.0; Parakeet TDT 0.6B v2: CC-BY-4.0, NVIDIA; Whisper base.en: MIT",
+   "status": "optional; not included in packages, downloaded by get-speech",
    "synthetic": false
   }
  ]

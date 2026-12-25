@@ -203,6 +203,27 @@ func isJunction(f *facility.Facility, n string) bool {
 	return !slices.ContainsFunc(f.Arcs(n), func(a facility.Arc) bool { return a.Edge.Kind != facility.EdgeRamp })
 }
 
+// asks reports whether an aircraft has to have the i-th place of its path to
+// itself: a junction on a ramp, or the place where several ways leave the
+// ramps for a taxiway, if it comes by one of them. Two that waited there side
+// by side for a gap would be in each other's way.
+func (s *Surface) asks(a *Aircraft, i int) bool {
+	n := a.Path[i]
+	if s.dense || s.isBox(n) {
+		return !s.dense
+	}
+	if i == 0 || s.F.Node(n).Kind == facility.KindParking || s.F.EdgeBetween(a.Path[i-1], n).Kind != facility.EdgeRamp {
+		return false
+	}
+	ways := 0
+	for _, arc := range s.F.Arcs(n) {
+		if arc.Edge.Kind == facility.EdgeRamp && s.F.Node(arc.To).Kind != facility.KindParking {
+			ways++
+		}
+	}
+	return ways > 1
+}
+
 // isDense reports whether junctions on the ramps are too close to each other
 // for aircraft to wait between them.
 func isDense(f *facility.Facility) bool {
@@ -302,7 +323,7 @@ func (s *Surface) reserve(a *Aircraft) {
 	})
 	d := -a.Along
 	for i := a.Leg; i < len(a.Path) && (d < boxLook || a.Phase == Pushing); i++ {
-		if n := a.Path[i]; s.isBox(n) && !slices.Contains(a.Boxes, n) && (d >= 0 || -d < boxRoom) {
+		if n := a.Path[i]; s.asks(a, i) && !slices.Contains(a.Boxes, n) && (d >= 0 || -d < boxRoom) {
 			if s.taken(a, n) != "" {
 				return
 			}
@@ -336,7 +357,7 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 	d := -a.Along
 	for i := a.Leg; i+1 < len(a.Path) && d < 700; i++ {
 		d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
-		if n := a.Path[i+1]; s.isBox(n) && !slices.Contains(a.Boxes, n) {
+		if n := a.Path[i+1]; s.asks(a, i+1) && !slices.Contains(a.Boxes, n) {
 			if who := s.taken(a, n); who != "" {
 				// Not in the way of one that turns onto a stand or backs off it.
 				stop := s.arm(n, a.Path[i])

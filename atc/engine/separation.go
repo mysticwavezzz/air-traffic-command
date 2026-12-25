@@ -35,7 +35,7 @@ func (s *Session) separation() {
 				continue
 			}
 			d := at[i].Dist(at[j]) / feetPerMile
-			if d >= miles || diverging(a, b, at[i], at[j], s.F.MagVarWest) {
+			if d >= miles || diverging(a, b, at[i], at[j], s.F.MagVarWest) || d >= 1 && s.successive(a, b, at[i], at[j]) {
 				continue
 			}
 			key := b.Callsign + "/" + a.Callsign
@@ -54,6 +54,25 @@ func (s *Session) separation() {
 		}
 	}
 	s.close = close
+}
+
+// successive says whether two aircraft have just left the same runway one
+// after the other on courses at least 15 degrees apart. A mile is enough for
+// them, unless there is wake turbulence to keep away from (5-8-3 a). "Just
+// left" is within 2 miles of the runway for the second, which is the farthest
+// that a turn counts as made immediately after departure.
+func (s *Session) successive(a, b Target, p, q facility.Point) bool {
+	f, g := s.flights[a.Callsign], s.flights[b.Callsign]
+	if f == nil || g == nil || !f.Departure || !g.Departure || f.Off.IsZero() || g.Off.IsZero() || f.Runway == "" || f.Runway != g.Runway {
+		return false
+	}
+	if f.Off.After(g.Off) {
+		f, g, q = g, f, p
+	}
+	r, end := s.F.Runway(g.Runway)
+	return r != nil && end >= 0 && math.Abs(math.Mod(a.Heading-b.Heading+540, 360)-180) >= 15 &&
+		q.Dist(s.F.Node(r.Ends[1-end].Node).P) <= 2*feetPerMile &&
+		policy.WakeIntervalAt(s.Now(), f.CWT, g.CWT) == 0
 }
 
 // diverging says whether two aircraft are getting farther apart on courses

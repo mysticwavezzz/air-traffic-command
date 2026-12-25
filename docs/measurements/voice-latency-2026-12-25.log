@@ -1,0 +1,10 @@
+=== RUN   TestLatencyMany
+    latency_test.go:148: cold: 5.0 s from nothing loaded to the first sound, of which the call took 0.69 s
+    latency_test.go:186: ordinary, 100 calls, seconds from letting go: recognized p50 0.16 p95 0.20 p99 0.29; first sound p50 0.90 p95 1.01 p99 1.25; last sound p50 1.54 p95 1.78 p99 2.05; synthesis takes 0.57 of the time it plays
+    latency_test.go:186: long clearances, 15 calls, seconds from letting go: recognized p50 0.36 p95 0.40 p99 0.42; first sound p50 0.95 p95 0.99 p99 1.00; last sound p50 4.28 p95 4.75 p99 4.78; synthesis takes 0.50 of the time it plays
+    latency_test.go:186: with two cores busy, 15 calls, seconds from letting go: recognized p50 0.28 p95 0.46 p99 0.47; first sound p50 1.61 p95 1.96 p99 1.98; last sound p50 2.84 p95 3.31 p99 3.45; synthesis takes 1.07 of the time it plays
+    latency_test.go:212: VmHWM: 2500952 kB
+    latency_test.go:212: VmRSS: 2495552 kB
+    latency_test.go:216: 4 processors, linux/amd64; no graphics card is used
+--- PASS: TestLatencyMany (485.93s)
+PASS

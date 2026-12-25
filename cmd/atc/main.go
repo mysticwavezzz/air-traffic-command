@@ -28,6 +28,7 @@ import (
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/store"
 	"github.com/mmp/vice/atc/ui"
+	"github.com/mmp/vice/atc/world"
 	"github.com/mmp/vice/util"
 )
 
@@ -44,6 +45,9 @@ const usage = `usage: atc [flags] command
   measure-names FILE [CODE...]
                        have the voices say airlines' names and write down which
                        are understood (atc/callsign/names.json)
+  import-traffic FILE...
+                       take how often routes are flown from monthly files of the
+                       on-time table of transtats.bts.gov, for new saves
   bench [SECONDS]      measure the simulation with about 25 and 100 aircraft
   export SAVE FILE     write a save to a file
   import FILE [ID]     read a save from a file
@@ -115,6 +119,21 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 
 	if err := os.MkdirAll(filepath.Dir(saves), 0o755); err != nil {
 		return err
+	}
+	records := filepath.Join(filepath.Dir(saves), "traffic.json")
+	if args[0] == "import-traffic" {
+		if len(args) < 2 {
+			return errors.New("import-traffic FILE...")
+		}
+		h, err := world.ImportHistory(env.Facility.ID, args[1:], game.ICAO)
+		if err != nil {
+			return err
+		}
+		fmt.Println(h)
+		return h.Write(records)
+	}
+	if env.History, err = world.ReadHistory(records, env.Facility.ID); err != nil && !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(os.Stderr, "atc: the recorded traffic is not used:", err)
 	}
 	st, err := store.Open(saves)
 	if err != nil {

@@ -65,14 +65,17 @@ type radar struct {
 	order  []string // arrivals in landing order
 	said   []Exchange
 	held   map[string]*holding // arrivals that the center holds
-	let    time.Time           // when it let the last one go
-	space  float64             // miles between arrivals that the tower asked for
-	apart  float64             // miles planned for between aircraft
-	closed bool                // no runway can take arrivals
-	ps     map[string]*path    // where everybody will be, while deciding
-	mine   func(string) bool   // whose turn it is; nil if one controller has all
-	hears  func(callsign, commands string) string
-	again  []repeat
+	// delayed is by how much arrivals come later for traffic, and noted how much
+	// of it has been reported.
+	delayed, noted map[string]time.Duration
+	let            time.Time         // when it let the last one go
+	space          float64           // miles between arrivals that the tower asked for
+	apart          float64           // miles planned for between aircraft
+	closed         bool              // no runway can take arrivals
+	ps             map[string]*path  // where everybody will be, while deciding
+	mine           func(string) bool // whose turn it is; nil if one controller has all
+	hears          func(callsign, commands string) string
+	again          []repeat
 }
 
 // repeat is an instruction that a crew got wrong and is to be given once more.
@@ -109,7 +112,7 @@ func (r *radar) corrects() string {
 }
 
 func (r *radar) init(a *Air) {
-	*r = radar{a: a, finals: map[string]*final{}, known: map[string]*vector{}, held: map[string]*holding{}, apart: margin + max(3, a.cfg.Miles)}
+	*r = radar{a: a, finals: map[string]*final{}, known: map[string]*vector{}, held: map[string]*holding{}, delayed: map[string]time.Duration{}, noted: map[string]time.Duration{}, apart: margin + max(3, a.cfg.Miles)}
 	for _, rw := range a.Sim.State.ArrivalRunways {
 		if rw.Airport == a.airport {
 			if f := r.findFinal(string(rw.Runway.Base())); f != nil {

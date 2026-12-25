@@ -51,6 +51,8 @@ type Network struct {
 	Out      []Link             `json:"out"` // from it
 	// Daily is how many departures the home airport has on an ordinary day.
 	Daily int `json:"daily"`
+	// Traffic says what the schedule rests on, if it is not only made up.
+	Traffic string `json:"traffic,omitempty"`
 	// Observed gives the trouble that recorded weather makes at an airport,
 	// from 0 for none to 3 for closed. ok is false where nothing is
 	// recorded, and the world makes up the weather instead.

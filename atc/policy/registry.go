@@ -43,7 +43,7 @@ var checks = map[string]check{
 	"comm-transfer":       {"whom the crew was told to call; without it the crew asks", ""},
 	"relief":              {"the items of the briefing", "TestReliefNeedsTheWholeBriefing"},
 	"ifr-clearance":       {"the items of the clearance against the flight plan", ""},
-	"radar-separation":    {"the distance and height between aircraft on radar", ""},
+	"radar-separation":    {"the distance and height between aircraft on radar, and their courses", "TestSuccessiveDepartures"},
 	"combining":           {"who works which position, and how many aircraft there are", ""},
 	"rest":                {"the schedule, which is made to keep to it", "TestPeople"},
 	"active-runway":       {"the reported wind", ""},

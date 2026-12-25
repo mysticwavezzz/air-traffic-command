@@ -28,7 +28,10 @@ if [ "$os" = linux ]; then
 	exit
 fi
 w=$PWD/dist/winvoice
-[ -f "$w/lib/libsherpa-onnx-c-api.dll" ] || scripts/build_windows_voice.sh
+# It is built again when a patch is newer than it.
+if [ ! -f "$w/lib/libsherpa-onnx-c-api.dll" ] || [ -n "$(find scripts/patches -newer "$w/lib/libsherpa-onnx-c-api.dll" -name '*.patch')" ]; then
+	scripts/build_windows_voice.sh
+fi
 # The Go files name the libraries where VICE's own build leaves them, so the
 # Windows ones are put there in a copy of the sources.
 rm -rf "$w/src"

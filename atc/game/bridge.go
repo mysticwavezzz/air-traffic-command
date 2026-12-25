@@ -304,3 +304,14 @@ func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int,
 	slices.SortStableFunc(t.Arrivals, func(a, b viceair.Flight) int { return cmp.Compare(a.At.Unix(), b.At.Unix()) })
 	return t
 }
+
+// ICAO gives the code of an airport in the United States from the three
+// letters that airlines use, or "".
+func ICAO(iata string) string {
+	for _, p := range []string{"K", "P", "T"} { // Hawaii and Alaska, and Puerto Rico
+		if _, ok := db.DB.Airports[av.ICAOAirportCode(p+iata)]; ok && len(iata) == 3 {
+			return p + iata
+		}
+	}
+	return ""
+}

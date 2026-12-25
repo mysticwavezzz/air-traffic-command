@@ -47,6 +47,7 @@ func (r *radar) meter() []string {
 		return nil
 	}
 	var did []string
+	moved := false
 	next := now.Add(time.Duration(load-meterAt+1) * takes)
 	in := slices.Clone(r.a.Sim.Schedule.Arrivals)
 	for i := range in {
@@ -59,11 +60,16 @@ func (r *radar) meter() []string {
 		}
 		if late := next.Sub(at); late >= time.Minute {
 			in[i].SpawnTime = sim.NewSimTime(next)
-			did = append(did, fmt.Sprintf("%s comes %d minutes later, for traffic", in[i].Callsign, int(late.Round(time.Minute).Minutes())))
+			moved = true
+			cs := in[i].Callsign
+			if r.delayed[cs] += late; r.delayed[cs]-r.noted[cs] >= 5*time.Minute { // it is not worth a word every minute
+				r.noted[cs] = r.delayed[cs]
+				did = append(did, fmt.Sprintf("%s comes %d minutes later, for traffic", cs, int(r.delayed[cs].Round(time.Minute).Minutes())))
+			}
 		}
 		next = next.Add(takes)
 	}
-	if did != nil {
+	if moved {
 		r.a.Sim.Schedule.Arrivals = in
 		r.a.Sim.SortScheduled()
 	}

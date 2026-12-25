@@ -24,7 +24,7 @@ func TestGet(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(data)
-	retry = time.Millisecond
+	Retry = time.Millisecond
 	broken, requests := 2, 0
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++

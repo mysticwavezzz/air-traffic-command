@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -226,6 +227,7 @@ func (s *Server) officePage(none) (any, error) {
 		Unread    int               `json:"unread"`
 		Bulletin  []*world.Item     `json:"bulletin"`
 		Roster    []person          `json:"roster"`
+		Traffic   string            `json:"traffic"` // what the schedule rests on
 		Flights   []leg             `json:"flights"`
 		Sessions  []session         `json:"sessions"`
 		Cases     []caseLine        `json:"cases"`
@@ -234,6 +236,7 @@ func (s *Server) officePage(none) (any, error) {
 		Inquiries []inquiryLine     `json:"inquiries"`
 	}{ID: g.Save.ID, Name: g.Save.Name, Mode: g.Save.Mode, Ladder: g.Profile.Ladder(), Next: g.Profile.Next(), Hours: g.Profile.Hours(),
 		Training: g.Profile.Training, Unread: g.Profile.Unread(), Away: g.Away, Offers: []career.Offer{}, Roster: []person{}, Flights: []leg{},
+		Traffic:  cmp.Or(g.World.Net.Traffic, world.SyntheticTraffic),
 		Sessions: []session{}, Cases: []caseLine{}, Bookmarks: g.Profile.Bookmarks, Coach: []game.Drill{}, Inquiries: []inquiryLine{}}
 	if p := g.Pending(); p != nil {
 		v.Pending = &pending{p.ID, p.Kind, p.Start, p.Positions}

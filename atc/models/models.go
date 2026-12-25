@@ -115,7 +115,7 @@ func Get(ctx context.Context, dir string, m Model, progress Progress) error {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(retry << (try - 1)):
+			case <-time.After(Retry << (try - 1)):
 			}
 		}
 		if err = download(ctx, part, m, progress); err == nil || ctx.Err() != nil {
@@ -153,7 +153,8 @@ func Get(ctx context.Context, dir string, m Model, progress Progress) error {
 	return os.Remove(part)
 }
 
-var retry = 2 * time.Second
+// Retry is how long Get waits before its second try. It doubles after that.
+var Retry = 2 * time.Second
 
 func download(ctx context.Context, part string, m Model, progress Progress) error {
 	f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY, 0o644)

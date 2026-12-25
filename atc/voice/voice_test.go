@@ -3,6 +3,7 @@ package voice
 import (
 	"errors"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -226,5 +227,50 @@ func TestVoicesFail(t *testing.T) {
 			t.Errorf("try %d: %d samples, %v", i+1, len(pcm), err)
 		}
 		time.Sleep(20 * time.Millisecond) // it is forgotten after it is reported
+	}
+}
+
+type styled struct {
+	syn
+	mu sync.Mutex
+	as []Style
+}
+
+func (s *styled) Stream(parts []string, st Style, emit func([]int16) error) error {
+	s.mu.Lock()
+	s.as = append(s.as, st)
+	s.mu.Unlock()
+	return emit([]int16{1})
+}
+
+// TestTones checks that somebody in a hurry sounds different but is the same
+// person, and that a telephone does not sound like a radio.
+func TestTones(t *testing.T) {
+	x := &styled{}
+	s := NewSpeaker(x)
+	defer s.Close()
+	for _, c := range []struct {
+		tone  Tone
+		plain bool
+	}{{Calm, false}, {Busy, false}, {Urgent, false}, {Calm, true}, {Calm, false}} {
+		a, err := s.StreamAs("JIA1", "ready for taxi", c.tone, c.plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.All(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(x.as) != 4 {
+		t.Fatalf("made %d times, and not once for each tone and once for the telephone", len(x.as))
+	}
+	calm, busy, urgent, phone := x.as[0], x.as[1], x.as[2], x.as[3]
+	if busy.Speed <= calm.Speed || urgent.Speed <= busy.Speed || urgent.Pitch <= calm.Pitch || !phone.Plain || calm.Plain {
+		t.Errorf("%+v", x.as)
+	}
+	for _, st := range x.as {
+		if st.Voice != calm.Voice || st.Seed != calm.Seed {
+			t.Errorf("another voice: %+v and %+v", calm, st)
+		}
 	}
 }
