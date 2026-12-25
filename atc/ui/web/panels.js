@@ -1,9 +1,9 @@
 // What the windows show: the weather, the runways, lists of aircraft and the
 // flight plan of the one that is selected.
 
-import { app, bare, h, mount, words, zulu } from './core.js';
+import { app, bare, doubts, h, mount, words, zulu } from './core.js';
 
-const FL = ft => String(Math.round(ft / 100)).padStart(3, '0');
+const FL = ft => ft == null ? 'XXX' : String(Math.round(ft / 100)).padStart(3, '0');
 
 export const panels = {
   /** The runways in use, the wind and the altimeter, as they fit in a line. */
@@ -37,15 +37,16 @@ export const panels = {
     const pick = t && [`${t.cs} ${t.type}${t.cwt ? '/' + t.cwt : ''} ${t.squawk || ''}`, `${bare(t.from) || '---'}..${t.exit ? t.exit + '..' : ''}${bare(t.to) || '---'}`,
       [t.assigned_ft ? 'A' + FL(t.assigned_ft) : '', t.assigned_heading ? 'H' + String(t.assigned_heading).padStart(3, '0') : t.direct ? 'DCT ' + t.direct : '', t.assigned_kt ? 'S' + t.assigned_kt : '', t.cleared ? 'CLRD ' + (t.expect || 'APP') : t.expect ? 'EXP ' + t.expect : ''].filter(Boolean).join(' ') || 'NOTHING ASSIGNED'];
     const time = zulu(s.now, true).split(':');
-    mount(el, JSON.stringify([time, b, p.low, p.high, p.ptl, s.storms.length, this.scope && Math.round(this.scope.miles()), pick]), () => this.enroute
-      ? [h('p.big', time[0] + time[1] + ' ' + time[2]), h('p', `${this.id.replace('_', '')} ${b.qnh}${p.low || p.high < 600 ? `  LIM ${String(p.low).padStart(3, '0')}B${p.high}` : ''}`), pick ? h('div.pick', pick.map(t => h('p', t))) : null]
+    mount(el, JSON.stringify([time, b, s.unseen, p.low, p.high, p.ptl, s.storms.length, this.scope && Math.round(this.scope.miles()), pick]), () => this.enroute
+      ? [h('p.big', time[0] + time[1] + ' ' + time[2]), h('p', `${this.id.replace('_', '')} ${b.qnh}${p.low || p.high < 600 ? `  LIM ${String(p.low).padStart(3, '0')}B${p.high}` : ''}`), s.unseen.length ? h('p', 'NO TRACK ' + s.unseen.join(' ')) : null, pick ? h('div.pick', pick.map(t => h('p', t))) : null]
       : [[h('i', '▼'), ' ', `${time[0]}${time[1]}/${time[2]} ${b.qnh}`], `${field} ${b.wind}  ${s.weather.visibility_sm && s.weather.visibility_sm < 10 ? s.weather.visibility_sm : 10}SM`, `RWY ${b.use || '--'}`, `${this.scope ? Math.round(this.scope.miles()) || p.range : ''}NM PTL: ${p.ptl || 'OFF'}`,
-        `${String(p.low).padStart(3, '0')} ${p.high === 600 ? '999' : p.high} N`, s.storms.length ? 'WX PRECIP' : null].filter(Boolean).map(t => h('p', t)).concat(pick ? h('div.pick', pick.map(t => h('p', t))) : []));
+        `${String(p.low).padStart(3, '0')} ${p.high === 600 ? '999' : p.high} N`, s.storms.length ? 'WX PRECIP' : null, s.unseen.length ? 'NO TRACK ' + s.unseen.join(' ') : null].filter(Boolean).map(t => h('p', t)).concat(pick ? h('div.pick', pick.map(t => h('p', t))) : []));
   },
   plan(el) {
     const t = this.selected && this.target(this.selected);
-    mount(el, JSON.stringify(t && [t.cs, t.squawk, t.assigned_ft, t.assigned_heading, t.assigned_kt, t.expect, t.direct, t.cleared, t.handoff, Math.round(t.alt / 100), Math.round(t.kt / 10)]), () => !t ? h('p.none', 'Select an aircraft.') : [
-      h('p', h('b', t.cs), h('span', `${t.type}${t.cwt ? '/' + t.cwt : ''}`), h('span', t.squawk || 'no code'), h('span.said-as', `“${t.said}”`)),
+    mount(el, JSON.stringify(t && [t.cs, t.squawk, t.assigned_ft, t.assigned_heading, t.assigned_kt, t.expect, t.direct, t.cleared, t.handoff, Math.round(t.alt / 100), Math.round(t.kt / 10), t.code, t.notes, t.state]), () => !t ? h('p.none', 'Select an aircraft.') : [
+      h('p', h('b', t.cs), h('span', `${t.type}${t.cwt ? '/' + t.cwt : ''}`), h('span', (t.squawk || 'no code') + (t.code && t.squawk && t.code !== t.squawk ? ', sends ' + t.code : '')), h('span.said-as', `“${t.said}”`)),
+      doubts(t).length ? h('p.flag', doubts(t).join('. ')) : null,
       h('dl', [['Route', `${bare(t.from) || '?'} → ${t.exit ? t.exit + ' → ' : ''}${bare(t.to) || '?'}`], ['Cruise', t.cruise_ft ? FL(t.cruise_ft) : 'unknown'], ['Altitude', `${FL(t.alt)}${t.assigned_ft ? ', assigned ' + FL(t.assigned_ft) : ''}`], ['Heading', t.assigned_heading ? 'assigned ' + String(t.assigned_heading).padStart(3, '0') : t.direct ? 'direct ' + t.direct : 'own navigation'], ['Speed', `${t.kt}${t.assigned_kt ? ', assigned ' + t.assigned_kt : ''}`], ['Approach', t.cleared ? 'cleared ' + (t.expect || '') : t.expect ? 'expects ' + t.expect : '–']].map(([k, v]) => h('div', h('dt', k), h('dd', v))))]);
   },
   /** The runways as the tower sees them: who is on them, who comes, who waits. */

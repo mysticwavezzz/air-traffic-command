@@ -22,7 +22,7 @@ export const events = {
       if (c.state === 'talking' && l?.text && !at.includes(l.who) && l.who !== s.player) this.radio.phone(c.id, l, p?.staff || other);
     }
     const short = id => this.name(id).replace(/^(Richmond|Potomac|Washington) /, '').replace(/ \(.*/, '');
-    const what = cs => { const t = this.target(cs); return t ? `${String(Math.round(t.alt / 100)).padStart(3, '0')} ${bare(t.to)}` : ''; };
+    const what = cs => { const t = this.target(cs); return t ? `${t.alt == null ? 'XXX' : String(Math.round(t.alt / 100)).padStart(3, '0')} ${bare(t.to)}` : ''; };
     const see = cs => h('button.cs', { type: 'button', 'data-key': 'see' + cs, title: 'Show it on the display', onclick: () => { this.select(cs); this.scope?.locate(cs); } }, cs);
     const button = (key, text, title, f, main) => h('button' + (main ? '.go' : ''), { type: 'button', 'data-key': key, title, disabled: !mine, onclick: f }, text);
     const row = (kind, tag, body, ...acts) => h('div.ev' + (kind ? '.' + kind : ''), h('b.tag', tag), h('div', body), acts.some(Boolean) ? h('span.acts', acts) : null);

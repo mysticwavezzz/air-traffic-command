@@ -405,7 +405,7 @@ const parts = {
     await p.keyboard.press('Escape');
 
     // The weather: who is beyond what can be seen, or in the clouds, is not shown.
-    const wx = (w, clear) => p.evaluate(([w, clear]) => { const v = window.cab; v.p.clear = clear; const i = { ...v.info, weather: { ...v.info.weather, ...w } }, m = [...v.marks.values()].map(({ from, t0, dt, spot, ...m }) => m); m.push({ cs: 'TEST1', type: 'B738', air: true, alt: 1500, hdg: 0, x: v.tower[0], y: v.tower[1] }, { cs: 'TEST2', type: 'B738', phase: 'taxi_out', hdg: 0, x: v.tower[0] + 4500, y: v.tower[1] }); v.update(m, i, 200); v.reach = v.want; v.dirty = true; }, [w, clear]).then(() => sleep(300)).then(() => p.evaluate(() => ['TEST1', 'TEST2'].filter(c => window.cab.seen.has(c)).join()));
+    const wx = (w, clear) => p.evaluate(([w, clear]) => { const v = window.cab; v.p.clear = clear; const i = { ...v.info, weather: { ...v.info.weather, ...w } }, m = [...v.marks.values()].map(({ from, t0, dt, spot, ...m }) => m); m.push({ cs: 'TEST1', type: 'B738', air: true, seen: true, alt: 1500, hdg: 0, x: v.tower[0], y: v.tower[1] }, { cs: 'TEST2', type: 'B738', phase: 'taxi_out', hdg: 0, x: v.tower[0] + 4500, y: v.tower[1] }); v.update(m, i, 200); v.reach = v.want; v.dirty = true; }, [w, clear]).then(() => sleep(300)).then(() => p.evaluate(() => ['TEST1', 'TEST2'].filter(c => window.cab.seen.has(c)).join()));
     must(await wx({ visibility_sm: 10, ceiling_ft: 0 }) === 'TEST1,TEST2', 'not all are seen on a clear day');
     must(await wx({ visibility_sm: 10, ceiling_ft: 800 }) === 'TEST2', 'an aircraft above the ceiling is seen');
     must(await wx({ visibility_sm: .5, ceiling_ft: 3000 }) === 'TEST1', 'an aircraft beyond the visibility is seen');

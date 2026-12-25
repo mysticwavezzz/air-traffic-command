@@ -124,7 +124,10 @@ func (s *Session) watch() {
 	var all []surveil.Truth
 	for _, a := range s.Surf.All() {
 		f := s.flights[a.Callsign]
-		if f == nil || a.External {
+		if f == nil {
+			continue
+		}
+		if t, ok := s.Air.Target(a.Callsign); a.External && ok && t.Airborne {
 			continue
 		}
 		seen[a.Callsign] = true
@@ -135,7 +138,7 @@ func (s *Session) watch() {
 		}
 		lat, lon := s.F.Unproject(a.P)
 		all = append(all, surveil.Truth{Callsign: a.Callsign, Lat: lat, Lon: lon, Altitude: s.F.ElevationFt, Speed: a.Speed / 1.68781, Course: a.Heading,
-			Light: small(a.Type), Parked: a.Phase == ground.AtStand})
+			Light: small(a.Type), Parked: a.Phase == ground.AtStand, Known: true})
 	}
 	for _, t := range s.Air.Targets() {
 		if !t.Airborne || seen[t.Callsign] {
@@ -376,3 +379,21 @@ func (s *Session) known(mine func(string) bool) func(string) bool {
 	}
 }
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// Silent reports whether it is known that a flight does not answer: somebody
+// has called it since it went silent.
+func (s *Session) Silent(f *Flight) bool {
+	n := len(f.Clearances)
+	return s.Now().Before(f.LostTill) && n > 0 && f.Clearances[n-1].Exec == order.Lost
+}
+
+// Astray reports whether a crew has taken another way than it was told to and
+// nobody has noticed yet.
+func (s *Session) Astray(callsign string) bool {
+	for _, d := range s.Deviations {
+		if d.Callsign == callsign && d.Kind == "taxi" && !d.Notified && s.Now().Sub(d.At) < 10*time.Minute {
+			return true
+		}
+	}
+	return false
+}

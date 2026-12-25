@@ -5,7 +5,7 @@
 import { View, Labels, colors } from './view.js';
 
 const RAD = Math.PI / 180;
-const FL = ft => String(Math.max(0, Math.round(ft / 100))).padStart(3, '0');
+const FL = ft => ft == null ? 'XXX' : String(Math.max(0, Math.round(ft / 100))).padStart(3, '0'); // XXX: no altitude is reported
 
 /** How a display is set until somebody changes it. */
 export const SCOPE = {
@@ -93,7 +93,7 @@ export class Scope extends View {
   }
   /** Whether it is drawn. What is worked here, offered here or too close to
    *  another is, whatever the filter says. */
-  shown(a) { return a.alert || a.offered || a.toMe || a.cs === this.info?.selected || this.info?.own(a) || a.alt >= this.p.low * 100 && a.alt <= this.p.high * 100; }
+  shown(a) { return a.alert || a.offered || a.toMe || a.cs === this.info?.selected || this.info?.own(a) || a.alt == null || a.alt >= this.p.low * 100 && a.alt <= this.p.high * 100; }
 
   base() {
     const p = this.p, info = this.info || {};
@@ -175,10 +175,19 @@ export class Scope extends View {
 
   /** What a data block says, line by line. The first is the callsign. */
   block(a, own, flip) {
+    const lines = this.block_(a, own, flip), n = a.notes || [];
+    // What is wrong with the track, in the place of its own that a controller looks at.
+    const doubt = a.state === 'coasting' ? 'CST' : n.includes('ident') ? 'ID' : n.includes('duplicate_code') ? 'DUPE ' + a.code : n.includes('wrong_code') ? 'WC ' + a.code : '';
+    if (doubt) lines.push(doubt);
+    return lines;
+  }
+  block_(a, own, flip) {
+    if (a.state === 'primary') return ['PRI'];
+    if (a.cs[0] === '#' && !a.vfr) return [a.code || '----', FL(a.alt)];
     const trend = ['↓', '', '↑'][(a.trend ?? 0) + 1], to = (a.departure ? a.exit || a.to : a.to || '').replace(/^K(?=...$)/, '');
     if (this.look === 'center') {
       if (!own) return a.vfr ? [FL(a.alt)] : [a.cs, FL(a.alt) + trend];
-      const at = a.assigned_ft || 0, level = !at || Math.abs(at - a.alt) < 250 ? FL(at || a.alt) + 'C' : FL(at) + (at > a.alt ? '↑' : '↓') + FL(a.alt);
+      const at = a.assigned_ft || 0, level = !at || a.alt != null && Math.abs(at - a.alt) < 250 ? FL(at || a.alt) + 'C' : FL(at) + (at > a.alt ? '↑' : '↓') + FL(a.alt);
       return [a.cs, level, (a.offered || a.toMe ? 'H-IN' : a.handing ? 'H-' + a.handing : a.type) + ' ' + a.kt, to || '---'];
     }
     if (a.vfr) return [FL(a.alt)];
@@ -204,7 +213,7 @@ export class Scope extends View {
     for (const a of this.targets) {
       const xy = this.place(this.at.get(a.cs), now), s = this.px(...xy);
       if (s[0] < -60 || s[1] < -60 || s[0] > this.w + 60 || s[1] > this.h + 60 || !this.shown(a)) continue;
-      const own = info.own(a), tone = a.alert ? c.bad : own || a.offered || a.toMe ? c.own : a.vfr ? c.vfr : c.other;
+      const own = info.own(a), tone = a.alert ? c.bad : a.notes?.includes('ident') ? c.point : own || a.offered || a.toMe ? c.own : a.vfr ? c.vfr : c.other;
       list.push({ a, s, xy, own, tone, alpha: (own ? b.blocks : b.others) / 10 });
       lb.block(s[0] - 5, s[1] - 5, 10, 10);
       this.hits.push([s[0], s[1], a.cs]);
@@ -281,7 +290,8 @@ export class Scope extends View {
       return;
     }
     // The radar return, and on it the letter of whoever has the track.
-    const letter = a.vfr ? 'V' : own ? 'R' : a.tower ? 'T' : a.departure || a.tracker ? 'C' : '*';
+    if (a.state === 'primary') { g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y); g.moveTo(x, y - 4); g.lineTo(x, y + 4); g.stroke(); return; }
+    const letter = a.state === 'coasting' ? '×' : a.vfr ? 'V' : own ? 'R' : a.tower ? 'T' : a.departure || a.tracker ? 'C' : '*';
     const was = g.globalAlpha;
     g.globalAlpha = 1; g.fillStyle = c.target; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.globalAlpha = was;
     g.fillStyle = a.alert ? c.bad : own ? c.own : a.vfr ? c.vfr : c.other;

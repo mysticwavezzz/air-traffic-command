@@ -307,6 +307,10 @@ export class Desk {
     const t = this.target(cs), sc = this.scope;
     if (!t || this.kind !== 'approach') return;
     const others = this.s.positions.filter(p => p.freq && !this.here.includes(p.id) && !p.into && (p.kind === 'approach' || p.kind === 'center')), may = this.mine && this.own(t), wait = this.s.handoffs.find(h => h.callsign === cs && h.state === 'offered');
+    if (cs[0] === '#') { // a track that no flight plan goes with
+      if (this.mine && this.s.unseen.length) popup(x, y, 'Track ' + (t.code || 'without a code') + (t.reported ? ', says it is ' + t.reported : ''), this.s.unseen.slice(0, 8).map(id => ['Radar contact: this is ' + id, () => this.act({ kind: 'identify', id: t.track, callsign: id })]));
+      return;
+    }
     popup(x, y, cs, [
       this.toMe(cs) || t.offered ? ['Accept the handoff', () => this.act({ kind: 'accept', callsign: cs })] : null,
       this.toMe(cs) ? ['Refuse the handoff', () => this.act({ kind: 'reject', callsign: cs, text: 'unable' })] : null,

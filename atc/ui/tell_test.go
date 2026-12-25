@@ -9,19 +9,19 @@ import (
 // file, and an observer does not get them.
 func TestTell(t *testing.T) {
 	w := open(t)
-	if _, m := w.try("v1/tell", `{"what":"progress"}`); m["code"] != "no_save" {
+	if _, m := w.try("v2/tell", `{"what":"progress"}`); m["code"] != "no_save" {
 		t.Errorf("%v", m)
 	}
 	w.do("create", `{"name":"Test","mode":"professional","seed":7}`)
-	m := w.do("v1/tell", `{"what":"rule","id":"luaw"}`)
+	m := w.do("v2/tell", `{"what":"rule","id":"luaw"}`)
 	said, _ := m["said"].(map[string]any)
 	if text, _ := said["text"].(string); !strings.Contains(text, "7110.65") || said["fallback"] != true || !strings.Contains(text, "took effect") {
 		t.Errorf("%v", m)
 	}
-	if _, m := w.try("v1/tell", `{"what":"rule","id":"none"}`); m["code"] != "not_found" {
+	if _, m := w.try("v2/tell", `{"what":"rule","id":"none"}`); m["code"] != "not_found" {
 		t.Errorf("%v", m)
 	}
-	r, err := w.watching().Post(w.url+"/api/v1/tell", "application/json", strings.NewReader(`{"what":"progress"}`))
+	r, err := w.watching().Post(w.url+"/api/v2/tell", "application/json", strings.NewReader(`{"what":"progress"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

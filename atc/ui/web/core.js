@@ -129,3 +129,7 @@ export function timed(draw) {
   perf.draw.push(performance.now() - t);
   if (perf.draw.length > 5000) perf.draw.shift();
 }
+
+/** What is wrong with a track, in words. */
+export const doubts = t => [t.state === 'coasting' ? 'Not seen now: its place is estimated' : t.state === 'primary' ? 'Only an echo: no transponder' : '',
+  ...(t.notes || []).map(n => ({ wrong_code: `Sends ${t.code} instead of ${t.squawk || 'its own code'}`, duplicate_code: `Somebody else sends ${t.code} too`, no_altitude: 'Reports no altitude', limited: 'Seen from the tower only: its transponder is off' })[n])].filter(Boolean);

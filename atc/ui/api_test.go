@@ -19,7 +19,7 @@ import (
 // codes for refusals and a description that covers what there is.
 func TestContract(t *testing.T) {
 	w := open(t)
-	code, body := w.get("/api/v1/contract")
+	code, body := w.get("/api/v2/contract")
 	var c struct {
 		Version  int
 		Requests []struct {
@@ -36,13 +36,13 @@ func TestContract(t *testing.T) {
 		t.Errorf("version %d, %d requests", c.Version, len(c.Requests))
 	}
 	for _, x := range []struct{ verb, body, code string }{
-		{"no-such", `{}`, "unknown_request"}, {"v1/office", `{}`, "no_save"}, {"v1/open", `{"id":"none"}`, "not_found"}, {"v1/open", `[`, "not_json"},
+		{"no-such", `{}`, "unknown_request"}, {"v2/office", `{}`, "no_save"}, {"v2/open", `{"id":"none"}`, "not_found"}, {"v2/open", `[`, "not_json"},
 	} {
 		if status, m := w.try(x.verb, x.body); status < 400 || m["code"] != x.code || m["error"] == "" {
 			t.Errorf("%s: %d %v", x.verb, status, m)
 		}
 	}
-	w.do("v1/create", `{"name":"Test","mode":"professional","seed":7}`)
+	w.do("v2/create", `{"name":"Test","mode":"professional","seed":7}`)
 	for _, x := range []struct{ verb, body, code string }{
 		{"act", `{"kind":"accept"}`, "no_shift"}, {"begin", `{"kind":"practice","positions":["RIC_TWR"],"minutes":20,"in_charge":true}`, "locked"},
 	} {
@@ -82,7 +82,7 @@ func TestObserver(t *testing.T) {
 	w := open(t)
 	w.begin(`"RIC_TWR"`)
 	c := w.watching()
-	r, err := c.Get(w.url + "/api/v1/state")
+	r, err := c.Get(w.url + "/api/v2/state")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestObserver(t *testing.T) {
 		t.Error("the observer sees no shift")
 	}
 	for verb := range verbs {
-		r, err := c.Post(w.url+"/api/v1/"+verb, "application/json", strings.NewReader(`{}`))
+		r, err := c.Post(w.url+"/api/v2/"+verb, "application/json", strings.NewReader(`{}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestObserver(t *testing.T) {
 		}
 	}
 	for _, path := range []string{"key?down=1", "radio", "keep?call=1", "speak"} {
-		r, err := c.Post(w.url+"/api/v1/"+path, "application/octet-stream", strings.NewReader("xx"))
+		r, err := c.Post(w.url+"/api/v2/"+path, "application/octet-stream", strings.NewReader("xx"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,8 +163,8 @@ func TestEvents(t *testing.T) {
 		}
 		return es, id
 	}
-	a, id := read("/api/v1/events", "", 10)
-	b, _ := read("/api/v1/events", id, 10)
+	a, id := read("/api/v2/events", "", 10)
+	b, _ := read("/api/v2/events", id, 10)
 	if a[0].Seq != 1 || b[0].Seq <= a[9].Seq {
 		t.Errorf("first %d, went on with %d after %d", a[0].Seq, b[0].Seq, a[9].Seq)
 	}
@@ -173,7 +173,7 @@ func TestEvents(t *testing.T) {
 			t.Error("events out of order")
 		}
 	}
-	c, _ := read("/api/v1/events?types=clearance.", "", 3)
+	c, _ := read("/api/v2/events?types=clearance.", "", 3)
 	for _, e := range c {
 		if !strings.HasPrefix(e.Type, "clearance.") {
 			t.Errorf("%s was not asked for", e.Type)
@@ -192,7 +192,7 @@ func TestSamples(t *testing.T) {
 			w := open(t)
 			w.begin(positions)
 			w.state(1200)
-			_, body := w.get("/api/v1/state")
+			_, body := w.get("/api/v2/state")
 			_ = os.MkdirAll(filepath.Dir(path), 0o755)
 			var v any
 			_ = json.Unmarshal([]byte(body), &v)
@@ -215,7 +215,7 @@ func TestSamples(t *testing.T) {
 		}
 	}
 	b, _ := json.MarshalIndent(contract(), "", " ")
-	path := filepath.Join(dir, "contract.v1.json")
+	path := filepath.Join(dir, "contract.v2.json")
 	if write {
 		if err := os.WriteFile(path, append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)

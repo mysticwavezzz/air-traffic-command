@@ -33,7 +33,7 @@ export const cabin = {
     const s = this.s, f = app.field, kx = FT * Math.cos(f.ref_lat * Math.PI / 180), var_ = f.magnetic_variation_west || 0;
     const by = new Map(s.flights.map(x => [x.cs, x])), goes = cs => { const x = by.get(cs); return x ? (x.dep ? bare(x.to) : stand(x.stand)) : ''; };
     const marks = s.surface.map(m => ({ ...m, goes: goes(m.cs) })), down = new Set(marks.map(m => m.cs));
-    for (const t of s.targets) if (!down.has(t.cs)) marks.push({ cs: t.cs, type: t.type, cwt: t.cwt, air: true, alt: t.alt, hdg: t.hdg - var_, kt: t.kt, x: (t.lon - f.ref_lon) * kx, y: (t.lat - f.ref_lat) * FT, goes: goes(t.cs) || bare(t.to) });
+    for (const t of s.targets) if (!down.has(t.cs)) marks.push({ cs: t.cs, type: t.type, cwt: t.cwt, air: true, seen: t.seen, alt: t.up ?? t.alt ?? 0, hdg: t.hdg - var_, kt: t.kt, x: (t.lon - f.ref_lon) * kx, y: (t.lat - f.ref_lat) * FT, goes: goes(t.cs) || bare(t.to) });
     const wants = new Map(s.flights.filter(x => this.needs(x)).map(x => [x.cs, this.needs(x)]));
     this.map.update(marks, { selected: this.selected, wants, weather: s.weather, closed: s.closed.map(c => c.name), runways: s.runways }, Math.max(interval, 200));
     this.report();

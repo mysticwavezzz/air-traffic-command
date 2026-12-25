@@ -75,7 +75,7 @@ type Track struct {
 	Tail     []Observation
 
 	of    string // the aircraft, which only the simulation knows
-	truth bool   // seen by any sensor but eyes lately
+	known bool   // by sight
 	sensed,
 	seen time.Time
 }
@@ -98,6 +98,9 @@ type Truth struct {
 	Parked    bool
 	Light     bool // a small one, harder to see
 	NoPrimary bool
+	// Known is set if the tower knows from its strips which one it is as long
+	// as it sees it.
+	Known bool
 }
 
 // Site is where the sensors are.
@@ -264,7 +267,7 @@ func (y *System) observe(now time.Time, a Truth, wx Weather) {
 		y.next++
 		y.tracks[a.Callsign] = t
 	}
-	t.InSight = inSight
+	t.InSight, t.known = inSight, inSight && a.Known
 	if inSight {
 		t.seen = now
 	}
@@ -372,7 +375,10 @@ func (y *System) know(now time.Time, t *Track, plans, assigned map[string]string
 			}
 		}
 	}
-	if t.Callsign != "" && assigned[t.Callsign] == "" && len(assigned) > 0 && t.Code != "" {
+	if t.known && t.Callsign == "" && taken[t.of] == nil {
+		t.Callsign, taken[t.of] = t.of, t
+	}
+	if t.Callsign != "" && !t.known && assigned[t.Callsign] == "" && len(assigned) > 0 && t.Code != "" {
 		t.Callsign = "" // its flight plan is gone
 	}
 	switch {

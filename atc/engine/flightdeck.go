@@ -44,14 +44,15 @@ type Cockpit struct {
 
 	// Told is the altitude the controller assigned, which the crew may have
 	// understood or set wrong.
-	Told    int `json:"told_altitude_ft,omitempty"`
-	lapse   string
-	lapseAt time.Time
-	wrong   string // what was read back wrong and not corrected yet
-	wrongAt time.Time
-	by      string
-	seen    time.Time
-	watched bool
+	Told        int `json:"told_altitude_ft,omitempty"`
+	ToldHeading int `json:"told_heading,omitempty"`
+	lapse       string
+	lapseAt     time.Time
+	wrong       string // what was read back wrong and not corrected yet
+	wrongAt     time.Time
+	by          string
+	seen        time.Time
+	watched     bool
 }
 
 // Deviation is an aircraft that does something other than it was cleared to.

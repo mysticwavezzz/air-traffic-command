@@ -9,7 +9,7 @@ export const strips = {
   rack() {
     if (this.kind === 'approach') return;
     const notes = this.p.notes ||= {}, bays = this.bays().map(b => ({ ...b, list: this.sorted(b) }));
-    const key = f => [f.cs, f.rwy, f.route, f.sq, f.alt, f.stand, f.wants, f.wants_at, f.landing, f.phase, f.ground, f.miles && Math.round(f.miles * 2), f.taxi, f.grants, f.awaits, f.holds, f.confirmed, f.cleared, f.pending, f.lost, f.readback === 'incorrect', notes[f.cs]];
+    const key = f => [f.cs, f.rwy, f.route, f.sq, f.alt, f.stand, f.wants, f.wants_at, f.landing, f.phase, f.ground, f.miles && Math.round(f.miles * 2), f.taxi, f.grants, f.awaits, f.holds, f.confirmed, f.cleared, f.pending, f.lost, f.readback, notes[f.cs]];
     if (this.editing) return; // somebody writes on a strip
     if (this.kind === 'delivery') this.detail();
     mount(this.el.rack, JSON.stringify([bays.map(b => [b.name, b.list.map(key)]), this.selected]), () => bays.map(b => h('section.bay' + (b.list.length ? '' : '.none'), { 'aria-label': b.name, ondragover: e => { if (this.carried) e.preventDefault(); }, ondrop: e => this.dropped(e, b) },
@@ -60,10 +60,10 @@ export const strips = {
   },
   kindOf(id) { return this.s.positions.find(p => p.id === id)?.kind; },
   strip(f, bay) {
-    const need = this.needs(f), wrong = f.readback === 'incorrect', on = f.cs === this.selected, note_ = this.p.notes[f.cs] || [], del = this.kind === 'delivery';
+    const need = this.needs(f), on = f.cs === this.selected, note_ = this.p.notes[f.cs] || [], del = this.kind === 'delivery';
     const where = { at_stand: f.stand || 'gate', pushing: 'pushing', pushed: 'pushed', taxiing: f.taxi?.length ? f.taxi.join(' ') : 'taxiing', holding_short: 'short ' + (f.holds || f.rwy), lined_up: 'on ' + f.rwy, takeoff_roll: 'rolling', landing_roll: 'landing', clear_of_runway: 'clear', stopped: 'stopped' }[f.ground]
       || (f.phase === 'final' ? f.miles.toFixed(1) + ' NM' : words(f.phase));
-    const tag = f.lost ? ['bad', 'NORDO'] : wrong ? ['bad', '✕ readback'] : need ? ['warn', need === 'readback' ? 'readback?' : need + '?'] : f.pending ? ['', '→ ' + this.name(f.pending).replace(/^Richmond /, '')] : f.landing && f.phase === 'final' ? ['good', '✓ to land'] : f.grants?.length ? ['good', '✓ ' + f.grants.join(', ')] : del && f.cleared ? ['good', '✓ cleared'] : null;
+    const tag = f.lost ? ['bad', 'NORDO'] : need ? ['warn', need === 'readback' ? 'readback?' : need + '?'] : f.pending ? ['', '→ ' + this.name(f.pending).replace(/^Richmond /, '')] : f.landing && f.phase === 'final' ? ['good', '✓ to land'] : f.grants?.length ? ['good', '✓ ' + f.grants.join(', ')] : del && f.cleared ? ['good', '✓ cleared'] : null;
     const write = i => e => {
       const cell = e.currentTarget, x = h('input', { type: 'text', maxlength: 6, value: note_[i] || '', 'aria-label': `Box ${i + 1} on the strip of ${f.cs}` });
       const done = () => { if (!this.editing) return; this.editing = false; const v = [...(this.p.notes[f.cs] || [])]; v[i] = x.value.trim().toUpperCase(); this.p.notes[f.cs] = v; for (const cs of Object.keys(this.p.notes)) if (!this.flight(cs)) delete this.p.notes[cs]; this.save(); this.rack(); };
@@ -100,7 +100,7 @@ export const strips = {
       return [h('header', h('h2', f.cs), h('span', `“${f.said}”`)), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}`),
         h('ol.steps', ['Filed', 'Requested', 'Cleared', 'Confirmed'].map((t, i) => h('li' + (i + 1 < at || at === 4 ? '.done' : i + 1 === at ? '.now' : ''), t))),
         h('h3', given ? 'Clearance issued' : 'Clearance to read'), h('dl.craft', line('Cleared to', f.to_name || bare(f.to), bare(f.to)), line('Route', f.sid ? f.sid : 'as filed', f.sid ? 'then as filed' : ''), line('Altitude', f.alt ? f.alt.toLocaleString('en-US') + ' ft' : '', 'initial'), line('Frequency', dep?.freq, 'departure'), line('Squawk', f.sq, '', true)),
-        f.readback === 'incorrect' ? h('p.flag.bad', '✕ The readback was wrong') : f.cleared && !f.confirmed ? h('p.flag', 'Confirm the readback, then send to ground ' + (gnd?.freq || '')) : f.lost ? h('p.flag.bad', 'No radio contact') : null,
+        f.cleared && !f.confirmed ? h('p.flag', 'Check the readback and confirm or correct it, then send to ground ' + (gnd?.freq || '')) : f.lost ? h('p.flag.bad', 'No radio contact') : null,
         h('h3', 'Flight plan as filed'), h('p.filed', f.route || 'direct'), h('dl', line('Cruise', f.cruise ? 'FL' + String(f.cruise / 100).padStart(3, '0') : '', 'filed'), line('Exit', f.exit || 'none'), line('Proposed', f.ready ? zulu(f.ready) + 'Z' : '')),
         f.told ? [h('h3', 'Last said'), h('p.told', f.told)] : null, field];
     });

@@ -73,6 +73,7 @@ const (
 	DoDropRelief   = "drop_relief"   // relief ID: it does not take place
 	DoClose        = "close"         // To, a runway pair or a taxiway, because of Text
 	DoReopen       = "reopen"
+	DoIdentify     = "identify" // track ID is Callsign
 	DoRunways      = "runways" // To, a configuration, or "" to let the wind decide
 )
 
@@ -123,6 +124,14 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		var r radio.Result
 		r, out.Clearance, err = s.Say(in.Who, in.Role, in.Text, in.Heard)
 		out.Result = &r
+	case DoIdentify:
+		if s.Seen(in.Callsign) != nil && s.Eyes.Avionics[in.Callsign] != nil {
+			return out, fmt.Errorf("%s has a track already", in.Callsign)
+		}
+		if !s.Eyes.Associate(in.ID, in.Callsign) {
+			return out, fmt.Errorf("there is no track %d", in.ID)
+		}
+		s.log("track.identified", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"track": itoa(in.ID)})
 	case DoInstruct:
 		out.Clearance, err = s.Instruct(in.Who, in.Role, in.Callsign, slices.Clone(in.Orders), in.Text)
 	case DoHandoff:

@@ -205,7 +205,7 @@ export class Cab extends View {
   place(m, now) { return Surface.prototype.place.call(this, m, now); }
   /** How well an aircraft is seen, from 0 to 1. */
   sight(m, x, y) {
-    if (m.air && m.alt - this.f.elevation_ft > this.ceiling) return 0;
+    if (m.air && !m.seen || m.air && m.alt - this.f.elevation_ft > this.ceiling) return 0;
     const d = Math.hypot(x - this.tower[0], y - this.tower[1]) / this.reach;
     return Math.max(0, Math.min(1, (1 - d) / .08));
   }

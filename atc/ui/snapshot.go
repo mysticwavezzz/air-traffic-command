@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/radio"
+	"github.com/mmp/vice/atc/surveil"
 	"github.com/mmp/vice/atc/viceair"
 	"github.com/mmp/vice/atc/voice"
 )
@@ -44,6 +46,7 @@ type shift struct {
 	Flights   []flight        `json:"flights"`
 	Surface   []mark          `json:"surface"`
 	Targets   []target        `json:"targets"`
+	Unseen    []string        `json:"unseen"` // on the frequency, but which track they are nobody knows
 	Runways   []runway        `json:"runways"`
 	Closed    []closure       `json:"closed"`
 	Radio     []caption       `json:"radio"`
@@ -130,6 +133,13 @@ type mark struct {
 	CWT      string   `json:"cwt,omitempty"`
 	Departs  bool     `json:"dep"`
 	Path     []string `json:"path,omitempty"` // what is left of its route
+	// Track is the number of its track, Seen whether the tower sees it, and
+	// Eyes that nothing else does: its transponder is off.
+	Track int      `json:"track"`
+	Seen  bool     `json:"seen,omitempty"`
+	Eyes  bool     `json:"eyes,omitempty"`
+	Notes []string `json:"notes,omitempty"`
+	Code  string   `json:"code,omitempty"`
 }
 
 type target struct {
@@ -141,15 +151,24 @@ type target struct {
 	To       string  `json:"to,omitempty"`
 	Lat      float64 `json:"lat"`
 	Lon      float64 `json:"lon"`
-	Altitude int     `json:"alt"`
+	Alt      *int    `json:"alt"` // null if it does not report one
 	Speed    int     `json:"kt"`
 	Heading  int     `json:"hdg"`
-	VFR      bool    `json:"vfr,omitempty"`
-	Ours     bool    `json:"ours,omitempty"` // on the approach frequency
-	Tower    bool    `json:"tower,omitempty"`
-	Runway   string  `json:"rwy,omitempty"`
-	Final    float64 `json:"final,omitempty"`
-	Alert    string  `json:"alert,omitempty"` // the aircraft it is too close to
+	// Number, State, Notes and Code are of the track; Code is the one that is
+	// received. Reported is who it says it is, if no flight plan goes with it.
+	Number   int      `json:"track"`
+	State    string   `json:"state"`
+	Notes    []string `json:"notes,omitempty"`
+	Code     string   `json:"code,omitempty"`
+	Reported string   `json:"reported,omitempty"`
+	Seen     bool     `json:"seen,omitempty"` // by the tower, at the height Up
+	Up       *int     `json:"up,omitempty"`
+	VFR      bool     `json:"vfr,omitempty"`
+	Ours     bool     `json:"ours,omitempty"` // on the approach frequency
+	Tower    bool     `json:"tower,omitempty"`
+	Runway   string   `json:"rwy,omitempty"`
+	Final    float64  `json:"final,omitempty"`
+	Alert    string   `json:"alert,omitempty"` // the aircraft it is too close to
 	// Sector is the radar position that has it, or that it is offered to.
 	Sector string `json:"sector,omitempty"`
 	viceair.Track
@@ -250,17 +269,7 @@ func (s *Server) shift() *shift {
 		}
 		v.Flights = append(v.Flights, s.flight(f, works))
 	}
-	for _, a := range g.Surf.All() {
-		x := mark{Callsign: a.Callsign, X: round(a.P.X, 1), Y: round(a.P.Y, 1), Heading: round(a.Heading, 0), Speed: round(a.Speed/1.68781, 0),
-			Phase: string(a.Phase), Type: a.Type, CWT: a.CWT}
-		if f := g.Flight(a.Callsign); f != nil {
-			x.Departs = f.Departure
-		}
-		if a.Leg < len(a.Path) {
-			x.Path = a.Path[a.Leg:]
-		}
-		v.Surface = append(v.Surface, x)
-	}
+	s.surface(v)
 	s.targets(v)
 	use := map[string][]string{}
 	for _, fl := range g.F.Flows {
@@ -328,8 +337,11 @@ func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 	v := flight{Callsign: f.Callsign, ToName: shortest(f.Filed.DestNames), Said: f.Said(), Type: f.Type, CWT: f.CWT, From: f.Origin, To: f.Dest, Departure: f.Departure, Phase: string(f.Phase),
 		Runway: f.Runway, StandID: f.Stand, Squawk: f.Filed.Squawk, Altitude: f.Filed.Altitude, Cruise: f.Filed.Cruise, SID: f.Filed.Procedure,
 		Exit: f.Filed.Exit, Route: f.Filed.Route, Owner: g.Board.Owners[f.Callsign], Cleared: f.Crew.Cleared, Confirmed: f.Crew.Confirmed,
-		Landing: f.Crew.Landing, Wants: string(f.Request), Ready: f.Filed.Ready, Lost: g.Now().Before(f.LostTill), Miles: round(f.Miles, 1),
-		Seconds: round(f.Seconds, 0)}
+		Landing: f.Crew.Landing, Wants: string(f.Request), Ready: f.Filed.Ready, Lost: g.Silent(f)}
+	if k := g.Seen(f.Callsign); k != nil && f.Phase == engine.Final {
+		v.Miles = round(s.toThreshold(k, f.Runway), 1)
+		v.Seconds = round(v.Miles/max(60, k.Speed)*3600, 0)
+	}
 	v.Works = works[v.Owner]
 	if v.Wants != "" {
 		v.WantsAt = f.RequestAt
@@ -342,7 +354,10 @@ func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 	}
 	if a := g.Surf.Get(f.Callsign); a != nil {
 		v.Ground, v.Blocked, v.BlockedBy = string(a.Phase), a.Blocked, a.BlockedBy
-		if a.Leg < len(a.Path) {
+		if !s.follows(f, a, &v) {
+			return v
+		}
+		if a.Leg < len(a.Path) && !g.Astray(f.Callsign) {
 			v.Taxi = ground.TaxiwaysOf(g.F, a.Path[a.Leg:])
 		}
 		for r, use := range a.Grants {
@@ -361,6 +376,9 @@ func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 	if n := len(f.Clearances); n > 0 {
 		c := f.Clearances[n-1]
 		v.Told, v.ToldAt, v.Readback = c.Text, c.Issued, string(c.Readback)
+		if c.Readback == order.ReadbackOK || c.Readback == order.ReadbackWrong {
+			v.Readback = "given" // whether it was right is for the controller to hear
+		}
 		if c.Exec == order.Refused || c.Exec == order.Lost {
 			v.Readback = string(c.Exec)
 		}
@@ -368,26 +386,116 @@ func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 	return v
 }
 
+// follows keeps what was last known of an aircraft on the ground that nobody
+// can see any more. It returns false if there is no more to say.
+func (s *Server) follows(f *engine.Flight, a *ground.Aircraft, v *flight) bool {
+	if s.seen == nil {
+		s.seen = map[string]string{}
+	}
+	if s.g.Shift.Seen(f.Callsign) != nil || a.Phase == ground.AtStand || s.seen[f.Callsign] == "" {
+		s.seen[f.Callsign] = v.Ground
+		return true
+	}
+	v.Ground, v.Blocked, v.BlockedBy = s.seen[f.Callsign], "", ""
+	return false
+}
+
+// surface gives the aircraft on the ground as they are known: from what they
+// broadcast, or because the tower sees them. This is a picture made for the
+// game; it is no claim that the airport has such a display.
+func (s *Server) surface(v *shift) {
+	g := s.g.Shift
+	v.Surface = []mark{}
+	for _, t := range g.Eyes.Tracks() {
+		a := g.Surf.Get(t.Of())
+		if t.Airborne || a == nil {
+			continue
+		}
+		p := g.F.Project(t.Lat, t.Lon)
+		x := mark{Callsign: t.Callsign, Track: t.ID, X: round(p.X, 1), Y: round(p.Y, 1), Heading: round(a.Heading, 0), Speed: round(t.Speed, 0),
+			Phase: string(a.Phase), Type: a.Type, CWT: a.CWT, Seen: t.InSight, Eyes: slices.Equal(t.Sources, []surveil.Source{surveil.Visual}), Notes: t.Notes, Code: t.Code}
+		if x.Callsign == "" {
+			x.Callsign, x.Type, x.CWT = "#"+strconv.Itoa(t.ID), "", ""
+			v.Surface = append(v.Surface, x)
+			continue
+		}
+		if f := g.Flight(t.Callsign); f != nil {
+			x.Departs = f.Departure
+			if a.Leg < len(a.Path) && !g.Astray(t.Callsign) {
+				x.Path = a.Path[a.Leg:]
+			}
+		}
+		v.Surface = append(v.Surface, x)
+	}
+	slices.SortFunc(v.Surface, func(a, b mark) int { return strings.Compare(a.Callsign, b.Callsign) })
+}
+
+// targets gives the aircraft in the air as radar and the broadcasts show them.
+// What is written beside one comes from the flight plan that its track is
+// associated with, and from what the controllers have told it.
 func (s *Server) targets(v *shift) {
 	g := s.g.Shift
 	var tracks map[string]viceair.Track
 	if a, ok := g.Air.(*viceair.Air); ok {
 		tracks = a.Tracks()
 	}
-	v.Targets = []target{}
-	for _, t := range g.Air.Targets() {
-		if !t.Airborne {
+	v.Targets, v.Unseen = []target{}, []string{}
+	shown := map[string]bool{}
+	for _, k := range g.Eyes.Tracks() {
+		if !k.Airborne {
 			continue
 		}
-		x := target{Callsign: t.Callsign, Type: t.Type, CWT: t.CWT, Said: engine.CallName(t.Callsign, t.Telephony), From: t.Origin, To: t.Dest,
-			Lat: round(t.Lat, 5), Lon: round(t.Lon, 5), Altitude: int(t.Altitude), Speed: int(t.Speed), Heading: int(math.Round(t.Heading)),
-			VFR: t.VFR, Ours: t.Ours, Tower: t.OnTower, Runway: t.Runway, Final: round(t.Final, 1), Track: tracks[t.Callsign]}
+		x := target{Callsign: k.Callsign, Number: k.ID, State: string(k.State), Notes: k.Notes, Code: k.Code, Lat: round(k.Lat, 5), Lon: round(k.Lon, 5),
+			Speed: int(k.Speed), Heading: int(math.Round(math.Mod(k.Course+g.F.MagVarWest+360, 360))), Seen: k.InSight, Alt: k.Altitude}
+		if k.InSight {
+			if t, ok := g.Air.Target(k.Of()); ok {
+				up := int(t.Altitude/100) * 100
+				x.Up = &up
+			}
+		}
+		if k.Code == "1200" || k.Callsign == "" {
+			x.VFR = k.Code == "1200"
+			x.Callsign = "#" + strconv.Itoa(k.ID)
+			if k.Reported != "" {
+				x.Reported = k.Reported
+			}
+			v.Targets = append(v.Targets, x)
+			continue
+		}
+		t, ok := g.Air.Target(k.Callsign)
+		if !ok { // a flight plan of somebody who is not in the air
+			if f := g.Flight(k.Callsign); f != nil {
+				x.Type, x.CWT, x.From, x.To = f.Type, f.CWT, f.Origin, f.Dest
+			}
+			v.Targets = append(v.Targets, x)
+			continue
+		}
+		shown[k.Callsign] = true
+		x.Type, x.CWT, x.Said, x.From, x.To = t.Type, t.CWT, engine.CallName(t.Callsign, t.Telephony), t.Origin, t.Dest
+		x.VFR, x.Ours, x.Tower, x.Runway, x.Track = t.VFR, t.Ours, t.OnTower, t.Runway, tracks[t.Callsign]
+		if t.Runway != "" {
+			x.Final = round(s.toThreshold(k, t.Runway), 1)
+		}
+		if c := g.Cockpit(t.Callsign); c != nil {
+			// What it was told, which need not be what it does.
+			if c.Told != 0 {
+				x.Track.Altitude = c.Told
+			}
+			if c.ToldHeading != 0 && x.Track.Heading != 0 {
+				x.Track.Heading = c.ToldHeading
+			}
+		}
 		if x.Ours || x.Mine || x.Offered {
 			x.Sector = g.RadarOf(t.Callsign)
 		}
 		v.Targets = append(v.Targets, x)
 	}
-	// Aircraft that are close or about to be.
+	for _, t := range g.Air.Targets() {
+		if t.Airborne && t.Ours && !t.VFR && !shown[t.Callsign] {
+			v.Unseen = append(v.Unseen, t.Callsign) // talks here, and is on no display
+		}
+	}
+	// Aircraft that are close or about to be, as far as anybody can tell.
 	for i := range v.Targets {
 		a := &v.Targets[i]
 		for j := i + 1; j < len(v.Targets); j++ {
@@ -397,6 +505,16 @@ func (s *Server) targets(v *shift) {
 			}
 		}
 	}
+}
+
+// toThreshold is how many miles a track is from the end of a runway.
+func (s *Server) toThreshold(k *surveil.Track, end string) float64 {
+	f := s.g.Shift.F
+	r, i := f.Runway(end)
+	if r == nil {
+		return 0
+	}
+	return f.Project(k.Lat, k.Lon).Dist(f.Node(r.Ends[i].Node).P) / 6076.12
 }
 
 // positionName is what a position is called on the screens. All sectors of a
@@ -420,7 +538,7 @@ func positionName(f *facility.Facility, p *facility.Position) string {
 // tooClose reports whether two aircraft are, or on their present tracks will be
 // within half a minute, closer than radar separation and 900 feet.
 func tooClose(f *facility.Facility, a, b *target) bool {
-	if math.Abs(float64(a.Altitude-b.Altitude)) >= 900 {
+	if a.Alt == nil || b.Alt == nil || math.Abs(float64(*a.Alt-*b.Alt)) >= 900 {
 		return false
 	}
 	p, q := f.Project(a.Lat, a.Lon), f.Project(b.Lat, b.Lon)

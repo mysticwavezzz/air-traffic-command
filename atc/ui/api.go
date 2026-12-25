@@ -26,8 +26,8 @@ import (
 
 // APIVersion is of the contract between the program and whatever shows it.
 // Within a version, fields and requests are added but never removed or given
-// another meaning. The contract is served at /api/v1/contract.
-const APIVersion = 1
+// another meaning. The contract is served at /api/v2/contract.
+const APIVersion = 2
 
 // codes name the reasons for a refusal, for programs. The text next to a
 // code is for people and may change.
@@ -242,7 +242,7 @@ func contract() any {
 	}
 	rs := []request{}
 	for name, v := range verbs {
-		rs = append(rs, request{"POST /api/v1/" + name, []string{"nothing", "save", "shift"}[v.need], v.changes, slices.Contains(mayWatch, name), shape(v.takes, nil)})
+		rs = append(rs, request{"POST /api/v2/" + name, []string{"nothing", "save", "shift"}[v.need], v.changes, slices.Contains(mayWatch, name), shape(v.takes, nil)})
 	}
 	slices.SortFunc(rs, func(a, b request) int { return strings.Compare(a.Path, b.Path) })
 	cs := []string{"invalid", "unknown_request", "no_save", "no_shift", "not_json", "failed", "internal", "forbidden", "no_speech", "too_long"}
@@ -255,17 +255,17 @@ func contract() any {
 		"requests": rs,
 		"errors":   map[string]any{"body": shape(reflect.TypeFor[problem](), nil), "codes": slices.Compact(cs)},
 		"streams": []map[string]any{
-			{"path": "GET /api/v1/stream", "observer": true, "about": "the whole state after every change, as server-sent events", "data": shape(reflect.TypeFor[state](), nil)},
-			{"path": "GET /api/v1/events?after=&types=", "observer": true, "about": "entries of the log as they are made; the id is session:number and can be sent back as Last-Event-ID", "data": shape(reflect.TypeFor[event.Event](), nil)},
+			{"path": "GET /api/v2/stream", "observer": true, "about": "the whole state after every change, as server-sent events", "data": shape(reflect.TypeFor[state](), nil)},
+			{"path": "GET /api/v2/events?after=&types=", "observer": true, "about": "entries of the log as they are made; the id is session:number and can be sent back as Last-Event-ID", "data": shape(reflect.TypeFor[event.Event](), nil)},
 		},
-		"state": "GET /api/v1/state",
-		"tell": map[string]any{"path": "POST /api/v1/tell", "about": "an explanation in words; what is debrief, inquiry, bulletin, rule, lesson, progress or question, id which one or the question itself; said.text is to be shown, text is what it was made from",
+		"state": "GET /api/v2/state",
+		"tell": map[string]any{"path": "POST /api/v2/tell", "about": "an explanation in words; what is debrief, inquiry, bulletin, rule, lesson, progress or question, id which one or the question itself; said.text is to be shown, text is what it was made from",
 			"body": map[string]string{"what": "string", "id": "string"}},
 		"audio": []map[string]any{
-			{"path": "POST /api/v1/key?down=1|0", "about": "the key of the microphone is pressed, or let go without a word"},
-			{"path": "POST /api/v1/radio?call=", "about": "what was said while the key was down: 16 bit little-endian mono samples at 16 kHz, application/octet-stream; call is a telephone call"},
-			{"path": "POST /api/v1/keep?call=", "about": "the key is still down on that telephone call"},
-			{"path": "POST /api/v1/speak", "about": "the voice for a caption, as 16 kHz samples while they are made", "body": map[string]string{"who": "string", "text": "string"}},
+			{"path": "POST /api/v2/key?down=1|0", "about": "the key of the microphone is pressed, or let go without a word"},
+			{"path": "POST /api/v2/radio?call=", "about": "what was said while the key was down: 16 bit little-endian mono samples at 16 kHz, application/octet-stream; call is a telephone call"},
+			{"path": "POST /api/v2/keep?call=", "about": "the key is still down on that telephone call"},
+			{"path": "POST /api/v2/speak", "about": "the voice for a caption, as 16 kHz samples while they are made", "body": map[string]string{"who": "string", "text": "string"}},
 		},
 		"actions": buttons,
 	}

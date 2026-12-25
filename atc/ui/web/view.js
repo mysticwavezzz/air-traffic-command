@@ -149,11 +149,11 @@ export class Labels {
     const over = ([a, b]) => { let n = 0; for (const [p, q, r, s] of this.taken) n += Math.max(0, Math.min(a + w, p + r) - Math.max(a, p)) * Math.max(0, Math.min(b + h, q + s) - Math.max(b, q)); return n; };
     let best = tag ? [x + tag[0], y + tag[1], side] : null;
     if (!best) {
-      const first = at(side % 8, gap * [1, 2.2, 3.4][side >> 3]);
+      const first = at(side % 8, gap * [1, 2.2, 3.4, 4.8, 6.4][side >> 3]);
       best = [...first, side];
       let least = over(first);
-      if (least > w * h * 0.12) for (let far = 0; far < 3; far++) for (let i = 0; i < 8; i++) {
-        const q = at((side + i) % 8, gap * [1, 2.2, 3.4][far]), n = over(q) + (i + far * 3) * 2;
+      if (least > w * h * 0.06) for (let far = 0; far < 5; far++) for (let i = 0; i < 8; i++) {
+        const q = at((side + i) % 8, gap * [1, 2.2, 3.4, 4.8, 6.4][far]), n = over(q) + (i + far * 3) * 2;
         if (n < least * 0.7) { least = n; best = [...q, (side + i) % 8 + far * 8]; }
       }
     }

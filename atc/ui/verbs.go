@@ -642,7 +642,7 @@ func (s *Server) setRate(q struct {
 // buttons are what a controller does by hand: at the radar scope, the
 // telephone's keys and the supervisor's desk. Everything else is said.
 var buttons = []string{engine.DoHandoff, engine.DoAccept, engine.DoReject, engine.DoRecall, engine.DoReconfigure, engine.DoRing,
-	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen, engine.DoRunways}
+	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen, engine.DoIdentify, engine.DoRunways}
 
 // action is an engine.Input as a window may give it: who does it is not the
 // window's to say.

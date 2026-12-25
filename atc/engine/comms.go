@@ -663,6 +663,10 @@ func (c *Cockpit) told(commands string) {
 	for _, f := range strings.Fields(commands) {
 		if n, err := strconv.Atoi(f[1:]); err == nil && (f[0] == 'C' || f[0] == 'D') {
 			c.Told = n * 100
+		} else if err == nil && f[0] == 'H' && n > 0 {
+			c.ToldHeading = n
+		} else if err != nil && f[0] == 'D' {
+			c.ToldHeading = 0 // direct to a fix
 		}
 	}
 }

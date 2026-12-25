@@ -99,7 +99,7 @@ it is recognized, and is never stored or sent.
 
 ## A language model, if you like
 
-`atc -llm http://127.0.0.1:8080/v1/chat/completions play` lets a model on your own computer reword feedback, debriefings and explanations. Other addresses are refused. It
+`atc -llm http://127.0.0.1:8080/v2/chat/completions play` lets a model on your own computer reword feedback, debriefings and explanations. Other addresses are refused. It
 never gives instructions, and if it is missing, slow or wrong, the built-in text is used.
 
 ## Saves

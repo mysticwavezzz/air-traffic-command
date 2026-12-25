@@ -47,6 +47,8 @@ const saveEvery = 2 * time.Minute
 
 // Server is the interface to one file of saves.
 type Server struct {
+	seen map[string]string // the last known phase of aircraft on the ground
+
 	env   *game.Env
 	st    *store.Store
 	token string

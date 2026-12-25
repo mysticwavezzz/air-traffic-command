@@ -182,7 +182,7 @@ export class Surface extends View {
     for (const { m, p, s } of list) {
       const picked = m.cs === info.selected, idle = m.phase === 'at_stand' && !picked && !info.wants?.has(m.cs);
       g.globalAlpha = idle ? 0.45 : 1;
-      plane(g, s[0], s[1], p[2] + this.rot * 180 / Math.PI, idle ? size * 0.85 : size, idle ? c.ink : m.dep ? c.field_dep : c.field_arr, picked ? c.pick : null);
+      plane(g, s[0], s[1], p[2] + this.rot * 180 / Math.PI, idle ? size * 0.85 : size, idle ? c.ink : m.dep ? c.field_dep : c.field_arr, picked ? c.pick : null, m.eyes && !idle);
       g.globalAlpha = 1;
       lb.block(s[0] - size * 0.6, s[1] - size * 0.6, size * 1.2, size * 1.2);
       this.hits.push([s[0], s[1], m.cs]);
@@ -197,7 +197,7 @@ export class Surface extends View {
     const inside = shown.filter(({ s }) => s[0] > 0 && s[1] > 0 && s[0] < this.w && s[1] < this.h).length, full = this.w * this.h / 21000;
     const crowded = mode === 'auto' && inside > full;
     for (const { m, s, rank } of shown) {
-      const picked = !rank, want = info.wants?.get(m.cs), brief = crowded && rank > 1 && !(rank === 2 && inside < full * 1.6), l1 = m.cs + (brief && want ? '*' : ''), l2 = brief ? '' : [m.type, m.goes, m.kt >= 40 ? m.kt + 'KT' : ''].filter(Boolean).join(' '), l3 = want && !brief ? '*' + want.toUpperCase() : '', tall = l3 ? 39 : l2 ? 27 : 15, tone = picked ? c.pick : m.dep ? c.field_dep : c.field_arr;
+      const picked = !rank, want = info.wants?.get(m.cs), brief = crowded && rank > 1 && !(rank === 2 && inside < full * 1.6), l1 = m.cs + (brief && want ? '*' : ''), l2 = brief ? '' : [m.type, m.goes, m.kt >= 40 ? m.kt + 'KT' : ''].filter(Boolean).join(' '), l3 = want && !brief ? '*' + want.toUpperCase() : m.phase === 'at_stand' ? '' : m.notes?.includes('wrong_code') ? 'WC ' + m.code : m.eyes ? 'NO XPDR' : '', tall = l3 ? 39 : l2 ? 27 : 15, tone = picked ? c.pick : m.dep ? c.field_dep : c.field_arr;
       g.font = `700 12px ${c.font_mono}`; const w1 = g.measureText(l1).width;
       g.font = `400 10.5px ${c.font_mono}`; const w = Math.max(w1, g.measureText(l2).width, g.measureText(l3).width) + 6;
       const tag = this.put.get(m.cs), [x, y, i] = lb.settle(s[0], s[1], w, tall, size * 0.75 + 7, this.side.get(m.cs) ?? 1, tag);
@@ -261,12 +261,13 @@ function middle(line) {
 const short = l => { const m = /^(.*?)(?: stand)? (\d+)$/.exec(l); return m ? m[1].split(' ').map(w => w[0].toUpperCase()).join('') + m[2] : l; };
 
 /** Draws an aircraft seen from above. */
-export function plane(g, x, y, heading, size, color, ring) {
+export function plane(g, x, y, heading, size, color, ring, hollow) {
   g.save(); g.translate(x, y);
   if (ring) { g.strokeStyle = ring; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, size * 0.85, 0, 7); g.stroke(); }
   g.rotate(heading * Math.PI / 180); g.scale(size / 20, size / 20);
   g.fillStyle = color; g.beginPath();
   g.moveTo(0, -10); g.quadraticCurveTo(1.7, -8, 1.7, -4); g.lineTo(9.5, 2); g.lineTo(9.5, 4); g.lineTo(1.7, 1.6); g.lineTo(1.4, 6.5); g.lineTo(4, 8.6); g.lineTo(4, 10); g.lineTo(0, 9);
   g.lineTo(-4, 10); g.lineTo(-4, 8.6); g.lineTo(-1.4, 6.5); g.lineTo(-1.7, 1.6); g.lineTo(-9.5, 4); g.lineTo(-9.5, 2); g.lineTo(-1.7, -4); g.quadraticCurveTo(-1.7, -8, 0, -10);
-  g.fill(); g.restore();
+  if (hollow) { g.closePath(); g.strokeStyle = color; g.lineWidth = 1.6; g.stroke(); } else g.fill(); // its transponder is off
+  g.restore();
 }
