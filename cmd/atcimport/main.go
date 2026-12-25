@@ -20,6 +20,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path"
 	"slices"
@@ -43,7 +44,12 @@ type chart struct {
 		Y                     *float64
 		OnRunway              string `json:"on_runway"`
 	} `json:"nodes"`
-	Edges        []facility.Edge       `json:"edges"`
+	Edges []struct {
+		facility.Edge
+		Course [][2]float64 `json:"course"` // where it bends
+	} `json:"edges"`
+	Pavement     [][][2]float64        `json:"pavement"`
+	Buildings    [][][2]float64        `json:"buildings"`
 	Dependencies []facility.Dependency `json:"runway_dependencies"`
 	Flows        []facility.Flow       `json:"flows"`
 	HotSpots     []facility.HotSpot    `json:"hot_spots"`
@@ -246,6 +252,9 @@ func published(id, apt, frq string) (*field, error) {
 	return &field{f, pick}, numErr
 }
 
+// tenth leaves out what is less than about a tenth of a foot.
+func tenth(deg float64) float64 { return math.Round(deg*1e7) / 1e7 }
+
 func build(c chart, apt, frq string) (*facility.Facility, error) {
 	f, err := published(c.Facility, apt, frq)
 	if err != nil {
@@ -255,10 +264,10 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 	f.Notice = "SIMULATION ONLY. NOT FOR NAVIGATION. " + c.Method
 	f.Sources = append(f.Sources,
 		facility.Source{ID: c.Chart.ID, Title: c.Chart.Title, URL: c.Chart.URL, Effective: c.Chart.Effective, SHA256: c.Chart.SHA256,
-			License: usGov, Covers: "taxiway names, topology, positions, hold lines, hot spot", Verification: facility.ChartDerived},
+			License: usGov, Covers: "taxiway names, topology, positions, hold lines, hot spot, outlines of pavement and buildings", Verification: facility.ChartDerived},
 		facility.Source{ID: "stands", Title: "Stand placement", License: "project", Covers: "parking stands and ramp paths",
 			Verification: facility.Approximate})
-	f.Airspace, f.Edges, f.Dependencies, f.Flows, f.HotSpots = c.Airspace, c.Edges, c.Dependencies, c.Flows, c.HotSpots
+	f.Airspace, f.Dependencies, f.Flows, f.HotSpots = c.Airspace, c.Dependencies, c.Flows, c.HotSpots
 	byPair := map[string]*facility.Runway{}
 	for i := range f.Runways {
 		byPair[f.Runways[i].ID] = &f.Runways[i]
@@ -266,6 +275,23 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 
 	interp := func(cal [2][2]float64, v float64) float64 {
 		return cal[0][1] + (v-cal[0][0])*(cal[1][1]-cal[0][1])/(cal[1][0]-cal[0][0])
+	}
+	places := func(px [][2]float64) []facility.LatLon {
+		var v []facility.LatLon
+		for _, p := range px {
+			v = append(v, facility.LatLon{tenth(interp(c.Calibration.Y, p[1])), tenth(interp(c.Calibration.X, p[0]))})
+		}
+		return v
+	}
+	for _, e := range c.Edges {
+		e.Edge.Via = places(e.Course)
+		f.Edges = append(f.Edges, e.Edge)
+	}
+	for _, r := range c.Pavement {
+		f.Pavement = append(f.Pavement, places(r))
+	}
+	for _, r := range c.Buildings {
+		f.Buildings = append(f.Buildings, places(r))
 	}
 	for i, n := range c.Nodes {
 		node := facility.Node{ID: n.ID, Kind: n.Kind, Label: n.Label, Area: n.Area}

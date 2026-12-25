@@ -39,7 +39,7 @@
      "effective": "2026-12-24 to 2027-01-21",
      "sha256": "cda514eb852a95ec576376679cc722150755c61ae8602dc41cf06bc2b1fb2afe",
      "license": "US Government work, public domain (17 USC 105)",
-     "covers": "taxiway names, topology, positions, hold lines, hot spot",
+     "covers": "taxiway names, topology, positions, hold lines, hot spot, outlines of pavement and buildings",
      "verification": "chart-derived"
     },
     {
@@ -53,13 +53,13 @@
    "files": [
     {
      "path": "resources/atc/facilities/kric.json",
-     "sha256": "1e5d83ec77f9b5947ca7bf3b93b20d65e5f49b27916fb632a594c8874bf342ff",
-     "size": 32268
+     "sha256": "b1047071094ea365f42eb8cb77c710d4e03f05e3271a7980e63bb7b2561f4765",
+     "size": 148185
     },
     {
      "path": "resources/atc/sources/kric_taxi_chart.json",
-     "sha256": "9ff214ace0bf945b4312e3d070f3bce1dfefd030ed968a53df48ec980d2b5a54",
-     "size": 25440
+     "sha256": "2b9d082bde1d6f365db3b039edac755ce2599992cad13e5d167d11d073dacbab",
+     "size": 67185
     }
    ]
   },

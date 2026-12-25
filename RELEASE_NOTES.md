@@ -1,8 +1,17 @@
-# Private alpha 1
+# Private alpha 1.1
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
 
-## New since the last build
+## New since alpha 1
+
+- **Parking at Richmond.** Every stand was placed again on the FAA's airport diagram: airliners stand nose-in at the concourse, freighters face their buildings. Gate numbers are still our own, because the FAA publishes none.
+- **Taxi lines stay on the pavement.** They follow the middle of the real taxiways, bends included. Before, 57 of 139 ran partly over grass or a building.
+- **The airport map** shows the real outline of the pavement and the buildings.
+- **Who parks where.** In practice shifts, private aircraft and freighters no longer take airline gates while their own ramps have room.
+- **Fixed:** a plane led past another one could leave it waiting for good; Taxiway C's hold line at runway 16/34 was too close to the runway.
+- Saves of alpha 1 open; a plane saved on a taxi line that has moved goes on along the new one.
+
+## New in alpha 1
 
 - **Faster, licensed speech recognition.** NVIDIA's Parakeet TDT 0.6B v2 (CC-BY-4.0), from its publisher's release, in place of a model without a stated license.
 - **It asks instead of guessing.** Part of a transmission, a call cut off or a doubtful number leads to "say again", never to an instruction.

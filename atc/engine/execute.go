@@ -520,6 +520,7 @@ func (s *Session) track() {
 				if s.Cfg.World != nil {
 					s.Cfg.World.Arrival(f)
 				}
+				s.ramp(f)
 				s.addFlight(f)
 			}
 			if f.Phase == Enroute {

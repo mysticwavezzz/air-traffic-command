@@ -1,6 +1,6 @@
 # Air Traffic Command: private alpha 1, release report
 
-State of 2026-12-25, branch `atc-backend`, tag `alpha-1`. It replaces [ATC_BACKEND_COMPLETION_REPORT.md](ATC_BACKEND_COMPLETION_REPORT.md).
+State of 2026-12-25, branch `atc-backend`, tag `alpha-1.1`. It replaces [ATC_BACKEND_COMPLETION_REPORT.md](ATC_BACKEND_COMPLETION_REPORT.md).
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** Offline; no connection to VATSIM, the FAA or anybody else.
 
@@ -109,6 +109,14 @@ These calls went into the recognizer directly. Through the browser, with browser
 
 120 aircraft on the radar are drawn in 3.1 ms at 1280x720 and 2.1 ms at 2560x1440 (p95; 12.1 ms in an earlier run), without a graphics card. This says nothing about yours.
 
+## 4a. Alpha 1.1: parking and taxi lines
+
+The owner reported stands in the wrong places and aircraft facing the wrong way. Both were true: the stands had been placed by eye, and a parked aircraft faced along a straight line to a junction that several stands shared. T2 was inside the concourse. Of 139 taxi lines, 57 left the pavement of the FAA's diagram or crossed something on it.
+
+Stands, lines and outlines now come from the drawing in the current FAA diagram (d-TPP 2613). All lines are on pavement, at least 12 ft from its edge; every gate faces the concourse. The stands' exact places and their numbers remain approximate: the FAA does not publish them.
+
+The changed ramps were tried with 400 random runs of twelve aircraft: none closer than 60 ft, none stuck. All `./atc/...` tests pass. The full acceptance matrix in [TEST_RESULTS.md](TEST_RESULTS.md) is of alpha 1 and was not repeated before this package was made.
+
 ## 5. Limits
 
 - **Center.** At most two sectors can be split; a group of three is not there. Outlines and which sector comes next are approximate. The letters of agreement between the facilities were not read.
@@ -141,7 +149,7 @@ Each file and hash is in [DATA_MANIFEST.json](DATA_MANIFEST.json), libraries in 
 
 ## 8. Restore the source
 
-    git clone atc-alpha-1.bundle air-traffic-command -b atc-backend
+    git clone atc-alpha-1.1.bundle air-traffic-command -b atc-backend
     cd air-traffic-command
     git submodule update --init                 # sherpa-onnx 423509906d1d, whisper.cpp 5c45adb0
     python3 scripts/fetch_upstream_data.py      # 380 MB from VICE's public releases, checked by hash
@@ -150,6 +158,6 @@ Each file and hash is in [DATA_MANIFEST.json](DATA_MANIFEST.json), libraries in 
 Go 1.27.5; modules are pinned in `go.sum`. For speech, `scripts/build_speech.sh linux dist/atc-speech`; on Linux build VICE's libraries first with `build.sh`, for Windows run `scripts/build_windows_voice.sh` first.
 `scripts/package.sh` makes both packages. Nothing was pushed anywhere.
 
-The packages are built from the tagged commit. It differs from `a397c41` only in documents, logs and pictures. Their hashes are in the `.sha256` files beside them.
+The packages are built from the tagged commit. Their hashes are in the `.sha256` files beside them.
 
 What comes next is in [CONTINUATION.md](CONTINUATION.md).

@@ -10,11 +10,13 @@ export class Surface extends View {
     this.f = field;
     this.o = options; // select(cs), wide: include the ramps' stands
     this.node = new Map(field.nodes.map(n => [n.id, n]));
-    this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed',
+    this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed', 'field-building',
       'dep', 'arr', 'ink', 'dim', 'pick', 'warn', 'bad', 'route', 'font-mono');
     this.marks = new Map();
     this.min = 0.01; this.max = 0.9;
     this.byName = new Map();
+    this.lines = new Map(); // the way from one place to the next, bends and all
+    for (const e of field.edges) { this.lines.set(e.from + ' ' + e.to, e.line); this.lines.set(e.to + ' ' + e.from, [...e.line].reverse()); }
     for (const e of field.edges) if (e.name) this.byName.set(e.name, [...(this.byName.get(e.name) || []), e]);
   }
   home() {
@@ -57,14 +59,24 @@ export class Surface extends View {
     g.lineCap = 'round'; g.lineJoin = 'round';
     const line = (a, b) => { g.beginPath(); g.moveTo(...this.px(a.x, a.y)); g.lineTo(...this.px(b.x, b.y)); g.stroke(); };
     const at = id => this.node.get(id);
-    for (const kind of ['ramp', 'taxiway', 'protected']) {
+    const along = e => { g.beginPath(); e.line.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...this.px(...p))); g.stroke(); };
+    const area = shapes => { g.beginPath(); for (const s of shapes) { s.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...this.px(...p))); g.closePath(); } };
+    const drawn = this.f.pavement.length > 0;
+    if (drawn) { // the aprons, and the taxiways as far as there is pavement
+      area(this.f.pavement); g.fillStyle = c.field_ramp; g.fill('evenodd');
+      g.save(); g.clip('evenodd');
+      g.strokeStyle = c.field_taxi;
+      for (const e of this.f.edges) if (e.kind === 'taxiway' || e.kind === 'protected') { g.lineWidth = Math.max(3, 95 * k); along(e); }
+      g.restore();
+      area(this.f.buildings); g.fillStyle = c.field_building; g.fill('evenodd'); g.strokeStyle = c.field_taxi; g.lineWidth = 1; g.stroke();
+    } else for (const kind of ['ramp', 'taxiway', 'protected']) {
       g.strokeStyle = kind === 'ramp' ? c.field_ramp : c.field_taxi;
-      for (const e of this.f.edges) if (e.kind === kind) { g.lineWidth = Math.max(kind === 'ramp' ? 2 : 3, this.width(e) * k); line(at(e.from), at(e.to)); }
+      for (const e of this.f.edges) if (e.kind === kind) { g.lineWidth = Math.max(kind === 'ramp' ? 2 : 3, this.width(e) * k); along(e); }
     }
-    for (const e of this.f.edges) if (e.name && this.info?.closed?.includes(e.name)) { g.strokeStyle = c.field_closed; g.lineWidth = Math.max(3, 30 * k); g.setLineDash([6, 6]); line(at(e.from), at(e.to)); g.setLineDash([]); }
+    for (const e of this.f.edges) if (e.name && this.info?.closed?.includes(e.name)) { g.strokeStyle = c.field_closed; g.lineWidth = Math.max(3, 30 * k); g.setLineDash([6, 6]); along(e); g.setLineDash([]); }
     // Centerlines.
     g.strokeStyle = c.field_line; g.lineWidth = 1; g.globalAlpha = 0.35;
-    if (k > 0.05) for (const e of this.f.edges) if (e.kind !== 'runway') line(at(e.from), at(e.to));
+    if (k > 0.05) for (const e of this.f.edges) if (e.kind !== 'runway') along(e);
     g.globalAlpha = 1;
     // Runways.
     const ends = [];
@@ -88,7 +100,7 @@ export class Surface extends View {
     for (const n of this.f.nodes) if (n.kind === 'hold') {
       const e = this.f.edges.find(e => (e.from === n.id || e.to === n.id) && e.kind === 'protected');
       if (!e) continue;
-      const o = at(e.from === n.id ? e.to : e.from), [x, y] = this.px(n.x, n.y), [ox, oy] = this.px(o.x, o.y), l = Math.hypot(ox - x, oy - y) || 1;
+      const o = this.lines.get(n.id + ' ' + (e.from === n.id ? e.to : e.from))[1], [x, y] = this.px(n.x, n.y), [ox, oy] = this.px(...o), l = Math.hypot(ox - x, oy - y) || 1;
       const nx = -(oy - y) / l, ny = (ox - x) / l, half = Math.max(4, 55 * k);
       g.strokeStyle = c.field_hold; g.lineWidth = 2; g.beginPath(); g.moveTo(x - nx * half, y - ny * half); g.lineTo(x + nx * half, y + ny * half); g.stroke();
     }
@@ -102,7 +114,7 @@ export class Surface extends View {
       const long = es.filter(e => e.kind !== 'runway').sort((a, b) => b.length - a.length || len(this, b) - len(this, a)).sort((a, b) => len(this, b) - len(this, a));
       const e = long[0];
       if (!e) continue;
-      const a = at(e.from), b = at(e.to), [x, y] = this.px((a.x + b.x) / 2, (a.y + b.y) / 2), w = g.measureText(name).width + 8;
+      const [x, y] = this.px(...middle(e.line)), w = g.measureText(name).width + 8;
       if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && y - 8 < q + s && y + 8 > q)) continue;
       lb.block(x - w / 2, y - 8, w, 16);
       g.fillStyle = c.field_label_bg; g.fillRect(x - w / 2, y - 7.5, w, 15);
@@ -121,7 +133,7 @@ export class Surface extends View {
   route(g, nodes, color, dash) {
     if (!nodes || nodes.length < 2) return;
     g.strokeStyle = color; g.lineWidth = 3; g.lineJoin = 'round'; g.setLineDash(dash); g.beginPath();
-    nodes.forEach((id, i) => { const n = this.node.get(id); if (n) g[i ? 'lineTo' : 'moveTo'](...this.px(n.x, n.y)); });
+    nodes.forEach((id, i) => { for (const p of i ? this.lines.get(nodes[i - 1] + ' ' + id) || [] : []) g.lineTo(...this.px(...p)); if (!i) { const n = this.node.get(id); if (n) g.moveTo(...this.px(n.x, n.y)); } });
     g.stroke(); g.setLineDash([]);
   }
   draw(g) {
@@ -178,6 +190,17 @@ export class Surface extends View {
 }
 
 const len = (s, e) => { const a = s.node.get(e.from), b = s.node.get(e.to); return Math.hypot(a.x - b.x, a.y - b.y); };
+
+/** The point halfway along a line. */
+function middle(line) {
+  const d = line.slice(1).map((p, i) => Math.hypot(p[0] - line[i][0], p[1] - line[i][1]));
+  let left = d.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < d.length; i++) {
+    if (left <= d[i]) { const t = left / (d[i] || 1); return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t]; }
+    left -= d[i];
+  }
+  return line[0];
+}
 
 /** A stand's name as it fits on the map: Terminal stand 6 as T6. */
 const short = l => { const m = /^(.*?)(?: stand)? (\d+)$/.exec(l); return m ? m[1].split(' ').map(w => w[0].toUpperCase()).join('') + m[2] : l; };

@@ -57,28 +57,51 @@ func (s *Surface) center(a *Aircraft) facility.Point {
 	if n == "" || a.External {
 		return a.P
 	}
-	p, q := s.F.Node(a.Node()).P, s.F.Node(n).P
-	return p.Lerp(q, a.Along/p.Dist(q))
+	return s.F.On(a.Node(), n, a.Along)
 }
 
-// shifted moves the i-th place of a path to the right by how far the aircraft
-// is off its line, on the parts between places on a ramp.
-func (s *Surface) shifted(a *Aircraft, i int) facility.Point {
-	p := s.F.Node(a.Path[i]).P
-	if a.Aside == 0 {
-		return p
-	}
-	var x, y float64
-	for _, j := range []int{i - 1, i} {
+// beside returns which way is right of the line at the i-th place of a path,
+// if a part between places on a ramp ends or begins there.
+func (s *Surface) beside(a *Aircraft, i int) (x, y float64) {
+	add := func(j int, end float64) {
 		if s.spine(a.Path, j) {
-			sin, cos := math.Sincos((s.F.Node(a.Path[j]).P.Bearing(s.F.Node(a.Path[j+1]).P) + 90) * math.Pi / 180)
+			sin, cos := math.Sincos((s.F.HeadingOn(a.Path[j], a.Path[j+1], end) + 90) * math.Pi / 180)
 			x, y = x+sin, y+cos
 		}
 	}
-	if n := math.Hypot(x, y); n > 0.2 {
-		p.X, p.Y = p.X+a.Aside*x/n, p.Y+a.Aside*y/n
+	if !isJunction(s.F, a.Path[i]) {
+		return 0, 0 // on a taxiway they are in the middle of it
 	}
-	return p
+	add(i-1, math.Inf(1))
+	add(i, 0)
+	if n := math.Hypot(x, y); n > 0.2 {
+		return x / n, y / n
+	}
+	return 0, 0
+}
+
+// offLine is how far an aircraft that moves over on a ramp is from the line
+// it follows. Between one part of the way and the next it changes gradually.
+func (s *Surface) offLine(a *Aircraft) (x, y float64) {
+	if a.Aside == 0 {
+		return 0, 0
+	}
+	n := a.next()
+	length := s.F.EdgeBetween(a.Node(), n).Length
+	x0, y0 := s.beside(a, a.Leg)
+	x1, y1 := s.beside(a, a.Leg+1)
+	if !s.spine(a.Path, a.Leg) {
+		t := a.Along / length
+		return a.Aside * (x0 + (x1-x0)*t), a.Aside * (y0 + (y1-y0)*t)
+	}
+	y, x = math.Sincos((90 - (s.F.HeadingOn(a.Node(), n, a.Along) + 90)) * math.Pi / 180)
+	const blend = 100.0
+	if t := a.Along / min(blend, length/2); t < 1 {
+		x, y = x0+(x-x0)*t, y0+(y-y0)*t
+	} else if t := (length - a.Along) / min(blend, length/2); t < 1 {
+		x, y = x1+(x-x1)*t, y1+(y-y1)*t
+	}
+	return a.Aside * x, a.Aside * y
 }
 
 // opposed reports whether two aircraft are to use a part of the ramp in
@@ -140,6 +163,12 @@ func (s *Surface) clearance(a *Aircraft, side float64) float64 {
 	least := math.Inf(1)
 	for range 40 {
 		s.place(&b)
+		if s.spine(b.Path, b.Leg) {
+			// Not into the way of those on a taxiway beside the ramp.
+			if d := s.toTaxiway(b.P); d < roomSide && d < s.toTaxiway(s.center(&b)) {
+				return 0
+			}
+		}
 		for _, c := range s.order {
 			if o := s.aircraft[c]; o != a && !o.External && c != a.BlockedBy {
 				least = min(least, b.P.Dist(o.P))
@@ -154,6 +183,50 @@ func (s *Surface) clearance(a *Aircraft, side float64) float64 {
 		}
 	}
 	return least
+}
+
+// toTaxiway returns how far a point is from the middle of the nearest taxiway.
+func (s *Surface) toTaxiway(p facility.Point) float64 {
+	least := math.Inf(1)
+	for i := range s.F.Edges {
+		if e := &s.F.Edges[i]; e.Kind == facility.EdgeTaxiway {
+			least = min(least, s.F.Off(e, p))
+		}
+	}
+	return least
+}
+
+// clearOf reports whether two aircraft that go over a junction in opposite
+// directions stay clear of each other there, each to the right of its line.
+// They do not if both turn left.
+func (s *Surface) clearOf(a, o *Aircraft, n string) bool {
+	way := func(a *Aircraft) []facility.Point {
+		b := *a
+		b.Aside, b.Leg = passing, slices.Index(a.Path, n)-1
+		const reach, step = 250.0, 25.0
+		var pts []facility.Point
+		in := s.F.EdgeBetween(a.Path[b.Leg], n).Length
+		for b.Along = max(0, in-reach); b.Along < in; b.Along += step {
+			s.place(&b)
+			pts = append(pts, b.P)
+		}
+		b.Leg++
+		out := s.F.EdgeBetween(n, b.next()).Length
+		for b.Along = 0; b.Along < min(out, reach); b.Along += step {
+			s.place(&b)
+			pts = append(pts, b.P)
+		}
+		return pts
+	}
+	theirs := way(o)
+	for _, p := range way(a) {
+		for _, q := range theirs {
+			if p.Dist(q) < 1.5*passing {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // goAround has an aircraft that cannot go on marshalled around the one in its
@@ -258,9 +331,9 @@ func (s *Surface) standAt(a *Aircraft, n string) string {
 // junction.
 func (s *Surface) lead(at facility.Point, stand, n string) float64 {
 	least := math.Inf(1)
-	p, q := s.F.Node(stand).P, s.F.Node(n).P
+	length := s.F.EdgeBetween(stand, n).Length
 	for f := 0.0; f <= 1; f += 1.0 / 32 {
-		least = min(least, at.Dist(p.Lerp(q, f)))
+		least = min(least, at.Dist(s.F.On(stand, n, f*length)))
 	}
 	return least
 }
@@ -282,8 +355,11 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		if s.leads(o, a) && slices.Contains(o.Path[o.Leg:], n) {
 			return c // it is ahead
 		}
-		if slices.Contains(o.Boxes, n) && !(s.through(a, n) && s.through(o, n) && s.opposed(a, o)) {
+		if slices.Contains(o.Boxes, n) && !(s.through(a, n) && s.through(o, n) && s.opposed(a, o) && s.clearOf(a, o, n)) {
 			return c
+		}
+		if !s.isBox(n) && s.onRamp(o) && o.Node() == n && o.next() != "" && o.Along < boxStop && !slices.Contains(a.Path, o.next()) {
+			return c // it has just turned off the taxiway onto another part of the ramp
 		}
 		if stand != "" && s.onRamp(o) && !(o.Phase == Pushing && o.Along == 0) {
 			room := leadRoom
@@ -338,13 +414,12 @@ func (s *Surface) reserve(a *Aircraft) {
 // arm returns how far from a junction an aircraft on the way to or from
 // another place is clear of the other ways that meet there.
 func (s *Surface) arm(n, other string) float64 {
-	p, q := s.F.Node(n).P, s.F.Node(other).P
-	stop, far := boxStop, min(400, p.Dist(q)*0.8)
+	stop, far := boxStop, min(400, s.F.EdgeBetween(n, other).Length*0.8)
 	for _, arc := range s.F.Arcs(n) {
 		if arc.To == other || s.F.Node(arc.To).Kind == facility.KindParking {
 			continue
 		}
-		for stop < far && s.lead(p.Lerp(q, stop/p.Dist(q)), arc.To, n) < armRoom {
+		for stop < far && s.lead(s.F.On(n, other, stop), arc.To, n) < armRoom {
 			stop += 10
 		}
 	}
@@ -362,8 +437,7 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 				// Not in the way of one that turns onto a stand or backs off it.
 				stop := s.arm(n, a.Path[i])
 				if st := s.standAt(s.aircraft[who], n); st != "" {
-					p, q := s.F.Node(n).P, s.F.Node(a.Path[i]).P
-					for far := min(400, p.Dist(q)-100); stop < far && s.lead(p.Lerp(q, stop/p.Dist(q)), st, n) < leadRoom; {
+					for far := min(400, s.F.EdgeBetween(n, a.Path[i]).Length-100); stop < far && s.lead(s.F.On(n, a.Path[i], stop), st, n) < leadRoom; {
 						stop += 10
 					}
 				}

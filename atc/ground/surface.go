@@ -206,12 +206,44 @@ func (s *Surface) Restore(a Aircraft) error {
 			return fmt.Errorf("%w: %s", ErrUnknownPlace, n)
 		}
 	}
+	s.mend(&a)
 	s.place(&a)
 	a.prev = a.P
 	for _, r := range s.occupying(&a) {
 		s.take(r, &a, a.Grants[r])
 	}
 	return nil
+}
+
+// mend fits a saved path to the map, which may have been corrected since:
+// places that are no longer next to each other are joined the shortest way.
+func (s *Surface) mend(a *Aircraft) {
+	if len(a.Path) == 0 {
+		return
+	}
+	path, leg := a.Path[:1:1], a.Leg
+	for i, n := range a.Path[1:] {
+		if i == a.Leg {
+			leg = len(path) - 1
+		}
+		if s.F.EdgeBetween(a.Path[i], n) != nil {
+			path = append(path, n)
+		} else if r, err := FindRoute(s.F, a.Path[i], n, Options{}); err == nil {
+			path = append(path, r.Nodes[1:]...)
+		} else {
+			path = append(path[:len(path):len(path)], n)
+			break
+		}
+	}
+	if a.Leg >= len(a.Path)-1 {
+		leg = len(path) - 1
+	}
+	a.Path, a.Leg = path, leg
+	if n := a.next(); n == "" {
+		a.Along = 0
+	} else if e := s.F.EdgeBetween(a.Node(), n); e != nil {
+		a.Along = max(0, min(a.Along, e.Length-1))
+	}
 }
 
 // Remove takes an aircraft off the surface and releases what it holds.
@@ -264,7 +296,7 @@ func (s *Surface) Park(callsign, typ, cwt, stand string) (*Aircraft, error) {
 	if !s.StandFree(stand) {
 		return nil, fmt.Errorf("%w: %s", ErrStandInUse, stand)
 	}
-	a := &Aircraft{Callsign: callsign, Type: typ, CWT: cwt, Phase: AtStand, Stand: stand, P: n.P, prev: n.P, PhaseSince: s.Now}
+	a := &Aircraft{Callsign: callsign, Type: typ, CWT: cwt, Phase: AtStand, Stand: stand, Heading: s.F.Facing(stand), P: n.P, prev: n.P, PhaseSince: s.Now}
 	return a, s.add(a)
 }
 
@@ -615,15 +647,16 @@ func (s *Surface) Step(dt time.Duration) {
 
 // place sets an aircraft's position and heading from where it is on its path.
 func (s *Surface) place(a *Aircraft) {
-	if len(a.Path) == 0 {
-		a.P = s.F.Node(a.Stand).P
+	if n := s.F.Node(a.Node()); a.next() == "" && n.Kind == facility.KindParking {
+		a.P, a.Heading = n.P, s.F.Facing(n.ID)
 		return
 	}
 	p := s.F.Node(a.Node()).P
 	if n := a.next(); n != "" {
-		q := s.F.Node(n).P
-		a.P = s.shifted(a, a.Leg).Lerp(s.shifted(a, a.Leg+1), a.Along/p.Dist(q))
-		a.Heading = p.Bearing(q)
+		x, y := s.offLine(a)
+		a.P = s.center(a)
+		a.P.X, a.P.Y = a.P.X+x, a.P.Y+y
+		a.Heading = s.F.HeadingOn(a.Node(), n, a.Along)
 		if a.Phase == Pushing {
 			a.Heading = math.Mod(a.Heading+180, 360)
 		}
@@ -697,7 +730,7 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 		s.setPhase(a, Taxiing)
 	}
 	if a.Phase == AtStand {
-		a.Boxes = nil
+		a.Boxes, a.Around, a.Aside, a.AroundSide = nil, "", 0, 0
 	}
 }
 
@@ -735,8 +768,8 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 		}
 	}
 	if a.Leg+2 < len(a.Path) {
-		p, q, r := s.F.Node(a.Path[a.Leg]).P, s.F.Node(a.Path[a.Leg+1]).P, s.F.Node(a.Path[a.Leg+2]).P
-		if turn := math.Abs(math.Mod(q.Bearing(r)-p.Bearing(q)+540, 360) - 180); turn > 30 {
+		in, out := s.F.HeadingOn(a.Path[a.Leg], a.Path[a.Leg+1], e.Length), s.F.HeadingOn(a.Path[a.Leg+1], a.Path[a.Leg+2], 0)
+		if turn := math.Abs(math.Mod(out-in+540, 360) - 180); turn > 30 {
 			v = min(v, math.Sqrt(turnSpeed*turnSpeed+2*taxiBrake*left))
 		}
 	}
@@ -825,7 +858,7 @@ func (s *Surface) minds(a, o *Aircraft) bool {
 	if o.next() == "" {
 		return i >= a.Leg
 	}
-	return i >= a.Leg && i+1 < len(a.Path) && a.Path[i+1] == o.next() ||
+	return i >= a.Leg && (o.Along < inTheWay || i+1 < len(a.Path) && a.Path[i+1] == o.next()) ||
 		slices.Contains(a.Path[a.Leg:], o.next()) && s.toNode(o, o.Leg+1) < inTheWay
 }
 
@@ -860,7 +893,9 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		}
 		at, gap := o.P, followGap
 		if s.onRamp(o) {
-			at, gap = s.center(o), rampGap
+			if gap = rampGap; s.onRamp(a) {
+				at = s.center(o)
+			}
 		}
 		d := s.pathDistance(a, at, look, gap)
 		if d < 0 || d >= best {
@@ -964,10 +999,9 @@ func (s *Surface) pathDistance(a *Aircraft, p facility.Point, look, most float64
 	walk := func(f func(d float64, q facility.Point) bool) {
 		d, along := 0.0, a.Along
 		for i := a.Leg; i+1 < len(a.Path) && d < look; i++ {
-			x, y := s.F.Node(a.Path[i]).P, s.F.Node(a.Path[i+1]).P
-			n := x.Dist(y)
+			n := s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
 			for ; along < n && d < look; along, d = along+inc, d+inc {
-				if f(d, x.Lerp(y, along/n)) {
+				if f(d, s.F.On(a.Path[i], a.Path[i+1], along)) {
 					return
 				}
 			}

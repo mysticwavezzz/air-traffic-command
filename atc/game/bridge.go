@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	av "github.com/mmp/vice/aviation"
 	"github.com/mmp/vice/aviation/db"
@@ -254,6 +255,14 @@ func (b *bridge) adopt(f *engine.Flight) {
 	if f.Departure {
 		f.Filed.Ready = latest(f.Filed.Ready, l.EstOut.Add(-4*time.Minute))
 	}
+}
+
+// airlineOf returns the letters a callsign begins with: N for N123AB.
+func airlineOf(callsign string) string {
+	if i := strings.IndexFunc(callsign, unicode.IsDigit); i > 0 {
+		return callsign[:i]
+	}
+	return callsign
 }
 
 func area(airline string) string {

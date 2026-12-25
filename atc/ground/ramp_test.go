@@ -11,7 +11,7 @@ import (
 // same way for a seed. None may come close to another, and none may be stuck.
 func TestRamps(t *testing.T) {
 	entries, out := []string{"A_V", "A_A2"}, "A_A4" // nobody comes head-on on the taxiway; that is for ground control to see to
-	for seed := range uint64(100) {
+	for seed := range uint64(200) {
 		r := newRig(t, "KRIC")
 		rng := rand.New(rand.NewPCG(seed, 1))
 		var stands []string

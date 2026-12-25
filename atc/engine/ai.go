@@ -345,7 +345,7 @@ func (s *Session) nearRunway(a *ground.Aircraft, f *Flight) bool {
 func (s *Session) remaining(a *ground.Aircraft) float64 {
 	d := -a.Along
 	for i := a.Leg; i+1 < len(a.Path); i++ {
-		d += s.F.Node(a.Path[i]).P.Dist(s.F.Node(a.Path[i+1]).P)
+		d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
 	}
 	return d
 }

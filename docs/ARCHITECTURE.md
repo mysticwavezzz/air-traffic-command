@@ -49,7 +49,9 @@ All colours, fonts and sizes are variables at the top of `app.css`.
 
 An airport is one file in `resources/atc/facilities`; no code names one. `cmd/atcimport` writes it from the FAA's NASR files (runways, elevations, frequencies) and either
 
-- `-chart FILE`, a digitized airport diagram, as for Richmond (`resources/atc/sources/kric_diagram.json`), or
+- `-chart FILE`, a digitized airport diagram, as for Richmond (`resources/atc/sources/kric_taxi_chart.json`), or
+
+  The chart file also has the outlines of pavement and buildings and the bends of every taxi line. `scripts/chart_shapes.py` puts them there from the FAA's diagram; tests in `atc/facility/course_test.go` fail if a line leaves the pavement, folds, runs into another taxiway or if a gate does not face the concourse. An edge keeps its bends in `via`, and `facility.On` and `HeadingOn` say where along it an aircraft is and which way it points.
 - `-sketch FILE`, for an airport with one runway: a parallel taxiway, connectors, hold lines and stands are laid out by rule and marked approximate, as for Norfolk
   (`resources/atc/sources/korf_sketch.json`).
 

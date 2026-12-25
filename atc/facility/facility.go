@@ -80,10 +80,14 @@ type Edge struct {
 	Name     string   `json:"name,omitempty"`     // taxiway designator
 	Protects []string `json:"protects,omitempty"` // runways an aircraft here is occupying
 
+	// Via are the places it goes by, if it is not straight. See course.go.
+	Via []LatLon `json:"via,omitempty"`
+
 	// Basis is where its course is from. It follows from the kind.
 	Basis Verification `json:"basis,omitempty"`
 
 	Length float64 `json:"-"`
+	line   []Point
 }
 
 type RunwayEnd struct {
@@ -173,6 +177,11 @@ type Facility struct {
 	Dependencies []Dependency `json:"runway_dependencies,omitempty"`
 	Flows        []Flow       `json:"flows,omitempty"`
 	HotSpots     []HotSpot    `json:"hot_spots,omitempty"`
+
+	// Pavement and Buildings are outlines, for drawing and for checking that
+	// nobody is led over grass. An outline within another is an island.
+	Pavement  [][]LatLon `json:"pavement,omitempty"`
+	Buildings [][]LatLon `json:"buildings,omitempty"`
 
 	node map[string]*Node
 	adj  map[string][]Arc
@@ -372,7 +381,7 @@ func (f *Facility) index() {
 		if a == nil || b == nil {
 			continue // Lint reports it
 		}
-		e.Length = a.P.Dist(b.P)
+		f.measure(e, a.P, b.P)
 		f.adj[e.From] = append(f.adj[e.From], Arc{e.To, e})
 		f.adj[e.To] = append(f.adj[e.To], Arc{e.From, e})
 	}

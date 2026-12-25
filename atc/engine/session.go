@@ -129,8 +129,11 @@ type Config struct {
 	Facility *facility.Facility
 	Air      Air
 	World    World
-	Seed     uint64
-	Mode     policy.Mode
+	// Area says which ramp a flight parks on by its callsign, if the world
+	// does not: airliners at the terminal, freight and private ones elsewhere.
+	Area func(callsign string) string
+	Seed uint64
+	Mode policy.Mode
 	// Rules is the version of the rules that the shift began with, "" if it
 	// was before they had one.
 	Rules string
@@ -562,6 +565,7 @@ func (s *Session) takeDepartures() {
 		if s.Cfg.World != nil {
 			s.Cfg.World.Departure(f)
 		}
+		s.ramp(f)
 		s.toFlow(f)
 		if !s.park(f) {
 			continue // no stand is free yet; it is tried again next second
@@ -626,6 +630,13 @@ func (s *Session) park(f *Flight) bool {
 	}
 	_, err := s.Surf.Park(f.Callsign, f.Type, f.CWT, f.Stand)
 	return err == nil
+}
+
+// ramp says which part of the airport a flight parks on.
+func (s *Session) ramp(f *Flight) {
+	if f.Area == "" && s.Cfg.Area != nil {
+		f.Area = s.Cfg.Area(f.Callsign)
+	}
 }
 
 // freeStand finds a stand in an area, or anywhere if it is full. When the

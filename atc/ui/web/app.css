@@ -17,7 +17,7 @@
   /* Paper strips. */
   --paper: #f3efe3; --paper-on: #ffffff; --paper-ink: #191b1c; --paper-dim: #5a5e5c; --paper-line: #cfc8b4;
   /* The airport map. */
-  --field-grass: #131c1a; --field-ramp: #2a3338; --field-taxi: #465159; --field-runway: #0a0d0f; --field-line: #cdd6da; --field-hold: #e2c04b;
+  --field-grass: #131c1a; --field-ramp: #2a3338; --field-taxi: #465159; --field-building: #12181b; --field-runway: #0a0d0f; --field-line: #cdd6da; --field-hold: #e2c04b;
   --field-label: #dce4e7; --field-label-bg: rgba(14, 19, 21, .86); --field-closed: #ff7b6b;
   /* The terminal radar: black, with green data blocks and white ones for the
      aircraft that are worked here. */

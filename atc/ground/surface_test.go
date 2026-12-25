@@ -298,3 +298,26 @@ func TestClosedPavement(t *testing.T) {
 		t.Error("authorized a closed runway")
 	}
 }
+
+// A game saved before the ramps were drawn anew has paths over ways that are
+// gone, and stands that were elsewhere. It goes on all the same.
+func TestSavedOnAnOlderMap(t *testing.T) {
+	r := newRig(t, "KRIC")
+	r.must(r.Restore(Aircraft{Callsign: "OLD1", Type: "B738", Phase: Taxiing, MaxTaxi: 30,
+		Path: []string{"RAMP_W", "RAMP_N", "A_V", "A_A2"}, Leg: 0, Along: 650}))
+	r.must(r.Restore(Aircraft{Callsign: "OLD2", Type: "B738", Phase: AtStand, Stand: "T12", Heading: 0}))
+	r.must(r.Restore(Aircraft{Callsign: "OLD3", Type: "B738", Phase: Taxiing, MaxTaxi: 30, Stand: "T7",
+		Path: []string{"A_A3", "RAMP_S", "RAMP_M", "T7"}, Leg: 2, Along: 5000}))
+	if h := r.Get("OLD2").Heading; h < 80 || h > 125 {
+		t.Errorf("parked at T12 facing %.0f, not the concourse", h)
+	}
+	for range 900 {
+		r.Step(time.Second)
+	}
+	if n := r.Get("OLD1").Node(); n != "A_A2" {
+		t.Errorf("OLD1 is at %s", n)
+	}
+	if a := r.Get("OLD3"); a.Phase != AtStand {
+		t.Errorf("OLD3 is %s", a.Phase)
+	}
+}
