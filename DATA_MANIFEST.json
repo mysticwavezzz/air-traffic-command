@@ -71,18 +71,6 @@
    "status": "imported",
    "synthetic": false,
    "limits": "taxiway positions are read off the chart and approximate; stands and ramp paths are placed by the project; ILS hold lines are left out",
-   "files": [
-    {
-     "path": "resources/atc/facilities/korf.json",
-     "sha256": "1926c8c7612952bf66d82d2183a1dc52c01656e64125fb779a5df54028ac13ab",
-     "size": 103420
-    },
-    {
-     "path": "resources/atc/sources/korf_taxi_chart.json",
-     "sha256": "8d08380cd1cd2b51a82c83ce6cc52cd264fe6187d1be5a15ab896c84b2ea23a5",
-     "size": 47865
-    }
-   ],
    "made_from": [
     {
      "id": "nasr-apt",
@@ -121,6 +109,54 @@
      "covers": "parking stands and ramp paths",
      "verification": "approximate"
     }
+   ],
+   "files": [
+    {
+     "path": "resources/atc/facilities/korf.json",
+     "sha256": "1926c8c7612952bf66d82d2183a1dc52c01656e64125fb779a5df54028ac13ab",
+     "size": 103420
+    },
+    {
+     "path": "resources/atc/sources/korf_taxi_chart.json",
+     "sha256": "8d08380cd1cd2b51a82c83ce6cc52cd264fe6187d1be5a15ab896c84b2ea23a5",
+     "size": 47865
+    }
+   ]
+  },
+  {
+   "id": "center-sectors",
+   "title": "Sectors of Washington Center",
+   "source": "made for this project from VICE's scenarios and video maps at d78d4afa62cde136267d63c13e0e3a148ce888d4",
+   "license": "GPL-3.0-only",
+   "status": "included",
+   "synthetic": false,
+   "limits": "outlines are read from VICE's video map and approximate, and altitudes are practice values; they were not compared with the FAA's sectors",
+   "files": [
+    {
+     "path": "resources/atc/facilities/zdc32.json",
+     "sha256": "29ee7c00bd709385b2433e528a7da551c9edcbfd96bad5d0c04bb44248caa504",
+     "size": 4513
+    },
+    {
+     "path": "resources/atc/facilities/zdc36.json",
+     "sha256": "9e49f01da2b23383aad56df7748f659f796cd6116e29514b33af68d4a356b2c4",
+     "size": 1534
+    },
+    {
+     "path": "resources/atc/facilities/zdc37.json",
+     "sha256": "f2ece98b6f85c8696bcabb7fa16593daae3f4e21591b718b48bde0841ca584fb",
+     "size": 3697
+    },
+    {
+     "path": "resources/atc/facilities/zdc52.json",
+     "sha256": "6ec0d3323c5d7770286153771f6a938c7bc39110970707799c517293e6a4b91b",
+     "size": 3650
+    },
+    {
+     "path": "resources/atc/facilities/zdca1.json",
+     "sha256": "a376781310af93291fe529ba0384cd0fcf29dccd219ad3db233303210674a65e",
+     "size": 1627
+    }
    ]
   },
   {
@@ -133,8 +169,8 @@
    "files": [
     {
      "path": "atc/game/scenarios.json",
-     "sha256": "46ac75e8d0b6e77dd84e5b1073f251f961cfa23577ffb07f2f076d02f652c68d",
-     "size": 5206
+     "sha256": "d29480b1bc00aa9e3e01cd54fd389c3c273b8037b637e2c5f68b312ad3492b0c",
+     "size": 10260
     }
    ]
   },
@@ -205,8 +241,8 @@
    "files": [
     {
      "path": "atc/career/lessons.json",
-     "sha256": "cdc6679a9f6c22d2c5b0047980794f6d30929e94c5f984ad3fae56e4fbbb0e44",
-     "size": 27800
+     "sha256": "4add05934de4e5d5ae4bbc853fc2e807c1136995cfd95ecd2b0be6a83ccc7cc1",
+     "size": 35575
     }
    ]
   },

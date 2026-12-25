@@ -16,9 +16,9 @@ if (!to) { console.error('usage: node scripts/pictures.js DIRECTORY [office] [wo
   let out = '';
   for (const s of [program.stdout, program.stderr]) s.on('data', d => { out += d; });
   while (!/http:\S+/.test(out)) await sleep(50);
-  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 })).newPage();
+  const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 })).newPage();
   fs.mkdirSync(to, { recursive: true });
-  const address = out.match(/http:\S+/)[0], shot = async n => { await sleep(700); await page.screenshot({ path: path.join(to, n + '.png') }); };
+  const address = out.match(/http:\S+/)[0], shot = async n => { for (const [w, h] of [[1280, 720], [2560, 1440]]) { await page.setViewportSize({ width: w, height: h }); await sleep(600); await page.screenshot({ path: path.join(to, `${n}-${w}x${h}.png`) }); } };
   const api = (verb, body) => page.evaluate(async ([v, b]) => (await import('/core.js')).api(v, b), [verb, body]);
   const go = async p => { await page.goto(new URL('/#/' + p, address).href); await sleep(900); };
   const theme = v => page.evaluate(async x => { const m = await import('/settings.js'); m.looks().set?.('theme', x); document.documentElement.dataset.theme = x; }, v);
@@ -32,13 +32,14 @@ if (!to) { console.error('usage: node scripts/pictures.js DIRECTORY [office] [wo
     for (const [n, p] of [['home', 'office/home'], ['news', 'office/news'], ['article', 'office/news/' + long.id], ['messages', 'office/messages'], ['training', 'office/training'], ['lesson', 'office/lessons/surveillance'],
       ['schedule', 'office/schedule'], ['flights', 'office/airport'], ['staff', 'office/staff'], ['settings', 'office/settings/sound'], ['settings-look', 'office/settings']]) { await go(p); await shot('office-' + n); }
   }
-  if (!parts.length || parts.includes('work')) for (const [n, ids, look] of [['ground', ['RIC_GND'], 'light'], ['tower', ['RIC_TWR'], 'dark'], ['approach', ['PCT_RIC'], 'dark'], ['delivery', ['RIC_DEL'], 'light']]) {
+  if (!parts.length || parts.some(p => p.startsWith('work'))) for (const [n, ids, look] of [['ground', ['RIC_GND'], 'light'], ['tower', ['RIC_TWR'], 'dark'], ['approach', ['PCT_RIC'], 'dark'], ['delivery', ['RIC_DEL'], 'light'], ['center', ['ZDC_32'], 'dark']].filter(x => !parts.some(p => p.startsWith('work:')) || parts.includes('work:' + x[0]))) {
     await begin({ positions: ids });
     await go('work/' + ids[0]);
     await page.waitForSelector('.desk');
     await api('rate', { rate: 8 }); await sleep(60000 / 2.4); await api('rate', { rate: 0 });
     await theme(look);
     await shot('work-' + n);
+    if (n === 'tower' || n === 'ground') { await page.keyboard.press('c'); await sleep(2500); await shot('work-' + n + '-cab'); }
     await api('end');
   }
   await browser.close();

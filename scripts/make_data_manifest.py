@@ -30,6 +30,9 @@ sets = [
      "status": "imported", "synthetic": False, "limits": "taxiway positions are read off the chart and approximate; stands and ramp paths are placed by the project; ILS hold lines are left out",
      "made_from": json.loads((ROOT / "resources/atc/facilities/korf.json").read_text())["sources"],
      "files": [entry("resources/atc/facilities/korf.json"), entry("resources/atc/sources/korf_taxi_chart.json")]},
+    {"id": "center-sectors", "title": "Sectors of Washington Center", "source": "made for this project from VICE's scenarios and video maps at " + man["commit"], "license": "GPL-3.0-only",
+     "status": "included", "synthetic": False, "limits": "outlines are read from VICE's video map and approximate, and altitudes are practice values; they were not compared with the FAA's sectors",
+     "files": [entry(str(p.relative_to(ROOT))) for p in sorted((ROOT / "resources/atc/facilities").glob("zdc*.json"))]},
     {"id": "scenarios-training", "title": "Practice scenarios", "source": "written for this project on recorded weather; three are loosely after kinds of events that have happened, with other places, companies and people",
      "license": "GPL-3.0-only", "status": "included", "synthetic": True, "files": [entry("atc/game/scenarios.json")]},
     {"id": "pronunciations", "title": "Pronunciation of names", "source": "written for this project; fixes and procedures come from VICE's say*.json", "license": "GPL-3.0-only", "status": "included", "synthetic": False,
@@ -71,6 +74,10 @@ sets = [
      "status": "included", "synthetic": False},
     {"id": "vice-models", "title": "Speech models", "source": "https://github.com/k2-fsa/sherpa-onnx/releases, with hashes in atc/models/models.go", "license": "Kokoro: Apache-2.0; Parakeet TDT 0.6B v2: CC-BY-4.0, NVIDIA; Whisper base.en: MIT", "status": "optional; not included in packages, downloaded by get-speech", "synthetic": False},
 ]
+# The photographs of the Tower Cab and the sizes of aircraft are listed by
+# whoever makes them (scripts/imagery); they stay as they are.
+made = {s["id"] for s in sets}
+sets += [s for s in json.loads((ROOT / "DATA_MANIFEST.json").read_text())["sets"] if s["id"] not in made]
 (ROOT / "DATA_MANIFEST.json").write_text(json.dumps({
     "schema_version": 1, "notice": "Simulation only. Not for real-world ATC, flight planning or certification.",
     "checked_by": "scripts/check_notices.py", "sets": sets}, indent=1) + "\n")

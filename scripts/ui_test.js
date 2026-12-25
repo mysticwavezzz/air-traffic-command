@@ -341,6 +341,8 @@ const parts = {
   // The Tower Cab: a workspace of its own beside the surface map.
   async cab(t, mode = 'professional') {
     const p = t.page;
+    // With two pixels to one, as for pictures, the browser halves the turns of the wheel that it is sent.
+    const turn = (x, y) => p.mouse.wheel(x * (pictures ? 2 : 1), y * (pictures ? 2 : 1));
     await begin(t, ['RIC_GND', 'RIC_TWR'], mode);
     await t.click('rate8');
     await t.until('aircraft', s => s.surface.length > 4 && s.targets.some(x => x.final < 8), 120);
@@ -368,10 +370,10 @@ const parts = {
     const box = await (await p.$('.display > canvas')).boundingBox(), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const first = await cam();
     await p.mouse.move(box.x + 500, box.y + 400);
-    for (let i = 0; i < 4; i++) await p.mouse.wheel(0, -200);
+    for (let i = 0; i < 4; i++) await turn(0, -200);
     await quiet(); const near = await cam();
     must(near.k > first.k * 3 && far(near.at, first.at) < 3, `the wheel zoomed ${(near.k / first.k).toFixed(1)} times and moved the point by ${far(near.at, first.at).toFixed(0)} ft`);
-    await p.keyboard.down('Shift'); await p.mouse.wheel(0, 300); await p.keyboard.up('Shift'); await quiet();
+    await p.keyboard.down('Shift'); await turn(0, 300); await p.keyboard.up('Shift'); await quiet();
     const turned = await cam(); must(Math.abs(turned.rot - near.rot) > .2 && turned.k === near.k, 'Shift and the wheel did not turn it');
     await p.mouse.move(box.x + 900, box.y + 700); await p.mouse.down({ button: 'right' }); await p.mouse.move(box.x + 1000, box.y + 640, { steps: 5 }); await sleep(120); await p.mouse.up({ button: 'right' }); await quiet();
     const moved = await cam(); must(Math.abs(far([moved.x, moved.y], [turned.x, turned.y]) * moved.k - Math.hypot(100, 60)) < 3, 'dragging did not move it');

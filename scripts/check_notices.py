@@ -13,17 +13,21 @@ for m in sorted(mods):
         bad.append(f"THIRD_PARTY_NOTICES.md lacks {m}")
 if any((ROOT / "atc/ui/web/fonts").glob("*.woff2")) and "SIL OPEN FONT LICENSE" not in notices.upper():
     bad.append("THIRD_PARTY_NOTICES.md lacks the license of the fonts")
-files = 0
+files, listed = 0, set()
 for s in json.loads((ROOT / "DATA_MANIFEST.json").read_text())["sets"]:
     for need in ("source", "license", "status"):
         if not s.get(need):
             bad.append(f"{s['id']}: no {need}")
     for f in s.get("files", []):
         files += 1
+        listed.add(f["path"])
         p = ROOT / f["path"]
         if not p.is_file():
             bad.append(f"{f['path']} is missing")
         elif hashlib.sha256(p.read_bytes()).hexdigest() != f["sha256"]:
             bad.append(f"{f['path']} has changed")
-print("\n".join(bad) or f"{len(mods)} modules named, {files} data files as listed")
+for p in (ROOT / "resources/atc").rglob("*"):
+    if p.is_file() and p.suffix != ".go" and str(p.relative_to(ROOT)) not in listed:
+        bad.append(f"{p.relative_to(ROOT)} is not in DATA_MANIFEST.json")
+print("\n".join(bad[:40]) or f"{len(mods)} modules named, {files} data files as listed")
 sys.exit(bool(bad))

@@ -1,6 +1,27 @@
-# Private alpha 2A.1
+# Private alpha 2B
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
+
+## New in alpha 2B
+
+- **Flights get ready by themselves.** Cleaning, fuel, bags, boarding and doors take their time; a late inbound, a missing crew or a full gate make a flight late, and it says why. Real out, off, on and in times are in the flight list.
+- **The ramp is not yours.** Crews push back on the ramp on their own and call to taxi. They ask you when the pushback ends on a taxiway, under a traffic program, or while you control pushbacks (PUSH CTL). A few come back to the gate.
+- **You see what the sensors see.** Transponders can be off, wrong or without altitude; two may have the same code. Tracks coast, are lost and come back. "Squawk 1234", "ident", "squawk altitude" and "reset transponder" work.
+- **ATIS** has versions with letters. Crews say which one they have, and may have an old one.
+- **Crews** ask, hesitate, miss a call now and then and correct themselves. Computer controllers sometimes miss a wrong readback.
+- **53 voices**, each with its own pace and microphone. Radio, telephone and ATIS sound different; loudness and strength of the effect are in Settings.
+- **Your words go where the key went down or nowhere.** If a telephone call ends while your words are being recognized, they no longer end up on the radio.
+- **Corrections work**: "Delta 12, turn left heading 270, correction, heading 290".
+- **Career**: 3 new lessons, 5 new exercises (17 now), messages from colleagues about things that matter to you, longer news articles with follow-ups.
+- **Reviews** show what your display showed, what was understood of what you said, who had the aircraft, the telephone calls and the edition of the rule. What you could not see, what was misunderstood and what a computer controller caused is not held against you.
+
+## Upgrade, and going back
+
+1. Close the old version. Unpack this one into a **new folder**. Do not copy it over the old one.
+2. The speech models have not changed. Move the folder `resources\models` from the old version to the new one, or run `get-speech.bat` again.
+3. Start `atc.exe`. Your careers are found by themselves (they are not in the program's folder). Before the first change a copy is put next to them, named `saves.db.from-....bak`.
+4. **Finish or drop a shift in progress before you upgrade.** An unfinished shift of 2A cannot go on; the career itself does, and the unfinished shift is just dropped.
+5. To go back: close the program, put the new `saves.db` aside, rename the `.bak` copy to `saves.db`, and start the old version. What you did in 2B is then not in it. The files are in `%AppData%\AirTrafficCommand` (Windows) or `~/.config/AirTrafficCommand` (Linux).
 
 ## New in alpha 2A.1: the Tower Cab
 
@@ -45,8 +66,6 @@
 1. Unpack the package anywhere but under `Program Files`. Run `atc.exe selftest`, then `get-speech.bat` once (about 800 MB; run it again if it stops, it goes on where it was).
 2. Start `atc.exe`. Windows may warn of an unknown publisher: the program is not signed. Allow the microphone, and hold Space to talk.
 
-Saves of the last build open in this one. Get the speech again: the recognizer is a different one.
-
 ## Known limits
 
-See [ALPHA2A_UI_REPORT.md](ALPHA2A_UI_REPORT.md) and section 5 of [ATC_ALPHA_RELEASE_REPORT.md](ATC_ALPHA_RELEASE_REPORT.md). The first: this has never run on a real Windows computer, and nobody has yet spoken to it with a real voice.
+See [ALPHA2B_REPORT.md](ALPHA2B_REPORT.md), [ALPHA2A_UI_REPORT.md](ALPHA2A_UI_REPORT.md) and section 5 of [ATC_ALPHA_RELEASE_REPORT.md](ATC_ALPHA_RELEASE_REPORT.md). The first: this has never run on a real Windows computer, and nobody has yet spoken to it with a real voice.

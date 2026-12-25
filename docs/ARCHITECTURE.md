@@ -7,6 +7,7 @@ VICE's `sim.Sim` flies every aircraft that is in the air. Everything new is unde
 | `event` | the log that only grows; everything reported later is derived from it |
 | `facility` | the airport: taxi graph, runways, stands, positions, and where each of these was taken from |
 | `ground` | aircraft on the surface; nobody enters a runway without an authorization for it |
+| `surveil` | transponders, sensors, and the tracks made from them; all that a display or a controller knows of where aircraft are |
 | `order` | the instructions there are, and clearances |
 | `radio` | text to instructions, and who can be heard when |
 | `pilot` | crews: what they want, how fast they answer, what they get wrong |
@@ -31,6 +32,7 @@ three other files of `sim`; `wx/model.go` and `util/resources.go` find data more
   session's configuration and inputs therefore reproduce it exactly, and `Digest` proves it. Saving a shift saves its inputs.
 - A text becomes an instruction only if it names one aircraft for certain and is complete. Otherwise nothing changes and the crew asks.
 - Crews and the played controllers' colleagues only know what they could see or hear.
+- Displays get what `surveil` knows; `atc/ui/leak_test.go` fails if they get more. The true state is for the simulation, reviews and the Tower Cab, as far as it can be seen from there.
 - Rules of the virtual network count only in the virtual career, at their facility and from their date (`policy.Graded`). `engine/release.go` is the one that changes what happens: a go-around stops the releases of departures.
 - A finding names a rule in `policy` and the events that show it. A rule that could not be checked against its source says so.
 - Nothing waits for a model. Speech and rewording run beside the simulation, with a limit on time and on the number of jobs.

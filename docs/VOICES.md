@@ -20,8 +20,9 @@ a little faster.
 `TestProfiles` has every voice say four transmissions and the recognizer write
 them down. All 53 are understood. Of 48 words the recognizer writes between 3
 and 11 differently for the original voices and between 3 and 9 for the mixed
-ones; most of these are ways of writing numbers. Nobody has judged by ear yet
-how natural and how different they are.
+ones; most of these are ways of writing numbers. The owner has
+heard samples: the radio effect is good enough, and the voices sound okay but
+rather like a robot.
 
 ## Radio and telephone
 
@@ -60,8 +61,10 @@ the first sound of the answer was 1.0 s in the median and 1.2 s at most on the
 same computer (`TestLatency`): 0.2 s to understand and 0.8 s to begin to speak.
 A crew's own moment before it answers comes on top and is counted separately.
 
-**What follows.** Pocket TTS is clearly quicker to begin and needs less work,
-and is as clear. It is not in this version, because it has fewer voices that
-may be used, no control of pace, and would need a Windows build that has not
-been made or tested. It is the first thing to try if the wait for an answer is
-too long on the real computer. Kokoro would stay as what it falls back to.
+**What follows.** By these numbers Pocket TTS is quicker to begin, needs less
+work, and is as clear. It has fewer voices that may be used, no control of
+pace, took nearly twice as long for some of the same calls, and needs a Windows
+build that has not been made or tested. The owner listened to both and finds
+that Pocket TTS sounds more like real people. So it is to become the first
+engine, with Kokoro as what it falls back to. That is the next step and not in
+this version.

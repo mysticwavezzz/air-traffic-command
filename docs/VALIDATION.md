@@ -1,0 +1,44 @@
+# Trying it on your own computer
+
+What follows needs a person, a microphone and the real computer. About 90 minutes in all; each part can be done by itself. Write down **pass**, **fail** or a number, and
+send the list back with the output of `atc.exe bench`.
+
+| # | What to do | Good if |
+|---|---|---|
+| **1. Start (10 min)** | | |
+| 1.1 | Unpack into a new folder, not under Program Files. Open a command window there: `atc.exe selftest` | it says that the shift, the save and the replay are the same |
+| 1.2 | `atc.exe bench` | write down the table |
+| 1.3 | `get-speech.bat` | it ends without an error (about 800 MB) |
+| 1.4 | `atc.exe` | the browser opens; Windows may warn that the program is not signed |
+| **2. Microphone and speech (10 min)** | | |
+| 2.1 | `atc.exe speechtest` | you hear a voice, and the text comes back |
+| 2.2 | Settings, Radio and sound: choose the microphone and headset | both are in the list |
+| 2.3 | Practice, Delivery. Hold Space, read out a clearance from the strip, let go | the caption is what you said; the pilot reads it back |
+| 2.4 | Say 20 ordinary calls. Count: right, "say again", **wrong** | wrong must be 0. Write down every wrong one word for word |
+| 2.5 | Talk with background noise, quietly, and stop in the middle of a sentence | it asks again; nothing happens by itself |
+| 2.6 | Call the tower on the telephone, talk, and hang up at once | your words are not heard on the radio |
+| **3. Waiting for an answer (5 min)** | | |
+| 3.1 | With a stopwatch, ten times: from letting go of Space to the first sound of the pilot | aim: 1.5 s in the middle, under 2 s nearly always. Crews take a moment of their own on top |
+| **4. Voices (10 min)** | | |
+| 4.1 | Listen to `voices/` in the report. For each: natural 1 to 5, clear 1 to 5 | |
+| 4.2 | Which two sound like the same person? | |
+| 4.3 | Which words are said wrongly? | |
+| 4.4 | Compare `compare/kokoro-N` with `compare/pocket-N` | which one would you rather listen to for an hour? |
+| **5. Ground and Tower Cab (15 min)** | | |
+| 5.1 | Practice, Ground, 20 flights an hour, 10 minutes. Somebody pushes back without asking; somebody asks for a push onto Taxiway A | each does what you would expect |
+| 5.2 | Tower, press C for the cab. Zoom, turn, drag a data block | smooth; labels do not jump |
+| 5.3 | Tower at 2560x1440, eight times the speed | still smooth |
+| **6. Approach (10 min)** | | |
+| 6.1 | The exercise "The block that went away" | you can find the aircraft and get it back |
+| 6.2 | Vector two arrivals to the ILS | both land |
+| **7. Center (10 min)** | | |
+| 7.1 | The exercise "Crossing streams" | nobody leaves the sector without a handoff, if you follow the advice |
+| **8. Career, professional (10 min)** | | |
+| 8.1 | New save, professional. First lesson and quiz; a first shift as an observer or trainee | the next step is always clear |
+| **9. Career, virtual network (10 min)** | | |
+| 9.1 | New save, virtual. The same | the steps are ground, tower, radar |
+| **10. Save and return (5 min)** | | |
+| 10.1 | Close the window in the middle of a shift and start again | the shift goes on where it was |
+| 10.2 | Open a career from alpha 2A | it opens; there is a `.bak` file next to it |
+
+If something breaks, note the time on the clock in the bar, and send `%AppData%\AirTrafficCommand` along with a description.

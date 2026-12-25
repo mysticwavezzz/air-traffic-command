@@ -3,6 +3,7 @@
 # and one in progress, and opens it with this one.
 # Usage: check_upgrade.sh OLD_PROGRAM OLD_FOLDER NEW_PROGRAM NEW_FOLDER
 set -euo pipefail
+set -- "$(realpath "$1")" "$(realpath "$2")" "$(realpath "$3")" "$(realpath "$4")"
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 db=$d/saves.db
 (cd "$2" && printf 'new a sandbox 5 Test\nshift RIC_GND+RIC_DEL 20\nauto 240\nend\nshift RIC_GND 60\nauto 120\nsave\nquit\n' | timeout 100 "$1" -saves "$db" play) > "$d/old.txt" 2>&1
