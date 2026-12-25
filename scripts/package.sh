@@ -62,3 +62,4 @@ pack() {
 for os in ${*:-linux windows}; do pack "$os" & pids="$pids $!"; done
 for p in $pids; do wait "$p"; done
 rm -rf "$stage"
+(cd dist && cat air-traffic-command-*.sha256 > SHA256SUMS)
