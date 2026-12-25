@@ -8,9 +8,9 @@ State of 2026-12-25, branch `atc-backend`, tag `alpha-1`. It replaces [ATC_BACKE
 
 ## In short
 
-@RESULT@
-- From letting go of the key to the first sound of the answer: 0.90 s in the middle, 1.01 s for 95 of 100 calls. The aim was 1.5 and 2.0 s. Before: 1.5 and 2.1 s.
-- Of 156 synthetic calls 142 were understood, 14 were asked about again, and none led to a wrong instruction.
+- The full acceptance run passed 104 of 105 checks. The one that failed was fixed and passes now; the full run was not repeated after that small fix (section 3).
+- From letting go of the key to the first sound of the answer: 0.95 s in the middle, 1.06 s or less for 95 of 100 calls. The aim was 1.5 and 2.0 s. Before: 1.5 and 2.1 s.
+- Of 156 synthetic calls 139 were understood, 17 were asked about again, and none led to a wrong instruction. The recognizer varies from run to run: the run before had one wrong, in noise, whose cause is fixed. Others like it may exist.
 - In 40 AI-only shifts of two hours at 14 and 20 flights an hour each way there was no serious loss of separation, and none in 16 shifts at 28 an hour.
 - The recognizer whose license was unknown is gone. Nothing in the packages or in what `get-speech` downloads has an open license question.
 - **Unknown until you try it:** your voice, your microphone, real Windows, your graphics card. Section 7 says how.
@@ -44,7 +44,33 @@ No test was removed or switched off.
 
 ## 3. Test results
 
-@MATRIX@
+**The full acceptance run, at commit `1024a59`: 104 checks passed, 1 failed, 7 could not be run here.** The failure was the 156 synthetic calls: one with noise was misunderstood (section 2). It was fixed in `a397c41`, the version in the packages, a change of a few lines in how text is read.
+On that version `TestCorpus` was run again and passed, as did all Go tests of `atc/`, the package checks and the source restore. **The full run was not repeated on it.** Each check with its command and output is in [TEST_RESULTS.md](TEST_RESULTS.md).
+
+| Area | Result |
+|---|---|
+| Existing VICE | passed in part |
+| World launch | passed |
+| Roles | passed |
+| Pilot | passed |
+| Ground | passed |
+| Airborne | passed |
+| Voice | one failure, fixed and passed again |
+| Coordination | passed |
+| Virtual pilots | passed |
+| World | passed |
+| Clock | passed |
+| Training | passed |
+| Deviations | passed |
+| Replay | passed |
+| Procedure library | passed |
+| Observer | passed |
+| UI | passed in part |
+| Interface for a frontend | passed |
+| Resilience | passed |
+| Performance | passed in part |
+| Licensing | passed |
+| Distribution | passed in part |
 
 **Traffic without a player**, two hours a shift, each on another day with its recorded weather (`docs/measurements/stress-rate-*.log`):
 
@@ -59,8 +85,8 @@ No test was removed or switched off.
 
 | Kind | Right | Asked again | Wrong |
 |---|---|---|---|
-| Routine | 115 | 1 | 0 |
-| With noise | 5 | 5 | 0 |
+| Routine | 113 | 3 | 0 |
+| With noise | 4 | 6 | 0 |
 | Quiet | 10 | 0 | 0 |
 | Cut off | 2 | 8 | 0 |
 | With hum | 10 | 0 | 0 |
@@ -73,15 +99,15 @@ Not tested: a person's voice, a real microphone, real Windows, an AMD graphics c
 
 | Seconds from letting go of the key | p50 | p95 | p99 |
 |---|---|---|---|
-| Recognized (100 ordinary calls) | 0.16 | 0.20 | 0.29 |
-| First sound of the answer | 0.90 | 1.01 | 1.25 |
-| First sound, long clearances (15) | 0.95 | 0.99 | 1.00 |
-| First sound, two of the four cores busy (15) | 1.61 | 1.96 | 1.98 |
+| Recognized (100 ordinary calls) | 0.17 | 0.21 | 0.26 |
+| First sound of the answer | 0.95 | 1.06 | 1.09 |
+| First sound, long clearances (15) | 1.04 | 1.09 | 1.19 |
+| First sound, two of the four cores busy (15) | 1.77 | 2.11 | 2.13 |
 
-The very first call after starting takes 5.0 s if it comes before the models are loaded. With both models the program takes up to 2.5 GB of memory. With two cores busy the middle misses the aim of 1.5 s.
-These calls went into the recognizer directly. Through the browser, with browser and simulation on this same machine, it took 0.7 to 1.2 s until a call was understood, and up to 2.4 s with other tests running beside it.
+The very first call after starting takes about 6 s if it comes before the models are loaded. With both models the program takes up to 2.5 GB of memory. With two of four cores busy both aims (1.5 and 2.0 s) are missed.
+These calls went into the recognizer directly. Through the browser, with browser and simulation on this same machine, it took 0.5 to 0.8 s until a call was understood, and up to 2.4 s with other tests running beside it.
 
-120 aircraft on the radar are drawn in up to 3.4 ms at 1280x720 and 12.1 ms at 2560x1440 (p95), without a graphics card. This says nothing about yours.
+120 aircraft on the radar are drawn in 3.1 ms at 1280x720 and 2.1 ms at 2560x1440 (p95; 12.1 ms in an earlier run), without a graphics card. This says nothing about yours.
 
 ## 5. Limits
 
@@ -124,6 +150,6 @@ Each file and hash is in [DATA_MANIFEST.json](DATA_MANIFEST.json), libraries in 
 Go 1.27.5; modules are pinned in `go.sum`. For speech, `scripts/build_speech.sh linux dist/atc-speech`; on Linux build VICE's libraries first with `build.sh`, for Windows run `scripts/build_windows_voice.sh` first.
 `scripts/package.sh` makes both packages. Nothing was pushed anywhere.
 
-@PACKAGE@
+The packages are built from the tagged commit. It differs from `a397c41` only in documents, logs and pictures. Their hashes are in the `.sha256` files beside them.
 
 What comes next is in [CONTINUATION.md](CONTINUATION.md).
