@@ -34,9 +34,22 @@ func TestSquawkIsNotLost(t *testing.T) {
 }
 
 func TestPulledShort(t *testing.T) {
-	for _, s := range []string{"taxi via A, pulled short of runway 20", "taxi via A, pold short of runway 20"} {
+	for _, s := range []string{"taxi via A, pulled short of runway 20", "taxi via A, pold short of runway 20", "taxi via A, old short of runway 20"} {
 		if got := Tidy(s); got != "taxi via A, hold short of runway 20" {
 			t.Errorf("%q became %q", s, got)
 		}
+	}
+}
+
+// A takeoff clearance that was not heard well is not a clearance to a place.
+func TestClearedForWhat(t *testing.T) {
+	roster := []Station{{"RPA3150", "brickyard"}}
+	for _, s := range []string{"Record 3150, runway 16, cleared for kickoff.", "Brickyard 3150, cleared for kickoff", "Brickyard 3150, runway 16, cleared to kick off"} {
+		if r := Parse(Tidy(s), Context{Stations: roster, Runways: []string{"16", "34"}}); r.Status == OK {
+			t.Errorf("%q: %+v", s, r)
+		}
+	}
+	if r := Parse("Brickyard 3150, runway 16, cleared for takeoff", Context{Stations: roster, Runways: []string{"16", "34"}}); r.Status != OK {
+		t.Errorf("%+v", r)
 	}
 }

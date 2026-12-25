@@ -35,6 +35,7 @@ What each system does and does not do is in [IMPLEMENTATION_STATUS.md](IMPLEMENT
 - **Faults found by the last run at every position, and fixed:**
   - "Envoy" recognized as "and by" was taken for the middle of a sentence, and the crew asked for a repeat each time.
   - In long clearances "squawk" came out as "SQAC" or "swap", and the clearance was taken without its code: 2 of 30 calls in `TestSpokenShift`, which failed the acceptance run. Such words are understood now, and a clearance whose code or frequency is in doubt is asked for again. A departure name that was only misheard is no longer held against you.
+  - "Cleared for takeoff", heard through noise as "cleared for kickoff", was taken for a route clearance to a place of that name. The crew asks now. The second acceptance run failed on it (104 passed, 1 failed).
   - The list of aircraft opened in a strip a few letters wide at the right edge of the radar. The page test did not see it, and does now.
   - On a busy computer, starting a shift could leave you on the Home page instead of the position. The page test forces that case now.
   - `atc import-traffic` crashed in the program as shipped, though its test passed. The package check runs it now.

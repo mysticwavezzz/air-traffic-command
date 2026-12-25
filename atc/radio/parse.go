@@ -616,6 +616,11 @@ func (p *parser) contact() {
 func (p *parser) clearance() {
 	o := order.Order{Kind: order.ClearIFR}
 	var dest []string
+	// "Cleared for kickoff" is a takeoff clearance that was not heard well.
+	if p.has(p.i, "for") || p.runway != "" {
+		p.fail("cleared for what?")
+		return
+	}
 	for p.i < len(p.ws) && !slices.Contains([]string{"airport", "via", "as", "then", "climb", "maintain", "squawk", "departure"}, p.ws[p.i].text) {
 		dest = append(dest, p.ws[p.i].text)
 		p.i++
