@@ -203,6 +203,13 @@
     "ids": [
      "S07"
     ]
+   },
+   {
+    "claim": "crews have the information they heard, miss calls and ask again",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestInformation|TestMissedCallsAndReadbacks"
    }
   ]
  },
@@ -251,6 +258,13 @@
      "./atc/ground"
     ],
     "test": "TestRamps"
+   },
+   {
+    "claim": "pushbacks outside and onto the movement area, gates that are taken, and a return to the gate",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestRampAndGates|TestBackToTheGate"
    }
   ]
  },
@@ -321,6 +335,27 @@
     ],
     "test": "TestSuccessiveDepartures"
    }
+  ]
+ },
+ {
+  "area": "Surveillance",
+  "checks": [
+   {
+    "claim": "transponders off, without altitude, with a wrong or a doubled code, IDENT; an echo only; a track that coasts, is lost and comes back",
+    "pkgs": [
+     "./atc/surveil"
+    ]
+   },
+   {
+    "claim": "what a display is sent about an aircraft is what the sensors know",
+    "pkgs": [
+     "./atc/ui"
+    ],
+    "test": "TestDisplaysKnowNoMoreThanTheSensors"
+   }
+  ],
+  "skipped": [
+   "whether Richmond's real sensors behave this way: no public source was found"
   ]
  },
  {
@@ -480,6 +515,36 @@
      "./atc/ui"
     ],
     "test": "TestGet|TestGetSpeech"
+   },
+   {
+    "claim": "40 awkward calls: corrections, two items, greetings, similar callsigns; asked about when they should be",
+    "pkgs": [
+     "./atc/radio"
+    ],
+    "test": "TestDifficultCalls"
+   },
+   {
+    "claim": "the same spoken and recognized: none wrong",
+    "pkgs": [
+     "./atc/voice/native"
+    ],
+    "test": "TestDifficultSpoken",
+    "env": [
+     "ATC_VOICE=1"
+    ],
+    "needs": [
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "mixed voices have a place of their own and leave the others as they are",
+    "pkgs": [
+     "./speech/tts"
+    ],
+    "test": "TestBlend"
    }
   ],
   "skipped": [
@@ -651,6 +716,13 @@
      "./atc/world"
     ],
     "test": "TestHistory"
+   },
+   {
+    "claim": "turnarounds follow the kind of aircraft and flight, with a reason for every delay; a flight that comes back; articles that rest on events",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestTurnaround|TestReturnToTheGate|TestKinds|TestPress"
    }
   ]
  },
@@ -758,6 +830,13 @@
      "./atc/review"
     ],
     "test": "TestInquiry"
+   },
+   {
+    "claim": "a cause other than the controller is told apart: the crew, recognition, equipment, a computer controller, what nobody could see",
+    "pkgs": [
+     "./atc/review"
+    ],
+    "test": "TestTheCauseIsNotAlwaysTheController|TestEvidence"
    }
   ]
  },
@@ -951,6 +1030,36 @@
     ],
     "alone": true,
     "show": true
+   },
+   {
+    "claim": "the Tower Cab: what can be seen, labels, turning and zooming",
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "cab"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "the same in the virtual career",
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "cabvirtual"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "light, dark and larger letters outside of a shift",
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "looks"
+    ],
+    "alone": true,
+    "show": true
    }
   ],
   "skipped": [
@@ -1127,6 +1236,21 @@
      "/usr/lib/wine/wine64"
     ],
     "alone": true
+   },
+   {
+    "claim": "a career of alpha 2A.2 opens after a copy was made, an unfinished shift of it is refused, and alpha 2A.2 opens the copy",
+    "run": [
+     "scripts/check_upgrade.sh",
+     "dist/old/dist/atc",
+     "dist/old",
+     "dist/atc",
+     "."
+    ],
+    "needs": [
+     "dist/old/dist/atc"
+    ],
+    "alone": true,
+    "show": true
    },
    {
     "claim": "this version from its bundle, with the pinned submodules, gives the same program",
