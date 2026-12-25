@@ -18,7 +18,7 @@ import (
 // it if there is room.
 //
 // That needs room between the junctions. Where stands are drawn in one row
-// with a junction for each, as at Norfolk, aircraft on the ramp take no
+// with a junction for each, as cmd/atcimport -sketch does, aircraft on the ramp take no
 // account of each other.
 
 const (

@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-FT = 13.27          # feet per chart pixel (170 dpi)
+FT = 13.27          # feet per chart pixel (170 dpi); each chart has its own
 Z = 4               # raster cells per chart pixel
 PDF = 170 / 72
 
@@ -71,13 +71,23 @@ def shapes(svg):
 
 
 def main(svg, chartfile, *debug):
+    global FT
     c = json.load(open(chartfile))
+    (v0, lat0), (v1, lat1) = c['calibration']['y']; FT = abs((lat1 - lat0) / (v1 - v0)) * 60 * 6076.115
     paved, black, grey = shapes(svg)
-    runways = unary_union([p for p, _ in black if p.area > 5000 and p.bounds[0] > 200])
+    if 'aprons' in c: paved = paved.buffer(.5).buffer(-.5)
+    # Runway ends are published; where the diagram shows them is near enough.
+    cal = lambda q, v: q[0][0] + (v - q[0][1]) * (q[1][0] - q[0][0]) / (q[1][1] - q[0][1])
+    fac = json.load(open(chartfile.replace('/sources/', '/facilities/').replace('_taxi_chart', '')))
+    ends = {}
+    for r in fac['runways']:
+        ends[r['id']] = [(cal(c['calibration']['x'], e['lon']), cal(c['calibration']['y'], e['lat'])) for e in r['ends']]
+    lines = [LineString(v) for v in ends.values()]
+    runways = unary_union([p for p, _ in black if any(p.intersection(l).length > .8 * l.length for l in lines)])
     want = c['building_at']
     buildings = []
     for x, y in want:
-        hit = [p for p, _ in black if p.area < 5000 and p.buffer(2).contains(Point(x, y))]
+        hit = [p for p, _ in black if not p.intersects(runways) and p.buffer(2).contains(Point(x, y))]
         assert hit, f'no building at {x},{y}'
         buildings.append(max(hit, key=lambda p: p.area))
     built = unary_union(buildings)
@@ -95,7 +105,8 @@ def main(svg, chartfile, *debug):
     ground = (raster(paved) | rw) & ~bd
     # The aprons are pieces of their own in the diagram, so that the middle of
     # a taxiway beside one can be told.
-    aprons = unary_union([p for x, y in c['apron_at'] for p in grey if p.contains(Point(x, y))])
+    # Where they are not, the chart file says where the apron ends.
+    aprons = unary_union([p for x, y in c.get('apron_at', []) for p in grey if p.contains(Point(x, y))] + [Polygon(v) for v in c.get('aprons', [])])
     lanes = ground & ~raster(aprons.buffer(.1))
     clear = ndimage.distance_transform_edt(ground) / Z * FT
     lane = ndimage.distance_transform_edt(lanes) / Z * FT
@@ -117,12 +128,6 @@ def main(svg, chartfile, *debug):
             else:
                 print('not near the middle of anything:', n['id'], round(d[k] / Z * FT), 'ft')
 
-    # Runway ends are published; where the diagram shows them is near enough.
-    cal = lambda q, v: q[0][0] + (v - q[0][1]) * (q[1][0] - q[0][0]) / (q[1][1] - q[0][1])
-    fac = json.load(open(chartfile.replace('/sources/', '/facilities/').replace('_taxi_chart', '')))
-    ends = {}
-    for r in fac['runways']:
-        ends[r['id']] = [(cal(c['calibration']['x'], e['lon']), cal(c['calibration']['y'], e['lat'])) for e in r['ends']]
     def at(i):
         n = nodes[i]
         if 'on_runway' not in n: return n['x'], n['y']

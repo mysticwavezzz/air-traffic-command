@@ -58,29 +58,68 @@
     },
     {
      "path": "resources/atc/sources/kric_taxi_chart.json",
-     "sha256": "2b9d082bde1d6f365db3b039edac755ce2599992cad13e5d167d11d073dacbab",
-     "size": 67185
+     "sha256": "88bcd988de6b327e77fb83252efd3b020fd9a7a1b87c9306e54f0088f4c37154",
+     "size": 67620
     }
    ]
   },
   {
    "id": "korf-facility",
    "title": "Norfolk (KORF), for practice",
-   "source": "made by cmd/atcimport -sketch from FAA NASR data and a settings file",
+   "source": "made by cmd/atcimport from the sources below",
    "license": "GPL-3.0-only (the work); the facts are from public domain sources",
    "status": "imported",
-   "synthetic": true,
-   "limits": "the runway and the frequencies are published; every taxiway, hold line and stand is made up by rule",
+   "synthetic": false,
+   "limits": "taxiway positions are read off the chart and approximate; stands and ramp paths are placed by the project; ILS hold lines are left out",
    "files": [
     {
      "path": "resources/atc/facilities/korf.json",
-     "sha256": "f6dbefffed66fdb04047c7e4dceb97da697347f7810e8fd54f68946fbf843ff6",
-     "size": 16471
+     "sha256": "1926c8c7612952bf66d82d2183a1dc52c01656e64125fb779a5df54028ac13ab",
+     "size": 103420
     },
     {
-     "path": "resources/atc/sources/korf_sketch.json",
-     "sha256": "69ea2d386de4780d2bd38d2edc2161bc8f5571a6a689e7565890dd0962efcfb0",
-     "size": 442
+     "path": "resources/atc/sources/korf_taxi_chart.json",
+     "sha256": "8d08380cd1cd2b51a82c83ce6cc52cd264fe6187d1be5a15ab896c84b2ea23a5",
+     "size": 47865
+    }
+   ],
+   "made_from": [
+    {
+     "id": "nasr-apt",
+     "title": "FAA NASR APT",
+     "url": "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+     "effective": "2026/12/24",
+     "sha256": "986971fd334d2233df13be9879c1882584d2c7b18317ded4b8777b75897b3031",
+     "license": "US Government work, public domain (17 USC 105)",
+     "covers": "airport reference point, runway ends, lengths, headings, elevations",
+     "verification": "official"
+    },
+    {
+     "id": "nasr-frq",
+     "title": "FAA NASR FRQ",
+     "url": "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+     "effective": "2026/12/24",
+     "sha256": "f77ee1233cc043c4d535f6d71d873e8b13b2f0dcd625df5be240b31a80762d13",
+     "license": "US Government work, public domain (17 USC 105)",
+     "covers": "tower, ground and clearance delivery frequencies",
+     "verification": "official"
+    },
+    {
+     "id": "d-tpp-2613-00291AD",
+     "title": "FAA Airport Diagram, Norfolk Intl (ORF), AL-291",
+     "url": "https://aeronav.faa.gov/d-tpp/2613/00291AD.PDF",
+     "effective": "2026-12-24 to 2027-01-21",
+     "sha256": "2d677c21d948614484c62edbef08530065f4ec5423230be2799ccb6c8b528907",
+     "license": "US Government work, public domain (17 USC 105)",
+     "covers": "taxiway names, topology, positions, hold lines, hot spot, outlines of pavement and buildings",
+     "verification": "chart-derived"
+    },
+    {
+     "id": "stands",
+     "title": "Stand placement",
+     "license": "project",
+     "covers": "parking stands and ramp paths",
+     "verification": "approximate"
     }
    ]
   },

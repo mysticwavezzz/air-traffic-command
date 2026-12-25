@@ -4,6 +4,13 @@
  "chart": {"id": "d-tpp-2613-00347AD", "title": "FAA Airport Diagram, Richmond Intl (RIC), AL-347", "url": "https://aeronav.faa.gov/d-tpp/2613/00347AD.PDF", "effective": "2026-12-24 to 2027-01-21", "sha256": "cda514eb852a95ec576376679cc722150755c61ae8602dc41cf06bc2b1fb2afe"},
  "method": "Points read from the chart rendered at 170 dpi. The longitude and latitude graticule gives the scale. Points on a runway are placed on the published centerline instead. Expect errors of about 30-60 ft. Hold points are placed near the taxiway side of the runway safety area unless the chart draws a hold line. Terminal, cargo and general aviation stands are approximate: the chart publishes no stand positions or numbers.",
  "calibration": {"x": [[190, -77.3333333333], [555, -77.3166666667]], "y": [[411, 37.5166666667], [869, 37.5]]},
+ "positions": [
+  {"id": "RIC_DEL", "kind": "delivery", "name": "Richmond Clearance", "use": "CD PRE TAXI CLNC"},
+  {"id": "RIC_GND", "kind": "ground", "name": "Richmond Ground", "use": "GND/P"},
+  {"id": "RIC_TWR", "kind": "tower", "name": "Richmond Tower", "use": "LCL/P"},
+  {"id": "PCT_RIC", "kind": "approach", "name": "Potomac Approach", "frequency": "126.75"},
+  {"id": "ZDC", "kind": "center", "name": "Washington Center"}
+ ],
  "nodes": [
   {"id": "R2_U4", "kind": "runway", "on_runway": "2/20", "y": null},
   {"id": "R2_U3", "kind": "runway", "on_runway": "2/20", "y": 872},

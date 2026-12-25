@@ -17,7 +17,7 @@ MAP and CAB in the bar, or C. The program comes back to the one used last. **Zoo
 | Requirement | State |
 |---|---|
 | Overhead imagery, rights, offline | Done. USDA NAIP photographs from the USGS, public domain. 1,034 tiles at 6 scales inside the program. 0.76 m a pixel around the airports, so painted hold lines can be made out; 1.5 m and coarser beyond. The test fails if the page asks any other address for anything. Aircraft that stood there on the day of the photograph can be seen in it, unless the diagram is on "Full" |
-| Accurate layout, optional diagram | **Richmond: done.** Runways from FAA data, pavement and taxiways from the FAA diagram; they lie on the photograph. Full, markings only or off, taxiway names optional. **Norfolk: runway only.** Its taxiways and stands have been made up since alpha 1 and do not match the photograph; the settings window says so |
+| Accurate layout, optional diagram | **Richmond: done.** Runways from FAA data, pavement and taxiways from the FAA diagram; they lie on the photograph. Full, markings only or off, taxiway names optional. **Norfolk: done** the same way after the first delivery of this report; stand numbers are ours. The photograph is a few years older than the diagram, so a few things built or closed since differ |
 | Aircraft by type, true heading | Done. Real span and length for 388 types, plus helicopters by hand; wings, engines and tail by kind. True to scale when near, never smaller than can be recognized when far. Outlines are drawn from numbers, so they are likenesses and not portraits |
 | Data blocks | Done. Moved by hand, side, leader, size, color, content, on and off singly or all. Parked aircraft have none until they ask for something. Places set for single aircraft last until the page is loaded again |
 | Weather | Done. A ring of cloud at the reported visibility, 10 miles on a clear day; aircraft beyond it or above the ceiling are not shown. The status line is green, blue, red or pink by flight category |
@@ -64,10 +64,10 @@ While zooming and turning without pause, with some 25 aircraft: frames p50 / p95
 | 05 | turned, with strips, runways and radar |
 | 06 | VATSIM-inspired mode |
 | 07, 08 | 3/4 mile and 300 feet; 5 miles |
-| 09 | Norfolk, with the mismatch described above |
+| 09 | Norfolk |
 | 10 | the surface map, for comparison |
 | 11 | gates at Richmond and Norfolk, close, markings only |
 
 ## Next, if wanted
 
-A true taxiway layout for Norfolk is a task of its own.
+ILS hold lines at both airports.

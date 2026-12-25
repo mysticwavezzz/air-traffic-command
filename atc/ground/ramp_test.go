@@ -10,13 +10,19 @@ import (
 // Aircraft push, taxi out and come in on the same ramps, at random but the
 // same way for a seed. None may come close to another, and none may be stuck.
 func TestRamps(t *testing.T) {
-	entries, out := []string{"A_V", "A_A2"}, "A_A4" // nobody comes head-on on the taxiway; that is for ground control to see to
+	// Nobody comes head-on on the taxiway; that is for ground control to see to.
+	t.Run("KRIC", func(t *testing.T) { t.Parallel(); ramps(t, "KRIC", []string{"A_V", "A_A2"}, "A_A4") })
+	t.Run("KORF", func(t *testing.T) { t.Parallel(); ramps(t, "KORF", []string{"C_E", "C_N"}, "C_K") })
+	t.Run("KORF north", func(t *testing.T) { t.Parallel(); ramps(t, "KORF", []string{"C_K", "C_B"}, "C_E") })
+}
+
+func ramps(t *testing.T, field string, entries []string, out string) {
 	for seed := range uint64(200) {
-		r := newRig(t, "KRIC")
+		r := newRig(t, field)
 		rng := rand.New(rand.NewPCG(seed, 1))
 		var stands []string
 		for _, n := range r.F.Nodes {
-			if n.Kind == "parking" && n.ID[0] == 'T' && n.ID != "T_F" {
+			if n.Kind == "parking" && n.Area == "terminal" {
 				stands = append(stands, n.ID)
 			}
 		}

@@ -9,7 +9,7 @@
 - Wheel zooms, Shift and wheel turns, drag moves. Drag a data block to put it elsewhere. D has the settings.
 - Strips, radar, runways, weather and the surface map open from View, also on another monitor.
 - The photographs are in the program; nothing is fetched. The package is about 65 MB larger.
-- At Norfolk the simulated taxiways and stands are made up and do not match the photograph.
+- **Norfolk is the real one now.** Taxiways A, B, C, C1, C2, E, F, G, H and J, the aprons and the buildings follow the FAA diagram; aircraft park at the two concourses, on the cargo apron and at general aviation. The numbers of the stands are ours. A practice shift at Norfolk left unfinished before this may not go on well; start a new one.
 
 ## New in alpha 2A: the whole interface
 

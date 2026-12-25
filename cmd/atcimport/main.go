@@ -48,12 +48,15 @@ type chart struct {
 		facility.Edge
 		Course [][2]float64 `json:"course"` // where it bends
 	} `json:"edges"`
-	Pavement     [][][2]float64        `json:"pavement"`
-	Buildings    [][][2]float64        `json:"buildings"`
-	Dependencies []facility.Dependency `json:"runway_dependencies"`
-	Flows        []facility.Flow       `json:"flows"`
-	HotSpots     []facility.HotSpot    `json:"hot_spots"`
-	Airspace     facility.Airspace     `json:"airspace"`
+	// Positions have the FAA's word for the use of their frequency, or, for
+	// a radar position, the frequency; the scenario has the last word on it.
+	Positions    []struct{ ID, Kind, Name, Use, Frequency string } `json:"positions"`
+	Pavement     [][][2]float64                                    `json:"pavement"`
+	Buildings    [][][2]float64                                    `json:"buildings"`
+	Dependencies []facility.Dependency                             `json:"runway_dependencies"`
+	Flows        []facility.Flow                                   `json:"flows"`
+	HotSpots     []facility.HotSpot                                `json:"hot_spots"`
+	Airspace     facility.Airspace                                 `json:"airspace"`
 }
 
 func main() {
@@ -322,20 +325,14 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 		f.Nodes = append(f.Nodes, node)
 	}
 
-	for _, p := range []struct{ id, kind, name, use string }{
-		{"RIC_DEL", "delivery", "Richmond Clearance", "CD PRE TAXI CLNC"},
-		{"RIC_GND", "ground", "Richmond Ground", "GND/P"},
-		{"RIC_TWR", "tower", "Richmond Tower", "LCL/P"},
-	} {
-		fr := f.pick(p.use)
-		if fr == "" {
-			return nil, fmt.Errorf("no published frequency for %s", p.use)
+	for _, p := range c.Positions {
+		fr := p.Frequency
+		if p.Use != "" {
+			if fr = f.pick(p.Use); fr == "" {
+				return nil, fmt.Errorf("no published frequency for %s", p.Use)
+			}
 		}
-		f.Positions = append(f.Positions, facility.Position{ID: p.id, Kind: p.kind, RadioName: p.name, Frequency: fr, Verified: true})
+		f.Positions = append(f.Positions, facility.Position{ID: p.ID, Kind: p.Kind, RadioName: p.Name, Frequency: fr, Verified: fr != ""})
 	}
-	// The radar positions' frequencies come from the scenario at run time.
-	f.Positions = append(f.Positions,
-		facility.Position{ID: "PCT_RIC", Kind: "approach", RadioName: "Potomac Approach", Frequency: "126.75", Verified: true},
-		facility.Position{ID: "ZDC", Kind: "center", RadioName: "Washington Center"})
 	return f.Facility, nil
 }

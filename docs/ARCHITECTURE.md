@@ -49,13 +49,22 @@ All colours, fonts and sizes are variables at the top of `app.css`.
 
 An airport is one file in `resources/atc/facilities`; no code names one. `cmd/atcimport` writes it from the FAA's NASR files (runways, elevations, frequencies) and either
 
-- `-chart FILE`, a digitized airport diagram, as for Richmond (`resources/atc/sources/kric_taxi_chart.json`), or
+- `-chart FILE`, a digitized airport diagram, as for Richmond and Norfolk (`resources/atc/sources/*_taxi_chart.json`), or
 
   The chart file also has the outlines of pavement and buildings and the bends of every taxi line. `scripts/chart_shapes.py` puts them there from the FAA's diagram; tests in `atc/facility/course_test.go` fail if a line leaves the pavement, folds, runs into another taxiway or if a gate does not face the concourse. An edge keeps its bends in `via`, and `facility.On` and `HeadingOn` say where along it an aircraft is and which way it points.
-- `-sketch FILE`, for an airport with one runway: a parallel taxiway, connectors, hold lines and stands are laid out by rule and marked approximate, as for Norfolk
-  (`resources/atc/sources/korf_sketch.json`).
+- `-sketch FILE`, for an airport with one runway: a parallel taxiway, connectors, hold lines and stands are laid out by rule and marked approximate. No airport uses it now.
 
-        go run ./cmd/atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -sketch resources/atc/sources/korf_sketch.json -o resources/atc/facilities/korf.json
+        pdftocairo -svg 00291AD.PDF chart.svg
+        python3 scripts/chart_shapes.py chart.svg resources/atc/sources/korf_taxi_chart.json
+        go run ./cmd/atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -chart resources/atc/sources/korf_taxi_chart.json -o resources/atc/facilities/korf.json
+
+To add one:
+
+1. Take the FAA diagram and the current NASR files. Put in the two graticule lines each way that give the scale.
+2. List runways' nodes, hold points about 265 feet from the centerline, junctions, taxiways by name and the outline of each apron. `chart_shapes.py` moves them to the middle of the pavement and says what it could not.
+3. Every stand leads to a junction on the ramp, not to a taxiway. Ramp junctions are at least 250 feet apart.
+4. Lay the lines over the diagram and the photograph and look.
+5. Add the airport to `each` in `atc/facility/course_test.go` and to `TestRamps` in `atc/ground/ramp_test.go`, in both directions of its flow. The second finds places where aircraft cannot pass each other; move the junction, or leave the stand out.
 
 `airspace` in the file names the VICE scenarios that are flown and who is next. The importer refuses a field in which some way leads onto a runway without a hold line.
 A sector of a center is the same kind of file without an airport (`"enroute": true`). Each entry says where it is from and whether it is official, approximate or made up.

@@ -13,5 +13,5 @@ In this order:
 1. **A person at a real Windows computer** (D02). Unpack the package, run `atc.exe selftest`, `atc.exe bench` and `get-speech.bat`, then speak to it. Everything about voice so far was tried with synthetic speech.
 2. **Letters of agreement.** The virtual network's between Richmond, Potomac and Washington Center were not read. They would settle which sector comes next and at what altitude.
 3. **Center.** A split into three sectors, metering, sector altitudes from a source instead of practice values.
-4. **Ground.** Norfolk's real taxiways, from its diagram. Three in a thousand made-up busy ramps still bring two aircraft within about 30 feet.
+4. **Ground.** ILS hold lines, at Norfolk and Richmond. Three in a thousand made-up busy ramps still bring two aircraft within about 30 feet.
 5. **The world.** Cancellations are rarer than in the records.
