@@ -53,15 +53,80 @@
    "files": [
     {
      "path": "resources/atc/facilities/kric.json",
-     "sha256": "d5785ac7d458b6fad0acffc42630e0768e740aec3519f7c8347430b43b387324",
-     "size": 31962
+     "sha256": "58fbc29bd32ff2ad19ff98f5f8fc37cb9416395ff09e73e3de3922fc6a5bdca8",
+     "size": 32218
     },
     {
      "path": "resources/atc/sources/kric_taxi_chart.json",
-     "sha256": "f2ad4430f96cf4e623ce86c243541e93025f6afee48d0c0ddd1b12e6d46afe2d",
-     "size": 25183
+     "sha256": "9ff214ace0bf945b4312e3d070f3bce1dfefd030ed968a53df48ec980d2b5a54",
+     "size": 25440
     }
    ]
+  },
+  {
+   "id": "korf-facility",
+   "title": "Norfolk (KORF), for practice",
+   "source": "made by cmd/atcimport -sketch from FAA NASR data and a settings file",
+   "license": "GPL-3.0-only (the work); the facts are from public domain sources",
+   "status": "imported",
+   "synthetic": true,
+   "limits": "the runway and the frequencies are published; every taxiway, hold line and stand is made up by rule",
+   "files": [
+    {
+     "path": "resources/atc/facilities/korf.json",
+     "sha256": "e76c7742ce9ea5e2fdfac2090b9154527381954e3de69c672c93eb259ba05bf6",
+     "size": 16429
+    },
+    {
+     "path": "resources/atc/sources/korf_sketch.json",
+     "sha256": "69ea2d386de4780d2bd38d2edc2161bc8f5571a6a689e7565890dd0962efcfb0",
+     "size": 442
+    }
+   ]
+  },
+  {
+   "id": "scenarios-training",
+   "title": "Practice scenarios",
+   "source": "written for this project on recorded weather; three are loosely after kinds of events that have happened, with other places, companies and people",
+   "license": "GPL-3.0-only",
+   "status": "included",
+   "synthetic": true,
+   "files": [
+    {
+     "path": "atc/game/scenarios.json",
+     "sha256": "46ac75e8d0b6e77dd84e5b1073f251f961cfa23577ffb07f2f076d02f652c68d",
+     "size": 5206
+    }
+   ]
+  },
+  {
+   "id": "pronunciations",
+   "title": "Pronunciation of names",
+   "source": "written for this project; fixes and procedures come from VICE's say*.json",
+   "license": "GPL-3.0-only",
+   "status": "included",
+   "synthetic": false,
+   "files": [
+    {
+     "path": "atc/callsign/lexicon.txt",
+     "sha256": "3cd62ff833fecb79860a1f91849c7d8760d92d3cc50783d33dfb772a2e9a9e35",
+     "size": 627
+    },
+    {
+     "path": "atc/callsign/names.json",
+     "sha256": "4ddfa3325944b013a39752d4541fd59d88c97867bb9da56ab07104b140617a4a",
+     "size": 7125
+    }
+   ]
+  },
+  {
+   "id": "faa-7210.3",
+   "title": "FAA Order JO 7210.3FF, Facility Operation and Administration",
+   "effective": "2026-12-24",
+   "source": "https://www.faa.gov/air_traffic/publications/atpubs/foa_html/index.html",
+   "license": "US Government work, public domain in the US (17 USC 105)",
+   "status": "chapter 2 section 6 and 10-1-6 read while writing; not included. The library in atc/policy gives short paraphrases",
+   "synthetic": false
   },
   {
    "id": "faa-7110.65",
@@ -101,8 +166,8 @@
    "files": [
     {
      "path": "atc/career/lessons.json",
-     "sha256": "c1c7f0921c764a3ced75922ad6c76341a766fa31a2d1b18ae228dd3b488390b2",
-     "size": 24767
+     "sha256": "cdc6679a9f6c22d2c5b0047980794f6d30929e94c5f984ad3fae56e4fbbb0e44",
+     "size": 27800
     }
    ]
   },

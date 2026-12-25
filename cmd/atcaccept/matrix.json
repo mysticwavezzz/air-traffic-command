@@ -1,92 +1,766 @@
 [
- {"area": "Existing VICE", "checks": [
-  {"claim": "VICE's own tests for the simulation, navigation, weather, scenarios, server and speech commands", "pkgs": ["./sim", "./nav", "./wx", "./scenario", "./server", "./speech/stt", "./aviation/...", "./traffic/..."]},
-  {"claim": "VICE's scenario runner flies Richmond, landing south", "run": ["./vice", "-runsim", "PCT/JRV - RIC South", "-simseed", "42"]},
-  {"claim": "the same, north", "run": ["./vice", "-runsim", "PCT/JRV - RIC North", "-simseed", "42"]},
-  {"claim": "a server with a client attached over RPC (VICE's multiplayer), on this computer only", "run": ["dist/viceserver", "-smoketest", "10s", "-port", "0"]}],
-  "skipped": ["two people playing together through the graphical program: needs a display and people"]},
- {"area": "World launch", "checks": [
-  {"claim": "a new save in each mode, a shift, sign-off and reopening", "pkgs": ["./atc/game"], "test": "TestModesAndRoles"},
-  {"claim": "lessons, a scheduled shift with a relief briefing, save and resume in the middle, sign-off, world and career updated", "pkgs": ["./atc/game"], "test": "TestCareer"},
-  {"claim": "the same journey by typed commands, with the program closed in between", "pkgs": ["./atc/console"], "test": "TestShiftByCommands"}]},
- {"area": "Roles", "checks": [
-  {"claim": "clearance, ground, tower and approach each have work to do", "pkgs": ["./atc/game"], "test": "TestModesAndRoles"},
-  {"claim": "qualifications gate the positions, by mode", "pkgs": ["./atc/policy"], "test": "TestQualificationGates"},
-  {"claim": "a player works approach on radar: handoffs, vectors, approach clearances", "pkgs": ["./atc/viceair"], "test": "TestPlayerWorksRadar"},
-  {"claim": "a sandbox shift has no consequences", "pkgs": ["./atc/game"], "test": "TestObserverAndSandbox"}]},
- {"area": "Pilot", "checks": [
-  {"claim": "crews differ in speed and in how fast they answer", "pkgs": ["./atc/pilot"], "test": "TestCrewsDiffer"},
-  {"claim": "an impossible instruction is refused and a misheard one read back wrong", "pkgs": ["./atc/pilot"], "test": "TestUnableAndMisheard"},
-  {"claim": "an unclear call changes no aircraft (fixture ambiguous_call)", "pkgs": ["./atc/radio", "./atc/engine"], "test": "TestFixtureAmbiguousCall"},
-  {"claim": "a departure from clearance to takeoff", "pkgs": ["./atc/engine"], "test": "TestPlayerWorksADeparture"}]},
- {"area": "Ground", "checks": [
-  {"claim": "nobody enters a runway without permission (fixture hold_until_authorized)", "pkgs": ["./atc/engine"], "test": "TestFixtureHoldUntilAuthorized"},
-  {"claim": "holding short, occupancy, crossings, exits, closures and unique stands on the KRIC surface", "pkgs": ["./atc/ground"]},
-  {"claim": "the KRIC graph is connected and matches published runway data; damage is found", "pkgs": ["./atc/facility"]},
-  {"claim": "an arrival keeps its identity from the air to the stand", "pkgs": ["./atc/engine"], "test": "TestPlayerLandsAnArrival"}]},
- {"area": "Airborne", "checks": [
-  {"claim": "two hours of KRIC traffic in VICE's flight model, from runway to centre and back", "pkgs": ["./atc/viceair"], "test": "TestRichmond"},
-  {"claim": "transfers between approach and centre by a player", "pkgs": ["./atc/viceair"], "test": "TestPlayerWorksRadar"},
-  {"claim": "turns, climbs, approaches and go-arounds in VICE's own tests", "pkgs": ["./nav", "./sim"]}]},
- {"area": "Voice", "checks": [
-  {"claim": "phraseology comes back as the same instruction however it is written or spoken", "pkgs": ["./atc/radio"], "test": "TestPhraseologyRoundTrip"},
-  {"claim": "low confidence and unclear calls become questions", "pkgs": ["./atc/radio"], "test": "TestParseAsksWhenUnsure|TestMisheardName|TestFixtureAmbiguousCall"},
-  {"claim": "push-to-talk: press, release, cancel, timeout, no pile-up, audio wiped", "pkgs": ["./atc/voice"]},
-  {"claim": "a malformed answer from a language model changes nothing (fixture invalid_llm)", "pkgs": ["./atc/game", "./atc/llm"], "test": "TestFixtureInvalidLLM|TestReword"},
-  {"claim": "30 instructions spoken by VICE's synthesizer, recognized by VICE's recognizer and carried out", "pkgs": ["./atc/voice/native"], "test": "TestSpokenShift", "env": ["ATC_VOICE=1"], "needs": ["resources/models/ggml-rasr-parakeet-v1-q8_0.bin", "resources/models/kokoro-multi-lang-v1_0/model.onnx"], "alone": true, "show": true}],
-  "skipped": ["a person speaking into a real microphone: there is none here"]},
- {"area": "Coordination", "checks": [
-  {"claim": "two-stage handoff (fixture handoff_two_stage), failures, atomic combining and splitting, telephone, relief", "pkgs": ["./atc/coord"]},
-  {"claim": "the tower is asked about crossings by telephone", "pkgs": ["./atc/engine"], "test": "TestPlayerTowerIsAskedAboutCrossings"},
-  {"claim": "a relief briefing in a session", "pkgs": ["./atc/engine"], "test": "TestRelief"}]},
- {"area": "Virtual pilots", "checks": [
-  {"claim": "arrivals and departures work with nobody playing, with several seeds", "pkgs": ["./atc/engine"], "test": "TestAirportRunsItself|TestManySeeds"},
-  {"claim": "requests follow the situation and are not repeated without end", "pkgs": ["./atc/pilot"], "test": "TestRequestsFollowTheSituation"},
-  {"claim": "one frequency, one voice: queueing and blocked transmissions", "pkgs": ["./atc/radio"], "test": "TestChannel"}]},
- {"area": "World", "checks": [
-  {"claim": "a late aircraft delays its next flight and is never in two places (fixture rotation_delay)", "pkgs": ["./atc/world"], "test": "TestFixtureRotationDelay"},
-  {"claim": "two weeks with rotations, crews, staffing and weather; no double booking", "pkgs": ["./atc/world"], "test": "TestTwoWeeks"},
-  {"claim": "the bulletin only reports what happened; closures; people", "pkgs": ["./atc/world"], "test": "TestBulletinComesFromEvents|TestClosedAirport|TestPeople"}]},
- {"area": "Clock", "checks": [
-  {"claim": "time away is capped and costs the player nothing (fixture offline_cap)", "pkgs": ["./atc/world"], "test": "TestFixtureOfflineCap"},
-  {"claim": "saving and the size of the steps make no difference to the world", "pkgs": ["./atc/world"], "test": "TestStepsAndSavesMakeNoDifference"},
-  {"claim": "a resumed shift goes on exactly as it would have", "pkgs": ["./atc/game"], "test": "TestCareer"}]},
- {"area": "Training", "checks": [
-  {"claim": "every lesson cites known procedures and its quiz can be solved; ladder, training and offers", "pkgs": ["./atc/career"]},
-  {"claim": "a practical check gives the qualification", "pkgs": ["./atc/game"], "test": "TestCareer"},
-  {"claim": "suggestions for the next step can be followed for a whole shift", "pkgs": ["./atc/engine"], "test": "TestAdviceCanBeFollowed"}]},
- {"area": "Deviations", "checks": [
-  {"claim": "mistakes are found with their evidence", "pkgs": ["./atc/engine"], "test": "TestMistakesAreFoundNotHidden"},
-  {"claim": "assessment, cause, proportionate remedy, review and second review", "pkgs": ["./atc/review"]},
-  {"claim": "a case from the event to the second review in a career", "pkgs": ["./atc/game"], "test": "TestCases"}]},
- {"area": "Replay", "checks": [
-  {"claim": "the same inputs give the same session (fixture replay_determinism)", "pkgs": ["./atc/engine"], "test": "TestFixtureReplayDeterminism"},
-  {"claim": "recording, timeline, scrubbing and seeking", "pkgs": ["./atc/replay"]},
-  {"claim": "seeking to a moment and checking a finished shift by command", "pkgs": ["./atc/console"], "test": "TestShiftByCommands"}]},
- {"area": "Procedure library", "checks": [
-  {"claim": "search, source, version and verification mark; findings only cite known rules", "pkgs": ["./atc/policy"]}],
-  "skipped": ["local vZDC procedures: the document could not be read here, and nothing was made up in its place"]},
- {"area": "Observer", "checks": [
-  {"claim": "an observer cannot change anything (fixture observer_read_only)", "pkgs": ["./atc/engine", "./atc/game"], "test": "TestFixtureObserverReadOnly|TestObserverAndSandbox"},
-  {"claim": "VICE's server still works", "pkgs": ["./server"]}]},
- {"area": "UI", "checks": [
-  {"claim": "the displays' connection: only this computer and only with the token, live state, captions, suggestions, saving on the way out", "pkgs": ["./atc/ui"]},
-  {"claim": "each position worked in a real browser with nothing but the page's own buttons, until the pilot has read back and done it", "run": ["node", "scripts/ui_test.js", "delivery", "ground", "tower", "landing", "approach"], "alone": true, "show": true},
-  {"claim": "every page at several window sizes with nothing cut off; back; keyboard alone; focus; names for screen readers; contrast", "run": ["node", "scripts/ui_test.js", "pages"], "alone": true, "show": true}],
-  "skipped": ["a person using a screen reader; browsers other than Chromium"]},
- {"area": "Resilience", "checks": [
-  {"claim": "a whole shift in a process that has no network at all", "run": ["unshare", "-rn", "dist/atc", "selftest"]},
-  {"claim": "no language model, a late one or a malformed one: templates; only this computer may be asked", "pkgs": ["./atc/llm"]},
-  {"claim": "no weather on file: marked as made up", "pkgs": ["./atc/game"], "test": "TestNoWeatherOnFile"},
-  {"claim": "no speech models: typing goes on", "pkgs": ["./atc/voice"], "test": "TestNothingInstalled"},
-  {"claim": "newer saves are refused, older ones migrated after a backup, damage is reported", "pkgs": ["./atc/store"]}]},
- {"area": "Performance", "checks": [
-  {"claim": "about 25 and 100 aircraft: tick times, time from text to clearance, memory", "run": ["dist/atc", "bench", "1200"], "alone": true, "show": true},
-  {"claim": "drawing and frame times of the displays, everything worked at eight times the speed", "run": ["node", "scripts/ui_test.js", "frames"], "alone": true, "show": true}],
-  "skipped": ["a computer with a graphics card"]},
- {"area": "Licensing", "checks": [
-  {"claim": "every module in the program is named in THIRD_PARTY_NOTICES.md, and data files match DATA_MANIFEST.json", "run": ["python3", "scripts/check_notices.py"]}]},
- {"area": "Distribution", "checks": [
-  {"claim": "the Linux package runs from another directory, without a network", "run": ["scripts/check_package.sh"], "needs": ["dist/air-traffic-command-linux-amd64.tar.gz"]}],
-  "skipped": ["the Windows package on real Windows: there is none here. It was built here and run under Wine by hand (see below); .github/workflows/atc.yml runs it on Windows"]}
+ {
+  "area": "Existing VICE",
+  "checks": [
+   {
+    "claim": "VICE's own tests for the simulation, navigation, weather, scenarios, server and speech commands",
+    "pkgs": [
+     "./sim",
+     "./nav",
+     "./wx",
+     "./scenario",
+     "./server",
+     "./speech/stt",
+     "./aviation/...",
+     "./traffic/..."
+    ]
+   },
+   {
+    "claim": "VICE's scenario runner flies Richmond, landing south",
+    "run": [
+     "./vice",
+     "-runsim",
+     "PCT/JRV - RIC South",
+     "-simseed",
+     "42"
+    ]
+   },
+   {
+    "claim": "the same, north",
+    "run": [
+     "./vice",
+     "-runsim",
+     "PCT/JRV - RIC North",
+     "-simseed",
+     "42"
+    ]
+   },
+   {
+    "claim": "a server with a client attached over RPC (VICE's multiplayer), on this computer only",
+    "run": [
+     "dist/viceserver",
+     "-smoketest",
+     "10s",
+     "-port",
+     "0"
+    ]
+   }
+  ],
+  "skipped": [
+   "two people playing together through the graphical program: needs a display and people"
+  ]
+ },
+ {
+  "area": "World launch",
+  "checks": [
+   {
+    "claim": "a new save in each mode, a shift, sign-off and reopening",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestModesAndRoles"
+   },
+   {
+    "claim": "lessons, a scheduled shift with a relief briefing, save and resume in the middle, sign-off, world and career updated",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestCareer"
+   },
+   {
+    "claim": "the same journey by typed commands, with the program closed in between",
+    "pkgs": [
+     "./atc/console"
+    ],
+    "test": "TestShiftByCommands"
+   },
+   {
+    "claim": "one career without a break: training, checks, shifts, a closed runway, saving and reopening, debriefing, exact replay, a week away",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestJourney"
+   }
+  ]
+ },
+ {
+  "area": "Roles",
+  "checks": [
+   {
+    "claim": "clearance, ground, tower and approach each have work to do",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestModesAndRoles"
+   },
+   {
+    "claim": "qualifications gate the positions, by mode",
+    "pkgs": [
+     "./atc/policy"
+    ],
+    "test": "TestQualificationGates"
+   },
+   {
+    "claim": "a player works approach on radar: handoffs, vectors, approach clearances",
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestPlayerWorksRadar"
+   },
+   {
+    "claim": "a sandbox shift has no consequences",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestObserverAndSandbox"
+   },
+   {
+    "claim": "a sector of Washington Center is worked by itself, saved and resumed",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestSector"
+   },
+   {
+    "claim": "a controller-in-charge chooses the runways, combines positions and closes; others may not",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestInCharge"
+   },
+   {
+    "claim": "a second airport (Norfolk, tower and approach) that exists only as a file",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestSecondAirport"
+   }
+  ]
+ },
+ {
+  "area": "Pilot",
+  "checks": [
+   {
+    "claim": "crews differ in speed and in how fast they answer",
+    "pkgs": [
+     "./atc/pilot"
+    ],
+    "test": "TestCrewsDiffer"
+   },
+   {
+    "claim": "an impossible instruction is refused and a misheard one read back wrong",
+    "pkgs": [
+     "./atc/pilot"
+    ],
+    "test": "TestUnableAndMisheard"
+   },
+   {
+    "claim": "an unclear call changes no aircraft (fixture ambiguous_call)",
+    "pkgs": [
+     "./atc/radio",
+     "./atc/engine"
+    ],
+    "test": "TestFixtureAmbiguousCall"
+   },
+   {
+    "claim": "a departure from clearance to takeoff",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestPlayerWorksADeparture"
+   },
+   {
+    "claim": "weather ahead: asks, goes when it may, and by itself when nobody answers; minimum fuel and emergency; answers to questions",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestStormAhead|TestLowFuel|TestQuestions"
+   },
+   {
+    "claim": "wrong altitudes: a bad readback is the controller's to catch, a right one flown wrong is the crew's deviation",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestSlips"
+   }
+  ]
+ },
+ {
+  "area": "Ground",
+  "checks": [
+   {
+    "claim": "nobody enters a runway without permission (fixture hold_until_authorized)",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestFixtureHoldUntilAuthorized"
+   },
+   {
+    "claim": "holding short, occupancy, crossings, exits, closures and unique stands on the KRIC surface",
+    "pkgs": [
+     "./atc/ground"
+    ]
+   },
+   {
+    "claim": "the KRIC graph is connected and matches published runway data; damage is found",
+    "pkgs": [
+     "./atc/facility"
+    ]
+   },
+   {
+    "claim": "an arrival keeps its identity from the air to the stand",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestPlayerLandsAnArrival"
+   }
+  ]
+ },
+ {
+  "area": "Airborne",
+  "checks": [
+   {
+    "claim": "two hours of KRIC traffic in VICE's flight model, from runway to centre and back",
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestRichmond"
+   },
+   {
+    "claim": "transfers between approach and centre by a player",
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestPlayerWorksRadar"
+   },
+   {
+    "claim": "turns, climbs, approaches and go-arounds in VICE's own tests",
+    "pkgs": [
+     "./nav",
+     "./sim"
+    ]
+   },
+   {
+    "claim": "four shifts of 100 minutes with nobody playing, with overflights and VFR traffic",
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestStress",
+    "env": [
+     "ATC_STRESS=4",
+     "ATC_RATE=14"
+    ],
+    "show": true
+   }
+  ]
+ },
+ {
+  "area": "Voice",
+  "checks": [
+   {
+    "claim": "phraseology comes back as the same instruction however it is written or spoken",
+    "pkgs": [
+     "./atc/radio"
+    ],
+    "test": "TestPhraseologyRoundTrip"
+   },
+   {
+    "claim": "low confidence and unclear calls become questions",
+    "pkgs": [
+     "./atc/radio"
+    ],
+    "test": "TestParseAsksWhenUnsure|TestMisheardName|TestFixtureAmbiguousCall"
+   },
+   {
+    "claim": "push-to-talk: press, release, cancel, timeout, no pile-up, audio wiped",
+    "pkgs": [
+     "./atc/voice"
+    ]
+   },
+   {
+    "claim": "a malformed answer from a language model changes nothing (fixture invalid_llm)",
+    "pkgs": [
+     "./atc/game",
+     "./atc/llm"
+    ],
+    "test": "TestFixtureInvalidLLM|TestReword"
+   },
+   {
+    "claim": "30 instructions spoken by VICE's synthesizer, recognized by VICE's recognizer and carried out",
+    "pkgs": [
+     "./atc/voice/native"
+    ],
+    "test": "TestSpokenShift",
+    "env": [
+     "ATC_VOICE=1"
+    ],
+    "needs": [
+     "resources/models/ggml-rasr-parakeet-v1-q8_0.bin",
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "every word that is said has a pronunciation on file: airlines, procedures, places",
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestEveryWordHasAPronunciation",
+    "needs": [
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ]
+   },
+   {
+    "claim": "from letting go of the key to the first sound of the answer",
+    "pkgs": [
+     "./atc/voice/native"
+    ],
+    "test": "TestLatency",
+    "env": [
+     "ATC_VOICE=1"
+    ],
+    "needs": [
+     "resources/models/ggml-rasr-parakeet-v1-q8_0.bin",
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ],
+    "alone": true,
+    "show": true
+   }
+  ],
+  "skipped": [
+   "a person speaking into a real microphone: there is none here"
+  ]
+ },
+ {
+  "area": "Coordination",
+  "checks": [
+   {
+    "claim": "two-stage handoff (fixture handoff_two_stage), failures, atomic combining and splitting, telephone, relief",
+    "pkgs": [
+     "./atc/coord"
+    ]
+   },
+   {
+    "claim": "the tower is asked about crossings by telephone",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestPlayerTowerIsAskedAboutCrossings"
+   },
+   {
+    "claim": "a relief briefing in a session",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestRelief"
+   },
+   {
+    "claim": "positions that the roster has nobody for are combined when a shift begins",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestShortStaffed"
+   }
+  ]
+ },
+ {
+  "area": "Virtual pilots",
+  "checks": [
+   {
+    "claim": "arrivals and departures work with nobody playing, with several seeds",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestAirportRunsItself|TestManySeeds"
+   },
+   {
+    "claim": "requests follow the situation and are not repeated without end",
+    "pkgs": [
+     "./atc/pilot"
+    ],
+    "test": "TestRequestsFollowTheSituation"
+   },
+   {
+    "claim": "one frequency, one voice: queueing and blocked transmissions",
+    "pkgs": [
+     "./atc/radio"
+    ],
+    "test": "TestChannel"
+   }
+  ]
+ },
+ {
+  "area": "World",
+  "checks": [
+   {
+    "claim": "a late aircraft delays its next flight and is never in two places (fixture rotation_delay)",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestFixtureRotationDelay"
+   },
+   {
+    "claim": "two weeks with rotations, crews, staffing and weather; no double booking",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestTwoWeeks"
+   },
+   {
+    "claim": "the bulletin only reports what happened; closures; people",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestBulletinComesFromEvents|TestClosedAirport|TestPeople"
+   },
+   {
+    "claim": "twenty weeks: rest rules, vacancies filled, promotions, dispatch with alternates, closed events",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestSeason"
+   }
+  ]
+ },
+ {
+  "area": "Clock",
+  "checks": [
+   {
+    "claim": "time away is capped and costs the player nothing (fixture offline_cap)",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestFixtureOfflineCap"
+   },
+   {
+    "claim": "saving and the size of the steps make no difference to the world",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestStepsAndSavesMakeNoDifference"
+   },
+   {
+    "claim": "a resumed shift goes on exactly as it would have",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestCareer"
+   }
+  ]
+ },
+ {
+  "area": "Training",
+  "checks": [
+   {
+    "claim": "every lesson cites known procedures and its quiz can be solved; ladder, training and offers",
+    "pkgs": [
+     "./atc/career"
+    ]
+   },
+   {
+    "claim": "a practical check gives the qualification",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestCareer"
+   },
+   {
+    "claim": "suggestions for the next step can be followed for a whole shift",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestAdviceCanBeFollowed"
+   },
+   {
+    "claim": "twelve scenarios can be played, are judged and replay; a coach picks what the player is weak at",
+    "pkgs": [
+     "./atc/game",
+     "./atc/career"
+    ],
+    "test": "TestScenarios|TestScenariosAreComplete|TestCoach"
+   }
+  ]
+ },
+ {
+  "area": "Deviations",
+  "checks": [
+   {
+    "claim": "mistakes are found with their evidence",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestMistakesAreFoundNotHidden"
+   },
+   {
+    "claim": "assessment, cause, proportionate remedy, review and second review",
+    "pkgs": [
+     "./atc/review"
+    ]
+   },
+   {
+    "claim": "a case from the event to the second review in a career",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestCases"
+   },
+   {
+    "claim": "an inquiry with radar track, recording and statements finds who did what",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestInquiryInGame"
+   },
+   {
+    "claim": "what an inquiry finds rests on the evidence",
+    "pkgs": [
+     "./atc/review"
+    ],
+    "test": "TestInquiry"
+   }
+  ]
+ },
+ {
+  "area": "Replay",
+  "checks": [
+   {
+    "claim": "the same inputs give the same session (fixture replay_determinism)",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestFixtureReplayDeterminism"
+   },
+   {
+    "claim": "recording, timeline, scrubbing and seeking",
+    "pkgs": [
+     "./atc/replay"
+    ]
+   },
+   {
+    "claim": "seeking to a moment and checking a finished shift by command",
+    "pkgs": [
+     "./atc/console"
+    ],
+    "test": "TestShiftByCommands"
+   }
+  ]
+ },
+ {
+  "area": "Procedure library",
+  "checks": [
+   {
+    "claim": "search, source, version and verification mark; findings only cite known rules",
+    "pkgs": [
+     "./atc/policy"
+    ]
+   },
+   {
+    "claim": "every rule has a dated publication, nothing unread is enforced, and an edition that is newer than the simulated date says so",
+    "pkgs": [
+     "./atc/policy"
+    ],
+    "test": "TestSources"
+   }
+  ],
+  "skipped": [
+   "local vZDC procedures: the document could not be read here, and nothing was made up in its place"
+  ]
+ },
+ {
+  "area": "Observer",
+  "checks": [
+   {
+    "claim": "an observer cannot change anything (fixture observer_read_only)",
+    "pkgs": [
+     "./atc/engine",
+     "./atc/game"
+    ],
+    "test": "TestFixtureObserverReadOnly|TestObserverAndSandbox"
+   },
+   {
+    "claim": "VICE's server still works",
+    "pkgs": [
+     "./server"
+    ]
+   },
+   {
+    "claim": "an address for watching only: sees the displays, is refused everything that changes something",
+    "pkgs": [
+     "./atc/ui"
+    ],
+    "test": "TestObserver"
+   }
+  ]
+ },
+ {
+  "area": "UI",
+  "checks": [
+   {
+    "claim": "the displays' connection: only this computer and only with the token, live state, captions, suggestions, saving on the way out",
+    "pkgs": [
+     "./atc/ui"
+    ]
+   },
+   {
+    "claim": "each position worked in a real browser with nothing but the page's own buttons, until the pilot has read back and done it",
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "delivery",
+     "ground",
+     "tower",
+     "landing",
+     "approach",
+     "center"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "every page at several window sizes with nothing cut off; back; keyboard alone; focus; names for screen readers; contrast",
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "pages"
+    ],
+    "alone": true,
+    "show": true
+   }
+  ],
+  "skipped": [
+   "a person using a screen reader; browsers other than Chromium"
+  ]
+ },
+ {
+  "area": "Interface for a frontend",
+  "checks": [
+   {
+    "claim": "versions, codes for refusals, a contract that matches the program, sample data that fits it",
+    "pkgs": [
+     "./atc/ui"
+    ],
+    "test": "TestContract|TestSamples"
+   },
+   {
+    "claim": "events arrive once and in order, go on after a break, and give nothing away",
+    "pkgs": [
+     "./atc/ui"
+    ],
+    "test": "TestEvents"
+   },
+   {
+    "claim": "explanations in words without a language model",
+    "pkgs": [
+     "./atc/ui",
+     "./atc/game"
+    ],
+    "test": "TestTell|TestJourney"
+   }
+  ]
+ },
+ {
+  "area": "Resilience",
+  "checks": [
+   {
+    "claim": "a whole shift in a process that has no network at all",
+    "run": [
+     "unshare",
+     "-rn",
+     "dist/atc",
+     "selftest"
+    ]
+   },
+   {
+    "claim": "no language model, a late one or a malformed one: templates; only this computer may be asked",
+    "pkgs": [
+     "./atc/llm"
+    ]
+   },
+   {
+    "claim": "no weather on file: marked as made up",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestNoWeatherOnFile"
+   },
+   {
+    "claim": "no speech models: typing goes on",
+    "pkgs": [
+     "./atc/voice"
+    ],
+    "test": "TestNothingInstalled"
+   },
+   {
+    "claim": "newer saves are refused, older ones migrated after a backup, damage is reported",
+    "pkgs": [
+     "./atc/store"
+    ]
+   }
+  ]
+ },
+ {
+  "area": "Performance",
+  "checks": [
+   {
+    "claim": "about 25 and 100 aircraft: tick times, time from text to clearance, memory",
+    "run": [
+     "dist/atc",
+     "bench",
+     "1200"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "drawing and frame times of the displays, everything worked at eight times the speed",
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "frames"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "less than 400 MB with a shift going on",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestMemory"
+   }
+  ],
+  "skipped": [
+   "a computer with a graphics card"
+  ]
+ },
+ {
+  "area": "Licensing",
+  "checks": [
+   {
+    "claim": "every module in the program is named in THIRD_PARTY_NOTICES.md, and data files match DATA_MANIFEST.json",
+    "run": [
+     "python3",
+     "scripts/check_notices.py"
+    ]
+   }
+  ]
+ },
+ {
+  "area": "Distribution",
+  "checks": [
+   {
+    "claim": "the Linux package runs from another directory, without a network",
+    "run": [
+     "scripts/check_package.sh"
+    ],
+    "needs": [
+     "dist/air-traffic-command-linux-amd64.tar.gz"
+    ]
+   }
+  ],
+  "skipped": [
+   "the Windows package on real Windows: there is none here. It was built here and run under Wine by hand (see below); .github/workflows/atc.yml runs it on Windows"
+  ]
+ }
 ]

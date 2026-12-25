@@ -44,7 +44,23 @@ decide anything: a button sends the same `Input` as a typed sentence would becom
 
 All colours, fonts and sizes are variables at the top of `app.css`.
 
+## Another airport
+
+An airport is one file in `resources/atc/facilities`; no code names one. `cmd/atcimport` writes it from the FAA's NASR files (runways, elevations, frequencies) and either
+
+- `-chart FILE`, a digitized airport diagram, as for Richmond (`resources/atc/sources/kric_diagram.json`), or
+- `-sketch FILE`, for an airport with one runway: a parallel taxiway, connectors, hold lines and stands are laid out by rule and marked approximate, as for Norfolk
+  (`resources/atc/sources/korf_sketch.json`).
+
+        go run ./cmd/atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -sketch resources/atc/sources/korf_sketch.json -o resources/atc/facilities/korf.json
+
+`airspace` in the file names the VICE scenarios that are flown and who is next. The importer refuses a field in which some way leads onto a runway without a hold line.
+A sector of a center is the same kind of file without an airport (`"enroute": true`). Each entry says where it is from and whether it is official, approximate or made up.
+Airports besides the home of the career are for practice.
+
 ## What another user interface has to do
+
+Use the interface in [API.md](API.md). From Go, without it:
 
     env, _ := game.NewEnv(logDir)
     st, _ := store.Open(path)

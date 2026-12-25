@@ -272,6 +272,26 @@ func selftest(env *game.Env, dir string) error {
 			}
 			return d.Player.Verify(r.Digest)
 		}},
+		{"work a few minutes at every other facility", func() error {
+			for _, f := range slices.Concat(env.Sectors, env.Airports) {
+				p := f.PositionOf("center")
+				if !f.Airspace.Enroute {
+					p = f.PositionOf("tower")
+				}
+				s, err := g.Begin(game.ShiftOptions{Kind: game.Practice, Positions: []string{p.ID}, Length: 10 * time.Minute})
+				if err != nil {
+					return fmt.Errorf("%s: %w", f.ID, err)
+				}
+				s.Autoplay(5*time.Minute, nil)
+				if len(s.Air.Targets()) == 0 {
+					return fmt.Errorf("%s: no traffic", f.ID)
+				}
+				if err := g.Abandon(); err != nil {
+					return err
+				}
+			}
+			return nil
+		}},
 		{"run the world for a day", func() error {
 			if _, err := g.Leave(24 * time.Hour); err != nil {
 				return err
@@ -317,7 +337,7 @@ func bench(env *game.Env, args []string) error {
 		return err
 	}
 	fmt.Printf("%-9s %10s %10s %10s %10s %12s %14s %14s %9s\n", "aircraft", "tick p50", "tick p95", "tick p99", "tick max", "x real time", "text p50", "text p95", "heap")
-	for _, rate := range []int{52, 212} {
+	for _, rate := range []int{28, 52, 212} {
 		s, err := g.Begin(game.ShiftOptions{Kind: game.Practice, Positions: []string{"RIC_GND", "RIC_DEL"}, Rate: rate, Length: time.Duration(secs) * time.Second, Calm: true})
 		if err != nil {
 			return err
@@ -366,6 +386,24 @@ func bench(env *game.Env, args []string) error {
 		}
 	}
 	fmt.Println("\nA tick is one simulated second; in real time there is one a second. The text time is from the typed line to the issued clearance.")
+
+	// The world goes on in the background: airlines, crews, weather, staff.
+	var m0, m1 runtime.MemStats
+	runtime.ReadMemStats(&m0)
+	began, days, quarter := time.Now(), 30, []time.Duration{}
+	for range days * 24 * 4 {
+		t := time.Now()
+		g.World.Advance(g.World.Now.Add(15 * time.Minute))
+		quarter = append(quarter, time.Since(t))
+	}
+	took := time.Since(began)
+	runtime.GC()
+	runtime.ReadMemStats(&m1)
+	fmt.Printf("\nThe world of %d airports for %d days: %.0f ms a day; a quarter of an hour of it: p95 %.2f ms, max %.2f ms; heap %d MB, %d MB more than before\n",
+		len(g.World.Net.Airports), days, took.Seconds()*1000/float64(days), percentile(quarter, .95).Seconds()*1000, slices.Max(quarter).Seconds()*1000,
+		m1.HeapAlloc>>20, max(0, int64(m1.HeapAlloc)-int64(m0.HeapAlloc))>>20)
+	fmt.Printf("Garbage collection: %d runs, %.1f ms of pauses in all, the longest of the last 256 %.2f ms\n", m1.NumGC, float64(m1.PauseTotalNs)/1e6, float64(slices.Max(m1.PauseNs[:]))/1e6)
+	fmt.Printf("On %d processors, %s/%s\n", runtime.NumCPU(), runtime.GOOS, runtime.GOARCH)
 	return nil
 }
 

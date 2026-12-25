@@ -5,7 +5,7 @@
 #   scripts/package.sh [linux] [windows]     both if nothing is named
 #
 # Only the data of the area that can be played is included: Potomac approach,
-# to which Richmond belongs. VICE's recorded traffic is left out, and so are
+# to which Richmond belongs, Norfolk and Washington Center. VICE's recorded traffic is left out, and so are
 # the speech models: get-speech in the package downloads them.
 #
 # The program that hears and speaks is built by scripts/build_speech.sh: for
@@ -22,15 +22,16 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md DATA_MANIFEST.json READM
 	find resources -maxdepth 1 -type f
 	find resources/audio resources/configurations resources/openscope* resources/traffic/timetables resources/wx/metar resources/wx/precip -type f
 	find resources/wx -maxdepth 1 -type f
-	echo resources/wx/atmos/PCT.msgpack.zst
+	for a in PCT ORF ZDC; do ls resources/wx/atmos/$a.msgpack.zst 2>/dev/null || true; done
 	echo resources/traffic/flights/metadata.json
 	ls resources/videomaps/ZDC*
 	echo resources/models/manifest.json
-	grep -l '"tracon": *"PCT"' resources/scenarios/*.json
+	# every scenario file of the VICE facilities that ours are in
+	grep -lE '"(tracon|artcc)": *"(PCT|ORF|ZDC)"' resources/scenarios/*.json
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
 mkdir -p "$stage/docs"
-cp -r docs/pictures docs/ARCHITECTURE.md "$stage/docs/"
-cp IMPLEMENTATION_STATUS.md TEST_RESULTS.md "$stage/"
+cp -r docs/pictures docs/ARCHITECTURE.md docs/API.md docs/api "$stage/docs/"
+cp IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_BACKEND_COMPLETION_REPORT.md "$stage/"
 find "$stage" -exec touch -h -d "@$stamp" {} +
 pack() {
 	os=$1 exe=atc

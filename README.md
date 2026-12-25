@@ -1,7 +1,7 @@
 # Air Traffic Command
 
 An offline simulator of air traffic control for learning and for fun. You work clearance delivery, ground, tower or approach at Richmond,
-Virginia (KRIC), with pilots who answer on the radio, colleagues on the telephone, and a world that goes on when the shift is over.
+Virginia (KRIC), or a sector of Washington Center, by talking to pilots who answer on the radio, colleagues on the telephone, and a world that goes on when the shift is over.
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** Nothing in it is connected to any network, agency, airline or
 person. All people, incidents and messages in the game are fictional. It is not affiliated with or endorsed by the FAA or VATSIM.
@@ -18,9 +18,12 @@ See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is done and wh
 
 Unpack `air-traffic-command-windows-amd64.zip` or `air-traffic-command-linux-amd64.tar.gz` anywhere and start `atc.exe` (Windows) or `./atc` (Linux). The
 displays open in your browser. They come from the program itself and are reachable from this computer only; no network is needed, ever. If no browser
-opens, use the address that the program prints. Close its window, or press Ctrl+C in it, to stop; the game is saved then.
+opens, use the address that the program prints. A second address that it prints is for somebody who only watches. Close its window, or press Ctrl+C in it, to stop; the game is saved then.
 
-`atc selftest` works a shift, saves, resumes and replays it, in a few seconds.
+To talk and to hear pilots, run `get-speech.bat` (Windows) or `./get-speech.sh` (Linux) once. It downloads the speech models, about 1 GB, from VICE's server and checks
+them; after that no network is needed. They are not in the package because the author of one states no license.
+
+`atc selftest` works a shift, saves, resumes and replays it, in a few seconds. `atc bench` measures how fast your computer is.
 
 ## Build it
 
@@ -34,24 +37,23 @@ You need [Go](https://go.dev/dl/) 1.27.5 and Python 3. No C compiler is needed f
 The data comes from VICE's public storage on GitHub; it is the only step that uses the network. `fetch_upstream_data.py --check` verifies what you
 have without the network. Where all data comes from is in [DATA_MANIFEST.json](DATA_MANIFEST.json).
 
-VICE's graphical program and real voice need its native libraries: see [docs/VICE_README.md](docs/VICE_README.md), then `./build.sh`. On Linux with a
+`scripts/build_speech.sh linux dist/atc-speech` builds the program that hears and speaks. It and VICE's graphical program need native libraries: see [docs/VICE_README.md](docs/VICE_README.md), then `./build.sh`. On Linux with a
 recent compiler, run `scripts/fix-onnxruntime-symbols.sh` after it and build again, or the voices crash.
 
 ## A first shift
 
 Start a new sandbox save, choose *Practice* and one position, and press *Start*. The clock waits until you press *Run*.
 
-- **Strips** show each flight and what it wants. Click one, or its aircraft on the map or radar, and the panel offers what you can tell it.
-- **Suggestions** say what a colleague would do now; *Do this* does it. Turn them off when you do not need them.
-- **Captions** at the bottom show both sides of the radio. You can also type there: `United 931, runway 2, taxi via A, U4`.
-- **On the ground**, a taxi route is drawn before you give it; click taxiways to choose another. **On radar**, drag from an aircraft to give it a heading.
+- **Hold Space and talk**, as on a real radio, then let go. What was heard appears in the captions, and the pilot answers aloud. If it was not clear, the pilot asks
+  you to say it again, and nothing is done.
+- **Strips** show each flight, its route, altitude, squawk and what it wants. Selecting one marks the aircraft on the map or radar.
+- **Telephone and handoffs** are buttons, as they are at a real position; what you say on the telephone is spoken.
 - **Another person** at the same computer can open the address in a second window and work another position of yours. Any position you do not take is worked by the
   computer, and *Facility* changes that during the shift.
 
-Alt+1 to Alt+4 change the position, `/` goes to the radio, Ctrl+Enter does what is suggested, Escape goes back a step. *End shift* leads to the assessment and a
-replay.
+*End shift* leads to the assessment and a replay.
 
-The rest of this section is about typed commands, which can do the same. `./atc play` reads one command per line. `help` lists them all. This is the beginning of a practice session on clearance delivery and ground:
+Typed commands exist for tests only. `./atc play` reads one command per line. `help` lists them all. This is the beginning of a practice session on clearance delivery and ground:
 
     new demo sandbox 42 Demo
     practice RIC_DEL+RIC_GND 30 20
@@ -88,13 +90,12 @@ Instructions are understood in standard phraseology, digits said singly or not. 
     Piedmont 4821, turn left heading 270, descend and maintain 3000
     Piedmont 4821, hold position
 
-If a call could be for two aircraft, or something is missing, the answer is "say again", and nothing happens. With voice, the same text comes from the
-push-to-talk microphone (`atc/voice`). Recognition runs on your computer; audio is wiped once it is recognized, and is never stored or sent. The
-displays and `atc play` do not open a microphone or play voices yet: you click or type, and read the captions.
+If a call could be for two aircraft, or something is missing, the answer is "say again", and nothing happens. Recognition runs on your computer; audio is wiped once
+it is recognized, and is never stored or sent.
 
 ## A language model, if you like
 
-`atc -llm http://127.0.0.1:8080/v1/chat/completions play` lets a model on your own computer reword colleagues' feedback. Other addresses are refused. It
+`atc -llm http://127.0.0.1:8080/v1/chat/completions play` lets a model on your own computer reword feedback, debriefings and explanations. Other addresses are refused. It
 never gives instructions, and if it is missing, slow or wrong, the built-in text is used.
 
 ## Saves
@@ -105,6 +106,6 @@ has been made.
 
 ## For developers
 
-`atc/game` is what a user interface talks to; `atc/ui` serves the displays, and `atc/console` is a small example of another one. The look of the displays is in the
+A frontend talks to the interface in [docs/API.md](docs/API.md); `atc/ui` serves it and the present displays, and `atc/console` is a small example of another one. The look of the displays is in the
 variables at the top of `atc/ui/web/app.css`. `node scripts/ui_test.js` uses them in a real browser (it needs Playwright). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the parts.
 `go run ./cmd/atcaccept` runs the acceptance matrix.

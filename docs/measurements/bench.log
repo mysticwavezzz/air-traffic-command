@@ -1,0 +1,9 @@
+aircraft    tick p50   tick p95   tick p99   tick max  x real time       text p50       text p95      heap
+67           0.54 ms    1.44 ms    4.60 ms   21.35 ms         1356        0.07 ms        0.11 ms    121 MB
+142          1.74 ms    5.90 ms   11.93 ms   24.87 ms          423        0.11 ms        0.19 ms    126 MB
+
+A tick is one simulated second; in real time there is one a second. The text time is from the typed line to the issued clearance.
+
+real	0m9.163s
+user	0m11.886s
+sys	0m0.424s

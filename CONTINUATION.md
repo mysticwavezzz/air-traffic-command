@@ -1,22 +1,17 @@
 # What comes next
 
-The systems are done as far as [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) says. The last commit was checked with
+[ATC_BACKEND_COMPLETION_REPORT.md](ATC_BACKEND_COMPLETION_REPORT.md) has the state, the measurements and the full list. To check a copy of this project:
 
-    python3 scripts/fetch_upstream_data.py --check
+    python3 scripts/fetch_upstream_data.py          # VICE's data, once
     CGO_ENABLED=0 go build -o dist/ ./cmd/atc ./cmd/viceserver ./cmd/atcaccept
+    CGO_ENABLED=0 go test ./atc/...
     scripts/package.sh && dist/atcaccept
 
 In this order:
 
-1. **The owner's design.** The displays work and are plain. Colours, fonts and sizes are variables in `atc/ui/web/app.css`; layout is there and in `work.js`.
-   `node scripts/ui_test.js` tells whether everything still works, fits and can be read.
-2. **Windows and voice.** Push the repository and see the workflow `atc.yml` pass on real Windows. Then connect `atc/voice/native` to the displays: a push-to-talk key,
-   and pilots who are heard.
-3. **Recognizer's license.** `ggml-rasr-parakeet-v1-q8_0.bin` is downloaded by VICE without a stated license. Ask its author before it goes into a package.
-4. **Local procedures.** The vZDC documents sit on a host that could not be reached. Read them, then replace the two unverified entries in `atc/policy/rules.go` with
-   paraphrases and links. The documents themselves may not be included.
-5. **Approach.** Holding stacks and earlier speed control for the AI, to reduce its separation errors; a playable centre.
-6. **Ramp.** Keep aircraft apart between stands and taxiways; pushback onto a named taxiway.
-7. **More traffic.** VFR in the pattern, overflights, and Charlottesville.
-
-Known small things: a transmission that was cut off by another is repeated only by the crew, not by an AI controller; airline names in captions are capitalized by rule, so UPS is "Ups" and JetBlue "Jetblue".
+1. **Windows.** Unpack the package on the computer it is meant for, run `atc.exe selftest`, `atc.exe bench` and `get-speech.bat`, then speak to it.
+2. **The owner's design.** [docs/API.md](docs/API.md) is what a frontend talks to.
+3. **Recognizer's license.** VICE downloads `ggml-rasr-parakeet-v1-q8_0.bin` without a stated license. Ask its author before it goes into a package.
+4. **Local procedures.** Read the vZDC documents and VATSIM's policy, then replace the unverified entries in `atc/policy`.
+5. **Center.** Sectors that can be split and combined during a shift, boundaries that count, point-outs between them.
+6. **Ground.** Norfolk's real taxiways, from its diagram; aircraft kept apart on the ramp.

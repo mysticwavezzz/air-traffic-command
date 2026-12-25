@@ -22,6 +22,7 @@ import (
 
 	"github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/career"
+	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
@@ -518,6 +519,7 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 		}
 		if u.Facility == "" {
 			u.Closures = g.World.Closures()
+			u.Short = g.short(&u)
 		}
 	}
 	g.proceed()
@@ -542,6 +544,32 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	}
 	g.Shift = s
 	return s, nil
+}
+
+// short combines the positions that the roster has nobody for with the next
+// one up. One that the player works, or is not qualified to have combined with
+// theirs, is not among them: somebody is called in for it.
+func (g *Game) short(u *Setup) []coord.Change {
+	f := g.Env.Facility
+	there := map[string]bool{}
+	for _, d := range g.World.OnDuty(g.World.Now) {
+		there[d.Kind] = true
+	}
+	var out []coord.Change
+	mine := func(p *facility.Position) bool { return p != nil && slices.Contains(u.Positions, p.ID) }
+	into := f.PositionOf("tower")
+	for _, kind := range []string{"ground", "delivery"} {
+		p := f.PositionOf(kind)
+		if p == nil || into == nil {
+			continue
+		}
+		if a := g.Profile.May(kind, g.World.Now); there[kind] || mine(p) || mine(into) && !a.OK {
+			into = p
+			continue
+		}
+		out = append(out, coord.Change{Position: p.ID, Into: into.ID})
+	}
+	return out
 }
 
 // charge checks that the player may be in charge: there has to be nobody else

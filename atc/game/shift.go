@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/policy"
@@ -52,6 +53,7 @@ type Setup struct {
 	InCharge bool              `json:"in_charge,omitempty"`
 	Override bool              `json:"override,omitempty"`
 	Closures map[string]string `json:"closures,omitempty"`
+	Short    []coord.Change    `json:"short,omitempty"` // positions that nobody is there for
 	Scenario string            `json:"scenario,omitempty"`
 	Events   []Happens         `json:"events,omitempty"`
 }
@@ -125,6 +127,11 @@ func (u Setup) begin(e *Env, w *world.World, inputs []engine.Input, ticks int) (
 		slices.Sort(names)
 		for _, tw := range names {
 			if _, err := s.Do(engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: engine.DoClose, To: tw, Text: u.Closures[tw]}); err != nil {
+				return nil, err
+			}
+		}
+		if len(u.Short) > 0 {
+			if _, err := s.Do(engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: engine.DoReconfigure, Changes: u.Short}); err != nil {
 				return nil, err
 			}
 		}
