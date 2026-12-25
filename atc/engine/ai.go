@@ -582,6 +582,28 @@ func (s *Session) spacing() {
 	}
 }
 
+// elsewhere reports whether somebody has been cleared for takeoff on a runway
+// whose traffic crosses that of a departure's own, and has not begun to roll:
+// the two would leave together. Once it rolls it is the last departure, and
+// the rules see it.
+func (s *Session) elsewhere(f *Flight) bool {
+	own := s.pair(f.Runway)
+	for _, o := range s.Flights() {
+		p := s.pair(o.Runway)
+		if o == f || !o.Departure || p == own || !s.F.Dependent(own, p) {
+			continue
+		}
+		if a := s.Surf.Get(o.Callsign); a != nil && a.Phase != ground.Rolling && a.Grants[p] == ground.Takeoff {
+			return true
+		}
+		if n := len(o.Clearances); n > 0 && o.Clearances[n-1].Exec == order.Issued &&
+			slices.ContainsFunc(o.Clearances[n-1].Orders, func(x order.Order) bool { return x.Kind == order.Takeoff }) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Session) towers(who, pos string) bool {
 	fs := s.mine(pos)
 	wind := s.Air.Weather().Spoken(s.F.MagVarWest)
@@ -622,7 +644,7 @@ func (s *Session) towers(who, pos string) bool {
 		if s.gap(st) < s.toRoll(a) || s.inTheWay() != "" {
 			continue
 		}
-		if !s.Stopped() && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
+		if !s.Stopped() && !s.elsewhere(f) && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
 			return s.tell(who, f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind})
 		}
 	}
@@ -676,6 +698,9 @@ func (s *Session) towers(who, pos string) bool {
 			for _, cs := range s.runwayState(end, f.Callsign).Occupied {
 				bad = append(bad, policy.Finding{Rule: "cross-traffic", Text: cs + " is on runway " + end})
 			}
+		}
+		if s.elsewhere(f) {
+			continue
 		}
 		if len(bad) == 0 && s.gap(st) > s.toRoll(a) {
 			return s.tell(who, f, append(os, order.Order{Kind: order.Takeoff, Runway: f.Runway, At: at, Wind: wind})...)

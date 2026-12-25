@@ -170,10 +170,12 @@ func (m *Mic) Release() <-chan Heard {
 		go func() {
 			r := m.recognize(audio)
 			wipe(audio)
-			got <- result{r.Text, r.Second, r.Confidence, r.Err}
+			// Free before the result is known, or somebody who speaks again at
+			// once is turned away.
 			m.mu.Lock()
 			m.busy = false
 			m.mu.Unlock()
+			got <- result{r.Text, r.Second, r.Confidence, r.Err}
 		}()
 		h := Heard{Audio: held}
 		select {

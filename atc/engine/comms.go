@@ -683,7 +683,7 @@ func (s *Session) radar(t radio.Transmission) {
 		}
 		if what != "" && lapse == "" {
 			s.metrics.Misheard++
-			c.wrong, c.wrongAt = what, s.Now().Add(4*time.Second)
+			c.wrong, c.said, c.words, c.wrongAt = what, said, t.Text, s.Now().Add(4*time.Second)
 			s.log("radio.readback_error", event.SourceSim, "", t.To, map[string]string{"what": what})
 		} else if lapse != "" {
 			c.lapse, c.lapseAt = lapse, s.Now().Add(12*time.Second)

@@ -18,9 +18,10 @@ breath belong to the profile of the station as well. In busy traffic crews talk
 a little faster.
 
 `TestProfiles` has every voice say four transmissions and the recognizer write
-them down. All 53 are understood; the worst has 11 of 48 words that differ, the
-best 3, and the mixed ones lie between 4 and 10. (Most differences are ways of
-writing numbers.)
+them down. All 53 are understood. Of 48 words the recognizer writes between 3
+and 11 differently for the original voices and between 3 and 9 for the mixed
+ones; most of these are ways of writing numbers. Nobody has judged by ear yet
+how natural and how different they are.
 
 ## Radio and telephone
 
@@ -53,6 +54,11 @@ built from its source and used with its English model, 8-bit.
 Kokoro makes a chunk of text as a whole, so its first sound comes when the
 first chunk is ready. The game cuts transmissions into chunks for that reason
 and begins to speak while the rest is made. Pocket TTS makes sound as it goes.
+
+In the game, where text goes in chunks, the wait from letting go of the key to
+the first sound of the answer was 1.0 s in the median and 1.2 s at most on the
+same computer (`TestLatency`): 0.2 s to understand and 0.8 s to begin to speak.
+A crew's own moment before it answers comes on top and is counted separately.
 
 **What follows.** Pocket TTS is clearly quicker to begin and needs less work,
 and is as clear. It is not in this version, because it has fewer voices that

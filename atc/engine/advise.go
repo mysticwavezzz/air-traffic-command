@@ -74,7 +74,7 @@ func (s *Session) Advise(who string) *Input {
 		case "tower":
 			ok = s.towers(who, pos)
 		case "approach":
-			ok = s.answersAir(who, pos) || s.passes(who, pos) || s.checksCodes(who, pos) || s.vectors(who, &in)
+			ok = s.correctsAir(pos) || s.answersAir(who, pos) || s.passes(who, pos) || s.vectors(who, &in) || s.checksCodes(who, pos)
 		}
 		ok = ok || s.notifies(who, pos)
 		if ok && in.Kind != "" {
@@ -86,7 +86,11 @@ func (s *Session) Advise(who string) *Input {
 
 // vectors takes over what the airborne simulation suggests.
 func (s *Session) vectors(who string, in *Input) bool {
-	h := s.Air.Suggest(s.onScope(who))
+	mine := s.onScope(who)
+	if on := mine; on != nil { // one that is offered to somebody already is left alone
+		mine = func(cs string) bool { return on(cs) && s.Board.Pending(cs) == nil }
+	}
+	h := s.Air.Suggest(mine)
 	switch {
 	case h == nil:
 		return false

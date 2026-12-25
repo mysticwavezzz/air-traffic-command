@@ -50,6 +50,7 @@ type Cockpit struct {
 	lapseAt     time.Time
 	wrong       string // what was read back wrong and not corrected yet
 	wrongAt     time.Time
+	said, words string // the instruction it got wrong, as commands and as it was spoken
 	by          string
 	seen        time.Time
 	level       time.Time // since when it has been level below where it wants to be
@@ -432,6 +433,22 @@ func isAnswer(k order.Kind) bool {
 }
 
 // answersAir has an AI radar controller answer the crews in the air.
+// correctsAir suggests saying an instruction again that was read back wrong.
+func (s *Session) correctsAir(pos string) bool {
+	for _, c := range s.Cockpits() {
+		if c.wrong == "" || c.said == "" || s.Now().Before(c.wrongAt) || s.radarOf(c.Callsign) != pos {
+			continue
+		}
+		if t, ok := s.Air.Target(c.Callsign); !ok || !t.Ours {
+			continue
+		}
+		s.advise.Kind, s.advise.Callsign, s.advise.Text = DoInstruct, c.Callsign, c.words
+		s.advise.Orders = []order.Order{{Kind: order.Radar, Text: c.said}}
+		return true
+	}
+	return false
+}
+
 func (s *Session) answersAir(who, pos string) bool {
 	for _, c := range s.Cockpits() {
 		if c.Request == "" || s.Now().Sub(c.AskedAt) < 4*time.Second {

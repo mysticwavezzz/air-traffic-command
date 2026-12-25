@@ -458,10 +458,12 @@ func (a *Air) Suggest(mine func(callsign string) bool) *engine.Hint {
 	}
 	r.order = slices.Clone(r.order)
 	r.finals = maps.Clone(r.finals)
+	// Choosing also finds who is about to leave a center's sector, so it comes
+	// first; what it notes is in the copy only.
+	p := r.choose()
 	if cs := r.leaving(); cs != "" {
 		return &engine.Hint{Callsign: cs, HandOff: true}
 	}
-	p := r.choose()
 	if p == nil {
 		return nil
 	}
@@ -501,6 +503,8 @@ func (r *radar) told(callsign, commands string) {
 			v.speed = n
 		case c[0] == 'E' && r.a.ap.Approaches[rest] != nil:
 			v.expect = rest
+		case c == "DVS":
+			v.via = true
 		case c == "CAC":
 			v.cleared = false
 		case c[0] == 'C':
