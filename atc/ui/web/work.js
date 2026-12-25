@@ -132,7 +132,7 @@ export class Desk {
       this.dockButton = press('strips', 'STRIPS', 'Flight strips (S)', this.p.strips, () => this.showStrips(!this.p.strips));
       E.display.append(m.canvas, h('div.tools', { role: 'group', 'aria-label': 'Map' }, h('button', { type: 'button', onclick: () => m.zoom(1.3), 'aria-label': 'Zoom in', title: 'Zoom in (+)' }, '+'), h('button', { type: 'button', onclick: () => m.zoom(1 / 1.3), 'aria-label': 'Zoom out', title: 'Zoom out (−)' }, '−'),
         press('fit', 'FIT', 'Show the whole field (0)', null, () => m.reset()), press('rotate', 'ROTATE', 'Turn the map by 30 degrees', null, () => { m.rot = this.p.rot = ((this.p.rot || 0) + Math.PI / 6) % (2 * Math.PI); m.reset(); this.save(); }),
-        this.wins.ramp ? press('ramp', 'RAMP', 'A second map, of the terminal ramp', this.p.win.ramp.open, () => this.wins.ramp.show()) : null, tags, this.dockButton));
+        this.wins.ramp ? press('ramp', 'RAMP', 'A second map, of the terminal ramp', this.p.win.ramp.open, () => this.wins.ramp.show()) : null, this.kind === 'ground' ? this.pushKey = press('pushes', 'PUSH CTL', 'While this is on, crews ask you for every pushback. Otherwise they push back by themselves, except onto a taxiway', false, () => this.act({ kind: 'push_control', outcome: this.s.push_control ? 'off' : 'on' })) : null, tags, this.dockButton));
       if (this.wins.ramp) { this.ramp = new Surface(app.field, { select: cs => this.select(cs), near: 'Terminal', pad: { left: 10, right: 10, top: 14, bottom: 14 } }); this.wins.ramp.body.append(this.ramp.canvas); }
       if (!this.only) this.showStrips(this.p.strips);
     }

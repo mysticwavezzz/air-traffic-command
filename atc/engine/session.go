@@ -117,6 +117,10 @@ func CallName(callsign, telephony string) string {
 
 // World ties the flights of a session to aircraft and crews that exist
 // outside of it.
+// Behavior is raised whenever sessions run differently than before with the
+// same inputs. A shift in progress can only go on with the one it began with.
+const Behavior = 2
+
 type World interface {
 	// Tick is called at the start of every second.
 	Tick(now time.Time)

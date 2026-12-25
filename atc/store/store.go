@@ -8,6 +8,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -145,6 +146,33 @@ func (s *Store) Backup(path string) error {
 		return damaged(err)
 	}
 	return os.Rename(tmp, path)
+}
+
+// Keep makes a copy of the file before a program that is not the one that wrote
+// it last changes anything in it. There is one copy for each program that
+// wrote it; it is never overwritten. It returns the copy's name, or "".
+func (s *Store) Keep(app string) (string, error) {
+	saves, err := s.List()
+	if err != nil {
+		return "", err
+	}
+	for _, v := range saves {
+		if v.App == app {
+			continue
+		}
+		was := strings.Map(func(r rune) rune {
+			if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' {
+				return r
+			}
+			return '-'
+		}, v.App)
+		name := s.path + ".from-" + cmp.Or(was, "unknown") + ".bak"
+		if _, err := os.Stat(name); err == nil {
+			continue
+		}
+		return name, s.Backup(name)
+	}
+	return "", nil
 }
 
 func (s *Store) tx(f func(*sql.Tx) error) error {

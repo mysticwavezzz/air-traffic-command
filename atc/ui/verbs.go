@@ -168,6 +168,19 @@ func (s *Server) officePage(none) (any, error) {
 		Type     string    `json:"type"`
 		Status   string    `json:"status"`
 		Late     int       `json:"late_min"`
+		// Stage is how far it is in words, Because why it is late, and Kind
+		// what sort of operator flies it.
+		Stage   string      `json:"stage"`
+		Because string      `json:"because,omitempty"`
+		Kind    world.Kind  `json:"kind"`
+		Tail    string      `json:"tail"`
+		Sched   time.Time   `json:"sched"` // out or in
+		Out     time.Time   `json:"out,omitzero"`
+		Off     time.Time   `json:"off,omitzero"`
+		On      time.Time   `json:"on,omitzero"`
+		In      time.Time   `json:"in,omitzero"`
+		Tries   int         `json:"tries,omitempty"` // to get away
+		Turn    []world.Act `json:"turn,omitempty"`
 	}
 	type session struct {
 		ID        string    `json:"id"`
@@ -312,13 +325,17 @@ func (s *Server) officePage(none) (any, error) {
 		}
 	}
 	for _, l := range w.Legs {
-		x := leg{At: l.EstOut, Callsign: l.Callsign, Other: l.To, Type: w.Aircraft[l.Tail].Type, Status: string(l.Status), Late: int(l.Delay().Minutes())}
+		x := leg{At: l.EstOut, Callsign: l.Callsign, Other: l.To, Type: w.Aircraft[l.Tail].Type, Status: string(l.Status), Late: int(l.Delay().Minutes()),
+			Stage: w.Stage(l, w.Now), Because: w.Because(l), Kind: world.KindOf(l.Airline, w.Aircraft[l.Tail].Type), Tail: l.Tail, Sched: l.SchedOut,
+			Out: l.ActOut, Off: l.ActOff, On: l.ActOn, In: l.ActIn, Tries: l.Attempts}
 		if l.To == w.Net.Home {
-			x.At, x.Other, x.Arrives = l.EstOn, l.From, true
+			x.At, x.Other, x.Arrives, x.Sched = l.EstIn, l.From, true, l.SchedIn
 		} else if l.From != w.Net.Home {
 			continue
+		} else if l.EstOut.Sub(w.Now) < 3*time.Hour {
+			x.Turn = w.Turn(l)
 		}
-		if !x.At.Before(w.Now) && x.At.Before(w.Now.Add(12*time.Hour)) {
+		if !x.At.Before(w.Now.Add(-40*time.Minute)) && x.At.Before(w.Now.Add(12*time.Hour)) {
 			v.Flights = append(v.Flights, x)
 		}
 	}
@@ -650,6 +667,7 @@ type action struct {
 	Kind     string         `json:"kind"`
 	Callsign string         `json:"callsign"`
 	Text     string         `json:"text"`
+	Outcome  string         `json:"outcome"`
 	To       string         `json:"to"`
 	From     string         `json:"from"`
 	ID       int            `json:"id"`
@@ -664,7 +682,7 @@ func (s *Server) act(q action) (any, error) {
 		return nil, badRequest{errSpoken}
 	}
 	in := engine.Input{Kind: q.Kind, Callsign: q.Callsign, Text: strings.TrimSpace(q.Text), To: q.To, From: q.From, ID: q.ID,
-		Item: q.Item, Topic: q.Topic, Changes: q.Changes}
+		Item: q.Item, Topic: q.Topic, Outcome: q.Outcome, Changes: q.Changes}
 	switch in.Kind {
 	case engine.DoRelief:
 		if in.To == "" {

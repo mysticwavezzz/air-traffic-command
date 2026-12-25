@@ -36,7 +36,7 @@ import (
 )
 
 // App is what saves are marked with.
-const App = "atc 0.1"
+const App = "atc 0.2-alpha.2b"
 
 // Env is what does not belong to a save.
 type Env struct {
@@ -300,6 +300,9 @@ func Open(e *Env, st *store.Store, id string) (*Game, error) {
 		return nil, err
 	}
 	g.written = g.World.Head - 1
+	if e.History != nil && g.World.Net.Hours == nil && g.World.Net.Traffic != "" {
+		e.History.Profile(&g.World.Net) // a world from before it had these
+	}
 	if was := g.Settings.Rules; was != policy.RuleSet {
 		// Shifts that were worked keep the rules they had.
 		g.Settings.Rules = policy.RuleSet
@@ -430,6 +433,9 @@ func (g *Game) Resume() error {
 	if g.pending == nil {
 		return errors.New("no shift was saved in progress")
 	}
+	if g.pending.Setup.Behavior != engine.Behavior {
+		return replay.ErrDifferent // playing it again would only take time
+	}
 	w, err := g.readWorld("world") // as it was when the shift began
 	if err != nil {
 		return err
@@ -506,7 +512,7 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	if o.Length > 12*time.Hour {
 		return nil, errors.New("a shift is at most 12 hours long")
 	}
-	u := Setup{Kind: o.Kind, Mode: g.Profile.Mode, Rules: policy.RuleSet, Player: player, Role: o.Role, Length: o.Length, Relief: o.Relief, Rate: o.Rate, ErrorRate: g.Settings.ErrorRate, Calm: o.Calm && o.Kind != Work}
+	u := Setup{Behavior: engine.Behavior, Kind: o.Kind, Mode: g.Profile.Mode, Rules: policy.RuleSet, Player: player, Role: o.Role, Length: o.Length, Relief: o.Relief, Rate: o.Rate, ErrorRate: g.Settings.ErrorRate, Calm: o.Calm && o.Kind != Work}
 	if o.Kind == Exam {
 		if err := g.exam(&u, &o); err != nil {
 			return nil, err

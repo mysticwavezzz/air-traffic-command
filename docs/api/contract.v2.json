@@ -15,6 +15,7 @@
   "close",
   "reopen",
   "identify",
+  "push_control",
   "runways"
  ],
  "audio": [
@@ -104,6 +105,7 @@
     "id": "integer",
     "item": "integer",
     "kind": "string",
+    "outcome": "string",
     "text": "string",
     "to": "string",
     "topic": "string"
@@ -555,6 +557,7 @@
        "who": "string"
       }
      ],
+     "push_control?": "boolean",
      "radio": [
       {
        "at": "time",

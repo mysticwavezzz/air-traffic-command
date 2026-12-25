@@ -34,10 +34,27 @@ type Mark struct {
 	Owner    string  `json:"w,omitempty"`
 }
 
+// Seen is a track as it was displayed.
+type Seen struct {
+	Track    int     `json:"n"`
+	Callsign string  `json:"c,omitempty"`
+	Lat      float64 `json:"a"`
+	Lon      float64 `json:"o"`
+	Altitude *int    `json:"h,omitempty"`
+	Course   int     `json:"d"`
+	Speed    int     `json:"s,omitempty"`
+	Code     string  `json:"q,omitempty"`
+	State    string  `json:"t,omitempty"` // "" if associated with a flight plan
+	Airborne bool    `json:"f,omitempty"`
+}
+
 // Frame is one moment.
 type Frame struct {
 	Tick  int    `json:"t"`
 	Marks []Mark `json:"m"`
+	// Seen is what the displays showed at the time. Recordings of earlier
+	// versions do not have it.
+	Seen []Seen `json:"v,omitempty"`
 }
 
 // Recording belongs to a session.
@@ -74,6 +91,13 @@ func Snapshot(s *engine.Session) Frame {
 			continue
 		}
 		f.Marks = append(f.Marks, Mark{t.Callsign, round(t.Lat, 5), round(t.Lon, 5), int(t.Altitude), int(t.Heading), int(t.Speed), "airborne", s.Board.Owners[t.Callsign]})
+	}
+	for _, k := range s.Eyes.Tracks() {
+		v := Seen{k.ID, k.Callsign, round(k.Lat, 5), round(k.Lon, 5), k.Altitude, int(k.Course), int(k.Speed), k.Code, string(k.State), k.Airborne}
+		if v.State == "associated" {
+			v.State = ""
+		}
+		f.Seen = append(f.Seen, v)
 	}
 	slices.SortFunc(f.Marks, func(a, b Mark) int { return strings.Compare(a.Callsign, b.Callsign) })
 	return f

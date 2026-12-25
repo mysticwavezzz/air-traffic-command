@@ -28,15 +28,16 @@ const (
 // Setup is everything a session is made from, besides the world. Together
 // with the inputs it reproduces the session.
 type Setup struct {
-	ID     string        `json:"id"`
-	Kind   Kind          `json:"kind"`
-	Start  time.Time     `json:"start"`
-	Length time.Duration `json:"length"` // planned; a shift may end before or after
-	Seed   uint64        `json:"seed"`
-	Mode   policy.Mode   `json:"mode"`
-	Rules  string        `json:"rules,omitempty"` // the version of the rules it began with
-	Player string        `json:"player"`
-	Role   policy.Role   `json:"role"`
+	ID       string        `json:"id"`
+	Kind     Kind          `json:"kind"`
+	Start    time.Time     `json:"start"`
+	Length   time.Duration `json:"length"` // planned; a shift may end before or after
+	Seed     uint64        `json:"seed"`
+	Mode     policy.Mode   `json:"mode"`
+	Behavior int           `json:"behavior,omitempty"` // engine.Behavior when it began
+	Rules    string        `json:"rules,omitempty"`    // the version of the rules it began with
+	Player   string        `json:"player"`
+	Role     policy.Role   `json:"role"`
 	// Facility is a center sector, or "" for the home airport.
 	Facility  string   `json:"facility,omitempty"`
 	Positions []string `json:"positions,omitempty"`

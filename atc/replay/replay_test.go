@@ -62,7 +62,7 @@ func TestTape(t *testing.T) {
 	}
 
 	// Between frames an aircraft is between its places, also across north.
-	x := Recording{Frames: []Frame{{0, []Mark{{Callsign: "A", Lat: 1, Heading: 350}}}, {10, []Mark{{Callsign: "A", Lat: 2, Heading: 10}}}}}
+	x := Recording{Frames: []Frame{{Tick: 0, Marks: []Mark{{Callsign: "A", Lat: 1, Heading: 350}}}, {Tick: 10, Marks: []Mark{{Callsign: "A", Lat: 2, Heading: 10}}}}}
 	if f, _ := x.At(5); f.Marks[0].Lat != 1.5 || f.Marks[0].Heading != 0 {
 		t.Errorf("%+v", f.Marks)
 	}

@@ -21,13 +21,16 @@ export async function debriefing(page) {
     const radio = d.timeline.filter(m => m.kind === 'radio');
     const list = h('ol.timeline'), only = h('select', { 'aria-label': 'Show', onchange: () => fill() }, [['', 'Everything'], ...[...new Set(d.timeline.map(m => m.kind))].map(k => [k, capital(k)])].map(([v, t]) => h('option', { value: v }, t)));
     const pick = cs => { sel = cs; at(tick); };
+    const seen = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Change between where the aircraft were and what the displays showed at the time', onclick: () => { seen.setAttribute('aria-pressed', String(seen.getAttribute('aria-pressed') !== 'true')); at(tick); } }, 'As displayed');
+    seen.hidden = !tape.frames.some(f => f.v);
     const at = i => {
       tick = Math.max(0, Math.min(tape.frames.length - 1, i)); slide.value = tick;
-      const f = tape.frames[tick], now = start + f.t * 1000;
+      let f = tape.frames[tick]; const now = start + f.t * 1000;
       clock.textContent = zulu(now, true) + 'Z';
-      const low = m => !m.h || m.h < (ref.elevation_ft || 0) + 60;
+      if (seen.getAttribute('aria-pressed') === 'true') f = { t: f.t, m: (f.v || []).map(k => ({ c: k.c || '#' + k.n, a: k.a, o: k.o, h: k.f ? k.h ?? null : 0, d: k.d, s: k.s, q: k.q, st: k.t || 'associated', f: k.f })) };
+      const low = m => m.f ? false : m.f === false || !m.h || m.h < (ref.elevation_ft || 0) + 60;
       map.update(f.m.filter(low).map(m => ({ cs: m.c, x: (m.o - ref.ref_lon) * east, y: (m.a - ref.ref_lat) * north, hdg: m.d, kt: m.s || 0, phase: m.p || '', type: '', dep: false })), { selected: sel, runways: [] }, timer ? 220 : 0);
-      scope.update(f.m.filter(m => !low(m)).map(m => ({ cs: m.c, lat: m.a, lon: m.o, alt: m.h, kt: m.s || 0, hdg: m.d + (ref.magnetic_variation_west || 0), type: '', ours: true })), { selected: sel, own: () => true }, now);
+      scope.update(f.m.filter(m => !low(m)).map(m => ({ cs: m.c, lat: m.a, lon: m.o, alt: m.h, kt: m.s || 0, hdg: m.d + (ref.magnetic_variation_west || 0), type: '', ours: true, state: m.st, code: m.q })), { selected: sel, own: () => true }, now);
       const said = radio.filter(m => m.tick <= f.t && m.tick > f.t - 12).at(-1);
       cap.textContent = said ? said.text : '';
     };
@@ -42,7 +45,7 @@ export async function debriefing(page) {
       h('div', h('h2', page.names(d.setup.positions) || 'Watching'), h('p', `${when(d.setup.start)} · ${Math.round(d.ticks / 60)} minutes · ${d.setup.kind === 'shift' ? 'career shift' : d.setup.kind}`),
         d.passed !== undefined ? h('p.' + (d.passed ? 'good' : 'warn'), (d.passed ? 'The check was passed. ' : 'The check was not passed. ') + (d.notes || []).map(sentence).join(' ')) : rated ? null : h('p', 'Too little was done to rate it.'),
         r.rules ? h('p.src', `Judged by rule set ${r.rules.revision}, in force since ${r.rules.from.slice(0, 10)}.` + (r.noted ? ` ${r.noted} more ${r.noted === 1 ? 'thing was' : 'things were'} noted and not scored.` : '')) : null, (d.cases || []).map(id => h('p', h('a', { href: '#/office/reviews/' + id }, 'A review was opened: ' + id))))),
-      h('section.panel.player', h('header', h('h2', 'Replay'), clock), h('div.replay', h('div', map.canvas), h('div', scope.canvas)), cap, h('div.scrub', play, h('div.track', marks, slide))),
+      h('section.panel.player', h('header', h('h2', 'Replay'), clock), h('div.replay', h('div', map.canvas), h('div', scope.canvas)), cap, h('div.scrub', play, seen, h('div.track', marks, slide))),
       h('div.cols', panel('How it went', null, (r.parts || []).length ? h('ul.parts', r.parts.map(p => h('li', h('b', capital(p.name)), h('meter', { min: 0, max: 100, value: String(p.score), 'aria-label': p.name }), h('span', String(p.score)), h('small', sentence(p.text))))) : h('p.none', 'Nothing was scored.'),
         (r.advice || []).length ? [h('h3', 'To take away'), h('ul.advice', r.advice.map(a => h('li', h('em.' + (a.good ? 'good' : 'warn'), a.good ? 'Well done' : 'Improve'), h('span', a.text, a.lesson ? [' ', h('a', { href: '#/office/lessons/' + a.lesson }, 'Lesson')] : null))))] : null),
         panel('Events', h('label', only), list)));

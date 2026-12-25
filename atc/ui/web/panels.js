@@ -16,6 +16,7 @@ export const panels = {
     const s = this.s, w = s.weather, E = this.el, b = this.brief_(), on = id => this.wins[id]?.state.open || this.only === id;
     if (on('weather')) mount(E.weather, JSON.stringify([w, s.wind]), () => [h('p.metar', w.fallback ? 'No report for this time. Calm and clear weather is made up.' : w.metar),
       h('dl', [['Wind', w.fallback ? 'calm' : s.wind], ['Altimeter', b.qnh], ['Visibility', (w.visibility_sm || 10) + ' SM'], ['Ceiling', w.ceiling_ft ? w.ceiling_ft.toLocaleString('en-US') + ' ft' : 'none'], ['Runways', b.use || 'none']].map(([k, v]) => h('div', h('dt', k), h('dd', v))))]);
+    this.pushKey?.setAttribute('aria-pressed', String(!!s.push_control));
     if (on('field')) this.runways(E.field);
     if (on('status')) this.status(E.status, b);
     if (on('tower')) this.names(E.tower, `${bare(app.field.airport || app.field.id)} TOWER`, s.targets.filter(t => t.tower && !t.vfr).sort((x, y) => (x.final || 99) - (y.final || 99)).map(t => [t.cs, t.type.padEnd(4), t.departure ? 'DEP' : t.rwy || '']));
@@ -50,16 +51,26 @@ export const panels = {
       h('dl', [['Route', `${bare(t.from) || '?'} → ${t.exit ? t.exit + ' → ' : ''}${bare(t.to) || '?'}`], ['Cruise', t.cruise_ft ? FL(t.cruise_ft) : 'unknown'], ['Altitude', `${FL(t.alt)}${t.assigned_ft ? ', assigned ' + FL(t.assigned_ft) : ''}`], ['Heading', t.assigned_heading ? 'assigned ' + String(t.assigned_heading).padStart(3, '0') : t.direct ? 'direct ' + t.direct : 'own navigation'], ['Speed', `${t.kt}${t.assigned_kt ? ', assigned ' + t.assigned_kt : ''}`], ['Approach', t.cleared ? 'cleared ' + (t.expect || '') : t.expect ? 'expects ' + t.expect : '–']].map(([k, v]) => h('div', h('dt', k), h('dd', v))))]);
   },
   /** The runways as the tower sees them: who is on them, who comes, who waits. */
+  /** Who comes to the airport, as far as tracks and flight plans tell: those
+   *  on their way, those with approach, and those lined up with a runway. */
+  coming() {
+    const f = app.field, k = Math.cos(f.ref_lat * Math.PI / 180), home = f.airport || f.id, final = new Set(this.s.flights.filter(x => x.phase === 'final').map(x => x.cs));
+    const all = this.s.targets.filter(t => !t.departure && !t.vfr && t.to && bare(t.to) === bare(home) && !final.has(t.cs)).map(t => { const nm = Math.hypot((t.lat - f.ref_lat) * 60, (t.lon - f.ref_lon) * 60 * k); return { cs: t.cs, type: t.type, rwy: t.rwy, nm, min: t.kt > 60 ? nm / t.kt * 60 : null, coast: t.state === 'coasting' }; }).sort((a, b) => a.nm - b.nm);
+    return { near: all.filter(t => t.nm <= 30), far: all.filter(t => t.nm > 30) };
+  },
   runways(el) {
-    const s = this.s, far = 12;
+    const s = this.s, far = 12, c = this.kind === 'tower' ? this.coming() : { near: [], far: [] };
+    const line = [c.near, c.far].map(l => l.map(t => [t.cs, Math.round(t.nm), t.rwy, Math.round(t.min), t.coast]));
+    const row = t => h('button' + (t.cs === this.selected ? '.on' : ''), { type: 'button', 'data-key': 'c' + t.cs, onclick: () => this.select(t.cs) }, `${t.cs.padEnd(8)}${(t.type || '').padEnd(5)}${(t.rwy || '--').padEnd(4)}${String(Math.round(t.nm)).padStart(3)} NM${t.min === null ? '' : String(Math.round(t.min)).padStart(4) + ' MIN'}${t.coast ? ' CST' : ''}`);
+    const seq = this.kind !== 'tower' ? null : h('div.seq', [['WITH APPROACH', c.near], ['EXPECTED', c.far]].map(([name, l]) => h('div', h('small', name + (l.length ? '' : ': NONE')), l.slice(0, 6).map(row), l.length > 6 ? h('small', `AND ${l.length - 6} MORE`) : null)));
     const rows = s.runways.flatMap(r => (r.use.length ? r.use : [r.id.split('/')[0]]).map(end => ({ r, end,
       due: s.flights.filter(f => f.phase === 'final' && f.rwy === end).sort((a, b) => a.miles - b.miles),
       wait: s.flights.filter(f => f.dep && f.rwy === end && (f.awaits || f.ground === 'holding_short' || f.ground === 'lined_up')) })));
-    mount(el, JSON.stringify([rows.map(({ r, end, due, wait }) => [end, r.closed, r.occupied, due.map(f => [f.cs, Math.round(f.miles * 5), f.landing]), wait.map(f => [f.cs, f.ground, f.grants])]), s.closed, s.releases_stopped, this.selected]), () => [
+    mount(el, JSON.stringify([rows.map(({ r, end, due, wait }) => [end, r.closed, r.occupied, due.map(f => [f.cs, Math.round(f.miles * 5), f.landing]), wait.map(f => [f.cs, f.ground, f.grants])]), s.closed, s.releases_stopped, this.selected, line]), () => [
       rows.map(({ r, end, due, wait }) => h('div.rwy' + (r.closed ? '.closed' : r.occupied.length ? '.busy' : ''), h('b.end', end), h('div',
         h('p', h('span', r.closed ? '✕ CLOSED: ' + r.closed : r.occupied.length ? '■ ' + r.occupied.join(' ') : '□ CLEAR'), wait.length ? h('small', 'WAIT ' + wait.map(f => (f.ground === 'lined_up' ? 'LUAW ' : '') + f.cs).join(', ')) : null),
         h('div.final', { role: 'img', 'aria-label': due.length ? 'On final: ' + due.map(f => `${f.cs} ${f.miles.toFixed(1)} miles`).join(', ') : 'Nobody on final' }, [0, 3, 6, 9, 12].map(n => h('i', { style: `left:${n / far * 100}%` }, n || '')),
           due.filter(f => f.miles <= far + 2).map((f, i) => h('span' + (f.landing ? '.ok' : '') + (f.cs === this.selected ? '.on' : '') + (i % 2 ? '.low' : ''), { style: `left:${Math.min(96, f.miles / far * 100)}%` }, f.cs + (f.landing ? '✓' : ''))))))),
-      s.closed.map(c => h('p.shut', h('b', c.name), ' ✕ closed: ' + c.why)), s.releases_stopped ? h('p.shut', '✕ DEPARTURE RELEASES STOPPED') : null]);
+      s.closed.map(c => h('p.shut', h('b', c.name), ' ✕ closed: ' + c.why)), s.releases_stopped ? h('p.shut', '✕ DEPARTURE RELEASES STOPPED') : null, seq]);
   },
 };

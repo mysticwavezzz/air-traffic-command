@@ -275,6 +275,12 @@ func (h *History) Weigh(n *Network) {
 	weigh(n.Out, func(l HistoryLink) int { return l.Out })
 	weigh(n.In, func(l HistoryLink) int { return l.In })
 	n.Traffic = h.String()
+	h.Profile(n)
+}
+
+// Profile gives a network the times of day, the taxi times and the shares of
+// late and cancelled flights from the records.
+func (h *History) Profile(n *Network) {
 	n.Hours, n.TaxiOut, n.TaxiIn = h.Out[:], h.TaxiOut, h.TaxiIn
 	if h.Flights > 0 {
 		n.Late, n.Cancelled = float64(h.Late)/float64(h.Flights), float64(h.Cancelled)/float64(h.Flights)

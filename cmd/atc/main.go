@@ -145,6 +145,11 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 		return explain(saves, err)
 	}
 	defer st.Close()
+	if name, err := st.Keep(game.App); err != nil {
+		return fmt.Errorf("the careers could not be copied before this version uses them, so nothing was changed: %w", err)
+	} else if name != "" {
+		fmt.Fprintln(os.Stderr, "atc: a copy of the careers as the earlier version left them is in", name)
+	}
 	switch {
 	case args[0] == "ui" && len(args) == 1:
 		return show(env, st, logs)
