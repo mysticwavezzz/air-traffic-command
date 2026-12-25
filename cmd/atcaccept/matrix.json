@@ -58,7 +58,10 @@
     "pkgs": [
      "./atc/game"
     ],
-    "test": "TestModesAndRoles"
+    "test": "TestModesAndRoles",
+    "ids": [
+     "B02"
+    ]
    },
    {
     "claim": "lessons, a scheduled shift with a relief briefing, save and resume in the middle, sign-off, world and career updated",
@@ -91,14 +94,20 @@
     "pkgs": [
      "./atc/game"
     ],
-    "test": "TestModesAndRoles"
+    "test": "TestModesAndRoles",
+    "ids": [
+     "U01"
+    ]
    },
    {
     "claim": "qualifications gate the positions, by mode",
     "pkgs": [
      "./atc/policy"
     ],
-    "test": "TestQualificationGates"
+    "test": "TestQualificationGates",
+    "ids": [
+     "P02"
+    ]
    },
    {
     "claim": "a player works approach on radar: handoffs, vectors, approach clearances",
@@ -126,7 +135,10 @@
     "pkgs": [
      "./atc/game"
     ],
-    "test": "TestInCharge"
+    "test": "TestInCharge",
+    "ids": [
+     "S03"
+    ]
    },
    {
     "claim": "a second airport (Norfolk, tower and approach) that exists only as a file",
@@ -160,7 +172,10 @@
      "./atc/radio",
      "./atc/engine"
     ],
-    "test": "TestFixtureAmbiguousCall"
+    "test": "TestFixtureAmbiguousCall",
+    "ids": [
+     "V01"
+    ]
    },
    {
     "claim": "a departure from clearance to takeoff",
@@ -174,14 +189,20 @@
     "pkgs": [
      "./atc/engine"
     ],
-    "test": "TestStormAhead|TestLowFuel|TestEmergency|TestQuestions"
+    "test": "TestStormAhead|TestLowFuel|TestEmergency|TestQuestions",
+    "ids": [
+     "S06"
+    ]
    },
    {
     "claim": "wrong altitudes: a bad readback is the controller's to catch, a right one flown wrong is the crew's deviation",
     "pkgs": [
      "./atc/engine"
     ],
-    "test": "TestSlips"
+    "test": "TestSlips",
+    "ids": [
+     "S07"
+    ]
    }
   ]
  },
@@ -199,6 +220,10 @@
     "claim": "holding short, occupancy, crossings, exits, closures and unique stands on the KRIC surface",
     "pkgs": [
      "./atc/ground"
+    ],
+    "ids": [
+     "S05",
+     "S06"
     ]
    },
    {
@@ -212,7 +237,20 @@
     "pkgs": [
      "./atc/engine"
     ],
-    "test": "TestPlayerLandsAnArrival"
+    "test": "TestPlayerLandsAnArrival",
+    "ids": [
+     "S01"
+    ]
+   },
+   {
+    "claim": "aircraft on the ramps wait, pass and are led around each other, a hundred times over",
+    "ids": [
+     "S05"
+    ],
+    "pkgs": [
+     "./atc/ground"
+    ],
+    "test": "TestRamps"
    }
   ]
  },
@@ -224,7 +262,10 @@
     "pkgs": [
      "./atc/viceair"
     ],
-    "test": "TestRichmond"
+    "test": "TestRichmond",
+    "ids": [
+     "S01"
+    ]
    },
    {
     "claim": "transfers between approach and centre by a player",
@@ -241,16 +282,44 @@
     ]
    },
    {
-    "claim": "five shifts of two hours with nobody playing, with overflights and VFR traffic",
+    "claim": "24 ordinary shifts of two hours with nobody playing, with overflights and VFR traffic: no serious loss",
     "pkgs": [
      "./atc/viceair"
     ],
     "test": "TestStress",
     "env": [
-     "ATC_STRESS=5",
+     "ATC_STRESS=24",
      "ATC_RATE=14"
     ],
+    "show": true,
+    "ids": [
+     "S04"
+    ]
+   },
+   {
+    "claim": "the same eight times at twice the traffic",
+    "ids": [
+     "S04"
+    ],
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestStress",
+    "env": [
+     "ATC_STRESS=8",
+     "ATC_RATE=28"
+    ],
     "show": true
+   },
+   {
+    "claim": "the exception for successive departures on parting courses, and nothing beyond it",
+    "ids": [
+     "P01"
+    ],
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestSuccessiveDepartures"
    }
   ]
  },
@@ -262,19 +331,28 @@
     "pkgs": [
      "./atc/radio"
     ],
-    "test": "TestPhraseologyRoundTrip"
+    "test": "TestPhraseologyRoundTrip",
+    "ids": [
+     "V01"
+    ]
    },
    {
     "claim": "low confidence and unclear calls become questions",
     "pkgs": [
      "./atc/radio"
     ],
-    "test": "TestParseAsksWhenUnsure|TestMisheardName|TestFixtureAmbiguousCall"
+    "test": "TestParseAsksWhenUnsure|TestMisheardName|TestFixtureAmbiguousCall",
+    "ids": [
+     "V01"
+    ]
    },
    {
     "claim": "push-to-talk: press, release, cancel, timeout, no pile-up, audio wiped",
     "pkgs": [
      "./atc/voice"
+    ],
+    "ids": [
+     "V06"
     ]
    },
    {
@@ -283,10 +361,13 @@
      "./atc/game",
      "./atc/llm"
     ],
-    "test": "TestFixtureInvalidLLM|TestReword"
+    "test": "TestFixtureInvalidLLM|TestReword",
+    "ids": [
+     "L01"
+    ]
    },
    {
-    "claim": "30 instructions spoken by VICE's synthesizer, recognized by VICE's recognizer and carried out",
+    "claim": "30 instructions spoken by a synthetic voice, recognized and carried out",
     "pkgs": [
      "./atc/voice/native"
     ],
@@ -295,11 +376,14 @@
      "ATC_VOICE=1"
     ],
     "needs": [
-     "resources/models/ggml-rasr-parakeet-v1-q8_0.bin",
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
      "resources/models/kokoro-multi-lang-v1_0/model.onnx"
     ],
     "alone": true,
-    "show": true
+    "show": true,
+    "ids": [
+     "V02"
+    ]
    },
    {
     "claim": "every word that is said has a pronunciation on file: airlines, procedures, places",
@@ -309,27 +393,98 @@
     "test": "TestEveryWordHasAPronunciation",
     "needs": [
      "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ],
+    "ids": [
+     "V07"
     ]
    },
    {
-    "claim": "from letting go of the key to the first sound of the answer",
+    "claim": "from letting go of the key to the first and the last sound of the answer: cold, 100 ordinary calls, 15 long ones, 15 with half of the computer busy",
     "pkgs": [
      "./atc/voice/native"
     ],
-    "test": "TestLatency",
+    "test": "TestLatencyMany",
     "env": [
      "ATC_VOICE=1"
     ],
     "needs": [
-     "resources/models/ggml-rasr-parakeet-v1-q8_0.bin",
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ],
+    "alone": true,
+    "show": true,
+    "ids": [
+     "V05"
+    ]
+   },
+   {
+    "claim": "more than 100 ordinary and 40 hard calls (noise, hum, quiet, cut off): right, asked again or wrong",
+    "ids": [
+     "V02",
+     "V01"
+    ],
+    "pkgs": [
+     "./atc/voice/native"
+    ],
+    "test": "TestCorpus",
+    "env": [
+     "ATC_VOICE=1"
+    ],
+    "needs": [
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
      "resources/models/kokoro-multi-lang-v1_0/model.onnx"
     ],
     "alone": true,
     "show": true
+   },
+   {
+    "claim": "a recognizer or a synthesizer that is missing, late or crashes: captions, \"say again\", and the simulation goes on",
+    "ids": [
+     "V03"
+    ],
+    "pkgs": [
+     "./atc/voice",
+     "./atc/ui"
+    ],
+    "test": "TestNothingInstalled|TestSlowRecognition|TestVoicesFail|TestRecognizerFails"
+   },
+   {
+    "claim": "voices are the same for the same person, differ between people, and follow the situation",
+    "ids": [
+     "V04"
+    ],
+    "pkgs": [
+     "./atc/voice"
+    ],
+    "test": "TestSpeaker|TestTones"
+   },
+   {
+    "claim": "what a key held down does to the frequency and to the telephone; crews and colleagues try again",
+    "ids": [
+     "V06"
+    ],
+    "pkgs": [
+     "./atc/ui",
+     "./atc/engine"
+    ],
+    "test": "TestKeyTakesTheFrequency|TestTelephoneKeyHeld|TestKeyHeldKeepsCall|TestWaitForAGap"
+   },
+   {
+    "claim": "getting the models: a line that breaks, a damaged file, stopped and gone on with, an odd folder; license and hash of each",
+    "ids": [
+     "V03",
+     "D01"
+    ],
+    "pkgs": [
+     "./atc/models",
+     "./atc/ui"
+    ],
+    "test": "TestGet|TestGetSpeech"
    }
   ],
   "skipped": [
-   "a person speaking into a real microphone: there is none here"
+   "a person speaking into a real microphone: there is none here",
+   "how natural the voices sound to a person: nobody has listened to them blind"
   ]
  },
  {
@@ -339,6 +494,9 @@
     "claim": "two-stage handoff (fixture handoff_two_stage), failures, atomic combining and splitting, telephone, relief",
     "pkgs": [
      "./atc/coord"
+    ],
+    "ids": [
+     "S02"
     ]
    },
    {
@@ -346,7 +504,10 @@
     "pkgs": [
      "./atc/engine"
     ],
-    "test": "TestPlayerTowerIsAskedAboutCrossings"
+    "test": "TestPlayerTowerIsAskedAboutCrossings",
+    "ids": [
+     "S06"
+    ]
    },
    {
     "claim": "a relief briefing in a session",
@@ -361,6 +522,39 @@
      "./atc/game"
     ],
     "test": "TestShortStaffed"
+   },
+   {
+    "claim": "two sectors, two controllers: offered, accepted, told to change, called; a transfer that is out of date is refused",
+    "ids": [
+     "S02"
+    ],
+    "pkgs": [
+     "./atc/viceair",
+     "./atc/coord"
+    ],
+    "test": "TestSplitSectors|TestHandoffsThatFail"
+   },
+   {
+    "claim": "a point out: the aircraft passes through and stays with who has it",
+    "ids": [
+     "S02"
+    ],
+    "pkgs": [
+     "./atc/viceair"
+    ],
+    "test": "TestPointOut"
+   },
+   {
+    "claim": "sectors combined and split while they are worked, by a person and as a suggestion; a wrong change changes nothing; replayed",
+    "ids": [
+     "S03"
+    ],
+    "pkgs": [
+     "./atc/viceair",
+     "./atc/engine",
+     "./atc/coord"
+    ],
+    "test": "TestCombineAndSplit|TestStaffing|TestReconfigureIsAtomic"
    }
   ]
  },
@@ -387,6 +581,16 @@
      "./atc/radio"
     ],
     "test": "TestChannel"
+   },
+   {
+    "claim": "AI controllers are misheard too, and correct it; a recognizer that fails is not a mistake of the crew",
+    "ids": [
+     "S07"
+    ],
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestCrewsMishearAI"
    }
   ]
  },
@@ -398,7 +602,10 @@
     "pkgs": [
      "./atc/world"
     ],
-    "test": "TestFixtureRotationDelay"
+    "test": "TestFixtureRotationDelay",
+    "ids": [
+     "S08"
+    ]
    },
    {
     "claim": "two weeks with rotations, crews, staffing and weather; no double booking",
@@ -412,7 +619,10 @@
     "pkgs": [
      "./atc/world"
     ],
-    "test": "TestBulletinComesFromEvents|TestClosedAirport|TestPeople"
+    "test": "TestBulletinComesFromEvents|TestClosedAirport|TestPeople",
+    "ids": [
+     "L02"
+    ]
    },
    {
     "claim": "twenty weeks: rest rules, vacancies filled, promotions, dispatch with alternates, closed events",
@@ -420,6 +630,27 @@
      "./atc/world"
     ],
     "test": "TestSeason"
+   },
+   {
+    "claim": "thirty days of 34 airports, saved in the middle: late aircraft make later flights late, every delay has a cause",
+    "ids": [
+     "S08"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestMonth",
+    "show": true
+   },
+   {
+    "claim": "the public on-time records are read and weigh the traffic; made-up records stand in for them here",
+    "ids": [
+     "S08"
+    ],
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestHistory"
    }
   ]
  },
@@ -431,7 +662,10 @@
     "pkgs": [
      "./atc/world"
     ],
-    "test": "TestFixtureOfflineCap"
+    "test": "TestFixtureOfflineCap",
+    "ids": [
+     "S08"
+    ]
    },
    {
     "claim": "saving and the size of the steps make no difference to the world",
@@ -503,14 +737,20 @@
     "pkgs": [
      "./atc/game"
     ],
-    "test": "TestCases"
+    "test": "TestCases",
+    "ids": [
+     "S09"
+    ]
    },
    {
     "claim": "an inquiry with radar track, recording and statements finds who did what",
     "pkgs": [
      "./atc/game"
     ],
-    "test": "TestInquiryInGame"
+    "test": "TestInquiryInGame",
+    "ids": [
+     "S09"
+    ]
    },
    {
     "claim": "what an inquiry finds rests on the evidence",
@@ -529,7 +769,10 @@
     "pkgs": [
      "./atc/engine"
     ],
-    "test": "TestFixtureReplayDeterminism"
+    "test": "TestFixtureReplayDeterminism",
+    "ids": [
+     "S09"
+    ]
    },
    {
     "claim": "recording, timeline, scrubbing and seeking",
@@ -560,7 +803,21 @@
     "pkgs": [
      "./atc/policy"
     ],
-    "test": "TestSources"
+    "test": "TestSources",
+    "ids": [
+     "P01"
+    ]
+   },
+   {
+    "claim": "a rule counts only from its date, in its mode, at its facility, and if the simulation can see what it needs",
+    "ids": [
+     "P01",
+     "S09"
+    ],
+    "pkgs": [
+     "./atc/policy"
+    ],
+    "test": "TestRegistry|TestRegistryIsHonest|TestWakeByDate"
    }
   ],
   "skipped": [
@@ -576,7 +833,10 @@
      "./atc/engine",
      "./atc/game"
     ],
-    "test": "TestFixtureObserverReadOnly|TestObserverAndSandbox"
+    "test": "TestFixtureObserverReadOnly|TestObserverAndSandbox",
+    "ids": [
+     "U05"
+    ]
    },
    {
     "claim": "VICE's server still works",
@@ -589,7 +849,10 @@
     "pkgs": [
      "./atc/ui"
     ],
-    "test": "TestObserver"
+    "test": "TestObserver",
+    "ids": [
+     "U05"
+    ]
    }
   ]
  },
@@ -603,7 +866,7 @@
     ]
    },
    {
-    "claim": "each position worked in a real browser with nothing but the page's own buttons, until the pilot has read back and done it",
+    "claim": "each position worked in a real browser by voice alone, until the pilot has read back and followed",
     "run": [
      "node",
      "scripts/ui_test.js",
@@ -621,7 +884,12 @@
     ],
     "needs": [
      "dist/atc-speech",
-     "resources/models/ggml-rasr-parakeet-v1-q8_0.bin"
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ],
+    "ids": [
+     "U01",
+     "V06"
     ]
    },
    {
@@ -630,6 +898,36 @@
      "node",
      "scripts/ui_test.js",
      "pages"
+    ],
+    "alone": true,
+    "show": true,
+    "ids": [
+     "U03"
+    ]
+   },
+   {
+    "claim": "windows, strips and settings stay where they are put; the transcript folds away; another monitor",
+    "ids": [
+     "U02",
+     "U04"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "windows"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "120 aircraft on radar and 60 on the ground at 1280x720 and 2560x1440: nothing cut off, drawn in time",
+    "ids": [
+     "U02"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "dense"
     ],
     "alone": true,
     "show": true
@@ -647,14 +945,20 @@
     "pkgs": [
      "./atc/ui"
     ],
-    "test": "TestContract|TestSamples"
+    "test": "TestContract|TestSamples",
+    "ids": [
+     "U05"
+    ]
    },
    {
     "claim": "events arrive once and in order, go on after a break, and give nothing away",
     "pkgs": [
      "./atc/ui"
     ],
-    "test": "TestEvents"
+    "test": "TestEvents",
+    "ids": [
+     "U05"
+    ]
    },
    {
     "claim": "explanations in words without a language model",
@@ -676,12 +980,19 @@
      "-rn",
      "dist/atc",
      "selftest"
+    ],
+    "ids": [
+     "L01",
+     "U05"
     ]
    },
    {
     "claim": "no language model, a late one or a malformed one: templates; only this computer may be asked",
     "pkgs": [
      "./atc/llm"
+    ],
+    "ids": [
+     "L01"
     ]
    },
    {
@@ -703,6 +1014,17 @@
     "pkgs": [
      "./atc/store"
     ]
+   },
+   {
+    "claim": "answers in words rest on the facts of the event, with or without a language model",
+    "ids": [
+     "L02"
+    ],
+    "pkgs": [
+     "./atc/ui",
+     "./atc/llm"
+    ],
+    "test": "TestTell|TestReword"
    }
   ]
  },
@@ -749,6 +1071,10 @@
     "run": [
      "python3",
      "scripts/check_notices.py"
+    ],
+    "ids": [
+     "V03",
+     "D01"
     ]
    }
   ]
@@ -757,17 +1083,44 @@
   "area": "Distribution",
   "checks": [
    {
-    "claim": "the Linux package runs from another directory, without a network",
+    "claim": "the Linux package runs from a folder with spaces and accents, without a network",
     "run": [
      "scripts/check_package.sh"
     ],
     "needs": [
      "dist/air-traffic-command-linux-amd64.tar.gz"
+    ],
+    "ids": [
+     "D01"
     ]
+   },
+   {
+    "claim": "the Windows package under Wine, from a folder with spaces and accents: a shift, a save, checks",
+    "ids": [
+     "D01"
+    ],
+    "run": [
+     "scripts/check_windows_package.sh"
+    ],
+    "needs": [
+     "dist/air-traffic-command-windows-amd64.zip",
+     "/usr/lib/wine/wine64"
+    ],
+    "alone": true
+   },
+   {
+    "claim": "this version from its bundle, with the pinned submodules, gives the same program",
+    "ids": [
+     "B01"
+    ],
+    "run": [
+     "scripts/check_source.sh"
+    ],
+    "alone": true
    }
   ],
   "skipped": [
-   "the Windows package on real Windows: there is none here. It was built here and run under Wine by hand (see below); .github/workflows/atc.yml runs it on Windows"
+   "D02, the Windows package on real Windows with a person, a microphone and headphones: there is none here. It is only run under Wine"
   ]
  }
 ]

@@ -4,8 +4,10 @@
 set -e
 cd "$(dirname "$0")/.."
 pkg=$PWD/dist/air-traffic-command-linux-amd64.tar.gz
-dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+top=$(mktemp -d)
+trap 'rm -rf "$top"' EXIT
+dir="$top/Mes modèles et jeux"
+mkdir "$dir"
 tar -xzf "$pkg" -C "$dir"
 cd /
 unshare -rn "$dir/air-traffic-command-linux-amd64/atc" selftest

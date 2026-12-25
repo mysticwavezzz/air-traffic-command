@@ -9,13 +9,17 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mmp/vice/atc/models"
 )
 
 //go:embed matrix.json
@@ -23,6 +27,7 @@ var matrix []byte
 
 type check struct {
 	Claim string   `json:"claim"`
+	IDs   []string `json:"ids,omitempty"` // of the owner's acceptance list
 	Pkgs  []string `json:"pkgs"`
 	Test  string   `json:"test"` // alternatives separated by |; all tests if empty
 	Run   []string `json:"run"`  // a command instead of tests
@@ -144,6 +149,62 @@ func (r *row) status() string {
 	return "passed"
 }
 
+// computer says what the checks ran on and what was checked.
+func computer() string {
+	say := func(name string, args ...string) string {
+		out, err := exec.Command(name, args...).Output()
+		if err != nil {
+			return "unknown"
+		}
+		return strings.TrimSpace(string(out))
+	}
+	field := func(file, key string) string {
+		b, _ := os.ReadFile(file)
+		for line := range strings.Lines(string(b)) {
+			if k, v, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(k) == key {
+				return strings.TrimSpace(v)
+			}
+		}
+		return "unknown"
+	}
+	commit := say("git", "rev-parse", "HEAD")
+	if say("git", "status", "--porcelain", "--ignore-submodules") != "" {
+		commit += ", with changes that are not committed"
+	}
+	s := fmt.Sprintf("Commit %s, %s. %s, %d processors, %s of memory, no graphics card. %s; %s.\n\n", commit, time.Now().UTC().Format("2006-01-02 15:04 UTC"),
+		field("/proc/cpuinfo", "model name"), runtime.NumCPU(), field("/proc/meminfo", "MemTotal"), say("go", "version"), say("uname", "-sr"))
+	for _, m := range models.All {
+		have := "installed"
+		if !models.Installed("resources/models", m) {
+			have = "not installed"
+		}
+		s += fmt.Sprintf("- %s: %s, archive sha256 %s\n", m.Title, have, m.SHA256)
+	}
+	return s + "\n"
+}
+
+// byID gives the result for each number of the owner's list.
+func byID(rows []*row) string {
+	of := map[string][]*check{}
+	for _, r := range rows {
+		for _, c := range r.Checks {
+			for _, id := range c.IDs {
+				of[id] = append(of[id], c)
+			}
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n| Number | Result | Checked by |\n|---|---|---|\n")
+	for _, id := range slices.Sorted(maps.Keys(of)) {
+		x, how := row{Checks: of[id]}, []string{}
+		for _, c := range x.Checks {
+			how = append(how, "`"+c.how()+"`")
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", id, x.status(), strings.Join(how, "; "))
+	}
+	return b.String()
+}
+
 func main() {
 	out := flag.String("o", "", "write the table to this file as well")
 	only := flag.String("only", "", "run only this row")
@@ -209,7 +270,7 @@ func main() {
 			fmt.Fprintf(&details, "- **skipped**: %s.\n", s)
 		}
 	}
-	report := b.String() + details.String()
+	report := computer() + b.String() + byID(rows) + details.String()
 	fmt.Print(report)
 	if *out != "" {
 		if err := os.WriteFile(*out, []byte(report), 0o644); err != nil {
