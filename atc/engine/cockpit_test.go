@@ -20,7 +20,13 @@ type radarAir struct {
 	d      pilot.Deck
 	storms []Storm
 	turned []int
+	went   string
 }
+
+func (r *radarAir) Alternates(string) []Alternate {
+	return []Alternate{{ID: "KORF", Name: "norfolk", Miles: 65}}
+}
+func (r *radarAir) Divert(_, to string) error { r.went = to; return nil }
 
 func (r *radarAir) Step() {
 	r.Synthetic.Step()
@@ -248,5 +254,50 @@ func TestSlips(t *testing.T) {
 	t.Log(fmt.Sprintf("%d wrong readbacks and %d deviations in 150 descents at twelve times the usual rate, %d told to call", wrongReadback, deviations, told))
 	if wrongReadback == 0 || told == 0 {
 		t.Error("nobody makes mistakes")
+	}
+}
+
+// TestDivertAsks: a crew that cannot be landed asks the person on radar for its
+// alternate, goes when that is approved, waits when it is refused, and goes by
+// its own authority when nobody lets it and the fuel is down.
+func TestDivertAsks(t *testing.T) {
+	for _, answer := range []string{"diversion approved", "unable diversion", ""} {
+		s, air := approach(t, 3, 0, true)
+		for range 10 {
+			s.Step()
+		}
+		for _, r := range s.F.Runways {
+			if _, err := s.Do(Input{Who: "chief", Role: policy.RoleSupervisor, Kind: DoClose, To: r.ID, Text: "ice"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c := s.Cockpit("AAL123")
+		c.Fuel = plenty - 0.5
+		for i := 0; i < 60 && !said(s, "request diversion to norfolk"); i++ {
+			s.Step()
+		}
+		if !said(s, "request diversion to norfolk") || air.went != "" {
+			t.Fatalf("it did not ask first; went to %q", air.went)
+		}
+		if answer != "" {
+			if r, _, err := s.Say("player", policy.RoleController, "American one twenty three, "+answer, 1); err != nil {
+				t.Fatal(answer, r, err)
+			}
+		}
+		for range 25 {
+			s.Step()
+		}
+		if approved := answer == "diversion approved"; (air.went == "KORF") != approved {
+			t.Errorf("%q: went to %q", answer, air.went)
+		}
+		if answer != "diversion approved" {
+			c.Fuel = -0.5
+			for range 150 {
+				s.Step()
+			}
+			if air.went != "KORF" || !said(s, "can't wait any longer") {
+				t.Errorf("%q: it stayed until the fuel was gone", answer)
+			}
+		}
 	}
 }

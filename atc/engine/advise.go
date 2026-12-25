@@ -24,6 +24,9 @@ func (s *Session) Advise(who string) *Input {
 	}
 	if s.worksRadar(who) {
 		for _, cs := range s.Air.Offered() {
+			if s.Board.Staff(s.radarOf(cs)) != who {
+				continue
+			}
 			in.Kind, in.Callsign = DoAccept, cs
 			return &in
 		}
@@ -70,7 +73,7 @@ func (s *Session) Advise(who string) *Input {
 		case "tower":
 			ok = s.towers(who, pos)
 		case "approach":
-			ok = s.answersAir(who, pos) || s.vectors(&in)
+			ok = s.answersAir(who, pos) || s.passes(who, pos) || s.vectors(who, &in)
 		}
 		ok = ok || s.notifies(who, pos)
 		if ok && in.Kind != "" {
@@ -81,8 +84,8 @@ func (s *Session) Advise(who string) *Input {
 }
 
 // vectors takes over what the airborne simulation suggests.
-func (s *Session) vectors(in *Input) bool {
-	h := s.Air.Suggest()
+func (s *Session) vectors(who string, in *Input) bool {
+	h := s.Air.Suggest(s.onScope(who))
 	switch {
 	case h == nil:
 		return false

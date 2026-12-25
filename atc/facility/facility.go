@@ -103,6 +103,8 @@ type Position struct {
 	RadioName string `json:"radio_name"`
 	Frequency string `json:"frequency"` // MHz
 	Verified  bool   `json:"frequency_verified"`
+	// Sector is the airspace of a center position, if its outline is known.
+	Sector *Sector `json:"sector,omitempty"`
 }
 
 // Dependency names runways whose traffic conflicts although they are
@@ -140,6 +142,10 @@ type Airspace struct {
 	Miles       float64 `json:"separation_nm,omitempty"` // 3 if left out
 	VFR         float64 `json:"vfr,omitempty"`           // scales the VFR traffic at airports nearby
 	Overflights bool    `json:"overflights,omitempty"`
+	// Alternates are airports that arrivals can divert to.
+	Alternates []string `json:"alternates,omitempty"`
+	// Neighbors are sectors next to this facility's that others work.
+	Neighbors []Sector `json:"neighbors,omitempty"`
 }
 
 type Facility struct {
@@ -356,6 +362,24 @@ func (f *Facility) Lint() []string {
 		add("an approach position needs an airspace")
 	}
 	if f.Airspace.Enroute {
+		centers := 0
+		for _, p := range f.Positions {
+			if p.Kind == "center" {
+				centers++
+			}
+		}
+		for _, p := range f.Positions {
+			if p.Sector == nil && centers > 1 {
+				add("%s has no outline, so it cannot be told from the other sectors", p.ID)
+			} else if p.Sector != nil && !p.Sector.sound() {
+				add("the sector of %s is not an area", p.ID)
+			}
+		}
+		for i := range f.Airspace.Neighbors {
+			if !f.Airspace.Neighbors[i].sound() {
+				add("sector %s is not an area", f.Airspace.Neighbors[i].ID)
+			}
+		}
 		return bad
 	}
 	if len(f.Nodes) == 0 {

@@ -52,6 +52,10 @@ type Config struct {
 	Lat, Lon  float64 // the middle of the radar display; the airport if zero
 	Miles     float64 // radar separation; 3 if zero
 	LogDir    string
+	// Sectors are the outlines of what the facility works, and Neighbors of
+	// the sectors next to it, as far as they are known.
+	Sectors, Neighbors []facility.Sector
+	Alternates         []string // airports that arrivals can divert to
 }
 
 // ConfigFor is the airspace of a facility.
@@ -59,8 +63,14 @@ func ConfigFor(f *facility.Facility, start time.Time, seed uint64) Config {
 	s := f.Airspace
 	c := Config{Tracon: s.Tracon, Scenarios: s.Scenarios, Airport: s.Airport, Start: start, Seed: seed, VFR: s.VFR, Tower: s.Tower,
 		Center: s.Center, Next: s.Next, Traffic: s.Traffic, Miles: s.Miles, Overs: s.Overflights, Enroute: s.Enroute}
+	c.Neighbors, c.Alternates = s.Neighbors, s.Alternates
 	if s.Enroute {
 		c.Lat, c.Lon = f.RefLat, f.RefLon
+		for _, p := range f.Positions {
+			if p.Sector != nil {
+				c.Sectors = append(c.Sectors, *p.Sector)
+			}
+		}
 	}
 	return c
 }
@@ -219,7 +229,7 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 	for a.Now().Before(cfg.Start) {
 		a.Step()
 		a.Calls()
-		a.Assist()
+		a.Assist(nil)
 	}
 	return a, nil
 }
@@ -246,9 +256,7 @@ func (a *Air) Now() time.Time { return a.Sim.State.SimTime.Time() }
 
 func (a *Air) Step() {
 	a.Sim.Step(time.Second)
-	if !a.cfg.Enroute {
-		a.radar.adjacent()
-	}
+	a.radar.adjacent()
 	if a.Now().Sub(a.radar.ai) > 30*time.Second { // a person works, who may ask for a suggestion
 		a.radar.watch()
 		a.radar.restart()
@@ -438,6 +446,88 @@ func (a *Air) Calls() []engine.PilotCall {
 }
 
 // Assist has the AI radar controller do one thing, if the frequency is free.
-func (a *Air) Assist() []string { return a.radar.work() }
+func (a *Air) Assist(mine func(callsign string) bool) []string {
+	a.radar.mine = mine
+	defer func() { a.radar.mine = nil }()
+	return a.radar.work()
+}
+
+// SetHearing gives what a crew understands of what the AI controller says.
+func (a *Air) SetHearing(hears func(callsign, commands string) string) { a.radar.hears = hears }
+
+// Correct has the AI controller give an instruction again.
+func (a *Air) Correct(callsign, commands string) {
+	a.radar.again = append(a.radar.again, repeat{callsign, commands, a.Now().Add(6 * time.Second)})
+}
+
+// Leaving says whether an aircraft has been offered to the next facility.
+func (a *Air) Leaving(callsign string) bool {
+	fp, err := a.flightPlan(callsign)
+	return err != nil || fp.HandoffController != "" || !a.radar.ours(fp.TrackingController)
+}
+
+// Alternates lists where an arrival can go instead, the nearest first. An
+// airport whose weather is known to be too low for landing is left out.
+func (a *Air) Alternates(callsign string) []engine.Alternate {
+	ac := a.Sim.Aircraft[av.ADSBCallsign(callsign)]
+	if ac == nil {
+		return nil
+	}
+	var out []engine.Alternate
+	for _, id := range a.cfg.Alternates {
+		ap, ok := db.DB.Airports[av.ICAOAirportCode(id)]
+		if !ok || id == a.cfg.Airport {
+			continue
+		}
+		if m, ok := a.Sim.StationMETAR(av.ICAOAirportCode(id)); ok && !a.cfg.Calm {
+			if c, low := m.Ceiling(); low && c < 600 {
+				continue
+			}
+			if v, err := m.Visibility(); err == nil && v < 2 {
+				continue
+			}
+		}
+		out = append(out, engine.Alternate{ID: id, Name: placeName(id), Miles: float64(vmath.NMDistance2LL(ac.Position(), ap.Location))})
+	}
+	slices.SortStableFunc(out, func(a, b engine.Alternate) int { return cmp.Compare(a.Miles, b.Miles) })
+	return out
+}
+
+// placeName is what crews call an airport: the shortest name it goes by.
+func placeName(id string) string {
+	best := id
+	for i, n := range airportNames(av.ICAOAirportCode(id)) {
+		if i == 0 || len(n) < len(best) {
+			best = n
+		}
+	}
+	return best
+}
+
+// Divert sends an arrival to another airport. It flies there like anybody else
+// who leaves: it climbs, is put on course and handed to the next facility.
+func (a *Air) Divert(callsign, airport string) error {
+	ac := a.Sim.Aircraft[av.ADSBCallsign(callsign)]
+	if ac == nil || !ac.IsAirborne() {
+		return fmt.Errorf("%s is not in flight", callsign)
+	}
+	if _, ok := db.DB.Airports[av.ICAOAirportCode(airport)]; !ok {
+		return fmt.Errorf("no airport %s", airport)
+	}
+	if ac.Nav.Approach.Cleared {
+		ac.Nav.Approach.Cleared = false
+	}
+	ac.DivertToAirport(av.ICAOAirportCode(airport))
+	if fp := a.radar.plan(ac); fp != nil {
+		fp.ArrivalAirport = av.ICAOAirportCode(airport)
+	}
+	delete(a.radar.held, callsign)
+	a.radar.order = slices.DeleteFunc(a.radar.order, func(cs string) bool { return cs == callsign })
+	if v := a.radar.known[callsign]; v != nil {
+		*v = vector{since: v.since, called: true, course: true, keep: a.Now().Add(20 * time.Second)}
+	}
+	ac.AssignAltitude(int(max(11000, round(float64(ac.Altitude()), 1000))), false, a.Sim.State.SimTime, 0)
+	return nil
+}
 
 func round(x, to float64) float64 { return math.Round(x/to) * to }

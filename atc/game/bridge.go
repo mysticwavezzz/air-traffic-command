@@ -270,6 +270,9 @@ func (b *bridge) Arrival(f *engine.Flight)   { b.adopt(f) }
 func (b *bridge) Took(f *engine.Flight, now time.Time) {
 	b.w.Departed(f.Leg, now)
 }
+func (b *bridge) Diverted(callsign, to, reason string, now time.Time) {
+	b.w.Diverted(b.legs[key(callsign, false)], to, reason, now)
+}
 func (b *bridge) Parked(f *engine.Flight, now time.Time) {
 	b.w.Landed(f.Leg, f.On)
 	b.w.Parked(f.Leg, now)

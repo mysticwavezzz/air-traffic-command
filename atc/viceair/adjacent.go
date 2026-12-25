@@ -1,6 +1,8 @@
 package viceair
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -37,6 +39,9 @@ func (r *radar) adjacent() []string {
 		if !v.cleared && !v.course {
 			working++
 		}
+	}
+	if r.a.cfg.Enroute {
+		return r.incoming()
 	}
 	ps := map[string]*path{}
 	var mine []string // the center's, the nearest first
@@ -116,6 +121,60 @@ func (r *radar) adjacent() []string {
 				}
 			}
 			break
+		}
+	}
+	return did
+}
+
+// incoming has the centers around a center sector keep apart what they are
+// about to hand over: the one that comes later changes its altitude, by as
+// much as it takes to be clear of everybody it would meet.
+func (r *radar) incoming() []string {
+	ps := map[string]*path{}
+	var next []string
+	for _, cs := range util.SortedMapKeys(r.a.Sim.Aircraft) {
+		ac := r.a.Sim.Aircraft[cs]
+		if !ac.IsAirborne() || ac.FlightRules != av.FlightRulesIFR {
+			continue
+		}
+		ps[string(cs)] = r.predict(ac)
+		if fp := r.plan(ac); fp != nil && r.known[string(cs)] == nil && !r.ours(fp.TrackingController) && !r.ours(ac.ControllerFrequency) {
+			next = append(next, string(cs))
+		}
+	}
+	clear := func(cs string, p *path) int { // seconds until it meets somebody
+		soonest := math.MaxInt
+		for _, o := range util.SortedMapKeys(ps) {
+			if o == cs {
+				continue
+			}
+			if t, _ := meet(p, ps[o], 7); t >= 0 {
+				soonest = min(soonest, t)
+			}
+		}
+		return soonest
+	}
+	var did []string
+	for _, cs := range next {
+		if clear(cs, ps[cs]) == math.MaxInt {
+			continue
+		}
+		ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]
+		at, best := int(round(float64(ac.Altitude()), 1000)), clear(cs, ps[cs])
+		var to int
+		for _, d := range []int{0, 1000, -1000, 2000, -2000, 3000, -3000, 4000, -4000} {
+			a := at + d
+			if a < 11000 || a > max(ac.CruiseAltitude, at) {
+				continue
+			}
+			if t := clear(cs, r.predict(ac, r.altitude(ac, a)...)); t > best {
+				to, best = a, t
+			}
+		}
+		if to != 0 {
+			ac.AssignAltitude(to, false, r.a.Sim.State.SimTime, 0)
+			ps[cs] = r.predict(ac)
+			did = append(did, fmt.Sprintf("%s to %d by the center before", cs, to))
 		}
 	}
 	return did

@@ -32,7 +32,7 @@ func (s *Session) controllers() {
 	for _, who := range staff {
 		s.desk(who)
 		if s.worksRadar(who) {
-			for _, what := range s.Air.Assist() {
+			for _, what := range s.Air.Assist(s.onScope(who)) {
 				s.log("radar.assist", s.sourceOf(who), who, "", map[string]string{"what": what})
 			}
 		}
@@ -56,7 +56,7 @@ func (s *Session) controllers() {
 			case "tower":
 				acted = s.towers(who, pos)
 			case "approach":
-				acted = s.answersAir(who, pos)
+				acted = s.answersAir(who, pos) || s.passes(who, pos)
 			}
 			acted = acted || s.notifies(who, pos)
 			if acted {
@@ -68,7 +68,7 @@ func (s *Session) controllers() {
 
 // job is the kind of a position, or "approach" for any that has the radar.
 func (s *Session) job(pos string) string {
-	if pos == s.radarPosition() {
+	if slices.Contains(s.radars, pos) {
 		return "approach"
 	}
 	return s.kindOf(pos)

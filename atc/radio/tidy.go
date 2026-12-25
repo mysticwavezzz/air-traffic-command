@@ -50,6 +50,7 @@ func Tidy(s string) string {
 	s = short.ReplaceAllString(s, "hold short")
 	s = win.ReplaceAllString(s, "wind $1")
 	s = reback.ReplaceAllString(s, "readback")
+	s = garble.ReplaceAllString(s, "readback correct")
 	drop := func(re *regexp.Regexp, group int) {
 		s = re.ReplaceAllStringFunc(s, func(m string) string {
 			g := re.FindStringSubmatch(m)

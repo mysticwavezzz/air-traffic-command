@@ -284,9 +284,6 @@
   "length_s": 3600,
   "now": "2025-09-15T12:20:00Z",
   "offered": [
-   "EJA2374",
-   "GJS1100",
-   "N4497",
    "UAL8"
   ],
   "player": "player",
@@ -1950,7 +1947,6 @@
     "kt": 327,
     "lat": 37.44823,
     "lon": -78.21922,
-    "offered": true,
     "said": "Execjet 2374",
     "squawk": "7731",
     "to": "KRIC",
@@ -1993,7 +1989,6 @@
     "kt": 359,
     "lat": 37.55458,
     "lon": -76.64812,
-    "offered": true,
     "said": "Lindbergh 1100",
     "squawk": "7433",
     "to": "KRIC",
@@ -2179,7 +2174,6 @@
     "kt": 324,
     "lat": 37.50343,
     "lon": -77.03039,
-    "offered": true,
     "said": "November 4497",
     "squawk": "7445",
     "to": "KRIC",

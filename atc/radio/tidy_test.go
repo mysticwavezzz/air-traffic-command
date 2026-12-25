@@ -60,3 +60,31 @@ func TestSpoken(t *testing.T) {
 		}
 	}
 }
+
+// TestDoubt: what is cut off, cannot be or is one of two is asked about, and
+// what is said properly is not.
+func TestDoubt(t *testing.T) {
+	roster := []Station{{"UAL126", "united"}, {"UAL128", "united"}}
+	for _, s := range []string{"United 126, fly heading 1", "United 126, fly heading 18", "United 126, turn right heading way", "United 126, turn left heading",
+		"United 126, fly heading four hundred", "United 126, fly heading 370", "United 126, fly heading 000", "United 126, descend and maintain", "United 126 direct",
+		"United 126, maintain flight level 250 or 270", "United 126 and United 128, fly heading 210", "United 126, descend and maintain 5000 [interference]"} {
+		if Doubt(s, roster) == "" {
+			t.Errorf("no doubt about %q", s)
+		}
+	}
+	for _, s := range []string{"United 126, fly heading 180", "United 126, turn right heading zero niner zero, descend and maintain 5,000", "United 126, fly present heading",
+		"United 126, say heading", "United 126, climb and maintain 8,000", "United 126, fly heading 210 and maintain 4000", "United 126, heading 360 vector for traffic",
+		"United 126, turn left 20 degrees", "United 126, cleared ILS runway 20 approach", "United 126, maintain 170 knots until casee"} {
+		if d := Doubt(s, roster); d != "" {
+			t.Errorf("%q: %s", s, d)
+		}
+	}
+	for f, ok := range map[string]bool{"121.9": true, "126.4": true, "133.72": true, "133.725": true, "121.98": false, "121.93": false, "127.55": true} {
+		if channelled(f) != ok {
+			t.Error(f)
+		}
+	}
+	if !CallsAnother("Delta 101, descend and maintain 5000", "american") || CallsAnother("American 101, descend", "american") || CallsAnother("Rickyo 2875, descend", "brickyard") {
+		t.Error("who was called")
+	}
+}

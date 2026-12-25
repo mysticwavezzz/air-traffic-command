@@ -107,6 +107,18 @@ func (w *World) Landed(id string, at time.Time) {
 	}
 }
 
+// Diverted is reported when a leg that a session flies goes to another airport.
+// From then on the world flies it.
+func (w *World) Diverted(id, to, reason string, at time.Time) {
+	l := w.Legs[id]
+	if l == nil || !l.Live || l.done() || l.Diverted != "" || !w.has(to) {
+		return
+	}
+	l.Live, l.Status = false, Off
+	_, cause := w.severity(l.To)
+	w.goElsewhere(w.Aircraft[l.Tail], l, to, reason, cause)
+}
+
 // Parked is reported when the aircraft of a leg is at its stand.
 func (w *World) Parked(id string, at time.Time) {
 	l := w.Legs[id]
@@ -164,4 +176,10 @@ func (w *World) Worked(session, text string, data map[string]string) event.Event
 	e := w.log("shift.worked", w.Net.Home, data)
 	w.post("Around "+w.Net.Airports[w.Net.Home].Name, text, "local", e.Seq)
 	return e
+}
+
+// has says whether the network flies to an airport.
+func (w *World) has(airport string) bool {
+	_, ok := w.Net.Airports[airport]
+	return ok
 }

@@ -70,6 +70,42 @@ type radar struct {
 	apart  float64             // miles planned for between aircraft
 	closed bool                // no runway can take arrivals
 	ps     map[string]*path    // where everybody will be, while deciding
+	mine   func(string) bool   // whose turn it is; nil if one controller has all
+	hears  func(callsign, commands string) string
+	again  []repeat
+}
+
+// repeat is an instruction that a crew got wrong and is to be given once more.
+type repeat struct {
+	callsign, commands string
+	at                 time.Time
+}
+
+// for reports whether an aircraft is for the controller at work now.
+func (r *radar) works(callsign string) bool { return r.mine == nil || r.mine(callsign) }
+
+// corrects says again what a crew got wrong.
+func (r *radar) corrects() string {
+	for i, x := range r.again {
+		if r.a.Now().Before(x.at) || !r.works(x.callsign) {
+			continue
+		}
+		r.again = slices.Delete(r.again, i, i+1)
+		v := r.known[x.callsign]
+		if v == nil {
+			return ""
+		}
+		text, err := r.a.Words(x.callsign, x.commands)
+		if err != nil {
+			return ""
+		}
+		reply, _ := r.a.Radar(x.callsign, x.commands)
+		text = strings.Replace(text, ", ", ", negative, ", 1)
+		r.use(text + " " + reply)
+		r.said = append(r.said, Exchange{r.a.Now(), x.callsign, text, reply})
+		return x.callsign + " corrected: " + x.commands
+	}
+	return ""
 }
 
 func (r *radar) init(a *Air) {
@@ -176,6 +212,9 @@ func (r *radar) work() []string {
 	if now.Before(r.free) {
 		return did
 	}
+	if what := r.corrects(); what != "" {
+		return append(did, what)
+	}
 	r.sequence()
 	best := r.choose()
 	if best == nil {
@@ -184,7 +223,14 @@ func (r *radar) work() []string {
 	cmds := strings.Join(best.commands, " ")
 	text, _ := r.a.Words(best.callsign, cmds)
 	notes := *r.known[best.callsign]
-	reply, err := r.a.Radar(best.callsign, cmds)
+	heard := cmds
+	if r.hears != nil && cmds != "TO" && cmds != "FC" {
+		heard = r.hears(best.callsign, cmds)
+	}
+	reply, err := r.a.Radar(best.callsign, heard)
+	if heard != cmds { // the readback gives it away
+		r.again = append(r.again, repeat{best.callsign, cmds, now})
+	}
 	notes.last, notes.left = now, cmds == "TO" || cmds == "FC"
 	if best.plain {
 		notes = *r.known[best.callsign]
@@ -214,7 +260,7 @@ func (r *radar) choose() *proposal {
 	}
 	for _, cs := range util.SortedMapKeys(r.known) {
 		v, ac := r.known[cs], s.Aircraft[av.ADSBCallsign(cs)]
-		if ac == nil { // it has just left
+		if ac == nil || !r.works(cs) { // it has just left, or somebody else has it
 			continue
 		}
 		if v.left && now.Sub(v.last) < 30*time.Second {
@@ -266,7 +312,7 @@ func (r *radar) handoffs() []string {
 	for _, cs := range util.SortedMapKeys(s.Aircraft) {
 		ac := s.Aircraft[cs]
 		fp := r.plan(ac)
-		if fp == nil {
+		if fp == nil || !r.works(string(cs)) {
 			continue
 		}
 		if r.offered(cs, fp) {
@@ -292,7 +338,7 @@ func (r *radar) handoffs() []string {
 func (r *radar) leaving() string {
 	for _, cs := range util.SortedMapKeys(r.known) {
 		ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]
-		if ac == nil {
+		if ac == nil || !r.works(cs) {
 			continue
 		}
 		if fp := r.plan(ac); fp != nil && r.known[cs].course && r.ours(fp.TrackingController) && fp.HandoffController == "" && ac.Altitude() > 5500 {
@@ -353,6 +399,9 @@ func (a *Air) HandOff(callsign string) (string, error) {
 // next is the sector a departure goes to.
 func (r *radar) next(fp *sim.FlightPlan) string {
 	if r.a.cfg.Enroute {
+		if to := r.neighbor(fp); to != "" {
+			return to
+		}
 		if to := r.a.cfg.Next[string(fp.ArrivalAirport)]; to != "" {
 			return to
 		}

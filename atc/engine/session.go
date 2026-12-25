@@ -121,6 +121,8 @@ type World interface {
 	Arrival(f *Flight)
 	Took(f *Flight, now time.Time)   // off
 	Parked(f *Flight, now time.Time) // in
+	// Diverted says that an arrival goes to another airport.
+	Diverted(callsign, to, reason string, now time.Time)
 }
 
 type Config struct {
@@ -178,6 +180,15 @@ type Session struct {
 	atis     int
 	cockpits map[string]*Cockpit // of aircraft in the air
 	close    map[string]bool     // pairs that have lost radar separation
+
+	// Of a center: its radar positions, crews on their way to another
+	// sector's frequency, when aircraft were last offered, which have been
+	// in their sector, and since when they have been outside of it.
+	radars   []string
+	checkins []checkin
+	offered  map[string]time.Time
+	inside   map[string]string // the sector each was last in while it was that one's
+	astray   map[string]time.Time
 }
 
 // Finding is a rule that an instruction or a situation went against. It is an
@@ -228,7 +239,8 @@ func New(cfg Config) (*Session, error) {
 	s := &Session{Cfg: cfg, F: cfg.Facility, Air: cfg.Air, Log: event.NewLog(), Channels: map[string]*radio.Channel{},
 		Start: cfg.Air.Now(), flights: map[string]*Flight{}, nextID: 1, rng: rand.New(rand.NewPCG(cfg.Seed, 0xa7c)),
 		last: map[string]*lastDeparture{}, hooks: map[int]func(string){}, aiBusy: map[string]time.Time{},
-		promised: map[string]promise{}, cockpits: map[string]*Cockpit{}}
+		promised: map[string]promise{}, cockpits: map[string]*Cockpit{},
+		radars: cfg.Facility.Radars(), offered: map[string]time.Time{}, inside: map[string]string{}, astray: map[string]time.Time{}}
 	s.Surf = ground.New(s.F, s.Start, s.surfaceNotice)
 
 	var ps []coord.Position
@@ -248,6 +260,7 @@ func New(cfg Config) (*Session, error) {
 		}
 	}
 	s.Air.SetLandings(s.mayLand, s.landed)
+	s.Air.SetHearing(s.hears)
 	s.chooseFlow()
 	s.takeDepartures()
 	return s, nil
@@ -393,6 +406,10 @@ func (s *Session) Step() {
 	s.controllers()
 	if s.metrics.Ticks%5 == 0 {
 		s.separation()
+	}
+	if s.metrics.Ticks%5 == 0 {
+		s.sectors()
+		s.listens()
 	}
 	if s.metrics.Ticks%60 == 0 {
 		s.spacing()

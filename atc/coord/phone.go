@@ -206,9 +206,11 @@ type Relief struct {
 	Position string      `json:"position"`
 	Off      string      `json:"off"`
 	On       string      `json:"on"`
+	Into     string      `json:"into,omitempty"` // the position it is combined into
 	Items    []BriefItem `json:"items"`
 	Started  time.Time   `json:"started"`
 	Done     time.Time   `json:"done,omitzero"`
+	Dropped  bool        `json:"dropped,omitempty"`
 }
 
 // StartRelief begins a briefing. The position stays with who has it until the
@@ -218,16 +220,51 @@ func (b *Board) StartRelief(position, on string, items []BriefItem, now time.Tim
 	if p == nil {
 		return nil, fmt.Errorf("%w: %s", ErrNoPosition, position)
 	}
-	if p.Staff == "" {
-		return nil, fmt.Errorf("%w: %s is combined into %s", ErrState, position, p.Into)
-	}
-	if on == "" || on == p.Staff {
+	off := b.Staff(position) // of the position it is combined into, if it is
+	if on == "" || on == off {
 		return nil, fmt.Errorf("%w: relieved by %q", ErrInvalid, on)
 	}
-	r := &Relief{ID: b.id(), Position: position, Off: p.Staff, On: on, Items: items, Started: now}
+	if b.briefing(position) {
+		return nil, fmt.Errorf("%w: %s is being briefed already", ErrState, position)
+	}
+	r := &Relief{ID: b.id(), Position: position, Off: off, On: on, Items: items, Started: now}
 	b.Reliefs = append(b.Reliefs, r)
 	b.notify("relief.started", position, "off", r.Off, "on", on)
 	return r, nil
+}
+
+// StartCombining begins the briefing for combining a position into another,
+// whose controller takes it over.
+func (b *Board) StartCombining(position, into string, items []BriefItem, now time.Time) (*Relief, error) {
+	if b.Positions[into] == nil || into == position {
+		return nil, fmt.Errorf("%w: into %q", ErrInvalid, into)
+	}
+	r, err := b.StartRelief(position, b.Staff(into), items, now)
+	if err == nil {
+		r.Into = into
+	}
+	return r, err
+}
+
+func (b *Board) briefing(position string) bool {
+	for _, r := range b.Reliefs {
+		if r.Position == position && r.Done.IsZero() && !r.Dropped {
+			return true
+		}
+	}
+	return false
+}
+
+// DropRelief ends a briefing without a change.
+func (b *Board) DropRelief(id int) error {
+	for _, r := range b.Reliefs {
+		if r.ID == id && r.Done.IsZero() && !r.Dropped {
+			r.Dropped = true
+			b.notify("relief.dropped", r.Position, "off", r.Off, "on", r.On)
+			return nil
+		}
+	}
+	return ErrState
 }
 
 func (b *Board) AckRelief(id, item int) error {
@@ -243,7 +280,7 @@ func (b *Board) AckRelief(id, item int) error {
 // FinishRelief gives the position to the relieving controller.
 func (b *Board) FinishRelief(id int, now time.Time) error {
 	for _, r := range b.Reliefs {
-		if r.ID != id || !r.Done.IsZero() {
+		if r.ID != id || !r.Done.IsZero() || r.Dropped {
 			continue
 		}
 		for _, it := range r.Items {
@@ -251,11 +288,17 @@ func (b *Board) FinishRelief(id int, now time.Time) error {
 				return fmt.Errorf("%w: %s has not been acknowledged", ErrState, it.Topic)
 			}
 		}
-		p := b.Positions[r.Position]
-		if p.Staff != r.Off {
+		if b.Staff(r.Position) != r.Off {
 			return fmt.Errorf("%w: %s no longer has %s", ErrState, r.Off, r.Position)
 		}
-		p.Staff, r.Done = r.On, now
+		c := Change{Position: r.Position, Staff: r.On}
+		if r.Into != "" {
+			c = Change{Position: r.Position, Into: r.Into}
+		}
+		if err := b.Reconfigure([]Change{c}); err != nil { // it makes the whole change or none of it
+			return err
+		}
+		r.Done = now
 		b.notify("relief.complete", r.Position, "off", r.Off, "on", r.On, "items", strconv.Itoa(len(r.Items)))
 		return nil
 	}

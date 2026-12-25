@@ -54,6 +54,7 @@
    "JRV - RIC South"
   ],
   "airport": "KRIC",
+  "alternates": ["KORF", "KRDU", "KIAD", "KBWI"],
   "tower": "Richmond Tower 121.1",
   "center": "Washington Center",
   "next": {

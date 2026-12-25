@@ -47,7 +47,7 @@ func (s *Session) separation() {
 			if d < miles*5/6 && math.Abs(a.Altitude-b.Altitude) < 700 {
 				sev = policy.Major
 			}
-			pos := s.radarPosition()
+			pos := s.radarOf(a.Callsign)
 			s.find(policy.Finding{Rule: "radar-separation", Severity: sev,
 				Text: fmt.Sprintf("%s and %s came within %.1f miles and %.0f feet", b.Callsign, a.Callsign, d, math.Abs(a.Altitude-b.Altitude))},
 				s.Board.Staff(pos), pos, a.Callsign, 0)

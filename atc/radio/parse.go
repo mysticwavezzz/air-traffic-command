@@ -581,6 +581,10 @@ func (p *parser) contact() {
 		p.fail("contact whom?")
 		return
 	}
+	if o.Frequency != "" && !channelled(o.Frequency) {
+		p.fail("no such frequency as %s", o.Frequency)
+		return
+	}
 	p.add(o)
 }
 

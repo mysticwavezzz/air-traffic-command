@@ -6,6 +6,7 @@
    "KORF West"
   ],
   "airport": "KORF",
+  "alternates": ["KRIC", "KRDU", "KBWI"],
   "tower": "Norfolk Tower 120.8",
   "center": "Washington Center",
   "next": {

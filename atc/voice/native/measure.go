@@ -33,8 +33,11 @@ func key(s string) string {
 			return unicode.ToLower(r)
 		}
 		return -1
-	}, s)
+	}, spelled.Replace(strings.ToLower(s)))
 }
+
+// spelled undoes other spellings of names that are said the same way.
+var spelled = strings.NewReplacer("endeavour", "endeavor", "moxie", "moxy", "lindberg ", "lindbergh ")
 
 var spoken = []string{"three", "3"}
 

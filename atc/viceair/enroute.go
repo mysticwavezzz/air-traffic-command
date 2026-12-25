@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mmp/vice/atc/facility"
 	av "github.com/mmp/vice/aviation"
 	vmath "github.com/mmp/vice/math"
 	"github.com/mmp/vice/sim"
@@ -40,6 +41,9 @@ func (r *radar) enroute(ac *sim.Aircraft, v *vector) *proposal {
 		return nil
 	}
 	left := r.miles(ac)
+	if r.leaves(ac) {
+		v.course = true // whatever else there is to do
+	}
 	if v.heading != 0 { // it was turned away from traffic
 		for _, wp := range ac.Nav.AssignedWaypoints() {
 			if !named(wp.Fix) || vmath.NMDistance2LL(ac.Position(), wp.Location) < 15 {
@@ -67,6 +71,54 @@ func (r *radar) enroute(ac *sim.Aircraft, v *vector) *proposal {
 		}
 	}
 	return nil
+}
+
+// leaves says whether an aircraft is about to leave the airspace of the
+// facility on its way, if its outline is known.
+func (r *radar) leaves(ac *sim.Aircraft) bool {
+	p := r.ps[string(ac.ADSBCallsign)]
+	if len(r.a.cfg.Sectors) == 0 || p == nil {
+		return false
+	}
+	at := ac.Position()
+	if !r.within(at) {
+		return false // it has yet to come in, or is being handed on already
+	}
+	for i := range p.x {
+		if r.within(vmath.NM2LL(vmath.Point2LL{float32(p.x[i]), float32(p.y[i])}, r.a.Sim.State.NmPerLongitude)) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+func (r *radar) within(p vmath.Point2LL) bool {
+	return slices.ContainsFunc(r.a.cfg.Sectors, func(s facility.Sector) bool { return s.Inside(float64(p[1]), float64(p[0])) })
+}
+
+// neighbor names the sector whose airspace an aircraft gets into next, if it is
+// one whose outline is known.
+func (r *radar) neighbor(fp *sim.FlightPlan) string {
+	for _, ac := range r.a.Sim.Aircraft {
+		if len(r.a.cfg.Neighbors) == 0 || r.plan(ac) != fp {
+			continue
+		}
+		at, h := ac.Position(), float64(vmath.MagneticToTrue(ac.Heading(), ac.Nav.FlightState.MagneticVariation))
+		for d := 0.0; d < 60; d += 2 {
+			lat, lon := facility.Along(float64(at[1]), float64(at[0]), h, d)
+			if r.within(vmath.Point2LL{float32(lon), float32(lat)}) {
+				continue
+			}
+			for _, n := range r.a.cfg.Neighbors {
+				if n.Inside(lat, lon) && float64(ac.Altitude()) >= n.Floor {
+					return n.ID
+				}
+			}
+			return ""
+		}
+	}
+	return ""
 }
 
 // named says whether a waypoint has a name that can be said.

@@ -38,6 +38,9 @@ type Cockpit struct {
 	Avoiding bool       `json:"avoiding,omitempty"`
 	Declared pilot.Need `json:"declared,omitempty"` // low fuel, once said
 	Trouble  string     `json:"trouble,omitempty"`  // an emergency besides fuel
+	// Alternate is where the crew wants to go instead, or goes.
+	Alternate string `json:"alternate,omitempty"`
+	place     string // what it is called
 
 	// Told is the altitude the controller assigned, which the crew may have
 	// understood or set wrong.
@@ -122,6 +125,9 @@ func (s *Session) flightDecks() {
 		}
 		s.conforms(c, t)
 		if !t.Ours && !t.OnTower {
+			if arriving && d.Lateral == "HOLD" && c.Fuel < plenty && c.Alternate == "" {
+				s.diverts(c, t, "center") // which knows it needs to and lets it go
+			}
 			continue
 		}
 		if arriving {
@@ -178,7 +184,7 @@ func (c *Cockpit) intends(d pilot.Deck, t Target, arriving bool) string {
 
 // airAsk has a crew call. The request counts once it has been heard.
 func (s *Session) airAsk(c *Cockpit, t Target, need pilot.Need, text string) {
-	pos := s.radarPosition()
+	pos := s.radarOf(c.Callsign)
 	if t.OnTower {
 		pos = s.first("tower", "approach")
 	}
@@ -224,6 +230,21 @@ func (s *Session) fuel(c *Cockpit, t Target) {
 	if t.Arriving && t.Final < 12 {
 		return
 	}
+	// With no runway to land on, and the fuel to go somewhere else running out,
+	// it goes there. That is planned for, not an emergency.
+	if c.Declared == "" && !t.OnTower && c.Fuel < plenty && (s.landing == "" && len(s.F.Flows) > 0 || c.Deck.Lateral == "HOLD") {
+		if as := s.Air.Alternates(c.Callsign); len(as) > 0 {
+			switch {
+			case c.Alternate != "" && s.Now().Sub(c.AskedAt) > 90*time.Second && c.Fuel < 0: // it has asked
+				s.airAsk(c, t, pilot.NeedNothing, "we can't wait any longer, diverting to "+as[0].Name) // 14 CFR 91.3
+				s.diverts(c, t, "")
+			case c.Request != pilot.NeedDivert && (c.Alternate == "" || s.Now().Sub(c.AskedAt) > 2*time.Minute):
+				c.Alternate, c.place = as[0].ID, as[0].Name
+				s.airAsk(c, t, pilot.NeedDivert, "we can't hold much longer, request diversion to "+as[0].Name)
+			}
+			return
+		}
+	}
 	switch {
 	case c.Fuel < -12 && c.Declared != pilot.NeedPriority:
 		c.Declared = pilot.NeedPriority
@@ -233,6 +254,33 @@ func (s *Session) fuel(c *Cockpit, t Target) {
 		c.Declared = pilot.NeedFuel
 		s.airAsk(c, t, pilot.NeedFuel, "minimum fuel")
 	}
+}
+
+// plenty is how many minutes of delay a crew has left when it decides to go to
+// its alternate.
+const plenty = 8
+
+// diverts sends an arrival to its alternate, or the nearest airport that will
+// do. It flies there; nothing about it jumps.
+func (s *Session) diverts(c *Cockpit, t Target, by string) bool {
+	to := c.Alternate
+	if as := s.Air.Alternates(c.Callsign); len(as) > 0 && !slices.ContainsFunc(as, func(a Alternate) bool { return a.ID == to }) {
+		to = as[0].ID
+	}
+	if to == "" || s.Air.Divert(c.Callsign, to) != nil {
+		return false
+	}
+	why := "no runway open"
+	if s.landing != "" || len(s.F.Flows) == 0 {
+		why = "too long a delay"
+	}
+	c.Alternate, c.Request, c.Told = to, "", 0
+	s.log("flight.diverted", event.SourceSim, by, c.Callsign, map[string]string{"to": to, "instead_of": s.F.ID, "reason": why,
+		"fuel_min": strconv.Itoa(int(math.Round(c.Fuel)))})
+	if s.Cfg.World != nil {
+		s.Cfg.World.Diverted(c.Callsign, to, why, s.Now())
+	}
+	return true
 }
 
 // weather has a crew look for cells ahead and ask to go around them. If
@@ -314,6 +362,12 @@ func (s *Session) airAnswer(t radio.Transmission) bool {
 			c.Avoiding = true
 			text = "deviating, we'll call clear of weather"
 		}
+	case need == pilot.NeedDivert && k == order.Approve:
+		if x, ok := s.Air.Target(t.To); ok && s.diverts(c, x, s.Board.Staff(t.From)) {
+			text = "diverting to " + c.place + ", we'll climb to 11,000 on the way"
+		}
+	case need == pilot.NeedDivert && k == order.Unable:
+		text = "roger, we have a few more minutes, then we have to go"
 	case need == pilot.NeedDeviation && k == order.Unable:
 		text = "roger, we'll need a turn soon"
 	case k == order.StandBy:
@@ -339,7 +393,7 @@ func (s *Session) answersAir(who, pos string) bool {
 			continue
 		}
 		t, ok := s.Air.Target(c.Callsign)
-		if !ok || !t.Ours {
+		if !ok || !t.Ours || s.radarOf(c.Callsign) != pos {
 			continue
 		}
 		o := order.Order{Kind: order.Roger}
@@ -348,6 +402,9 @@ func (s *Session) answersAir(who, pos string) bool {
 			if !s.Air.Check(c.Callsign, fmt.Sprintf("H%03d", c.Turn)) {
 				o.Kind, o.Text = order.Unable, "traffic"
 			}
+		}
+		if c.Request == pilot.NeedDivert {
+			o.Kind = order.Approve
 		}
 		if s.advise != nil {
 			s.advise.Kind, s.advise.Callsign, s.advise.Orders = DoInstruct, c.Callsign, []order.Order{o}
@@ -367,11 +424,15 @@ func (s *Session) answersAir(who, pos string) bool {
 // hearing it wrong, which its readback gives away, or by setting something
 // else than it read back.
 func (s *Session) slip(callsign, commands string) (heard, set, what string) {
-	c := s.cockpits[callsign]
-	if c == nil || s.Cfg.ErrorRate == 0 {
+	if s.cockpits[callsign] == nil || s.Cfg.ErrorRate == 0 {
 		return commands, "", ""
 	}
-	p := s.rng.Float64()
+	return s.slips(callsign, commands, s.rng.Float64())
+}
+
+// slips is slip with the chance drawn already.
+func (s *Session) slips(callsign, commands string, p float64) (heard, set, what string) {
+	c := s.cockpits[callsign]
 	miss := (0.003 + 0.022*(1-c.Traits.Experience)*(0.5+c.Deck.Workload)) * s.Cfg.ErrorRate
 	if p >= miss*1.15 {
 		return commands, "", ""
@@ -420,8 +481,11 @@ func (s *Session) conforms(c *Cockpit, t Target) {
 	}
 	if c.wrong != "" && s.Now().Sub(c.wrongAt) > 25*time.Second {
 		s.find(policy.Finding{Rule: "readback", Severity: policy.Minor, Text: "a wrong readback was not corrected: " + c.wrong},
-			c.by, s.radarPosition(), c.Callsign, 0)
+			c.by, s.radarOf(c.Callsign), c.Callsign, 0)
 		c.wrong = ""
+	}
+	if !t.Ours {
+		c.Told = 0 // somebody else has given it another one
 	}
 	if c.Told == 0 || c.watched || c.Deck.AssignedAltitude == c.Told || c.Deck.AssignedAltitude == 0 {
 		return
@@ -429,8 +493,15 @@ func (s *Session) conforms(c *Cockpit, t Target) {
 	// Past the altitude that it was assigned, on the way to another.
 	if off := math.Abs(t.Altitude - float64(c.Told)); off >= 300 && (t.Altitude-float64(c.Told))*float64(c.Deck.AssignedAltitude-c.Told) > 0 {
 		c.watched = true
-		s.deviates(c.Callsign, s.radarPosition(), "altitude", fmt.Sprintf("assigned %d feet, observed at %.0f", c.Told, math.Round(t.Altitude/100)*100),
+		s.deviates(c.Callsign, s.radarOf(c.Callsign), "altitude", fmt.Sprintf("assigned %d feet, observed at %.0f", c.Told, math.Round(t.Altitude/100)*100),
 			c.wrong == "" && !c.misread(), c.Traits)
+		if IsAI(s.Board.Staff(s.radarOf(c.Callsign))) {
+			verb := "D"
+			if float64(c.Told) > t.Altitude {
+				verb = "C"
+			}
+			s.Air.Correct(c.Callsign, fmt.Sprintf("%s%d", verb, c.Told/100))
+		}
 	}
 }
 
@@ -454,13 +525,13 @@ func (s *Session) notifies(who, pos string) bool {
 		}
 		at := s.Board.Owners[d.Callsign]
 		if t, ok := s.Air.Target(d.Callsign); ok && t.Ours {
-			at = s.radarPosition()
+			at = s.radarOf(d.Callsign)
 		}
 		if at != pos {
 			continue
 		}
 		o := order.Order{Kind: order.PilotDeviation, Position: s.F.Position(pos).RadioName}
-		if f := s.flights[d.Callsign]; f != nil && at != s.radarPosition() {
+		if f := s.flights[d.Callsign]; f != nil && at != s.radarOf(d.Callsign) {
 			return s.tell(who, f, o)
 		}
 		t, _ := s.Air.Target(d.Callsign)

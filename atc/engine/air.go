@@ -52,8 +52,20 @@ type Air interface {
 	Offered() []string
 	Accept(callsign string) error
 	HandOff(callsign string) (to string, err error)
-	// Assist works the radar positions for one tick, as an AI controller.
-	Assist() []string
+	// Assist works the radar for one tick, as an AI controller. mine says
+	// which aircraft are that controller's; nil means all.
+	Assist(mine func(callsign string) bool) []string
+	// SetHearing gives what a crew understands of what the AI radar
+	// controller says to it. Correct has that controller say something
+	// again, because the crew does something else.
+	SetHearing(hears func(callsign, commands string) string)
+	Correct(callsign, commands string)
+	// Leaving says whether an aircraft has been offered to the next facility.
+	Leaving(callsign string) bool
+	// Alternates lists airports that an arrival could go to instead, the
+	// nearest first, and Divert sends it to one.
+	Alternates(callsign string) []Alternate
+	Divert(callsign, airport string) error
 	// Deck is what a flight deck looks like, Limits what a type can do and
 	// Storms the weather that crews go around.
 	Deck(callsign string) (pilot.Deck, bool)
@@ -69,7 +81,14 @@ type Air interface {
 	Space(miles float64)
 	// Suggest says what the AI controller would do next, or nil. It changes
 	// nothing.
-	Suggest() *Hint
+	Suggest(mine func(callsign string) bool) *Hint
+}
+
+// Alternate is an airport to divert to.
+type Alternate struct {
+	ID    string  `json:"id"`
+	Name  string  `json:"name"`
+	Miles float64 `json:"miles"`
 }
 
 // Storm is a thunderstorm cell. Synthetic says that its place is made up.
@@ -278,13 +297,13 @@ func (s *Synthetic) Interpret(string) (string, string, bool) { return "", "", tr
 func (s *Synthetic) Weather() Weather {
 	return Weather{METAR: "SIMULATED CALM", Visibility: 10, Fallback: true}
 }
-func (s *Synthetic) Calls() []PilotCall             { c := s.calls; s.calls = nil; return c }
-func (s *Synthetic) Assist() []string               { return nil }
-func (s *Synthetic) SetLanding([]string)            {}
-func (s *Synthetic) Suggest() *Hint                 { return nil }
-func (s *Synthetic) Offered() []string              { return nil }
-func (s *Synthetic) Accept(string) error            { return errNoRadar }
-func (s *Synthetic) HandOff(string) (string, error) { return "", errNoRadar }
+func (s *Synthetic) Calls() []PilotCall                { c := s.calls; s.calls = nil; return c }
+func (s *Synthetic) Assist(func(string) bool) []string { return nil }
+func (s *Synthetic) SetLanding([]string)               {}
+func (s *Synthetic) Suggest(func(string) bool) *Hint   { return nil }
+func (s *Synthetic) Offered() []string                 { return nil }
+func (s *Synthetic) Accept(string) error               { return errNoRadar }
+func (s *Synthetic) HandOff(string) (string, error)    { return "", errNoRadar }
 
 func (s *Synthetic) Deck(callsign string) (pilot.Deck, bool) {
 	t, ok := s.Target(callsign)
@@ -294,11 +313,16 @@ func (s *Synthetic) Deck(callsign string) (pilot.Deck, bool) {
 	return pilot.Deck{Altitude: int(t.Altitude), Heading: int(t.Heading), Speed: int(t.Speed), Runway: t.Runway, Cleared: t.Arriving,
 		Lateral: "LOC", Vertical: "GLIDEPATH"}, true
 }
-func (s *Synthetic) Limits(typ string) pilot.Limits      { return pilot.LimitsOf(typ, 0) }
-func (s *Synthetic) Storms() []Storm                     { return nil }
-func (s *Synthetic) Check(string, string) bool           { return true }
-func (s *Synthetic) Deviate(string, int) (string, error) { return "", errNoRadar }
-func (s *Synthetic) Prioritize(string)                   {}
-func (s *Synthetic) Space(float64)                       {}
+func (s *Synthetic) Limits(typ string) pilot.Limits         { return pilot.LimitsOf(typ, 0) }
+func (s *Synthetic) Storms() []Storm                        { return nil }
+func (s *Synthetic) Check(string, string) bool              { return true }
+func (s *Synthetic) Deviate(string, int) (string, error)    { return "", errNoRadar }
+func (s *Synthetic) Prioritize(string)                      {}
+func (s *Synthetic) Space(float64)                          {}
+func (s *Synthetic) SetHearing(func(string, string) string) {}
+func (s *Synthetic) Correct(string, string)                 {}
+func (s *Synthetic) Leaving(string) bool                    { return false }
+func (s *Synthetic) Alternates(string) []Alternate          { return nil }
+func (s *Synthetic) Divert(string, string) error            { return errNoRadar }
 
 var errNoRadar = errors.New("no radar here")

@@ -527,7 +527,9 @@
      "reliefs": [
       {
        "done?": "time",
+       "dropped?": "boolean",
        "id": "integer",
+       "into?": "string",
        "items": [
         {
          "ack": "boolean",

@@ -256,8 +256,19 @@ func (w *World) divert(a *Aircraft, l *Leg) bool {
 	if alt == "" {
 		return false
 	}
+	w.goElsewhere(a, l, alt, "", cause)
+	return true
+}
+
+// goElsewhere has a flight land at another airport and go on later to where it
+// should have been.
+func (w *World) goElsewhere(a *Aircraft, l *Leg, alt, reason string, cause uint64) {
 	best := w.miles(alt, l.To)
-	e := w.log("leg.diverted", l.ID, map[string]string{"callsign": l.Callsign, "to": alt, "instead_of": l.To}, cause)
+	d := map[string]string{"callsign": l.Callsign, "to": alt, "instead_of": l.To}
+	if reason != "" {
+		d["reason"] = reason
+	}
+	e := w.log("leg.diverted", l.ID, d, cause)
 	to := l.To
 	l.Diverted, l.To, l.Why, a.At = to, alt, e.Seq, alt
 	l.EstOn = w.Now.Add(time.Duration(best/6) * time.Minute)
@@ -272,7 +283,6 @@ func (w *World) divert(a *Aircraft, l *Leg) bool {
 	if c := w.Crews[l.Crew]; c != nil {
 		c.Legs = insertAfter(c.Legs, l.ID, n.ID)
 	}
-	return true
 }
 
 func insertAfter(ids []string, after, id string) []string {

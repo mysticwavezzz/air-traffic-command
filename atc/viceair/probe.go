@@ -203,7 +203,7 @@ func (r *radar) paths() map[string]*path {
 		}
 		p := r.predict(ac)
 		v := r.known[string(cs)]
-		p.mine = v != nil && !v.left && (v.called || r.a.Now().Sub(v.since).Seconds() >= 45)
+		p.mine = v != nil && !v.left && r.works(string(cs)) && (v.called || r.a.Now().Sub(v.since).Seconds() >= 45)
 		ps[string(cs)] = p
 	}
 	return ps

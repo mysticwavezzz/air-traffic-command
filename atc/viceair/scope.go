@@ -420,8 +420,10 @@ func feet(n int) string {
 
 // Suggest says what the AI controller would do next at the radar position.
 // It changes nothing.
-func (a *Air) Suggest() *engine.Hint {
+func (a *Air) Suggest(mine func(callsign string) bool) *engine.Hint {
 	r := a.radar
+	r.mine = mine
+	defer func() { r.mine = nil }()
 	r.known = map[string]*vector{}
 	for cs, v := range a.radar.known {
 		c := *v

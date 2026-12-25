@@ -267,6 +267,17 @@ func (b *Board) Transfer(staff, callsign string) error {
 	return nil
 }
 
+// Pass moves an aircraft between two positions that the same person works.
+func (b *Board) Pass(callsign, to string) error {
+	from := b.Owners[callsign]
+	if from == "" || b.Positions[to] == nil || b.Staff(from) != b.Staff(to) {
+		return fmt.Errorf("%w: %s cannot pass %s to %s", ErrState, from, callsign, to)
+	}
+	b.Owners[callsign] = to
+	b.notify("ownership.transferred", callsign, "from", from, "to", to, "combined", "true")
+	return nil
+}
+
 // ExpireAfter returns handoffs nobody answered to whoever offered them.
 func (b *Board) ExpireAfter(d time.Duration, now time.Time) {
 	for _, h := range b.Handoffs {
@@ -311,7 +322,7 @@ func (b *Board) Reconfigure(changes []Change) error {
 		}
 		p.Staff, p.Into = c.Staff, c.Into
 	}
-	for id := range next {
+	for _, id := range slices.Sorted(maps.Keys(next)) { // the same one is named every time
 		q := id
 		for range len(next) {
 			if next[q].Into == "" {

@@ -65,6 +65,9 @@ const (
 	DoRelief       = "relief"        // To takes From
 	DoAck          = "ack"           // Item of relief ID
 	DoFinishRelief = "finish_relief" // relief ID
+	DoCombine      = "combine"       // From into To, after a briefing
+	DoSplit        = "split"         // From is opened again, for To or an AI controller, after a briefing
+	DoDropRelief   = "drop_relief"   // relief ID: it does not take place
 	DoClose        = "close"         // To, a runway pair or a taxiway, because of Text
 	DoReopen       = "reopen"
 	DoRunways      = "runways" // To, a configuration, or "" to let the wind decide
@@ -116,6 +119,13 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		out.Clearance, err = s.Instruct(in.Who, in.Role, in.Callsign, slices.Clone(in.Orders), in.Text)
 	case DoHandoff:
 		if in.To == Center {
+			// The next sector may be one of ours, worked by somebody else.
+			if t, ok := s.Air.Target(in.Callsign); ok && s.sectored() && t.Ours {
+				if to := s.nextSector(t, 12*time.Minute); to != "" && s.Board.Staff(to) != in.Who {
+					out.Handoff, err = s.Board.Offer(in.Who, in.Callsign, to, now)
+					return out, err
+				}
+			}
 			return out, s.toCenter(in)
 		}
 		out.Handoff, err = s.Board.Offer(in.Who, in.Callsign, in.To, now)
@@ -157,6 +167,23 @@ func (s *Session) do2(in Input) (out Output, err error) {
 			return out, fmt.Errorf("%w: %s", coord.ErrNotOwner, in.From)
 		}
 		out.Relief, err = s.Board.StartRelief(in.From, in.To, s.Briefing(in.From), now)
+	case DoCombine, DoSplit:
+		if st := s.Board.Staff(in.From); !manager && st != in.Who && !strings.HasPrefix(st, AI) {
+			return out, fmt.Errorf("%w: %s works %s", coord.ErrNotOwner, st, in.From)
+		}
+		if in.Kind == DoCombine {
+			if !manager && s.Board.Staff(in.To) != in.Who {
+				return out, fmt.Errorf("%w: %s", coord.ErrNotOwner, in.To)
+			}
+			out.Relief, err = s.Board.StartCombining(in.From, in.To, s.Briefing(in.From), now)
+			return out, err
+		}
+		if p := s.Board.Positions[in.From]; p == nil || p.Into == "" {
+			return out, fmt.Errorf("%w: %s is not combined with another position", coord.ErrState, in.From)
+		}
+		out.Relief, err = s.Board.StartRelief(in.From, cmpOr(in.To, AI+in.From), s.Briefing(in.From), now)
+	case DoDropRelief:
+		err = s.Board.DropRelief(in.ID)
 	case DoAck:
 		err = s.Board.AckRelief(in.ID, in.Item)
 	case DoFinishRelief:
@@ -195,30 +222,30 @@ const Center = "CENTER"
 
 // toCenter hands an aircraft to the facility that it goes to next.
 func (s *Session) toCenter(in Input) error {
-	if err := s.radarOnly(in.Who); err != nil {
+	if err := s.radarOnly(in.Who, in.Callsign); err != nil {
 		return err
 	}
 	to, err := s.Air.HandOff(in.Callsign)
 	if err == nil {
-		s.log("handoff.offered", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"from": s.radarPosition(), "to": to})
+		s.log("handoff.offered", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"from": s.radarOf(in.Callsign), "to": to})
 	}
 	return err
 }
 
 // fromCenter takes an aircraft that another facility offers.
 func (s *Session) fromCenter(in Input) error {
-	if err := s.radarOnly(in.Who); err != nil {
+	if err := s.radarOnly(in.Who, in.Callsign); err != nil {
 		return err
 	}
 	err := s.Air.Accept(in.Callsign)
 	if err == nil {
-		s.log("handoff.accepted", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"to": s.radarPosition()})
+		s.log("handoff.accepted", s.sourceOf(in.Who), in.Who, in.Callsign, map[string]string{"to": s.radarOf(in.Callsign)})
 	}
 	return err
 }
 
-func (s *Session) radarOnly(who string) error {
-	if p := s.radarPosition(); p == "" || s.Board.Staff(p) != who {
+func (s *Session) radarOnly(who, callsign string) error {
+	if p := s.radarOf(callsign); p == "" || s.Board.Staff(p) != who {
 		return fmt.Errorf("%w: that is for the radar controller", coord.ErrNotOwner)
 	}
 	return nil
@@ -292,6 +319,13 @@ func (s *Session) Briefing(position string) []coord.BriefItem {
 			t += ", handoff to " + h.To + " " + string(h.State)
 		}
 		tr = append(tr, t)
+	}
+	if slices.Contains(s.radars, s.Board.Working(position)) {
+		for _, t := range s.Air.Targets() {
+			if t.Ours && t.Airborne && s.sectored() && s.radarOf(t.Callsign) == position {
+				tr = append(tr, fmt.Sprintf("%s %s to %s at %s", t.Callsign, t.Type, t.Dest, level(t.Altitude)))
+			}
+		}
 	}
 	items = append(items, coord.BriefItem{Topic: "Traffic", Text: cmpOr(strings.Join(tr, "; "), "none")})
 	var calls []string

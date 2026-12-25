@@ -64,6 +64,7 @@ const (
 	NeedDeviation Need = "deviation" // around weather
 	NeedFuel      Need = "minimum_fuel"
 	NeedPriority  Need = "priority" // an emergency
+	NeedDivert    Need = "diversion"
 )
 
 // Crew is the state of one flight deck.

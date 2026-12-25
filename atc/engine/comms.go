@@ -69,7 +69,7 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if r.Status == radio.OK || !s.worksRadar(who) {
 		return r
 	}
-	if a := s.airReply(text, heard); a != nil {
+	if a := s.airReply(who, text, heard); a != nil {
 		return *a
 	}
 	if f := s.flights[r.Callsign]; f != nil && s.Board.Owners[f.Callsign] != s.radarPosition() {
@@ -80,8 +80,15 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		return r
 	}
 	// Not for the surface: the airborne simulation knows radar phraseology.
-	text = radio.TidyFor(text, s.inTheAir())
+	text = radio.TidyFor(text, s.inTheAir(who))
+	if why := radio.Doubt(text, s.inTheAir(who)); why != "" {
+		r.Status, r.Reason, r.Orders = radio.Clarify, why, nil
+		return r
+	}
 	cs, cmds, unsure := s.Air.Interpret(text)
+	if t, ok := s.Air.Target(cs); ok && radio.CallsAnother(text, t.Telephony) {
+		unsure, r.Reason = true, "nobody by that callsign"
+	}
 	if !unsure && heard != 0 {
 		// It is good at guessing. What a recognizer has written has to bear it out.
 		t, _ := s.Air.Target(cs)
@@ -93,6 +100,11 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		}
 		r.Status, r.Orders = radio.Clarify, nil
 		return r
+	}
+	if cmds == "FC" || cmds == "TO" {
+		if o := s.toSector(who, cs, text); o != nil {
+			return radio.Result{Status: radio.OK, Callsign: cs, Confidence: 1, Orders: []order.Order{*o}}
+		}
 	}
 	return radio.Result{Status: radio.OK, Callsign: cs, Confidence: 1, Orders: []order.Order{{Kind: order.Radar, Text: cmds}}}
 }
@@ -115,8 +127,8 @@ func (s *Session) sense(r *radio.Result) {
 
 // airReply reads what a radar controller said as an answer to a crew in the
 // air, or returns nil if it is not one.
-func (s *Session) airReply(text string, heard float64) *radio.Result {
-	r := radio.Parse(text, radio.Context{Stations: s.inTheAir(), Heard: heard})
+func (s *Session) airReply(who, text string, heard float64) *radio.Result {
+	r := radio.Parse(text, radio.Context{Stations: s.inTheAir(who), Heard: heard})
 	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && !toAnyone(r.Orders[0].Kind) {
 		return nil
 	}
@@ -124,10 +136,10 @@ func (s *Session) airReply(text string, heard float64) *radio.Result {
 }
 
 // inTheAir lists the aircraft on the radar controller's frequency.
-func (s *Session) inTheAir() []radio.Station {
+func (s *Session) inTheAir(who string) []radio.Station {
 	var st []radio.Station
 	for _, t := range s.Air.Targets() {
-		if t.Ours && t.Airborne {
+		if t.Ours && t.Airborne && (!s.sectored() || s.Board.Staff(s.radarOf(t.Callsign)) == who) {
 			st = append(st, radio.Station{Callsign: t.Callsign, Telephony: t.Telephony})
 		}
 	}
@@ -135,8 +147,16 @@ func (s *Session) inTheAir() []radio.Station {
 }
 
 func (s *Session) worksRadar(who string) bool {
-	p := s.radarPosition()
-	return p != "" && s.Board.Staff(p) == who
+	return slices.ContainsFunc(s.radars, func(p string) bool { return s.Board.Staff(p) == who })
+}
+
+// onScope says which aircraft are for a radar controller to work, or is nil if
+// there is only one.
+func (s *Session) onScope(who string) func(callsign string) bool {
+	if !s.sectored() {
+		return nil
+	}
+	return func(cs string) bool { return s.Board.Staff(s.radarOf(cs)) == who }
 }
 
 // Say transmits what a controller said and has the crew act on it.
@@ -178,13 +198,13 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 		return nil, fmt.Errorf("no instruction")
 	}
 	f := s.flights[callsign]
-	pos := s.radarPosition()
+	pos := s.radarOf(callsign)
 	if f != nil {
 		pos = s.Board.Owners[callsign]
 	}
-	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || toAnyone(orders[0].Kind))
+	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || toAnyone(orders[0].Kind) || orders[0].Kind == order.Contact && s.sectored())
 	if air && (f == nil || pos == s.radarPosition()) {
-		pos = s.radarPosition()
+		pos = s.radarOf(callsign)
 		if pos == "" || s.Board.Staff(pos) != who {
 			return nil, fmt.Errorf("%s does not work %s", who, pos)
 		}
@@ -243,7 +263,7 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 		for _, x := range s.Channels[pos].Said(t, s.spoken, s.Now()) {
 			s.heard(x)
 		}
-	} else if c := s.Channels[pos]; s.waits && c.Busy() {
+	} else if c := s.Channels[pos]; (s.waits || IsAI(who)) && c.Busy() {
 		c.Add(t)
 	} else if k := c.Key(t, s.Now()); k.Blocked {
 		s.heard(*k) // by nobody
@@ -398,7 +418,7 @@ func (s *Session) heard(t radio.Transmission) {
 	f := s.flights[t.From]
 	if c := s.cockpits[t.From]; c != nil && t.Speaker == radio.PilotRequest {
 		switch n := pilot.Need(t.Ref); n {
-		case pilot.NeedDeviation, pilot.NeedFuel, pilot.NeedPriority:
+		case pilot.NeedDeviation, pilot.NeedFuel, pilot.NeedPriority, pilot.NeedDivert:
 			if t.Blocked {
 				c.AskedAt = s.Now().Add(-35 * time.Second) // again soon
 			} else {
@@ -525,7 +545,7 @@ func souls(typ string, r uint32) int {
 // toCrew has a crew take in what a controller said to it.
 func (s *Session) toCrew(t radio.Transmission) {
 	f := s.flights[t.To]
-	if s.asked(t) || s.notified(t) || s.airAnswer(t) {
+	if s.asked(t) || s.notified(t) || s.airAnswer(t) || f == nil && s.changes(t) {
 		return
 	}
 	if f == nil || t.Orders[0].Kind == order.Radar {
@@ -809,7 +829,7 @@ func (s *Session) crews() {
 			Ref: string(q.Need), NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))})
 	}
 	for _, pc := range s.Air.Calls() {
-		p := s.radarPosition()
+		p := s.radarOf(pc.Callsign)
 		if p != "" {
 			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: pc.Text, NotUntil: s.Now()})
 		}
