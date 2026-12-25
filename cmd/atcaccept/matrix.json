@@ -588,7 +588,7 @@
      "S07"
     ],
     "pkgs": [
-     "./atc/engine"
+     "./atc/viceair"
     ],
     "test": "TestCrewsMishearAI"
    }
