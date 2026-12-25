@@ -157,7 +157,7 @@ func display(env *game.Env, st *store.Store, logs string, port int, browser bool
 		return err
 	}
 	s.Speech(speech(logs))
-	fmt.Printf("Air Traffic Command. Simulation only.\n\nOpen this address in a browser on this computer:\n\n  %s\n\nIt works until this window is closed or Ctrl+C is pressed. The game is saved then.\n", address)
+	fmt.Printf("Air Traffic Command. Simulation only.\n\nOpen this address in a browser on this computer:\n\n  %s\n\nFor watching only:\n\n  %s\n\nIt works until this window is closed or Ctrl+C is pressed. The game is saved then.\n", address, s.Observer())
 	if browser {
 		if err := openBrowser(address); err != nil {
 			fmt.Println("\nThe browser could not be opened:", err)

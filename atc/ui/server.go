@@ -24,6 +24,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +49,7 @@ type Server struct {
 	env   *game.Env
 	st    *store.Store
 	token string
+	guest string // the token of those who only watch
 	host  string // what the browser has to call it
 
 	mu      sync.Mutex // guards the rest
@@ -67,7 +71,11 @@ func New(env *game.Env, st *store.Store) (*Server, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	return &Server{env: env, st: st, token: hex.EncodeToString(b), subs: map[chan []byte]bool{}}, nil
+	o := make([]byte, 16)
+	if _, err := rand.Read(o); err != nil {
+		return nil, err
+	}
+	return &Server{env: env, st: st, token: hex.EncodeToString(b), guest: hex.EncodeToString(o), subs: map[chan []byte]bool{}}, nil
 }
 
 // Listen opens a port on the loopback address, a free one if port is 0, and
@@ -80,6 +88,10 @@ func (s *Server) Listen(port int) (net.Listener, string, error) {
 	s.host = l.Addr().String()
 	return l, "http://" + s.host + "/?token=" + s.token, nil
 }
+
+// Observer is the address for somebody who only watches. It works on this
+// computer like the other, and nothing can be changed through it.
+func (s *Server) Observer() string { return "http://" + s.host + "/?token=" + s.guest + "#/work" }
 
 // Serve works until ctx is done. It saves what is open before it returns.
 func (s *Server) Serve(ctx context.Context, l net.Listener) error {
@@ -193,6 +205,9 @@ func (s *Server) Handler() http.Handler {
 	static := http.FileServerFS(web)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/stream", s.stream)
+	mux.HandleFunc("GET /api/events", s.events)
+	mux.HandleFunc("GET /api/state", s.current)
+	mux.HandleFunc("GET /api/contract", func(w http.ResponseWriter, _ *http.Request) { reply(w, http.StatusOK, contract()) })
 	mux.HandleFunc("POST /api/{verb}", s.call)
 	mux.HandleFunc("POST /api/radio", s.transmit)
 	mux.HandleFunc("POST /api/keep", s.keyHeld)
@@ -202,16 +217,29 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-cache")
 		static.ServeHTTP(w, r)
 	})
-	return s.guard(mux)
+	// The version is part of the address. Without one it is the present one,
+	// which is what the pages that come with the program use.
+	return s.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ATC-API-Version", strconv.Itoa(APIVersion))
+		if p, ok := strings.CutPrefix(r.URL.Path, fmt.Sprintf("/api/v%d/", APIVersion)); ok {
+			r = r.Clone(r.Context())
+			r.URL.Path = "/api/" + p
+		}
+		mux.ServeHTTP(w, r)
+	}))
 }
 
-const cookie = "atc_token"
+const (
+	cookie      = "atc_token"
+	guestCookie = "atc_watch" // so that watching does not lock the player out of the same browser
+)
 
 // guard turns away everybody but the browser that was given the address:
 // other computers cannot connect, and other sites open in the same browser
 // have neither the token nor the right host name.
 func (s *Server) guard(next http.Handler) http.Handler {
 	same := func(got string) bool { return subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) == 1 }
+	guest := func(got string) bool { return subtle.ConstantTimeCompare([]byte(got), []byte(s.guest)) == 1 }
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -226,21 +254,36 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			return
 		}
 		if t := r.URL.Query().Get("token"); t != "" && r.Method == http.MethodGet {
-			if !same(t) {
+			if !same(t) && !guest(t) {
 				http.Error(w, "this address is from an earlier start of the program", http.StatusForbidden)
 				return
 			}
 			// Take it out of the address, which ends up in the history.
-			http.SetCookie(w, &http.Cookie{Name: cookie, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			name := cookie
+			if guest(t) {
+				name = guestCookie
+			}
+			http.SetCookie(w, &http.Cookie{Name: name, Value: t, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			q := r.URL.Query()
 			q.Del("token")
 			to := url.URL{Path: "/", RawQuery: q.Encode()}
 			http.Redirect(w, r, to.String(), http.StatusSeeOther)
 			return
 		}
-		if c, err := r.Cookie(cookie); err != nil || !same(c.Value) {
+		c, err := r.Cookie(cookie)
+		if err != nil || !same(c.Value) {
+			c, err = r.Cookie(guestCookie)
+		}
+		if err != nil || !same(c.Value) && !guest(c.Value) {
 			http.Error(w, "Open the address that the program printed when it started.", http.StatusForbidden)
 			return
+		}
+		if guest(c.Value) {
+			if r.Method != http.MethodGet && !slices.Contains(mayWatch, r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]) {
+				refuse(w, http.StatusForbidden, "read_only", errObserver)
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), watcher{}, true))
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -286,40 +329,40 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 
 // call does what a window asks for.
 func (s *Server) call(w http.ResponseWriter, r *http.Request) {
-	fail := func(code int, err error) { reply(w, code, map[string]string{"error": err.Error()}) }
+	fail := func(status int, code string, err error) { refuse(w, status, code, err) }
 	v, ok := verbs[r.PathValue("verb")]
 	if !ok {
-		fail(http.StatusNotFound, errors.New("no such request"))
+		fail(http.StatusNotFound, "unknown_request", errors.New("no such request"))
 		return
 	}
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		fail(http.StatusUnsupportedMediaType, errors.New("not JSON"))
+		fail(http.StatusUnsupportedMediaType, "not_json", errors.New("not JSON"))
 		return
 	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	var body json.RawMessage
 	if err := d.Decode(&body); err != nil {
-		fail(http.StatusBadRequest, err)
+		fail(http.StatusBadRequest, "not_json", err)
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
 	case v.need >= needGame && s.g == nil:
-		fail(http.StatusConflict, errors.New("no save is open"))
+		fail(http.StatusConflict, "no_save", errors.New("no save is open"))
 		return
 	case v.need >= needShift && s.g.Shift == nil:
-		fail(http.StatusConflict, errors.New("no shift is going on"))
+		fail(http.StatusConflict, "no_shift", errors.New("no shift is going on"))
 		return
 	}
 	out, err := v.do(s, body)
 	var bad badRequest
 	switch {
 	case errors.As(err, &bad):
-		fail(http.StatusBadRequest, err)
+		fail(http.StatusBadRequest, "invalid", err)
 		return
 	case err != nil:
-		fail(http.StatusUnprocessableEntity, err)
+		fail(http.StatusUnprocessableEntity, "failed", err)
 	default:
 		reply(w, http.StatusOK, out)
 	}
@@ -340,6 +383,8 @@ func reply(w http.ResponseWriter, code int, v any) {
 
 type badRequest struct{ error }
 
+func (b badRequest) Unwrap() error { return b.error }
+
 const (
 	needNothing = iota
 	needGame
@@ -350,6 +395,7 @@ type verb struct {
 	need    int
 	changes bool
 	do      func(*Server, json.RawMessage) (any, error)
+	takes   reflect.Type
 }
 
 // on makes a verb from a function that takes its request decoded.
@@ -362,5 +408,5 @@ func on[T any](need int, changes bool, f func(*Server, T) (any, error)) verb {
 			return nil, badRequest{err}
 		}
 		return f(s, q)
-	}}
+	}, reflect.TypeFor[T]()}
 }

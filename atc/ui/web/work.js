@@ -120,7 +120,7 @@ export class Desk {
     }
     if (this.scope) {
       const use = s.runways.flatMap(r => r.use);
-      this.scope.update(s.targets, { selected: this.selected, use }, s.now);
+      this.scope.update(s.targets, { selected: this.selected, use, storms: s.storms }, s.now);
     }
     for (const el of document.querySelectorAll('[data-since]')) el.textContent = span((now - +el.dataset.since) / 1000);
     if (this.mine && app.state.voice?.listens) this.radio.open().catch(() => {});

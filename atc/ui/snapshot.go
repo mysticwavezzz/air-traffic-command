@@ -17,6 +17,7 @@ import (
 
 // state is what the windows show. It is rebuilt after every step.
 type state struct {
+	Version int    `json:"version"`        // of this contract
 	Save    string `json:"save,omitempty"` // empty if none is open
 	Office  int    `json:"office"`         // changes when the pages outside of the shift do
 	Rate    int    `json:"rate"`
@@ -50,6 +51,8 @@ type shift struct {
 	Calls     []coord.Call    `json:"calls"`
 	Reliefs   []coord.Relief  `json:"reliefs"`
 	Findings  []finding       `json:"findings"`
+	Storms    []engine.Storm  `json:"storms"` // cells as the radar shows them
+	InCharge  bool            `json:"in_charge,omitempty"`
 	Off       int             `json:"departures"`
 	On        int             `json:"arrivals"`
 }
@@ -184,7 +187,7 @@ type finding struct {
 }
 
 func (s *Server) snapshot() state {
-	st := state{Office: s.office, Rate: s.rate, Trouble: s.trouble, Voice: s.voice.voiced}
+	st := state{Version: APIVersion, Office: s.office, Rate: s.rate, Trouble: s.trouble, Voice: s.voice.voiced}
 	if s.g == nil {
 		return st
 	}
@@ -206,6 +209,10 @@ func (s *Server) shift() *shift {
 	v := &shift{ID: g.ID, Kind: string(g.Setup.Kind), Role: string(g.Role), Facility: g.F.ID, Player: g.Player, Now: g.Now(), Elapsed: g.Elapsed().Seconds(),
 		Length: g.Length.Seconds(), Flow: g.Flow(), Weather: w, Wind: w.Spoken(g.F.MagVarWest), Off: m.Departures, On: m.Arrivals,
 		Offered: g.Air.Offered(), Closed: []closure{}, Runways: []runway{}, Handoffs: []coord.Handoff{}, Calls: []coord.Call{}, Reliefs: []coord.Relief{}, Findings: []finding{}, Flights: []flight{}, Radio: []caption{}}
+	if v.Storms = g.Air.Storms(); v.Storms == nil {
+		v.Storms = []engine.Storm{}
+	}
+	v.InCharge = g.InCharge
 	if v.Offered == nil {
 		v.Offered = []string{}
 	}

@@ -1,0 +1,663 @@
+{
+ "actions": [
+  "handoff",
+  "accept",
+  "reject",
+  "recall",
+  "reconfigure",
+  "ring",
+  "answer",
+  "hold",
+  "unhold",
+  "relief",
+  "ack",
+  "finish_relief",
+  "close",
+  "reopen",
+  "runways"
+ ],
+ "audio": [
+  {
+   "about": "the key of the microphone is pressed, or let go without a word",
+   "path": "POST /api/v1/key?down=1|0"
+  },
+  {
+   "about": "what was said while the key was down: 16 bit little-endian mono samples at 16 kHz, application/octet-stream; call is a telephone call",
+   "path": "POST /api/v1/radio?call="
+  },
+  {
+   "about": "the key is still down on that telephone call",
+   "path": "POST /api/v1/keep?call="
+  },
+  {
+   "about": "the voice for a caption, as 16 kHz samples while they are made",
+   "body": {
+    "text": "string",
+    "who": "string"
+   },
+   "path": "POST /api/v1/speak"
+  }
+ ],
+ "errors": {
+  "body": {
+   "code": "string",
+   "error": "string"
+  },
+  "codes": [
+   "failed",
+   "forbidden",
+   "hidden",
+   "internal",
+   "invalid",
+   "locked",
+   "no_save",
+   "no_shift",
+   "no_speech",
+   "not_found",
+   "not_json",
+   "not_yours",
+   "read_only",
+   "replay_differs",
+   "save_damaged",
+   "save_newer",
+   "shift_in_progress",
+   "shift_pending",
+   "spoken_only",
+   "too_long",
+   "unknown_request",
+   "wrong_state"
+  ]
+ },
+ "requests": [
+  {
+   "path": "POST /api/v1/abandon",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/accept",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/act",
+   "needs": "shift",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "callsign": "string",
+    "changes": [
+     {
+      "into?": "string",
+      "position": "string",
+      "staff?": "string"
+     }
+    ],
+    "from": "string",
+    "id": "integer",
+    "item": "integer",
+    "kind": "string",
+    "text": "string",
+    "to": "string",
+    "topic": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/appeal",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "id": "string",
+    "text": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/away",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "hours": "number"
+   }
+  },
+  {
+   "path": "POST /api/v1/begin",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "at": "time",
+    "calm": "boolean",
+    "exercise": "string",
+    "in_charge": "boolean",
+    "kind": "string",
+    "minutes": "integer",
+    "override": "boolean",
+    "positions": [
+     "string"
+    ],
+    "rate": "integer",
+    "relief": "boolean",
+    "role": "string",
+    "scenario": "string",
+    "top_down": "boolean"
+   }
+  },
+  {
+   "path": "POST /api/v1/bookmark",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "on": "boolean",
+    "rule": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/case",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/chart",
+   "needs": "shift",
+   "changes": false,
+   "observer": true,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/close",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/cockpits",
+   "needs": "shift",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/create",
+   "needs": "nothing",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "mode": "string",
+    "name": "string",
+    "seed": "integer"
+   }
+  },
+  {
+   "path": "POST /api/v1/debrief",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/end",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/facility",
+   "needs": "nothing",
+   "changes": false,
+   "observer": true,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/inquiry",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/lesson",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/library",
+   "needs": "nothing",
+   "changes": false,
+   "observer": true,
+   "body": {
+    "query": "string",
+    "status": "string",
+    "topic": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/map",
+   "needs": "shift",
+   "changes": false,
+   "observer": true,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/metrics",
+   "needs": "shift",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/office",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/open",
+   "needs": "nothing",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/quiz",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "answers": [
+     "integer"
+    ],
+    "lesson": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/rate",
+   "needs": "shift",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "rate": "integer"
+   }
+  },
+  {
+   "path": "POST /api/v1/read",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "items": [
+     "string"
+    ],
+    "messages": [
+     "integer"
+    ]
+   }
+  },
+  {
+   "path": "POST /api/v1/report",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "factors": [
+     "string"
+    ],
+    "id": "string",
+    "text": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/resume",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/saves",
+   "needs": "nothing",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/scenarios",
+   "needs": "nothing",
+   "changes": false,
+   "observer": true,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v1/sources",
+   "needs": "nothing",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "facility": "string",
+    "mode": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/state",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "id": "string",
+    "text": "string"
+   }
+  }
+ ],
+ "state": "GET /api/v1/state",
+ "streams": [
+  {
+   "about": "the whole state after every change, as server-sent events",
+   "data": {
+    "office": "integer",
+    "rate": "integer",
+    "save?": "string",
+    "shift?": {
+     "arrivals": "integer",
+     "calls": [
+      {
+       "from": "string",
+       "id": "integer",
+       "outcome?": "string",
+       "since": "time",
+       "state": "string",
+       "subject?": "string",
+       "to": "string",
+       "topic": "string",
+       "transcript": [
+        {
+         "at": "time",
+         "text": "string",
+         "who": "string"
+        }
+       ]
+      }
+     ],
+     "closed": [
+      {
+       "name": "string",
+       "why": "string"
+      }
+     ],
+     "departures": "integer",
+     "elapsed_s": "number",
+     "facility": "string",
+     "findings": [
+      {
+       "at": "time",
+       "mine": "boolean",
+       "position": "string",
+       "rule": "string",
+       "severity": "string",
+       "text": "string"
+      }
+     ],
+     "flights": [
+      {
+       "alt?": "integer",
+       "awaits?": "string",
+       "blocked?": "string",
+       "blocked_by?": "string",
+       "cleared?": "boolean",
+       "confirmed?": "boolean",
+       "cruise?": "integer",
+       "cs": "string",
+       "cwt?": "string",
+       "dep": "boolean",
+       "exit?": "string",
+       "from?": "string",
+       "grants?": [
+        "string"
+       ],
+       "ground?": "string",
+       "holds?": "string",
+       "landing?": "boolean",
+       "lost?": "boolean",
+       "miles?": "number",
+       "owner?": "string",
+       "pending?": "string",
+       "phase": "string",
+       "readback?": "string",
+       "ready?": "time",
+       "route?": "string",
+       "rwy?": "string",
+       "said": "string",
+       "seconds?": "number",
+       "sid?": "string",
+       "sq?": "string",
+       "stand?": "string",
+       "stand_id?": "string",
+       "taxi?": [
+        "string"
+       ],
+       "to?": "string",
+       "to_name?": "string",
+       "told?": "string",
+       "told_at?": "time",
+       "type": "string",
+       "wants?": "string",
+       "wants_at?": "time",
+       "works?": "string"
+      }
+     ],
+     "flow": "string",
+     "handoffs": [
+      {
+       "at": "time",
+       "callsign": "string",
+       "from": "string",
+       "id": "integer",
+       "reason?": "string",
+       "state": "string",
+       "to": "string"
+      }
+     ],
+     "id": "string",
+     "in_charge?": "boolean",
+     "kind": "string",
+     "length_s": "number",
+     "mentor?": "string",
+     "now": "time",
+     "offered": [
+      "string"
+     ],
+     "player": "string",
+     "positions": [
+      {
+       "air?": "string",
+       "freq?": "string",
+       "id": "string",
+       "into?": "string",
+       "kind": "string",
+       "mine": "boolean",
+       "name": "string",
+       "open": "boolean",
+       "staff": "string",
+       "who": "string"
+      }
+     ],
+     "radio": [
+      {
+       "at": "time",
+       "blocked?": "boolean",
+       "ch": "string",
+       "end": "time",
+       "from": "string",
+       "id": "integer",
+       "now?": "boolean",
+       "pilot": "boolean",
+       "speech?": "string",
+       "text": "string",
+       "to": "string",
+       "waiting?": "boolean",
+       "who": "string"
+      }
+     ],
+     "reliefs": [
+      {
+       "done?": "time",
+       "id": "integer",
+       "items": [
+        {
+         "ack": "boolean",
+         "text": "string",
+         "topic": "string"
+        }
+       ],
+       "off": "string",
+       "on": "string",
+       "position": "string",
+       "started": "time"
+      }
+     ],
+     "role": "string",
+     "runways": [
+      {
+       "closed?": "string",
+       "id": "string",
+       "occupied": [
+        "string"
+       ],
+       "use": [
+        "string"
+       ]
+      }
+     ],
+     "storms": [
+      {
+       "id": "string",
+       "lat": "number",
+       "lon": "number",
+       "radius_nm": "number",
+       "synthetic?": "boolean"
+      }
+     ],
+     "surface": [
+      {
+       "cs": "string",
+       "cwt?": "string",
+       "dep": "boolean",
+       "hdg": "number",
+       "kt": "number",
+       "path?": [
+        "string"
+       ],
+       "phase": "string",
+       "type": "string",
+       "x": "number",
+       "y": "number"
+      }
+     ],
+     "targets": [
+      {
+       "alert?": "string",
+       "alt": "integer",
+       "assigned_ft?": "integer",
+       "assigned_heading?": "integer",
+       "assigned_kt?": "integer",
+       "called?": "boolean",
+       "cleared?": "boolean",
+       "cruise_ft?": "integer",
+       "cs": "string",
+       "cwt?": "string",
+       "departure?": "boolean",
+       "direct?": "string",
+       "exit?": "string",
+       "expect?": "string",
+       "final?": "number",
+       "from?": "string",
+       "handoff?": "string",
+       "hdg": "integer",
+       "kt": "integer",
+       "lat": "number",
+       "lon": "number",
+       "mine?": "boolean",
+       "offered?": "boolean",
+       "ours?": "boolean",
+       "rwy?": "string",
+       "said": "string",
+       "scratch?": "string",
+       "squawk?": "string",
+       "to?": "string",
+       "tower?": "boolean",
+       "tracker?": "string",
+       "type": "string",
+       "vfr?": "boolean"
+      }
+     ],
+     "weather": {
+      "ceiling_ft?": "integer",
+      "fallback?": "boolean",
+      "gust_kt?": "integer",
+      "metar": "string",
+      "visibility_sm?": "number",
+      "wind_dir_true": "integer",
+      "wind_kt": "integer"
+     },
+     "wind": "string"
+    },
+    "trouble?": "string",
+    "version": "integer",
+    "voice": {
+     "listens": "boolean",
+     "loading?": "boolean",
+     "speaks": "boolean",
+     "why?": "string"
+    }
+   },
+   "observer": true,
+   "path": "GET /api/v1/stream"
+  },
+  {
+   "about": "entries of the log as they are made; the id is session:number and can be sent back as Last-Event-ID",
+   "data": {
+    "actor?": "string",
+    "causes?": [
+     "integer"
+    ],
+    "data?": {
+     "*": "string"
+    },
+    "entity?": "string",
+    "seq": "integer",
+    "source": "string",
+    "time": "time",
+    "type": "string"
+   },
+   "observer": true,
+   "path": "GET /api/v1/events?after=\u0026types="
+  }
+ ],
+ "version": 1
+}

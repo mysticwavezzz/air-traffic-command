@@ -64,6 +64,9 @@ func init() {
 		"facility": on(needNothing, false, (*Server).facility),
 		"chart":    on(needShift, false, (*Server).charts),
 		"map":      on(needShift, false, (*Server).videoMap),
+		"cockpits": on(needShift, false, (*Server).cockpits),
+		"metrics":  on(needShift, false, (*Server).metrics),
+		"sources":  on(needNothing, false, (*Server).sources),
 	}
 }
 
@@ -443,6 +446,29 @@ func (s *Server) state(q struct {
 	return k, s.keep()
 }
 
+// sources lists the publications that the rules are from, and how they stand
+// to the date in the simulation.
+func (s *Server) sources(q struct {
+	Mode     policy.Mode `json:"mode"`
+	Facility string      `json:"facility"`
+}) (any, error) {
+	type line struct {
+		policy.Source
+		InForce bool   `json:"in_force"`
+		Why     string `json:"why,omitempty"`
+	}
+	now := game.DefaultStart
+	if s.g != nil {
+		now = s.now()
+	}
+	out := []line{}
+	for _, x := range policy.Applying(q.Mode, q.Facility) {
+		ok, why := x.InForce(now)
+		out = append(out, line{x, ok, why})
+	}
+	return out, nil
+}
+
 func (s *Server) scenarios(none) (any, error) { return game.Scenarios, nil }
 
 func (s *Server) report(q struct {
@@ -579,7 +605,7 @@ func (s *Server) setRate(q struct {
 // buttons are what a controller does by hand: at the radar scope, the
 // telephone's keys and the supervisor's desk. Everything else is said.
 var buttons = []string{engine.DoHandoff, engine.DoAccept, engine.DoReject, engine.DoRecall, engine.DoReconfigure, engine.DoRing,
-	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen}
+	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen, engine.DoRunways}
 
 // action is an engine.Input as a window may give it: who does it is not the
 // window's to say.
@@ -598,7 +624,7 @@ type action struct {
 func (s *Server) act(q action) (any, error) {
 	g := s.g.Shift
 	if !slices.Contains(buttons, q.Kind) {
-		return nil, badRequest{errors.New("that is said on the radio or the telephone")}
+		return nil, badRequest{errSpoken}
 	}
 	in := engine.Input{Kind: q.Kind, Callsign: q.Callsign, Text: strings.TrimSpace(q.Text), To: q.To, From: q.From, ID: q.ID,
 		Item: q.Item, Topic: q.Topic, Changes: q.Changes}

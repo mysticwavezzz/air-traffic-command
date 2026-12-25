@@ -48,7 +48,7 @@ export class Scope extends View {
     this.targets = targets; this.info = info; this.dirty = true;
   }
   base() {
-    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, JSON.stringify(this.show), [...this.maps.keys()].join(), (this.info?.use || []).join()].join();
+    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, JSON.stringify(this.show), [...this.maps.keys()].join(), (this.info?.use || []).join(), JSON.stringify(this.info?.storms || [])].join();
     if (this.still?.key === key) return this.still;
     const cv = this.still?.canvas || document.createElement('canvas');
     cv.width = this.canvas.width; cv.height = this.canvas.height;
@@ -60,6 +60,12 @@ export class Scope extends View {
     g.strokeStyle = c.scope_map; g.lineWidth = 1 / k;
     for (const p of this.maps.values()) g.stroke(p);
     g.restore();
+    // Precipitation lies under everything else.
+    for (const w of this.info?.storms || []) {
+      const [x, y] = this.px(...this.xy(w.lat, w.lon)), r = w.radius_nm * k;
+      g.fillStyle = 'rgba(190,150,40,.16)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      g.fillStyle = 'rgba(200,70,50,.22)'; g.beginPath(); g.arc(x, y, r * .5, 0, 7); g.fill();
+    }
     if (this.show.rings) {
       const step = this.miles() > 45 ? 20 : this.miles() > 18 ? 10 : this.miles() > 9 ? 5 : 2;
       g.strokeStyle = c.scope_ring; g.fillStyle = c.scope_ring; g.lineWidth = 1; g.font = `400 10px ${c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle';

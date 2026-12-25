@@ -149,18 +149,18 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	if c := r.URL.Query().Get("call"); c != "" {
 		n, err := strconv.Atoi(c)
 		if err != nil {
-			reply(w, http.StatusBadRequest, map[string]string{"error": "no such call"})
+			reply(w, http.StatusBadRequest, problem{"no such call", "invalid"})
 			return
 		}
 		call = n
 	}
 	if r.Header.Get("Content-Type") != "application/octet-stream" {
-		reply(w, http.StatusUnsupportedMediaType, map[string]string{"error": "not audio"})
+		reply(w, http.StatusUnsupportedMediaType, problem{"not audio", "invalid"})
 		return
 	}
 	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, longest))
 	if err != nil {
-		reply(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "that was more than half a minute"})
+		reply(w, http.StatusRequestEntityTooLarge, problem{"that was more than half a minute", "too_long"})
 		return
 	}
 	released := time.Now().Add(-tail)
@@ -177,15 +177,15 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	switch {
 	case !shift:
-		reply(w, http.StatusConflict, map[string]string{"error": "no shift is going on"})
+		reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
 		return
 	case !listens:
-		reply(w, http.StatusConflict, map[string]string{"error": "speech recognition is not installed"})
+		reply(w, http.StatusConflict, problem{"speech recognition is not installed", "no_speech"})
 		return
 	}
 	defer s.keyUp()
 	if err := mic.Press(); err != nil {
-		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		refuse(w, http.StatusConflict, "failed", err)
 		return
 	}
 	mic.Feed(audio)
@@ -202,7 +202,7 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.g == nil || s.g.Shift == nil {
-			reply(w, http.StatusConflict, map[string]string{"error": "no shift is going on"})
+			reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
 			return
 		}
 		if call != 0 {
@@ -225,7 +225,7 @@ func (s *Server) key(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.g == nil || s.g.Shift == nil {
-		reply(w, http.StatusConflict, map[string]string{"error": "no shift is going on"})
+		reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
 		return
 	}
 	in := engine.Input{Kind: engine.DoKeyDown}
@@ -233,7 +233,7 @@ func (s *Server) key(w http.ResponseWriter, r *http.Request) {
 		in.Kind = engine.DoKeyUp
 	}
 	if _, err := s.g.Shift.Act(in); err != nil {
-		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		refuse(w, http.StatusConflict, "failed", err)
 		return
 	}
 	s.voice.keyed = in.Kind == engine.DoKeyDown
@@ -315,17 +315,17 @@ func (s *Server) onPhone(id int, text string) (bool, string) {
 func (s *Server) keyHeld(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.URL.Query().Get("call"))
 	if err != nil {
-		reply(w, http.StatusBadRequest, map[string]string{"error": "no such call"})
+		reply(w, http.StatusBadRequest, problem{"no such call", "invalid"})
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.g == nil || s.g.Shift == nil {
-		reply(w, http.StatusConflict, map[string]string{"error": "no shift is going on"})
+		reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
 		return
 	}
 	if _, err := s.g.Shift.Act(engine.Input{Kind: engine.DoKeep, ID: id}); err != nil {
-		reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		refuse(w, http.StatusConflict, "failed", err)
 		return
 	}
 	reply(w, http.StatusOK, map[string]bool{"ok": true})
@@ -334,7 +334,7 @@ func (s *Server) keyHeld(w http.ResponseWriter, r *http.Request) {
 // speak returns what a station says as audio: 16 bit samples, one channel.
 func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		reply(w, http.StatusUnsupportedMediaType, map[string]string{"error": "not JSON"})
+		reply(w, http.StatusUnsupportedMediaType, problem{"not JSON", "not_json"})
 		return
 	}
 	var q struct {
@@ -342,14 +342,14 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		Text string `json:"text"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil || q.Text == "" || len(q.Text) > 600 {
-		reply(w, http.StatusBadRequest, map[string]string{"error": "nothing to say"})
+		reply(w, http.StatusBadRequest, problem{"nothing to say", "invalid"})
 		return
 	}
 	s.mu.Lock()
 	speaker, rate, speaks := s.voice.speaker, s.voice.rate, s.voice.Speaks
 	s.mu.Unlock()
 	if !speaks {
-		reply(w, http.StatusConflict, map[string]string{"error": voice.ErrNoVoices.Error()})
+		reply(w, http.StatusConflict, problem{voice.ErrNoVoices.Error(), "no_speech"})
 		return
 	}
 	a, err := speaker.Stream(q.Who, q.Text)
@@ -358,11 +358,11 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		pcm, err = a.Next(0)
 	}
 	if err != nil {
-		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+		refuse(w, http.StatusUnprocessableEntity, "failed", err)
 		return
 	}
 	if len(pcm) == 0 {
-		reply(w, http.StatusUnprocessableEntity, map[string]string{"error": "no audio"})
+		reply(w, http.StatusUnprocessableEntity, problem{"no audio", "no_speech"})
 		return
 	}
 	s.answered(q.Who)
