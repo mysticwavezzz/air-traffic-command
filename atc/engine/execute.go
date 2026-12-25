@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -78,8 +79,11 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 			return "we can't get to runway " + o.Runway + " that way"
 		}
 	case order.TaxiPark:
-		if f.Departure || !is(ground.OffRunway, ground.Taxiing, ground.HoldShort, ground.Stationary) {
+		if f.Departure && f.Back == "" || !is(ground.OffRunway, ground.Taxiing, ground.HoldShort, ground.Stationary) {
 			return "we can't do that right now"
+		}
+		if f.Back != "" && !s.Surf.StandFree(f.Stand) && s.Surf.FreeStand("") == "" {
+			return "there is no gate free"
 		}
 		if f.Stand == "" {
 			return "we have no gate yet"
@@ -278,7 +282,15 @@ func (s *Session) do(f *Flight, o order.Order) error {
 	cs := f.Callsign
 	switch o.Kind {
 	case order.Push:
-		return s.Surf.Push(cs)
+		if s.Cfg.Ramp && !s.tug(f.Stand, s.Now().Add(4*time.Minute)) {
+			f.Filed.Ready = s.Now().Add(90 * time.Second)
+			return errors.New("we're waiting for a tug, we'll call you back")
+		}
+		if err := s.Surf.Push(cs); err != nil {
+			return err
+		}
+		s.Surf.Get(cs).Tail = o.Tail
+		return nil
 	case order.Taxi:
 		n, err := s.Surf.DepartureNode(o.Runway, o.At)
 		if err != nil {
@@ -296,6 +308,9 @@ func (s *Session) do(f *Flight, o order.Order) error {
 		s.Surf.SetRunway(cs, o.Runway)
 		return s.crossings(cs, o.Cross)
 	case order.TaxiPark:
+		if err := s.standFor(f); err != nil {
+			return err
+		}
 		if _, err := s.Surf.Taxi(cs, f.Stand, ground.Options{Via: o.Via}); err != nil {
 			return err
 		}
@@ -444,7 +459,14 @@ func (s *Session) surfaceNotice(n ground.Notice) {
 	switch n.Type {
 	case "surface." + string(ground.Pushing):
 		f.Phase = Surface
+		if s.Cfg.World != nil && f.Departure {
+			s.Cfg.World.Pushed(f, s.Now())
+		}
 	case "surface." + string(ground.AtStand):
+		if f.Departure {
+			s.backAtGate(f)
+			return
+		}
 		f.Phase, f.In = Parked, s.Now()
 		s.log("flight.arrived", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "stand": f.Stand, "tail": f.Tail, "leg": f.Leg})
 		s.Board.Drop(f.Callsign)

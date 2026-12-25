@@ -275,6 +275,10 @@ func (h *History) Weigh(n *Network) {
 	weigh(n.Out, func(l HistoryLink) int { return l.Out })
 	weigh(n.In, func(l HistoryLink) int { return l.In })
 	n.Traffic = h.String()
+	n.Hours, n.TaxiOut, n.TaxiIn = h.Out[:], h.TaxiOut, h.TaxiIn
+	if h.Flights > 0 {
+		n.Late, n.Cancelled = float64(h.Late)/float64(h.Flights), float64(h.Cancelled)/float64(h.Flights)
+	}
 }
 
 func (h *History) String() string {

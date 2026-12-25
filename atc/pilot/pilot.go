@@ -35,6 +35,11 @@ type View struct {
 	Runway   string // the runway they expect or were told to use
 	AtHold   string // the runway they are holding short of
 	Ready    bool   // the turnaround is complete
+	Copies   bool   // the crew has time for its clearance, while others still board
+	Alone    bool   // the ramp crew pushes it back without asking anybody
+	Onto     string // the taxiway that the pushback ends on
+	Starting bool   // the engines are being started
+	Back     string // why they want to go back to the gate
 	Stopped  time.Duration
 	Blocked  string  // why they can see they are stopped, if it is traffic
 	Distance float64 // miles from the runway on final
@@ -58,6 +63,7 @@ const (
 	NeedLanding   Need = "landing"
 	NeedParking   Need = "parking"
 	NeedProgress  Need = "progress" // stopped behind traffic for long
+	NeedReturn    Need = "return"   // to the gate
 	NeedEstimate  Need = "estimate" // how long it is going to take
 
 	// These come from the air.
@@ -127,14 +133,17 @@ func (c *Crew) want(v View) Need {
 	switch v.Phase {
 	case "at_stand":
 		switch {
-		case !v.Ready:
-			return NeedNothing
-		case !c.Cleared:
+		case !c.Cleared && (v.Ready || v.Copies):
 			return NeedClearance
+		case !v.Ready || v.Alone:
+			return NeedNothing
 		case v.Position == "ground":
 			return NeedPush
 		}
 	case "pushed":
+		if v.Starting {
+			return NeedNothing
+		}
 		return NeedTaxi
 	case "holding_short":
 		if v.AtHold == "" {
@@ -156,7 +165,10 @@ func (c *Crew) want(v View) Need {
 		if v.Position == "ground" {
 			return NeedParking
 		}
-	case "taxiing":
+	case "taxiing", "stopped":
+		if v.Back != "" {
+			return NeedReturn
+		}
 		if v.Blocked != "" && v.Stopped > 3*time.Minute {
 			return NeedProgress
 		}
@@ -213,13 +225,18 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 			return "still holding short of runway " + v.AtHold
 		}
 		return "just checking on our " + map[Need]string{NeedClearance: "clearance", NeedPush: "push", NeedTaxi: "taxi",
-			NeedParking: "taxi in", NeedProgress: "taxi"}[n]
+			NeedParking: "taxi in", NeedReturn: "return to the gate", NeedProgress: "taxi"}[n]
 	}
 	switch n {
 	case NeedClearance:
 		return "at " + v.Parking + ", IFR clearance" + atis
 	case NeedPush:
+		if v.Onto != "" {
+			return "at " + v.Parking + ", ready to push onto " + strings.ToLower(v.Onto) + atis
+		}
 		return "at " + v.Parking + ", ready to push" + atis
+	case NeedReturn:
+		return "we need to go back to the gate, we have " + v.Back
 	case NeedTaxi:
 		return "ready to taxi"
 	case NeedTakeoff:

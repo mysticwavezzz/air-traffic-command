@@ -701,7 +701,7 @@ func (s *Session) followUp() {
 // view is what a flight's crew knows right now.
 func (s *Session) view(f *Flight) pilot.View {
 	v := pilot.View{Now: s.Now(), Position: s.kindOf(s.Board.Owners[f.Callsign]), Runway: f.Runway, Distance: f.Miles,
-		Ready: !s.Now().Before(f.Filed.Ready)}
+		Ready: !s.Now().Before(f.Filed.Ready), Copies: !f.Filed.Clear.IsZero() && !s.Now().Before(f.Filed.Clear), Back: f.Back}
 	if f.Phase == Final {
 		v.Phase, v.Workload = "final", 0.7
 		return v
@@ -712,6 +712,12 @@ func (s *Session) view(f *Flight) pilot.View {
 		return v
 	}
 	v.Phase = string(a.Phase)
+	v.Alone = a.Phase == ground.AtStand && s.alone(f)
+	v.Onto = ""
+	if a.Phase == ground.AtStand {
+		v.Onto = ground.PushOnto(s.F, f.Stand)
+	}
+	v.Starting = a.Phase == ground.Pushed && s.Now().Sub(a.PhaseSince) < s.started(f)
 	v.Workload = map[ground.Phase]float64{ground.AtStand: 0.2, ground.Taxiing: 0.4, ground.LinedUp: 0.6, ground.Rolling: 1,
 		ground.Landing: 0.9}[a.Phase]
 	if n := s.F.Node(f.Stand); n != nil {

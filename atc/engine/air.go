@@ -125,6 +125,7 @@ type Filed struct {
 	Altitude, Cruise                                                             int
 	SRS                                                                          int
 	Ready                                                                        time.Time
+	Clear                                                                        time.Time // the crew asks for its clearance, or zero for when it is ready
 }
 
 // Target is an aircraft in flight.

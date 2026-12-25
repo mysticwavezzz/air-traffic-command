@@ -58,6 +58,7 @@ type Order struct {
 	Position   string   `json:"position,omitempty"` // the position to contact: ground, tower, ...
 	Heading    int      `json:"heading,omitempty"`
 	Procedure  string   `json:"procedure,omitempty"` // SID
+	Tail       string   `json:"tail,omitempty"`      // where it points after a pushback
 	Text       string   `json:"text,omitempty"`
 	Wind       string   `json:"wind,omitempty"`
 	Traffic    string   `json:"traffic,omitempty"` // traffic information given with it
@@ -235,7 +236,9 @@ func (st Style) Phrase(o Order) string {
 	case ReadbackCorrect:
 		add("readback correct")
 	case Push:
-		add("pushback approved")
+		if add("pushback approved"); o.Tail != "" {
+			add("tail %s", o.Tail)
+		}
 	case Taxi:
 		add("%s", st.runwayAt(o))
 		p = append(p, "taxi")

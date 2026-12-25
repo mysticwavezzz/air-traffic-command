@@ -73,8 +73,9 @@ const (
 	DoDropRelief   = "drop_relief"   // relief ID: it does not take place
 	DoClose        = "close"         // To, a runway pair or a taxiway, because of Text
 	DoReopen       = "reopen"
-	DoIdentify     = "identify" // track ID is Callsign
-	DoRunways      = "runways" // To, a configuration, or "" to let the wind decide
+	DoIdentify     = "identify"     // track ID is Callsign
+	DoPushControl  = "push_control" // Outcome: on or off
+	DoRunways      = "runways"      // To, a configuration, or "" to let the wind decide
 )
 
 // Output is what an input led to right away.
@@ -205,6 +206,11 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		err = s.Board.AckRelief(in.ID, in.Item)
 	case DoFinishRelief:
 		err = s.Board.FinishRelief(in.ID, now)
+	case DoPushControl:
+		if !manager && s.Board.Staff(s.position("ground")) != in.Who {
+			return out, fmt.Errorf("%w: whoever is in charge or works ground decides on pushbacks", coord.ErrNotOwner)
+		}
+		s.controlPushes(in.Who, in.Outcome == "on")
 	case DoRunways:
 		if tw := s.position("tower"); !manager && s.Board.Staff(tw) != in.Who {
 			return out, fmt.Errorf("%w: whoever is in charge or works the tower chooses the runways", coord.ErrNotOwner)

@@ -53,6 +53,14 @@ type Network struct {
 	Daily int `json:"daily"`
 	// Traffic says what the schedule rests on, if it is not only made up.
 	Traffic string `json:"traffic,omitempty"`
+	// These are from records of flights: how many leave the home airport in
+	// each local hour, which share arrives 15 minutes late or is cancelled,
+	// and the median taxi times there in minutes.
+	Hours     []int   `json:"hours,omitempty"`
+	Late      float64 `json:"late,omitempty"`
+	Cancelled float64 `json:"cancelled,omitempty"`
+	TaxiOut   float64 `json:"taxi_out,omitempty"`
+	TaxiIn    float64 `json:"taxi_in,omitempty"`
 	// Observed gives the trouble that recorded weather makes at an airport,
 	// from 0 for none to 3 for closed. ok is false where nothing is
 	// recorded, and the world makes up the weather instead.
@@ -98,6 +106,19 @@ type Leg struct {
 	Extra     bool          `json:"extra,omitempty"`    // added to bring an aircraft back
 	Diverted  string        `json:"diverted,omitempty"` // where it was to go
 	Alternate string        `json:"alternate,omitempty"`
+
+	// What really happened, by the definitions of the on-time records: out is
+	// when the brakes come off, in when they are set.
+	ActOut time.Time `json:"act_out,omitzero"`
+	ActOff time.Time `json:"act_off,omitzero"`
+	ActOn  time.Time `json:"act_on,omitzero"`
+	ActIn  time.Time `json:"act_in,omitzero"`
+
+	Checked  bool          `json:"checked,omitempty"` // Snag and Early are drawn
+	Snag     *Snag         `json:"snag,omitempty"`
+	Early    time.Duration `json:"early,omitempty"`
+	ReadyAt  time.Time     `json:"ready_at,omitzero"`
+	Attempts int           `json:"attempts,omitempty"` // to get away, if a session flew it
 }
 
 // Delay is how late a leg is expected to arrive.
@@ -302,7 +323,22 @@ func (w *World) air(a, b string) time.Duration {
 	return (time.Duration(18+d/7.2) * time.Minute).Round(time.Minute) // 430 knots, and slower at both ends
 }
 
-func (w *World) block(a, b string) time.Duration { return taxiOut + w.air(a, b) + taxiIn }
+func (w *World) block(a, b string) time.Duration {
+	return w.taxi(a, true) + w.air(a, b) + w.taxi(b, false)
+}
+
+// taxi is how long it takes at an airport from the gate to the runway, or
+// back.
+func (w *World) taxi(airport string, out bool) time.Duration {
+	d, seen := taxiIn, w.Net.TaxiIn
+	if out {
+		d, seen = taxiOut, w.Net.TaxiOut
+	}
+	if airport == w.Net.Home && seen >= 2 && seen <= 40 {
+		d = time.Duration(seen * float64(time.Minute)).Round(time.Minute)
+	}
+	return d
+}
 
 func sorted[T any](m map[string]T) []string {
 	ks := make([]string, 0, len(m))

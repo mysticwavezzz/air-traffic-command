@@ -178,6 +178,9 @@ func (w *World) plan(a *Aircraft, d *Day) {
 			}
 			break
 		}
+		if at == w.Net.Home {
+			t = w.usual(r, t)
+		}
 		l := &Leg{ID: w.leg(), Airline: a.Airline, Tail: a.Tail, From: at, To: to, Status: Scheduled, SchedOut: t.Round(Tick)}
 		l.SchedIn = l.SchedOut.Add(w.block(at, to))
 		l.Callsign = w.callsign(l)
@@ -187,6 +190,26 @@ func (w *World) plan(a *Aircraft, d *Day) {
 		at, t = to, l.SchedIn.Add(Turnaround(a.Type)+time.Duration(5+r.IntN(40))*time.Minute)
 	}
 	w.assign(a, day)
+}
+
+// usual moves a departure from the home airport within the next hour and a
+// half to when flights do leave there, by the records.
+func (w *World) usual(r *rand.Rand, t time.Time) time.Time {
+	if len(w.Net.Hours) != 24 {
+		return t
+	}
+	off := math.Round(w.Net.Airports[w.Net.Home].Lon / 15)
+	n, best := 0, t
+	for i := range 6 {
+		x := t.Add(time.Duration(i) * 15 * time.Minute)
+		h := (x.UTC().Hour() + int(off) + 24) % 24
+		if k := w.Net.Hours[h]; k > 0 {
+			if n += k; r.IntN(n) < k {
+				best = x
+			}
+		}
+	}
+	return best
 }
 
 func pick(r *rand.Rand, ls []Link) string {

@@ -61,6 +61,7 @@ type Aircraft struct {
 	CWT      string   `json:"cwt,omitempty"`
 	Phase    Phase    `json:"phase"`
 	Stand    string   `json:"stand,omitempty"`
+	Tail     string   `json:"tail,omitempty"`   // where its tail is to point after the pushback, in words
 	Runway   string   `json:"runway,omitempty"` // runway end it departs from or landed on
 	Path     []string `json:"path,omitempty"`
 	Leg      int      `json:"leg"`      // the aircraft is between Path[Leg] and Path[Leg+1]
@@ -713,7 +714,7 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 			target = v
 		}
 		if a.Speed < target {
-			a.Speed = min(target, a.Speed+taxiAccel*dt)
+			a.Speed = min(target, a.Speed+classOf(a.Type).accel*dt)
 		} else {
 			a.Speed = max(target, a.Speed-2*taxiBrake*dt)
 		}
@@ -737,7 +738,7 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 // targetSpeed is how fast the aircraft would go if nothing were in the way.
 func (s *Surface) targetSpeed(a *Aircraft) float64 {
 	if a.Phase == Pushing {
-		return pushSpeed
+		return min(pushSpeed*1.2, classOf(a.Type).push)
 	}
 	if a.next() == "" {
 		return 0
@@ -770,7 +771,7 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 	if a.Leg+2 < len(a.Path) {
 		in, out := s.F.HeadingOn(a.Path[a.Leg], a.Path[a.Leg+1], e.Length), s.F.HeadingOn(a.Path[a.Leg+1], a.Path[a.Leg+2], 0)
 		if turn := math.Abs(math.Mod(out-in+540, 360) - 180); turn > 30 {
-			v = min(v, math.Sqrt(turnSpeed*turnSpeed+2*taxiBrake*left))
+			v = min(v, math.Sqrt(classOf(a.Type).turn*classOf(a.Type).turn+2*min(taxiBrake, classOf(a.Type).brake)*left))
 		}
 	}
 	return v
@@ -1163,6 +1164,7 @@ func (s *Surface) arrived(a *Aircraft) {
 	case a.Phase == Pushing:
 		a.Stand = ""
 		s.setPhase(a, Pushed)
+		s.swing(a)
 	case a.Phase == Landing:
 		s.setPhase(a, OffRunway)
 	case n.Kind == facility.KindParking:

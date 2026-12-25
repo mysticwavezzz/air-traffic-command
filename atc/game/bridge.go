@@ -156,6 +156,7 @@ type bridge struct {
 	// flies them by itself.
 	Skipped int
 	skipped map[string]bool
+	flights map[string]*engine.Flight // departures at the gate, by leg
 }
 
 func key(callsign string, departure bool) string { return fmt.Sprint(callsign, departure) }
@@ -237,6 +238,14 @@ func (b *bridge) Tick(now time.Time) {
 		return
 	}
 	b.w.Advance(now)
+	for id, f := range b.flights { // each on its own, so the order makes no difference
+		l := b.w.Legs[id]
+		if l == nil || !l.Live || f.Off != (time.Time{}) {
+			delete(b.flights, id)
+		} else if l.Status == world.Scheduled && l.Snag != nil && l.Snag.Event != 0 && l.ReadyAt.After(f.Filed.Ready) && l.Attempts == 0 {
+			f.Filed.Ready = l.ReadyAt // something came up
+		}
+	}
 	if t := b.traffic(now, now.Add(time.Second)); len(t.Arrivals)+len(t.Departures) > 0 {
 		if err := b.air.Add(t); err != nil {
 			panic(err) // the catalog and the airspace disagree
@@ -253,7 +262,13 @@ func (b *bridge) adopt(f *engine.Flight) {
 	f.Leg, f.Tail = id, l.Tail
 	f.Area = area(l.Airline)
 	if f.Departure {
-		f.Filed.Ready = latest(f.Filed.Ready, l.EstOut.Add(-4*time.Minute))
+		f.Filed.Ready = latest(f.Filed.Ready, l.Ready())
+		// The clearance comes while the others are still at work.
+		h := fnv.New32a()
+		h.Write([]byte(id))
+		f.Filed.Clear = f.Filed.Ready.Add(-time.Duration(6+h.Sum32()%14) * time.Minute)
+		f.Managed = l.Held && l.EstOut.After(l.SchedOut.Add(10*time.Minute))
+		b.flights[id] = f
 	}
 }
 
@@ -275,8 +290,12 @@ func area(airline string) string {
 	return "terminal"
 }
 
-func (b *bridge) Departure(f *engine.Flight) { b.adopt(f) }
-func (b *bridge) Arrival(f *engine.Flight)   { b.adopt(f) }
+func (b *bridge) Departure(f *engine.Flight)             { b.adopt(f) }
+func (b *bridge) Arrival(f *engine.Flight)               { b.adopt(f) }
+func (b *bridge) Pushed(f *engine.Flight, now time.Time) { b.w.LeftGate(f.Leg, now) }
+func (b *bridge) Returned(f *engine.Flight, why string, wait time.Duration, now time.Time) {
+	b.w.Returned(f.Leg, why, wait, now)
+}
 func (b *bridge) Took(f *engine.Flight, now time.Time) {
 	b.w.Departed(f.Leg, now)
 }

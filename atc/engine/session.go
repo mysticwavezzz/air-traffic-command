@@ -70,6 +70,10 @@ type Flight struct {
 	On        time.Time `json:"on,omitzero"`  // landing
 	In        time.Time `json:"in,omitzero"`  // at the stand
 	LostTill  time.Time `json:"lost_until,omitzero"`
+	Back      string    `json:"back,omitempty"`     // why it wants to go back to the gate
+	Returned  bool      `json:"returned,omitempty"` // it has been back once
+	Waits     string    `json:"waits,omitempty"`    // what keeps it from being pushed back
+	Managed   bool      `json:"managed,omitempty"`  // under a traffic management program
 	GoArounds int       `json:"go_arounds,omitempty"`
 
 	// Miles is the distance to the runway on final, and Seconds the time.
@@ -120,7 +124,10 @@ type World interface {
 	// stand it uses.
 	Departure(f *Flight)
 	Arrival(f *Flight)
+	Pushed(f *Flight, now time.Time) // out
 	Took(f *Flight, now time.Time)   // off
+	// Returned says that a departure is back at its gate and for how long.
+	Returned(f *Flight, why string, wait time.Duration, now time.Time)
 	Parked(f *Flight, now time.Time) // in
 	// Diverted says that an arrival goes to another airport.
 	Diverted(callsign, to, reason string, now time.Time)
@@ -129,7 +136,10 @@ type World interface {
 type Config struct {
 	Facility *facility.Facility
 	Air      Air
-	World    World
+	// Ramp has crews push back by themselves where no controller has a say.
+	// PushControl begins the shift with ground approving every pushback.
+	Ramp, PushControl bool
+	World             World
 	// Area says which ramp a flight parks on by its callsign, if the world
 	// does not: airliners at the terminal, freight and private ones elsewhere.
 	Area func(callsign string) string
@@ -164,6 +174,9 @@ type Session struct {
 	// Deviations are the aircraft that did not do as they were cleared to.
 	Deviations []*Deviation
 	Start      time.Time
+	// PushControl is on while ground approves every pushback.
+	PushControl bool
+	tugs        map[string][]time.Time // busy until, by ramp
 
 	flights map[string]*Flight // by callsign
 	order   []string           // callsigns, sorted
@@ -257,7 +270,7 @@ func New(cfg Config) (*Session, error) {
 	if cfg.Role == "" {
 		cfg.Role = policy.RoleController
 	}
-	s := &Session{Cfg: cfg, F: cfg.Facility, Air: cfg.Air, Log: event.NewLog(), Channels: map[string]*radio.Channel{},
+	s := &Session{Cfg: cfg, PushControl: cfg.PushControl, tugs: map[string][]time.Time{}, F: cfg.Facility, Air: cfg.Air, Log: event.NewLog(), Channels: map[string]*radio.Channel{},
 		Start: cfg.Air.Now(), flights: map[string]*Flight{}, nextID: 1, rng: rand.New(rand.NewPCG(cfg.Seed, 0xa7c)),
 		last: map[string]*lastDeparture{}, hooks: map[int]func(string){}, aiBusy: map[string]time.Time{},
 		promised: map[string]promise{}, cockpits: map[string]*Cockpit{},
@@ -426,6 +439,7 @@ func (s *Session) Step() {
 			s.heard(*t)
 		}
 	}
+	s.rampWork()
 	s.crews()
 	s.Board.ExpireAfter(90*time.Second, s.Now())
 	s.Board.ExpireCalls(s.Now())

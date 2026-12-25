@@ -68,6 +68,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	cfg := viceair.ConfigFor(f, u.Start, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
 	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge,
+		Ramp: true, PushControl: u.Kind != Work,
 		Area: func(callsign string) string { return area(airlineOf(callsign)) }}
 	if !u.Relief {
 		ec.Positions = u.Positions
@@ -82,7 +83,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 		if u.Kind != Work {
 			return steady(c, u.Start, u.Length+10*time.Minute, u.Rate, u.Seed)
 		}
-		b = &bridge{w: w, cat: c, legs: map[string]string{}, entry: map[string]time.Time{}, skipped: map[string]bool{}}
+		b = &bridge{w: w, cat: c, legs: map[string]string{}, entry: map[string]time.Time{}, skipped: map[string]bool{}, flights: map[string]*engine.Flight{}}
 		return b.traffic(u.Start, u.Start.Add(-viceair.Warmup+time.Second))
 	})
 	if err != nil {

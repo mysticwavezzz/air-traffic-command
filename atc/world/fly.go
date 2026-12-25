@@ -31,21 +31,22 @@ func (w *World) fly(a *Aircraft) {
 		}
 		if l.Status == Scheduled {
 			w.expect(a, i)
+			w.prepare(l)
 			if l.EstOut.After(w.Now) || !w.release(a, l) {
 				return
 			}
-			l.Status = Out
+			l.Status, l.ActOut = Out, l.EstOut
 			w.log("leg.out", l.ID, map[string]string{"callsign": l.Callsign, "from": l.From, "to": l.To, "tail": l.Tail, "crew": l.Crew}, l.Why)
 		}
 		if l.Status == Out && !l.EstOff.After(w.Now) {
-			l.Status = Off
+			l.Status, l.ActOff = Off, l.EstOff
 			a.At = l.To
 		}
 		if l.Status == Off && !l.EstOn.After(w.Now) && w.divert(a, l) {
 			return
 		}
 		if l.Status == Off && !l.EstOn.After(w.Now) {
-			l.Status = On
+			l.Status, l.ActOn = On, l.EstOn
 		}
 		if w.Now.Minute()%15 == 0 {
 			w.swap(a, i+1)
@@ -63,10 +64,17 @@ func (w *World) fly(a *Aircraft) {
 func (w *World) await(l *Leg) {
 	switch next := w.Now.Add(Tick); l.Status {
 	case Scheduled:
+		w.prepare(l)
 		if l.EstOut.Before(next) {
 			w.at(l, next)
 		}
-	case Off, Out:
+	case Out:
+		if l.EstOff.Before(next) {
+			l.EstOff = next
+			l.EstOn = next.Add(w.air(l.From, l.To))
+			l.EstIn = l.EstOn.Add(w.taxi(l.To, false))
+		}
+	case Off:
 		if l.EstOn.Before(next) {
 			l.EstOn, l.EstIn = next, next.Add(taxiIn)
 		}
@@ -80,7 +88,7 @@ func (w *World) await(l *Leg) {
 // arrive ends a leg at the gate and works out what it means for the next.
 func (w *World) arrive(a *Aircraft, i int) {
 	l := w.Legs[a.Legs[i]]
-	l.Status, a.At = In, l.To
+	l.Status, a.At, l.ActIn = In, l.To, l.EstIn
 	e := w.log("leg.in", l.ID, map[string]string{"callsign": l.Callsign, "at": l.To, "tail": l.Tail, "late": minutes(l.Delay())}, l.Why)
 	if c := w.Crews[l.Crew]; c != nil {
 		c.At = l.To
@@ -107,7 +115,7 @@ func (w *World) expect(a *Aircraft, i int) {
 	if l.Status != Scheduled {
 		return
 	}
-	out, why := later(l.SchedOut, l.EstOut), l.Why
+	out, why := later(l.SchedOut.Add(-l.Early), l.EstOut), l.Why
 	for j := i - 1; j >= 0; j-- {
 		p := w.Legs[a.Legs[j]]
 		if p.Status == Cancelled {
@@ -146,9 +154,9 @@ func (w *World) expect(a *Aircraft, i int) {
 // at sets when a leg leaves the gate and what follows from it.
 func (w *World) at(l *Leg, out time.Time) {
 	l.EstOut = out
-	l.EstOff = out.Add(taxiOut)
+	l.EstOff = out.Add(w.taxi(l.From, true))
 	l.EstOn = l.EstOff.Add(w.air(l.From, l.To))
-	l.EstIn = l.EstOn.Add(taxiIn)
+	l.EstIn = l.EstOn.Add(w.taxi(l.To, false))
 }
 
 // release decides whether a leg that is ready may go. It makes the crew
@@ -170,6 +178,10 @@ func (w *World) release(a *Aircraft, l *Leg) bool {
 	if s, c := w.airline(l.Airline); s > sev {
 		sev, cause = s, c
 	}
+	if w.withdrawn(l) {
+		w.cancel(a, l, "operational", l.Why)
+		return false
+	}
 	switch {
 	case sev >= 3:
 		l.Why = cause
@@ -188,6 +200,12 @@ func (w *World) release(a *Aircraft, l *Leg) bool {
 		c.Start = l.EstOut.Add(-reporting)
 	}
 	return true
+}
+
+// withdrawn draws the few flights that an airline takes off the schedule for
+// its own reasons. Weather and long delays cancel most of the others.
+func (w *World) withdrawn(l *Leg) bool {
+	return !w.Quiet && !l.Extra && w.Net.Cancelled > 0 && w.rand("withdrawn", l.ID).Float64() < min(.02, w.Net.Cancelled)/2
 }
 
 // relieve replaces a crew that has been on duty too long.

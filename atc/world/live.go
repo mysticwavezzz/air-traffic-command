@@ -70,15 +70,19 @@ func (w *World) Departed(id string, at time.Time, causes ...uint64) {
 	if l == nil || !l.Live {
 		return
 	}
-	l.Status, l.EstOff, l.Live = Off, at, false
-	if l.EstOut.Add(5 * time.Minute).After(at) {
+	pushed := l.Status == Out
+	l.Status, l.EstOff, l.Live, l.ActOff = Off, at, false, at
+	if !pushed && l.EstOut.Add(5*time.Minute).After(at) {
 		l.EstOut = at.Add(-5 * time.Minute)
 		if i := w.before(l); i != nil && l.EstOut.Before(i.EstIn) {
 			l.EstOut = i.EstIn
 		}
 	}
+	if !pushed {
+		l.ActOut = l.EstOut
+	}
 	l.EstOn = at.Add(w.air(l.From, l.To))
-	l.EstIn = l.EstOn.Add(taxiIn)
+	l.EstIn = l.EstOn.Add(w.taxi(l.To, false))
 	w.Aircraft[l.Tail].At = l.To
 	w.log("leg.out", l.ID, map[string]string{"callsign": l.Callsign, "from": l.From, "to": l.To, "tail": l.Tail, "crew": l.Crew, "session": "true",
 		"late": minutes(l.EstOut.Sub(l.SchedOut))}, append(causes, l.Why)...)
@@ -100,7 +104,7 @@ func (w *World) before(l *Leg) *Leg {
 // Landed is reported when a leg landed.
 func (w *World) Landed(id string, at time.Time) {
 	if l := w.Legs[id]; l != nil && l.Live {
-		l.Status, l.EstOn = On, at
+		l.Status, l.EstOn, l.ActOn = On, at, at
 		if l.EstIn.Before(at) {
 			l.EstIn = at
 		}
@@ -145,7 +149,11 @@ func (w *World) Release() {
 		switch l.Status {
 		case Scheduled:
 			w.at(l, later(l.EstOut, w.Now.Add(Tick)))
-		case Off, Out:
+		case Out:
+			l.EstOff = later(l.EstOff, w.Now.Add(Tick))
+			l.EstOn = later(l.EstOn, l.EstOff.Add(w.air(l.From, l.To)))
+			l.EstIn = l.EstOn.Add(w.taxi(l.To, false))
+		case Off:
 			l.EstOn = later(l.EstOn, w.Now.Add(Tick))
 			l.EstIn = l.EstOn.Add(taxiIn)
 		case On:

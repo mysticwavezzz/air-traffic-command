@@ -426,7 +426,7 @@ func (p *parser) run() {
 			p.add(order.Order{Kind: order.ReadbackCorrect})
 		case p.take("push back approved", "pushback approved", "push approved", "push and start approved",
 			"pushback and start approved", "push at your discretion"):
-			p.add(order.Order{Kind: order.Push})
+			p.add(order.Order{Kind: order.Push, Tail: p.tail()})
 		case p.take("cancel takeoff clearance", "cancel take off clearance", "cancel takeoff", "abort takeoff"):
 			p.add(order.Order{Kind: order.CancelTakeoff})
 		case p.take("cleared for takeoff", "cleared for take off", "clear for takeoff", "cleared takeoff", "cleared for the takeoff"):
@@ -735,4 +735,36 @@ func (p *parser) procedure() string {
 		stem = strings.ToUpper(p.ws[i].text)
 	}
 	return stem + number
+}
+
+// tail reads where the tail is to point after a pushback: "tail south", "tail
+// to the south", or "face north", which means the same.
+func (p *parser) tail() string {
+	compass := []string{"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"}
+	was := p.i
+	p.take("onto alpha", "on to alpha", "onto the ramp")
+	nose := false
+	switch {
+	case p.take("tail to the", "tail facing", "tail", "tale"):
+	case p.take("nose to the", "nose", "facing", "face", "facing to the"):
+		nose = true
+	default:
+		p.i = was
+		return ""
+	}
+	for i := len(compass) - 1; i >= 0; i-- {
+		c := compass[i]
+		two := ""
+		if len(c) > 5 {
+			two = c[:5] + " " + c[5:]
+		}
+		if p.take(c) || two != "" && p.take(two) {
+			if nose {
+				c = compass[(i+4)%8]
+			}
+			return c
+		}
+	}
+	p.i = was
+	return ""
 }

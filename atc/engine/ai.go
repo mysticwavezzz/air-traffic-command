@@ -192,6 +192,9 @@ func (s *Session) grounds(who, pos string) bool {
 			moving++
 		}
 	}
+	if s.Cfg.Ramp && !s.Cfg.PushControl && s.Now().Second() == 0 && (moving >= maxQueue || s.PushControl && moving <= maxQueue/2) {
+		s.controlPushes(who, moving >= maxQueue)
+	}
 	for _, f := range s.mine(pos) {
 		a := s.Surf.Get(f.Callsign)
 		if a == nil {
@@ -213,7 +216,7 @@ func (s *Session) grounds(who, pos string) bool {
 		switch f.Request {
 		case pilot.NeedPush:
 			if moving < maxQueue && s.clearBehind(f) {
-				return s.tell(who, f, order.Order{Kind: order.Push})
+				return s.tell(who, f, order.Order{Kind: order.Push, Tail: s.tailFor(f)})
 			}
 		case pilot.NeedTaxi:
 			node, err := s.Surf.DepartureNode(f.Runway, "")
@@ -228,7 +231,10 @@ func (s *Session) grounds(who, pos string) bool {
 				}
 				return s.tell(who, f, o)
 			}
-		case pilot.NeedParking:
+		case pilot.NeedParking, pilot.NeedReturn:
+			if s.standFor(f) != nil {
+				continue
+			}
 			if via, cross, ok := s.plan(f, f.Stand); ok {
 				o := order.Order{Kind: order.TaxiPark, Via: via}
 				if len(cross) > 0 {
