@@ -42,7 +42,7 @@ ok  	github.com/mmp/vice/atc/voice	0.118s
 ok  	github.com/mmp/vice/atc/world	11.166s
 ```
 
-`scripts/check_package.sh`, `scripts/check_windows_package.sh` and `scripts/check_source.sh` are run on the final packages after this file is written; the release report says so.
+All three passed on the packages: `scripts/check_package.sh`, `scripts/check_windows_package.sh` and `scripts/check_source.sh`.
 
 ## The full acceptance run
 

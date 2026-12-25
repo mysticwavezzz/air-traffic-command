@@ -44,7 +44,7 @@ No test was removed or switched off.
 
 ## 3. Test results
 
-**The full acceptance run, at commit `1024a59`: 104 checks passed, 1 failed, 7 could not be run here.** The failure was the 156 synthetic calls: one with noise was misunderstood (section 2). It was fixed in `a397c41`, the version in the packages, a change of a few lines in how text is read.
+**The full acceptance run, at commit `1024a59`: 104 checks passed, 1 failed, 6 could not be run here.** The failure was the 156 synthetic calls: one with noise was misunderstood (section 2). It was fixed in `a397c41`, the version in the packages, a change of a few lines in how text is read.
 On that version `TestCorpus` was run again and passed, as did all Go tests of `atc/`, the package checks and the source restore. **The full run was not repeated on it.** Each check with its command and output is in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 | Area | Result |
