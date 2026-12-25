@@ -65,6 +65,8 @@ type Air interface {
 	Check(callsign, commands string) bool
 	Deviate(callsign string, heading int) (string, error)
 	Prioritize(callsign string)
+	// Space asks for at least so many miles between arrivals.
+	Space(miles float64)
 	// Suggest says what the AI controller would do next, or nil. It changes
 	// nothing.
 	Suggest() *Hint
@@ -297,5 +299,6 @@ func (s *Synthetic) Storms() []Storm                     { return nil }
 func (s *Synthetic) Check(string, string) bool           { return true }
 func (s *Synthetic) Deviate(string, int) (string, error) { return "", errNoRadar }
 func (s *Synthetic) Prioritize(string)                   {}
+func (s *Synthetic) Space(float64)                       {}
 
 var errNoRadar = errors.New("no radar here")

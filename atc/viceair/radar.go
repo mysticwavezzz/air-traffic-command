@@ -65,6 +65,7 @@ type radar struct {
 	said   []Exchange
 	held   map[string]*holding // arrivals that the center holds
 	let    time.Time           // when it let the last one go
+	space  float64             // miles between arrivals that the tower asked for
 	closed bool                // no runway can take arrivals
 	ps     map[string]*path    // where everybody will be, while deciding
 }
@@ -411,7 +412,7 @@ func (r *radar) sequence() {
 	for i, cs := range r.order {
 		at := etas[cs]
 		if i > 0 {
-			nm := max(5.5, wakeMiles(r.a.Sim.Aircraft[av.ADSBCallsign(r.order[i-1])].CWT(), r.a.Sim.Aircraft[av.ADSBCallsign(cs)].CWT())+0.5)
+			nm := max(5.5, r.space, wakeMiles(r.a.Sim.Aircraft[av.ADSBCallsign(r.order[i-1])].CWT(), r.a.Sim.Aircraft[av.ADSBCallsign(cs)].CWT())+0.5)
 			at = max(at, slot+time.Duration(nm/145*3600)*time.Second)
 		}
 		slot = at

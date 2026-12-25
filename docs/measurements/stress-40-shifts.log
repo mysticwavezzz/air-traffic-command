@@ -1,0 +1,83 @@
+day 0 south wind 270@4: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 4 south wind 210@9: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 8 south wind 200@12: dep 25 arr 27 ga 0 findings 0 waiting 0
+   map[], 0 storms
+day 12 north wind 270@3: dep 25 arr 25 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 16 north wind 240@5: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 20 south wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 24 south wind 190@10: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 28 south wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 32 north wind 020@5: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 36 north wind 000@3: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 1 north wind 000@0: dep 25 arr 26 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 5 north wind 350@10: dep 25 arr 25 ga 0 findings 1 waiting 2
+   map[], 0 storms
+   14:04:40 minor radar-separation N4776: GJS3070 and N4776 came within 2.0 miles and 826 feet
+day 9 north wind 260@14: dep 25 arr 26 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 13 south wind 140@4: dep 25 arr 28 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 17 north wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 21 north wind 000@3: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 25 south wind 250@9: dep 25 arr 25 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 29 north wind 240@3: dep 25 arr 25 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 33 north wind 300@5: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 37 north wind 020@11: dep 25 arr 25 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 2 north wind 360@9: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 6 south wind 200@9: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 10 north wind 260@19: dep 16 arr 24 ga 2 findings 0 waiting 4
+   map[go around: instructed:2], 0 storms
+day 14 north wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 18 north wind 320@9: dep 25 arr 28 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 22 south wind 250@11: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 26 north wind 290@8: dep 24 arr 26 ga 0 findings 1 waiting 2
+   map[], 0 storms
+   21:46:45 minor radar-separation N3300: EDV2580 and N3300 came within 2.8 miles and 270 feet
+day 30 north wind 350@9: dep 25 arr 27 ga 0 findings 0 waiting 0
+   map[], 0 storms
+day 34 north wind 030@5: dep 25 arr 26 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 38 south wind 210@6: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 3 north wind 310@5: dep 25 arr 28 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 7 north wind 320@7: dep 25 arr 25 ga 1 findings 0 waiting 2
+   map[asks minimum_fuel:1 asks priority:1 go around: no landing clearance:1], 0 storms
+day 11 south wind 240@13: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 15 south wind 230@9: dep 25 arr 28 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 19 north wind 090@3: dep 25 arr 27 ga 0 findings 0 waiting 1
+   map[], 0 storms
+day 23 north wind 310@3: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 27 north wind 310@9: dep 25 arr 26 ga 0 findings 0 waiting 2
+   map[], 0 storms
+day 31 north wind 020@4: dep 25 arr 25 ga 0 findings 1 waiting 2
+   map[], 0 storms
+   12:16:45 major radar-separation N576: EDV2409 and N576 came within 1.8 miles and 561 feet
+day 35 north wind 270@4: dep 25 arr 25 ga 0 findings 0 waiting 3
+   map[], 0 storms
+day 39 south wind 220@8: dep 25 arr 25 ga 0 findings 0 waiting 2
+   map[], 0 storms

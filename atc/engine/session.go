@@ -157,6 +157,7 @@ type Session struct {
 	last    map[string]*lastDeparture // by runway pair
 	flow    string
 	landing string                       // the runways that arrivals are sent to
+	spaced  bool                         // the tower has asked approach for room to depart
 	hooks   map[int]func(outcome string) // what answered phone calls lead to
 	aiBusy  map[string]time.Time
 	// promised holds the routes that AI ground has given out lately.
@@ -377,6 +378,9 @@ func (s *Session) Step() {
 	s.controllers()
 	if s.metrics.Ticks%5 == 0 {
 		s.separation()
+	}
+	if s.metrics.Ticks%60 == 0 {
+		s.spacing()
 	}
 	if s.metrics.Ticks%300 == 0 {
 		s.chooseFlow()

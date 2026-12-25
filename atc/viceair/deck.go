@@ -128,3 +128,6 @@ func (a *Air) Prioritize(callsign string) {
 		v.first, v.again = true, true
 	}
 }
+
+// Space sets how far apart the arrivals are to land.
+func (a *Air) Space(miles float64) { a.radar.space = miles }

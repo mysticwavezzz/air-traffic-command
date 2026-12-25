@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mmp/vice/atc/coord"
+	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/order"
@@ -457,6 +458,50 @@ func (s *Session) gap(st policy.Runway) float64 {
 // the takeoff roll.
 func (s *Session) toRoll(a *ground.Aircraft) float64 {
 	return 30 + s.remaining(a)/18 + 55
+}
+
+// roomy is how far apart arrivals are, in miles, for one departure to go
+// between every two.
+const roomy = 8
+
+// spacing has the tower ask approach for room between the arrivals when
+// departures pile up behind them, and say when it is no longer needed. It is
+// a phone call if there is a person at either end.
+func (s *Session) spacing() {
+	tw, ap := s.position("tower"), s.position("approach")
+	if tw == "" || ap == "" || !strings.HasPrefix(s.Board.Staff(tw), AI) {
+		return
+	}
+	waiting := 0
+	for _, f := range s.Flights() {
+		if a := s.Surf.Get(f.Callsign); a != nil && f.Departure && a.Phase == ground.HoldShort && s.Now().Sub(a.PhaseSince) > 3*time.Minute {
+			waiting++
+		}
+	}
+	want := waiting > 0
+	if want == s.spaced || !want && s.metrics.Ticks%600 != 0 {
+		return
+	}
+	miles, text := 0.0, "normal spacing is fine again"
+	if want {
+		miles, text = roomy, "request "+strconv.Itoa(roomy)+" miles between arrivals, departures are waiting"
+	}
+	s.spaced = want
+	apply := func() {
+		s.Air.Space(miles)
+		s.log("coordination.spacing", event.SourceAI, s.Board.Staff(tw), "", map[string]string{"from": tw, "to": ap, "text": text})
+	}
+	if strings.HasPrefix(s.Board.Staff(ap), AI) {
+		apply() // over the landline between two AI controllers
+		return
+	}
+	if c, err := s.Board.Ring(tw, ap, coord.TopicSpacing, "", text, s.Now()); err == nil {
+		s.hooks[c.ID] = func(outcome string) {
+			if outcome == "approved" {
+				apply()
+			}
+		}
+	}
 }
 
 func (s *Session) towers(who, pos string) bool {
