@@ -241,13 +241,13 @@
     ]
    },
    {
-    "claim": "four shifts of 100 minutes with nobody playing, with overflights and VFR traffic",
+    "claim": "five shifts of two hours with nobody playing, with overflights and VFR traffic",
     "pkgs": [
      "./atc/viceair"
     ],
     "test": "TestStress",
     "env": [
-     "ATC_STRESS=4",
+     "ATC_STRESS=5",
      "ATC_RATE=14"
     ],
     "show": true

@@ -50,7 +50,7 @@ func (a *Air) Tracks() map[string]Track {
 			continue
 		}
 		t := Track{Squawk: fp.AssignedSquawk.String(), Tracker: string(fp.TrackingController), Handoff: string(fp.HandoffController),
-			Mine: a.radar.ours(fp.TrackingController), Offered: a.radar.offered(fp), Exit: string(ac.Exit.Base()), Cruise: ac.CruiseAltitude,
+			Mine: a.radar.ours(fp.TrackingController), Offered: a.radar.offered(ac.ADSBCallsign, fp), Exit: string(ac.Exit.Base()), Cruise: ac.CruiseAltitude,
 			Cleared: ac.Nav.Approach.Cleared, Scratch: fp.Scratchpad, Departure: ac.DepartedHere()}
 		if v := a.radar.known[string(cs)]; v != nil {
 			t.CallsUp = v.called

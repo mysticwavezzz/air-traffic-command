@@ -269,7 +269,7 @@ func (r *radar) handoffs() []string {
 		if fp == nil {
 			continue
 		}
-		if r.offered(fp) {
+		if r.offered(cs, fp) {
 			if err := s.AcceptHandoff(r.a.tcw, fp.ACID); err != nil {
 				return []string{string(cs) + " accept handoff: " + err.Error()}
 			}
@@ -302,15 +302,17 @@ func (r *radar) leaving() string {
 	return ""
 }
 
-func (r *radar) offered(fp *sim.FlightPlan) bool {
-	return fp != nil && fp.HandoffController != "" && r.ours(fp.HandoffController) && !r.ours(fp.TrackingController)
+// offered reports whether an aircraft may be taken from another facility. The
+// center keeps one that it holds until it has let it go.
+func (r *radar) offered(cs av.ADSBCallsign, fp *sim.FlightPlan) bool {
+	return fp != nil && r.held[string(cs)] == nil && fp.HandoffController != "" && r.ours(fp.HandoffController) && !r.ours(fp.TrackingController)
 }
 
 // Offered returns the aircraft that other facilities hand to this one.
 func (a *Air) Offered() []string {
 	var out []string
 	for _, cs := range util.SortedMapKeys(a.Sim.Aircraft) {
-		if a.radar.offered(a.radar.plan(a.Sim.Aircraft[cs])) {
+		if a.radar.offered(cs, a.radar.plan(a.Sim.Aircraft[cs])) {
 			out = append(out, string(cs))
 		}
 	}

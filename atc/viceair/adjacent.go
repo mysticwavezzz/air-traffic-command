@@ -56,8 +56,12 @@ func (r *radar) adjacent() []string {
 		}
 	}
 	slices.SortStableFunc(mine, func(a, b string) int { return int(far[a] - far[b]) })
-	for cs := range r.held {
+	for _, cs := range util.SortedMapKeys(r.held) {
 		if !slices.Contains(mine, cs) {
+			// Whoever took it over did not take over the holding.
+			if ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]; ac != nil && r.known[cs] != nil {
+				r.resume(ac, r.held[cs])
+			}
 			delete(r.held, cs)
 		}
 	}
@@ -81,7 +85,7 @@ func (r *radar) adjacent() []string {
 			}
 		}
 		ac := r.a.Sim.Aircraft[av.ADSBCallsign(best)]
-		ac.DirectFix(r.held[best].fix, av.TurnClosest, r.a.Sim.State.SimTime, 0)
+		r.resume(ac, r.held[best])
 		delete(r.held, best)
 		r.let = now
 		did = append(did, best+" released by center")
@@ -115,6 +119,20 @@ func (r *radar) adjacent() []string {
 		}
 	}
 	return did
+}
+
+// resume sends an arrival on from its holding, to the fix after the one it
+// held at: sent to that one, it might circle it without ever hitting it.
+func (r *radar) resume(ac *sim.Aircraft, h *holding) {
+	to, held := h.fix, false
+	for _, wp := range ac.Nav.Waypoints {
+		if held && av.IsNamedFix(wp.Fix) {
+			to = wp.Fix
+			break
+		}
+		held = held || wp.Fix == h.fix
+	}
+	ac.DirectFix(to, av.TurnClosest, r.a.Sim.State.SimTime, 0)
 }
 
 // hold has an arrival hold at the first fix on its way that it can still

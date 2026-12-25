@@ -78,5 +78,15 @@ func TestStress(t *testing.T) {
 		for _, fd := range s.Findings {
 			fmt.Printf("   %s %s %s %s: %s\n", fd.At.Format("15:04:05"), fd.Severity, fd.Rule, fd.Callsign, fd.Text)
 		}
+		if rate <= 14 { // what the airport can take
+			if m.Arrivals < 18 || m.Departures < 15 {
+				t.Errorf("day %d: only %d arrivals and %d departures; somebody is stuck", d, m.Arrivals, m.Departures)
+			}
+			for _, fd := range s.Findings {
+				if fd.Severity >= policy.Major {
+					t.Errorf("day %d: %s", d, fd.Text)
+				}
+			}
+		}
 	}
 }

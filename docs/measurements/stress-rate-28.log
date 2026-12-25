@@ -1,0 +1,20 @@
+day 0 south wind 270@4: dep 31 arr 34 ga 0 findings 0 waiting 6
+   map[asks minimum_fuel:3 asks priority:5 told roger:8], 0 storms
+day 4 south wind 210@9: dep 31 arr 31 ga 0 findings 1 waiting 8
+   map[asks minimum_fuel:3 asks priority:4 told roger:7], 0 storms
+   12:19:30 minor radar-separation GJS2041: EJA3759 and GJS2041 came within 3.0 miles and 0 feet
+day 1 north wind 000@0: dep 41 arr 31 ga 0 findings 1 waiting 8
+   map[asks minimum_fuel:4 asks priority:4 told roger:7], 0 storms
+   09:11:25 major radar-separation N2228: GJS1564 and N2228 came within 2.4 miles and 648 feet
+day 5 north wind 350@10: dep 43 arr 31 ga 0 findings 1 waiting 7
+   map[asks priority:2 told roger:2], 0 storms
+   14:51:25 minor radar-separation N3518: EDV1159 and N3518 came within 2.9 miles and 862 feet
+day 2 north wind 360@9: dep 37 arr 34 ga 1 findings 0 waiting 9
+   map[asks minimum_fuel:4 asks priority:2 go around: instructed:1 told roger:6], 0 storms
+day 6 south wind 200@9: dep 34 arr 32 ga 0 findings 1 waiting 8
+   map[asks minimum_fuel:5 asks priority:4 told roger:8], 0 storms
+   15:01:30 minor radar-separation JBU1406: EJA4674 and JBU1406 came within 2.7 miles and 749 feet
+day 3 north wind 310@5: dep 48 arr 30 ga 0 findings 0 waiting 9
+   map[asks minimum_fuel:3 asks priority:3 told roger:6], 0 storms
+day 7 north wind 320@7: dep 40 arr 30 ga 2 findings 0 waiting 6
+   map[asks minimum_fuel:4 asks priority:2 go around: instructed:2 told roger:6], 0 storms

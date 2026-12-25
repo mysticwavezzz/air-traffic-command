@@ -1,32 +1,32 @@
 day 0 south wind 270@4: dep 25 arr 26 ga 0 findings 0 waiting 2
    map[], 0 storms
-day 4 south wind 210@9: dep 25 arr 13 ga 0 findings 0 waiting 15
-   map[asks minimum_fuel:3 asks priority:1 told roger:4], 0 storms
+day 4 south wind 210@9: dep 25 arr 28 ga 0 findings 0 waiting 3
+   map[], 0 storms
 day 8 south wind 200@12: dep 25 arr 27 ga 0 findings 0 waiting 2
    map[], 0 storms
-day 12 north wind 270@3: dep 25 arr 22 ga 0 findings 0 waiting 2
+day 12 north wind 270@3: dep 25 arr 24 ga 0 findings 0 waiting 2
    map[], 0 storms
 day 16 north wind 240@5: dep 25 arr 26 ga 0 findings 0 waiting 3
    map[], 0 storms
 day 20 south wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 2
    map[], 0 storms
-day 1 north wind 000@0: dep 25 arr 26 ga 0 findings 0 waiting 1
+day 1 north wind 000@0: dep 25 arr 26 ga 0 findings 0 waiting 2
    map[], 0 storms
 day 5 north wind 350@10: dep 25 arr 25 ga 0 findings 0 waiting 3
    map[], 0 storms
-day 9 north wind 260@14: dep 19 arr 26 ga 0 findings 0 waiting 2
+day 9 north wind 260@14: dep 19 arr 26 ga 0 findings 0 waiting 3
    map[], 0 storms
 day 13 south wind 140@4: dep 25 arr 28 ga 0 findings 0 waiting 1
    map[], 0 storms
 day 17 north wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 3
    map[], 0 storms
-day 21 north wind 000@3: dep 25 arr 23 ga 0 findings 0 waiting 3
+day 21 north wind 000@3: dep 25 arr 24 ga 0 findings 0 waiting 4
    map[], 0 storms
 day 2 north wind 360@9: dep 25 arr 26 ga 0 findings 0 waiting 4
    map[], 0 storms
 day 6 south wind 200@9: dep 25 arr 26 ga 0 findings 0 waiting 3
    map[], 0 storms
-day 10 north wind 260@19: dep 25 arr 26 ga 0 findings 1 waiting 2
+day 10 north wind 260@19: dep 25 arr 26 ga 0 findings 1 waiting 3
    map[], 0 storms
    18:39:05 minor radar-separation JBU1407: AAL1223 and JBU1407 came within 2.7 miles and 765 feet
 day 14 north wind 000@0: dep 25 arr 27 ga 0 findings 0 waiting 2
@@ -39,11 +39,11 @@ day 3 north wind 310@5: dep 25 arr 28 ga 0 findings 0 waiting 2
    map[], 0 storms
 day 7 north wind 320@7: dep 25 arr 25 ga 1 findings 0 waiting 4
    map[asks minimum_fuel:1 asks priority:1 go around: no landing clearance:1], 0 storms
-day 11 south wind 240@13: dep 25 arr 27 ga 0 findings 0 waiting 0
+day 11 south wind 240@13: dep 25 arr 27 ga 0 findings 0 waiting 1
    map[], 0 storms
 day 15 south wind 230@9: dep 25 arr 28 ga 0 findings 0 waiting 2
    map[], 0 storms
-day 19 north wind 090@3: dep 25 arr 26 ga 0 findings 0 waiting 2
+day 19 north wind 090@3: dep 25 arr 27 ga 0 findings 0 waiting 1
    map[], 0 storms
-day 23 north wind 310@3: dep 25 arr 26 ga 0 findings 0 waiting 1
+day 23 north wind 310@3: dep 25 arr 25 ga 0 findings 0 waiting 2
    map[], 0 storms
