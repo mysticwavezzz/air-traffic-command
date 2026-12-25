@@ -33,7 +33,7 @@ func TestImagery(t *testing.T) {
 			}
 			Credit string
 		}
-		if err := json.Unmarshal(b, &index); r.StatusCode != 200 || err != nil || index.Size != 512 || len(index.Levels) != 5 || index.Credit == "" {
+		if err := json.Unmarshal(b, &index); r.StatusCode != 200 || err != nil || index.Size != 512 || len(index.Levels) != 6 || index.Credit == "" {
 			t.Fatalf("%s: %s %v %s", at, r.Status, err, b)
 		}
 		for l, v := range index.Levels {

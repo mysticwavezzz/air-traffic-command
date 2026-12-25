@@ -8,7 +8,7 @@
 - **It shows what can be seen.** A ring of cloud closes in with the reported visibility; aircraft beyond it or above the ceiling are not shown.
 - Wheel zooms, Shift and wheel turns, drag moves. Drag a data block to put it elsewhere. D has the settings.
 - Strips, radar, runways, weather and the surface map open from View, also on another monitor.
-- The photographs are in the program; nothing is fetched. The package is about 50 MB larger.
+- The photographs are in the program; nothing is fetched. The package is about 65 MB larger.
 - At Norfolk the simulated taxiways and stands are made up and do not match the photograph.
 
 ## New in alpha 2A: the whole interface

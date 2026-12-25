@@ -42,7 +42,7 @@ Font License, version 1.1. Its text is in atc/ui/web/fonts/OFL.txt and at the en
 
 See DATA_MANIFEST.json.
 
-The aerial photographs of the Tower Cab are from the National Agriculture Imagery Program of the US Department of Agriculture, taken from US Topo maps of the US Geological Survey. Wingspans and lengths of aircraft are from the FAA Aircraft Characteristics Database. All are works of the US Government and in the public domain.
+The aerial photographs of the Tower Cab are from the National Agriculture Imagery Program of the US Department of Agriculture, taken from US Topo maps and the image service of the US Geological Survey. Wingspans and lengths of aircraft are from the FAA Aircraft Characteristics Database. All are works of the US Government and in the public domain.
 
 ## Go modules in the `atc` program
 

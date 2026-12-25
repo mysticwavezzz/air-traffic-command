@@ -81,7 +81,7 @@ export const cabin = {
       h('fieldset', h('legend', 'Status line'), pick('status', 'Place', [['top', 'Top'], ['bottom', 'Bottom'], ['off', 'Off']]), tick('metar', 'Whole weather report'), slide('statusText', 'Size', 10, 24)),
       h('fieldset', h('legend', 'Other'), tick('lock', 'Mouse does not move the view'), this.s?.kind === 'practice' ? tick('clear', 'Unlimited visibility (practice)') : null, h('button', { type: 'button', 'data-key': 'cab-default', onclick: () => { Object.assign(p, structuredClone(CAB)); this.setting(); m.reset(); set('photo', true); } }, 'Set back')),
       h('p.hint_', 'Drag a data block to move it. Click an aircraft to select it, again to hide its block. Wheel: zoom. Shift and wheel: turn. 1 to 9: side of the blocks. / and 0 to 5: leader length.'),
-      m.none ? h('p.hint_', 'There is no photograph of this airport.') : h('p.hint_', 'Photograph: USDA NAIP, by way of USGS US Topo. Not for navigation.'),
+      m.none ? h('p.hint_', 'There is no photograph of this airport.') : h('p.hint_', 'Photograph: USDA NAIP, from the USGS. Not for navigation.'),
       m.drawn ? null : h('p.hint_.warn', 'The taxiways and stands of this airport are made up for the simulation. They are drawn over the photograph and do not match it.')]);
   },
 };

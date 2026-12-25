@@ -90,6 +90,6 @@ Plain modules without a build step; what they send and get is in [API.md](API.md
 | `cab.js`, `cabin.js`, `aircraft.js`, `types.js` | the Tower Cab: its view (camera, photograph, diagram, clouds, aircraft, data blocks), what stands around it (mixed into `Desk`), the outlines and the sizes of aircraft |
 | `office.js`, `parts.js`, `replay.js`, `office.css` | the pages outside of a shift, their pieces, the debriefing |
 
-The Tower Cab is `#/cab/ID`, the surface map `#/work/ID`, one part in its own window `#/window/ID/part` or, with the cab's settings, `#/window/ID/part/cab`. The cab keeps its settings under `ID cab`; notes and the order of strips are those of the position. Its photographs are tiles of 512 pixels at five scales in `resources/atc/imagery`, embedded in the program and served by `GET /imagery/`. `scripts/imagery` makes them from USGS US Topo maps.
+The Tower Cab is `#/cab/ID`, the surface map `#/work/ID`, one part in its own window `#/window/ID/part` or, with the cab's settings, `#/window/ID/part/cab`. The cab keeps its settings under `ID cab`; notes and the order of strips are those of the position. Its photographs are tiles of 512 pixels at six scales in `resources/atc/imagery`, embedded in the program and served by `GET /imagery/`. `scripts/imagery/build.py` makes them from USGS US Topo maps, and `sharper.py` adds the finest scale from the USGS image service.
 
 A layout is kept per position with a version (`LAYOUT` in `work.js`). When it is another one, all but notes and the order of strips is dropped.
