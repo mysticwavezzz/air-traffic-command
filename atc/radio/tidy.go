@@ -20,7 +20,7 @@ var (
 	glued   = regexp.MustCompile(`(?i)\b(cross|for|of|exit|to)-?runway\b`)
 	across  = regexp.MustCompile(`(?i)\bacross runway\b`)
 	holds   = regexp.MustCompile(`(?i)\bhold positions\b`)
-	short   = regexp.MustCompile(`(?i)\bh(?:o|e)ld(?:s|ing)? short(?:er|ly)?\b(?: over)?`)
+	short   = regexp.MustCompile(`(?i)\b(?:h(?:o|e)ld(?:s|ing)?|(?:f|g|b|c|t|s)old) short(?:er|ly)?\b(?: over)?`)
 	win     = regexp.MustCompile(`(?i)\bwin ?(\d)`)
 	number  = regexp.MustCompile(`(?i)\brunway(\d)`)
 	reback  = regexp.MustCompile(`(?i)\bre-?back\b|\bread-back\b`)

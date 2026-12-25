@@ -124,7 +124,14 @@ func Parse(s string, ctx Context) Result {
 		r.Reason = "not understood: " + strings.Join(p.skipped, " ")
 		r.Confidence = min(conf, 0.4)
 	default:
-		if why := contradiction(p.orders); why != "" {
+		why := contradiction(p.orders)
+		if why == "" {
+			why = Doubt(s, ctx.Stations)
+		}
+		if why == "" && slices.ContainsFunc(p.skipped, func(w string) bool { return slices.Contains(grave, w) }) {
+			why = "not understood: " + strings.Join(p.skipped, " ")
+		}
+		if why != "" {
 			r.Status, r.Reason, r.Orders = Clarify, why, nil
 			return r
 		}
@@ -133,6 +140,10 @@ func Parse(s string, ctx Context) Result {
 	}
 	return r
 }
+
+// grave are words that may not go missing from what is understood, however
+// well the rest was: they are what keeps aircraft off a runway.
+var grave = []string{"short", "hold", "cross", "stop", "cancel", "not", "negative", "abort", "unable"}
 
 // contradiction returns why the orders of one transmission cannot all be
 // meant.
