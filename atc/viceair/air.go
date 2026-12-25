@@ -39,6 +39,8 @@ type Config struct {
 	Seed      uint64
 	VFR       float64 // scales the VFR traffic around the airport; 0 for none
 	Calm      bool    // no weather
+	Overs     bool    // with the scenario's overflights
+	Enroute   bool    // a center sector, with the scenario's own traffic
 	Tower     string  // what the tower is called, and its frequency
 	LogDir    string
 }
@@ -154,8 +156,15 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 			return nil, err
 		}
 	}
-	s.StartWith(fs)
-	for a.Now().Before(cfg.Start) {
+	if cfg.Enroute {
+		s.Prespawn()
+	} else {
+		s.StartWith(fs)
+	}
+	if cfg.Overs {
+		s.ScheduleOverflights(sim.NewSimTime(cfg.Start.Add(24 * time.Hour)))
+	}
+	for !cfg.Enroute && a.Now().Before(cfg.Start) {
 		a.Step()
 		a.Calls()
 		a.Assist()

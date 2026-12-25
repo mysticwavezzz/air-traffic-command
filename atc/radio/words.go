@@ -191,7 +191,8 @@ var opening = map[string]bool{"runway": true, "maintain": true, "climb": true, "
 // misheard finds the aircraft when the name of the airline makes no sense but
 // the whole flight number is there. Speech recognition gets names wrong far
 // more often than digits. The name must not be another airline's on the
-// frequency, and no other flight may have nearly the same number; then it is
+// frequency, and no other flight may have nearly the same number, unless what
+// was said is a good deal more like the one name than the other; then it is
 // better to ask.
 func misheard(ws []word, roster []Station) Match {
 	n := 0
@@ -211,7 +212,14 @@ func misheard(ws []word, roster []Station) Match {
 		said.WriteString(ws[end].text)
 	}
 	m := Match{Confidence: 0.65, used: end}
-	near := 0
+	like := func(st Station) float64 {
+		best := similarity(name, strings.ToLower(st.Telephony))
+		for _, a := range callsign.Aliases(st.Telephony) {
+			best = max(best, similarity(name, strings.ToLower(a)))
+		}
+		return best
+	}
+	sure, near := 0.0, -1.0 // how much the names are like what was said
 	for _, st := range roster {
 		if st.Telephony == "" {
 			continue
@@ -221,12 +229,12 @@ func misheard(ws []word, roster []Station) Match {
 		}
 		switch d := hamming(said.String(), st.number()); {
 		case d == 0 && end-n >= 3 && m.Callsign == "":
-			m.Callsign = st.Callsign
+			m.Callsign, sure = st.Callsign, like(st)
 		case d <= 1:
-			near++
+			near = max(near, like(st))
 		}
 	}
-	if m.Callsign == "" || near > 0 {
+	if m.Callsign == "" || near > sure-0.2 {
 		return Match{}
 	}
 	return m

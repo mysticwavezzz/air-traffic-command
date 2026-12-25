@@ -101,6 +101,10 @@ func CallName(callsign, telephony string) string {
 	n := strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 	ws := strings.Fields(telephony)
 	for i, w := range ws {
+		if strings.EqualFold(w, callsign[:len(callsign)-len(n)]) {
+			ws[i] = strings.ToUpper(w) // UPS says its letters
+			continue
+		}
 		ws[i] = strings.ToUpper(w[:1]) + w[1:]
 	}
 	return strings.Join(append(ws, n), " ")

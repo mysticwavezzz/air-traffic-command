@@ -262,6 +262,13 @@ func (s *Sim) StartWith(fs FlightSchedule) {
 	s.wxModel.SetWait(true)
 }
 
+// ScheduleOverflights adds the scenario's own overflights from now until a
+// time to a sim that was started with StartWith.
+func (s *Sim) ScheduleOverflights(until Time) {
+	s.generateScenarioOverflights(s.State.SimTime, until)
+	s.Schedule.sortEntries()
+}
+
 // AddScheduled adds flights to the ones the sim is to fly.
 func (s *Sim) AddScheduled(deps []ScheduledDeparture, arrs []ScheduledArrival) {
 	s.Schedule.Departures = append(slices.Clone(s.Schedule.Departures), deps...)

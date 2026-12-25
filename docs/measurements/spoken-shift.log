@@ -1,0 +1,7 @@
+    native_test.go:94: say again: "Brickyard 2452, runway 16, taxi via A, U1, hold short of runway 20" was heard as "PRICALA245, runway one six, taxi via alpha, uniform one, hold short of runway two zero": nobody by that callsign
+    native_test.go:94: say again: "Allegiant 1570, pushback approved" was heard as "ely J One Five Seven Zero, pushback approved": nobody by that callsign
+    native_test.go:94: say again: "Allegiant 1570, runway 16, taxi via A, U1, hold short of runway 20" was heard as "LIFEGUARD1570, runway one six, taxi via alpha, uniform one, hold short of runway two zero": not sure who was called
+    native_test.go:127: 30 instructions spoken: 27 understood as meant, 3 to be repeated, 0 misunderstood
+    native_test.go:128: from release to text: median 688ms, 95% 1.567s; synthesis: median 1.639s, 95% 4.434s
+    native_test.go:129: heard from pilots: ["Richmond Ground, Ups 4305, at terminal stand 3, ready to push with information bravo" "push approved, Ups 4305" "Richmond Ground, Allegiant 1570, at terminal stand 1, ready to push with information bravo" "Richmond Ground, Brickyard 2452, at terminal stand 2, ready to push with information bravo" "Richmond Ground, Ups 4305, ready to taxi"]
+--- PASS: TestSpokenShift (106.55s)
