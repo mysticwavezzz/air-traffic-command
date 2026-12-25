@@ -33,6 +33,12 @@ type Recognizer interface {
 	Recognize(audio []int16) (string, error)
 }
 
+// Listener is a Recognizer that knows how sure it is, from 0 to 1, and can
+// listen a second time in another way.
+type Listener interface {
+	Hear(audio []int16, again bool) (text string, sure float64, err error)
+}
+
 // Synthesizer turns text into audio for the loudspeaker. The same seed gives
 // the same radio.
 type Synthesizer interface {
@@ -50,6 +56,7 @@ var ErrNoModel = errors.New("speech recognition is not available; type instead")
 // Heard is what the recognizer made of a transmission.
 type Heard struct {
 	Text       string        `json:"text"`
+	Second     string        `json:"second,omitempty"` // what a second hearing made of it, if the first was not understood
 	Confidence float64       `json:"confidence"`
 	Audio      time.Duration `json:"audio"` // how long the button was held
 	Took       time.Duration `json:"took"`  // from release to text
@@ -62,6 +69,10 @@ type Heard struct {
 type Mic struct {
 	rec     Recognizer
 	timeout time.Duration
+	// Understood says whether a text makes sense as an instruction. If it is
+	// set and one does not, the audio is heard a second time. It is called
+	// away from the simulation and must not wait for long.
+	Understood func(text string, sure float64) bool
 
 	mu     sync.Mutex
 	down   bool
@@ -151,14 +162,15 @@ func (m *Mic) Release() <-chan Heard {
 		defer m.jobs.Done()
 		began := time.Now()
 		type result struct {
-			text string
-			err  error
+			text, second string
+			sure         float64
+			err          error
 		}
 		got := make(chan result, 1)
 		go func() {
-			text, err := m.rec.Recognize(audio)
+			r := m.recognize(audio)
 			wipe(audio)
-			got <- result{text, err}
+			got <- result{r.Text, r.Second, r.Confidence, r.Err}
 			m.mu.Lock()
 			m.busy = false
 			m.mu.Unlock()
@@ -166,8 +178,8 @@ func (m *Mic) Release() <-chan Heard {
 		h := Heard{Audio: held}
 		select {
 		case r := <-got:
-			h.Text, h.Err = strings.TrimSpace(r.text), r.err
-			h.Confidence = plausible(h.Text, held)
+			h.Text, h.Second, h.Err = r.text, r.second, r.err
+			h.Confidence = r.sure
 		case <-ctx.Done():
 			h.Cancelled = errors.Is(ctx.Err(), context.Canceled)
 			if !h.Cancelled {
@@ -179,6 +191,39 @@ func (m *Mic) Release() <-chan Heard {
 		out <- h
 	}()
 	return out
+}
+
+func (m *Mic) recognize(audio []int16) Heard {
+	held := time.Duration(len(audio)) * time.Second / Rate
+	l, ok := m.rec.(Listener)
+	if !ok {
+		text, err := m.rec.Recognize(audio)
+		text = strings.TrimSpace(text)
+		return Heard{Text: text, Confidence: plausible(text, held), Err: err}
+	}
+	text, sure, err := l.Hear(audio, false)
+	h := Heard{Text: text, Confidence: min(plausible(text, held), trust(sure)), Err: err}
+	if err != nil || m.Understood == nil || m.Understood(h.Text, h.Confidence) {
+		return h
+	}
+	text, sure, err = l.Hear(audio, true)
+	conf := min(plausible(text, held), trust(sure))
+	if err == nil && text != h.Text && m.Understood(text, conf) {
+		return Heard{Text: text, Second: h.Text, Confidence: conf}
+	}
+	h.Second = text
+	return h
+}
+
+// trust turns how likely a model holds its least likely word to be into how
+// much to rely on the whole. A model is hardly ever sure of every word of a
+// name; only when one is little more than a guess is it better to ask.
+func trust(least float64) float64 {
+	const guess = 0.12
+	if least < guess {
+		return 0.5
+	}
+	return 0.95
 }
 
 // plausible judges a text by how fast somebody would have had to say it.
@@ -479,8 +524,8 @@ func seed(who string) uint32 {
 
 // Voices are the synthetic voices of the model that VICE uses. They are not
 // those of real people whom the game would imitate.
-var Voices = []string{"af_alloy", "af_heart", "af_jessica", "af_kore", "af_nova", "af_river", "af_sarah", "am_adam", "am_echo", "am_eric", "am_liam",
-	"am_michael", "am_onyx", "am_puck", "bf_emma", "bf_isabella", "bm_daniel", "bm_george", "bm_lewis"}
+var Voices = []string{"af_alloy", "af_aoede", "af_bella", "af_heart", "af_jessica", "af_kore", "af_nova", "af_river", "af_sarah", "af_sky", "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam",
+	"am_michael", "am_onyx", "am_puck", "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis"}
 
 // StyleFor gives a station its way of speaking, always the same one. A crew
 // gets a voice that says its airline's name so that it is understood, and a

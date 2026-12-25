@@ -244,7 +244,7 @@ func counted(ws []word) []word {
 func misheard(ws []word, roster []Station) Match {
 	n := 0
 	for n < len(ws) && n <= 2 && !ws[n].digit {
-		if opening[ws[n].text] {
+		if opening[ws[n].text] && (n == 0 || ws[n].text != "speed") { // Goodspeed is an airline
 			return Match{}
 		}
 		n++

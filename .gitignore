@@ -47,7 +47,10 @@ osx/vice_amd64
 osx/vice_arm64
 resources/models/*.bin
 resources/models/.synced
-resources/models/kokoro-multi-lang-v1_0/
+resources/models/kokoro-multi-lang-v1_0
+resources/models/sherpa-onnx-*
+resources/models/*.part
+resources/models/*.new
 rsrc_windows_*.syso
 scenario-test-*.txt
 /scraperoutes

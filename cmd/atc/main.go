@@ -37,6 +37,8 @@ const usage = `usage: atc [flags] command
                        this is what happens without a command
   play                 read commands from the standard input ("help" lists them)
   selftest             start, work a shift, save, replay and compare
+  get-speech [all]     download the speech models, about 800 MB; with all, the
+                       recognizer to fall back on as well
   speechtest [TEXT]    say something with a synthetic voice and recognize it
   synthesize           make a synthetic controller's voice, for tests
   measure-names FILE [CODE...]
@@ -79,6 +81,9 @@ func main() {
 func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *store.Store, string) error) error {
 	if _, err := util.FindResources(); err != nil {
 		return err
+	}
+	if args[0] == "get-speech" {
+		return getSpeech(len(args) > 1 && args[1] == "all")
 	}
 	logs, err := os.MkdirTemp("", "atc-log")
 	if err != nil {

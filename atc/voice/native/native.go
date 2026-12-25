@@ -1,55 +1,112 @@
 //go:build cgo
 
-// Package native uses the speech models that come with VICE. It needs cgo
-// and VICE's native libraries.
+// Package native runs the speech models on this computer. It needs cgo and
+// the sherpa-onnx library.
 package native
 
 import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/mmp/vice/log"
-	"github.com/mmp/vice/parakeet"
+	"github.com/mmp/vice/speech/asr"
 	"github.com/mmp/vice/speech/tts"
 	"github.com/mmp/vice/util"
 
 	"github.com/mmp/vice/atc/voice"
 )
 
-const model = "models/ggml-rasr-parakeet-v1-q8_0.bin"
-
-type recognizer struct{ m *parakeet.Model }
-
-// Recognizer loads the speech recognition model. It is warmed up, because
-// the first use is slow.
-func Recognizer() (voice.Recognizer, error) {
-	if !util.ResourceExists(model) {
-		return nil, fmt.Errorf("%w: %s is missing", voice.ErrNoModel, model)
-	}
-	m, err := parakeet.LoadModel(util.GetResourcePath(model))
-	if err != nil {
-		return nil, err
-	}
-	if _, err := m.Transcribe(make([]float32, voice.Rate)); err != nil {
-		return nil, err
-	}
-	return recognizer{m}, nil
+// Recognizers are the models that can listen, the preferred one first. Each is
+// used as its project publishes it, under a license that allows it.
+var Recognizers = []struct {
+	Folder string
+	Kind   asr.Kind
+}{
+	{"sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8", asr.Transducer}, // NVIDIA, CC BY 4.0
+	{"sherpa-onnx-whisper-base.en", asr.Whisper},                   // OpenAI, MIT
 }
 
+type recognizer struct {
+	m    *asr.Model
+	name string
+}
+
+// Recognizer loads the first speech recognition model that is installed and
+// works. ATC_RECOGNIZER names one to use instead. It is warmed up, because the
+// first use is slow.
+func Recognizer() (voice.Recognizer, error) {
+	want := os.Getenv("ATC_RECOGNIZER")
+	var failed error
+	for _, r := range Recognizers {
+		if want != "" && want != r.Folder {
+			continue
+		}
+		if !util.ResourceExists("models/" + r.Folder + "/.complete") {
+			continue
+		}
+		m, err := asr.Load(util.GetResourcePath("models/"+r.Folder), r.Kind, threads())
+		if err == nil {
+			_, _, err = m.Recognize(make([]float32, voice.Rate))
+		}
+		if err == nil {
+			return recognizer{m, r.Folder}, nil
+		}
+		failed = errors.Join(failed, err)
+	}
+	if failed != nil {
+		return nil, failed
+	}
+	return nil, fmt.Errorf("%w: no model is installed", voice.ErrNoModel)
+}
+
+// threads leaves something for the simulation and the page. More than eight do
+// not make either model faster.
+func threads() int { return max(1, min(8, runtime.NumCPU())) }
+
+func (r recognizer) Name() string { return r.name }
+
 func (r recognizer) Recognize(audio []int16) (string, error) {
-	f := make([]float32, len(audio))
-	for i, s := range audio {
-		f[i] = float32(s) / math.MaxInt16
-	}
-	defer clear(f)
-	text, err := r.m.Transcribe(f)
-	if err == nil && text == "" {
-		text, err = r.m.TranscribePadded(f) // it misses some short ones without
-	}
+	text, _, err := r.Hear(audio, false)
 	return text, err
+}
+
+// loud is the level that audio is brought to: the model hardly hears quiet
+// speech. What is quieter than a whisper is left alone, so that a room's noise
+// does not become words.
+const loud, whisper = 0.5, 0.004
+
+// Hear recognizes audio and says how sure the model is. again listens another
+// time with silence around the audio, which changes what a model makes of it.
+func (r recognizer) Hear(audio []int16, again bool) (string, float64, error) {
+	pad := 0
+	if again {
+		pad = voice.Rate * 3 / 10
+	}
+	f := make([]float32, pad+len(audio)+pad)
+	defer clear(f)
+	peak, sum := 0.0, 0.0
+	for i, s := range audio {
+		v := float64(s) / math.MaxInt16
+		f[pad+i] = float32(v)
+		peak, sum = max(peak, math.Abs(v)), sum+v*v
+	}
+	if len(audio) == 0 || math.Sqrt(sum/float64(len(audio))) < whisper {
+		return "", 0, nil
+	}
+	for i := range f {
+		f[i] *= float32(loud / peak)
+	}
+	text, sure, err := r.m.Recognize(f)
+	if strings.HasPrefix(text, "[") || strings.HasPrefix(text, "(") {
+		text = "" // Whisper's way to say that there were no words
+	}
+	return text, sure, err
 }
 
 // OutputRate is the sample rate of synthesized speech.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/game"
+	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/radio"
 	"github.com/mmp/vice/atc/store"
@@ -150,7 +151,8 @@ func same(a, b radio.Result) bool {
 	for i := range a.Orders {
 		x, y := a.Orders[i], b.Orders[i]
 		if x.Kind != y.Kind || x.Runway != y.Runway || !slices.Equal(x.Via, y.Via) || !slices.Equal(x.HoldShort, y.HoldShort) || x.Squawk != y.Squawk ||
-			x.Altitude != y.Altitude || x.At != y.At || x.Position != y.Position {
+			x.Altitude != y.Altitude || x.At != y.At || x.Position != y.Position || x.Kind == order.Radar && x.Text != y.Text ||
+			x.Frequency != "" && y.Frequency != "" && x.Frequency != y.Frequency {
 			return false
 		}
 	}

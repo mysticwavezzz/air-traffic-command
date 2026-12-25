@@ -38,6 +38,7 @@ type speech struct {
 	speaker *voice.Speaker
 	rate    int
 	keyed   bool // the page's key is down
+	onCall  bool // what is being recognized was said on the telephone
 	waits   []waiting
 	latency []Latency
 	queued  map[string]bool // what has been given to the speaker ahead of time
@@ -57,10 +58,22 @@ func (s *Server) Speech(load func() (Models, error)) {
 			v.Why = err.Error()
 		}
 		v.mic = voice.NewMic(m.Recognizer)
+		v.mic.Understood = s.understood
 		v.speaker = voice.NewSpeaker(m.Synthesizer)
 		s.voice = v
 		s.publish()
 	}()
+}
+
+// understood says whether what was heard is an instruction to somebody who is
+// on the frequency. Nothing is changed by asking.
+func (s *Server) understood(text string, sure float64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.voice.onCall || s.g == nil || s.g.Shift == nil {
+		return true
+	}
+	return s.g.Shift.Interpret(s.g.Shift.Player, text, max(sure, 0.01)).Status == radio.OK
 }
 
 // prepare has what pilots are about to say on the player's frequencies
@@ -174,6 +187,7 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	mic, shift := s.voice.mic, s.g != nil && s.g.Shift != nil
 	listens := s.voice.Listens
+	s.voice.onCall = call != 0
 	s.mu.Unlock()
 	switch {
 	case !shift:

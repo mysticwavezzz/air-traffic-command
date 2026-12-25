@@ -1,0 +1,186 @@
+package radio
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Recognizers write what is said in their own ways. These are the ones that
+// have been seen to do harm, found by TestCorpus.
+var (
+	hyphened = regexp.MustCompile(`(\d)-(\d)`)
+	// Niner comes out as 9er or as "9 or".
+	niner  = regexp.MustCompile(`(?i)9[ -]?er(\d|\b)`)
+	nineOr = regexp.MustCompile(`(?i)9 or[-, ]*(\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|niner)\b)`)
+	nine2  = regexp.MustCompile(`(?i)\bnine (?:or|er) (\d|zero|one|two|three|four|five|six|seven|eight|nine|niner)\b`)
+	// Via is short and gets lost behind taxi.
+	taxiVia = regexp.MustCompile(`(?i)\b(taxi)(?:ed)? (?:via|buyer|vire|vier|fire|wire|viar|by a|by the|bya|by|vi)\b`)
+	glued   = regexp.MustCompile(`(?i)\b(cross|for|of|exit|to)-?runway\b`)
+	across  = regexp.MustCompile(`(?i)\bacross runway\b`)
+	holds   = regexp.MustCompile(`(?i)\bhold positions\b`)
+	short   = regexp.MustCompile(`(?i)\bh(?:o|e)ld(?:s|ing)? short(?:er|ly)?\b(?: over)?`)
+	win     = regexp.MustCompile(`(?i)\bwin ?(\d)`)
+	number  = regexp.MustCompile(`(?i)\brunway(\d)`)
+	reback  = regexp.MustCompile(`(?i)\bre-?back\b|\bread-back\b`)
+	// A heading has three digits and a speed at most three, so that one more
+	// after a nine is the end of niner: 1900 is 190.
+	heading9 = regexp.MustCompile(`(?i)\b(heading )(\d{4})\b`)
+	knots9   = regexp.MustCompile(`(?i)\b(\d{4})( knots)`)
+	squawk9  = regexp.MustCompile(`(?i)\b(squawk )(\d{5})\b`)
+)
+
+// Tidy undoes what a recognizer is known to do to a controller's words. It
+// never adds anything that was not said.
+func Tidy(s string) string {
+	for hyphened.MatchString(s) {
+		s = hyphened.ReplaceAllString(s, "$1$2")
+	}
+	s = niner.ReplaceAllString(s, "9$1")
+	for nineOr.MatchString(s) {
+		s = nineOr.ReplaceAllString(s, "9$1")
+	}
+	s = nine2.ReplaceAllString(s, "nine $1")
+	s = taxiVia.ReplaceAllString(s, "$1 via")
+	s = glued.ReplaceAllString(s, "$1 runway")
+	s = number.ReplaceAllString(s, "runway $1")
+	s = across.ReplaceAllString(s, "cross runway")
+	s = holds.ReplaceAllString(s, "hold position")
+	s = short.ReplaceAllString(s, "hold short")
+	s = win.ReplaceAllString(s, "wind $1")
+	s = reback.ReplaceAllString(s, "readback")
+	drop := func(re *regexp.Regexp, group int) {
+		s = re.ReplaceAllStringFunc(s, func(m string) string {
+			g := re.FindStringSubmatch(m)
+			if d := withoutEr(g[group]); d != "" {
+				return strings.Replace(m, g[group], d, 1)
+			}
+			return m
+		})
+	}
+	drop(heading9, 2)
+	drop(knots9, 1)
+	drop(squawk9, 2)
+	return s
+}
+
+// withoutEr takes out the one zero that follows a nine, or returns "" if there
+// is none or more than one way to do it.
+func withoutEr(digits string) string {
+	out := ""
+	for i := 1; i < len(digits); i++ {
+		if digits[i-1] == '9' && digits[i] == '0' {
+			d := digits[:i] + digits[i+1:]
+			if out != "" && out != d {
+				return ""
+			}
+			out = d
+		}
+	}
+	return out
+}
+
+var flightNumber = regexp.MustCompile(`^(?:[^\d\s]+[\s,.]+){0,3}[^\d\s]*(\d{4,5})\b`)
+
+// TidyFor is Tidy for a transmission to one of several aircraft. No flight has
+// more than four digits; the fifth is the end of niner. So is one of four if no
+// aircraft has a number like that.
+func TidyFor(s string, roster []Station) string {
+	s = Tidy(s)
+	at := flightNumber.FindStringSubmatchIndex(s)
+	if at == nil {
+		return s
+	}
+	n := s[at[2]:at[3]]
+	d := withoutEr(n)
+	if d == "" || len(n) == 4 && slices.ContainsFunc(roster, func(st Station) bool { return hamming(n, st.number()) <= 1 }) {
+		return s
+	}
+	return s[:at[2]] + d + s[at[3]:]
+}
+
+// Spoken reports whether a radar controller can have said the commands, which
+// another interpreter has made of a transmission: the aircraft has to have
+// been called by its number, and every number in them has to have been said.
+func Spoken(s, callsign, telephony, commands string) bool {
+	ws := words(s)
+	score, _ := matchStation(ws, Station{callsign, telephony})
+	if c := counted(ws); c != nil {
+		n, _ := matchStation(c, Station{callsign, telephony})
+		score = max(score, n)
+	}
+	if m := misheard(ws, []Station{{callsign, telephony}}); m.Callsign != "" {
+		score = 1
+	}
+	if score < 0.6 {
+		return false
+	}
+	said := amounts(ws)
+	for _, c := range strings.Fields(commands) {
+		if len(c) < 2 {
+			continue
+		}
+		n, err := strconv.Atoi(c[1:])
+		if err != nil {
+			continue // names of fixes and approaches
+		}
+		ok := true
+		switch c[0] {
+		case 'H', 'L', 'R', 'S', 'M':
+			ok = slices.Contains(said, n) || c[0] != 'S' && n == 360 && slices.Contains(said, 0)
+		case 'C', 'D', 'A':
+			ok = slices.Contains(said, n) || slices.Contains(said, n*100)
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// amounts lists every number in a transmission: each run of digits, and those
+// that are said with thousands and hundreds. A run counts with every end cut
+// off as well, because the flight number may come right before it.
+func amounts(ws []word) []int {
+	var out []int
+	for i := 0; i < len(ws); i++ {
+		if !ws[i].digit {
+			continue
+		}
+		j := i
+		run := ""
+		for j < len(ws) && ws[j].digit {
+			run += ws[j].text
+			j++
+		}
+		read := func(k int, most int) (int, int) {
+			v, from := 0, k
+			for k < len(ws) && ws[k].digit && k < from+most {
+				v = v*10 + int(ws[k].text[0]-'0')
+				k++
+			}
+			return v, k
+		}
+		v, _ := strconv.Atoi(run)
+		total, k, amount := 0, j, false
+		if k < len(ws) && ws[k].text == "thousand" {
+			total, amount = v*1000, true
+			v, k = read(k+1, 3)
+		}
+		if k < len(ws) && ws[k].text == "hundred" {
+			total, amount = total+v*100, true
+			v, k = read(k+1, 2)
+			total += v
+		}
+		if amount {
+			out = append(out, total)
+		}
+		for from := range run {
+			n, _ := strconv.Atoi(run[from:])
+			out = append(out, n)
+		}
+		i = max(j, min(k, len(ws))) - 1
+	}
+	return out
+}

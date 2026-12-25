@@ -1,10 +1,10 @@
 #!/bin/sh
-# Cross-build, with MinGW-w64 on Linux, the two speech libraries that VICE
-# uses, for 64-bit Windows. They are what the speaking atc.exe links against.
+# Cross-build, with MinGW-w64 on Linux, the speech library that VICE uses, for
+# 64-bit Windows. It is what the speaking atc.exe links against.
 #
 #   scripts/build_windows_voice.sh
 #
-# Needs: cmake, mingw-w64, the whisper.cpp and sherpa-onnx submodules, curl.
+# Needs: cmake, mingw-w64, the sherpa-onnx submodule, curl.
 # ONNX Runtime is Microsoft's own build, as published with sherpa-onnx.
 # Writes to dist/winvoice.
 set -e
@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 root=$PWD
 w=$root/dist/winvoice
 ort=sherpa-onnx-v1.12.25-win-x64-shared-MT-Release
+scripts/patch_sherpa.sh
 mkdir -p "$w/dl" "$w/lib"
 cat > "$w/toolchain.cmake" <<E
 set(CMAKE_SYSTEM_NAME Windows)
@@ -40,19 +41,9 @@ if [ ! -f "$w/ort/lib/onnxruntime.dll" ]; then
 	x86_64-w64-mingw32-dlltool -d "$w/ort/onnxruntime.def" -l "$w/ort/lib/onnxruntime.lib"
 fi
 
-# The recognizer: whisper.cpp's Parakeet port, on the processor only.
 flags="-D_WIN32_WINNT=0x0601 -DWINVER=0x0601" # as in build.bat
-cmake -S whisper.cpp -B "$w/whisper" -DCMAKE_TOOLCHAIN_FILE="$w/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
-	-DBUILD_SHARED_LIBS=OFF -DGGML_CPU=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON \
-	-DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF \
-	-DWHISPER_BUILD_SERVER=OFF -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
-cmake --build "$w/whisper" --parallel "$(nproc)" --target parakeet
-for l in parakeet ggml ggml-base ggml-cpu; do
-	f=$(find "$w/whisper" -name "lib$l.a" -o -name "$l.a" | head -1)
-	cp "$f" "$w/lib/lib$l.a"
-done
 
-# The voices: VICE's fork of sherpa-onnx, as a DLL with nothing of MinGW's
+# VICE's fork of sherpa-onnx, as a DLL with nothing of MinGW's
 # own to be installed beside it.
 # What Microsoft's compiler has that MinGW lacks.
 cat > "$w/mingw.h" <<'E'

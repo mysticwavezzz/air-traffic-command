@@ -1,13 +1,11 @@
 @echo off
-rem Downloads the speech models, once: about 1 GB from VICE's server. Without
-rem them the program runs, but you cannot talk to the pilots.
+rem Downloads the speech models, once: about 800 MB from the sherpa-onnx
+rem project's releases on GitHub. Without them the program runs, but you cannot
+rem talk to the pilots. Run it again if it was interrupted.
 cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File get-speech.ps1 resources\models\manifest.json resources\models resources\models\.synced
+atc.exe get-speech %*
 if errorlevel 1 (
     echo.
-    echo The download did not finish. Run get-speech again.
-) else (
-    echo.
-    echo Done. Start the program with: atc.exe
+    echo The download did not finish. Run get-speech again to go on from there.
 )
 pause

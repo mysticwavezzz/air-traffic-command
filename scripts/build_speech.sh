@@ -3,9 +3,9 @@
 #
 #   scripts/build_speech.sh linux|windows OUTPUT
 #
-# For Linux it uses the speech libraries build.sh leaves in whisper.cpp and
-# sherpa-onnx. For Windows it uses those scripts/build_windows_voice.sh makes,
-# and puts the two libraries the program loads beside it.
+# Both the recognizer and the voices are in sherpa-onnx, which is built here if
+# it has not been. For Windows scripts/build_windows_voice.sh builds it, and the
+# two libraries that the program loads are put beside it.
 set -e
 cd "$(dirname "$0")/.."
 os=$1
@@ -14,7 +14,16 @@ export CGO_ENABLED=1 GOARCH=amd64 GOOS="$os"
 build() {
 	go build -tags speech -trimpath -buildvcs=false -ldflags="-s -w -buildid= -linkmode=external '-extldflags=$1'" -o "$out" ./cmd/atc
 }
+scripts/patch_sherpa.sh
 if [ "$os" = linux ]; then
+	b=sherpa-onnx/build_go
+	# The same options as in build.sh.
+	[ -f $b/CMakeCache.txt ] || cmake -S sherpa-onnx -B $b -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release \
+		-DSHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE=OFF -DSHERPA_ONNX_ENABLE_TTS=ON \
+		-DSHERPA_ONNX_ENABLE_CHECK=OFF -DSHERPA_ONNX_ENABLE_BINARY=OFF -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
+		-DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_TESTS=OFF \
+		-DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF
+	cmake --build $b --parallel "$(nproc)" --target sherpa-onnx-c-api >/dev/null
 	build -Wl,--build-id=none
 	exit
 fi
@@ -28,14 +37,9 @@ git ls-files -z -co --exclude-standard -- . ':!resources' ':!whisper.cpp' ':!she
 src=$w/src
 mkdir -p "$src/resources"
 cp -r resources/atc "$src/resources/"
-mkdir -p "$src/whisper.cpp/ggml" "$src/whisper.cpp/build_go/src" "$src/whisper.cpp/build_go/ggml/src" \
-	"$src/sherpa-onnx/sherpa-onnx" "$src/sherpa-onnx/build_go/_deps/onnxruntime-src" "$src/windows"
-cp -r whisper.cpp/include "$src/whisper.cpp/"
-cp -r whisper.cpp/ggml/include "$src/whisper.cpp/ggml/"
+mkdir -p "$src/sherpa-onnx/sherpa-onnx" "$src/sherpa-onnx/build_go/_deps/onnxruntime-src" "$src/windows"
 cp -r sherpa-onnx/sherpa-onnx/c-api "$src/sherpa-onnx/sherpa-onnx/"
 cp -r "$w/ort/include" "$src/sherpa-onnx/build_go/_deps/onnxruntime-src/"
-cp "$w/lib/libparakeet.a" "$src/whisper.cpp/build_go/src/"
-cp "$w/lib/libggml.a" "$w/lib/libggml-base.a" "$w/lib/libggml-cpu.a" "$src/whisper.cpp/build_go/ggml/src/"
 cp "$w/lib/libsherpa-onnx-c-api.dll" "$src/windows/sherpa-onnx-c-api.dll"
 cp "$w/lib/onnxruntime.dll" "$src/windows/"
 cd "$src"

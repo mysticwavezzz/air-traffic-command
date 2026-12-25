@@ -63,6 +63,9 @@ func (s *Session) runwayEnds() []string {
 // changes nothing.
 func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
+	if r.Status == radio.OK {
+		s.sense(&r)
+	}
 	if r.Status == radio.OK || !s.worksRadar(who) {
 		return r
 	}
@@ -77,7 +80,13 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		return r
 	}
 	// Not for the surface: the airborne simulation knows radar phraseology.
+	text = radio.TidyFor(text, s.inTheAir())
 	cs, cmds, unsure := s.Air.Interpret(text)
+	if !unsure && heard != 0 {
+		// It is good at guessing. What a recognizer has written has to bear it out.
+		t, _ := s.Air.Target(cs)
+		unsure = !radio.Spoken(text, cs, t.Telephony, cmds)
+	}
 	if unsure || cs == "" || cmds == "" {
 		if r.Reason == "" {
 			r.Reason = "not understood"
@@ -88,20 +97,41 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	return radio.Result{Status: radio.OK, Callsign: cs, Confidence: 1, Orders: []order.Order{{Kind: order.Radar, Text: cmds}}}
 }
 
+// sense settles what "continue" means to the aircraft that was called: to go on
+// with the approach, or to move on after it was told to hold its position.
+func (s *Session) sense(r *radio.Result) {
+	a := s.Surf.Get(r.Callsign)
+	for i := range r.Orders {
+		if r.Orders[i].Kind != order.ContinueApch || a == nil {
+			continue
+		}
+		if a.Speed > 0 || a.Leg+1 >= len(a.Path) {
+			r.Status, r.Orders, r.Reason = radio.Clarify, nil, "continue what?"
+			return
+		}
+		r.Orders[i] = order.Order{Kind: order.Continue}
+	}
+}
+
 // airReply reads what a radar controller said as an answer to a crew in the
 // air, or returns nil if it is not one.
 func (s *Session) airReply(text string, heard float64) *radio.Result {
+	r := radio.Parse(text, radio.Context{Stations: s.inTheAir(), Heard: heard})
+	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && !toAnyone(r.Orders[0].Kind) {
+		return nil
+	}
+	return &r
+}
+
+// inTheAir lists the aircraft on the radar controller's frequency.
+func (s *Session) inTheAir() []radio.Station {
 	var st []radio.Station
 	for _, t := range s.Air.Targets() {
 		if t.Ours && t.Airborne {
 			st = append(st, radio.Station{Callsign: t.Callsign, Telephony: t.Telephony})
 		}
 	}
-	r := radio.Parse(text, radio.Context{Stations: st, Heard: heard})
-	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && !toAnyone(r.Orders[0].Kind) {
-		return nil
-	}
-	return &r
+	return st
 }
 
 func (s *Session) worksRadar(who string) bool {

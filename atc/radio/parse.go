@@ -71,7 +71,7 @@ func Parse(s string, ctx Context) Result {
 	if heard == 0 {
 		heard = 1
 	}
-	ws := words(s)
+	ws := words(TidyFor(s, ctx.Stations))
 	m := address(ws, ctx.Stations)
 	if m.Confidence < MinConfidence {
 		if c := counted(ws); c != nil {
@@ -119,7 +119,7 @@ func Parse(s string, ctx Context) Result {
 	case len(p.orders) == 0:
 		r.Status, r.Reason = Clarify, "no instruction recognized"
 		r.Confidence = min(conf, 0.3)
-	case len(p.skipped) > 2 && len(p.skipped)*2 > len(p.ws):
+	case len(p.skipped) > 2:
 		r.Status, r.Orders = Clarify, nil
 		r.Reason = "not understood: " + strings.Join(p.skipped, " ")
 		r.Confidence = min(conf, 0.4)
@@ -304,6 +304,9 @@ func (p *parser) route(o *order.Order) {
 			}
 		case p.take("via", "taxiway", "taxiways", "and", "then", "on"):
 		default:
+			if len(o.Via) == 0 && !p.instructionNext() && !filler[p.ws[p.i].text] {
+				p.fail("the route was not heard")
+			}
 			return
 		}
 	}
@@ -327,7 +330,16 @@ func (p *parser) frequency() string {
 		p.i = save
 		return ""
 	}
-	return a + "." + p.number(3)
+	return a + "." + channel(p.number(3))
+}
+
+// channel is what follows the point of a frequency. A zero at the end means
+// nothing, and may be only the end of niner.
+func channel(d string) string {
+	if len(d) > 1 {
+		return d[:1] + strings.TrimRight(d[1:], "0")
+	}
+	return d
 }
 
 func (p *parser) altitude() int {
@@ -413,6 +425,17 @@ func (p *parser) run() {
 			p.wind = ""
 		case p.take("line up and wait", "lineup and wait", "line up wait", "position and hold"):
 			r, at := p.useRunway("line up")
+			if p.traffic == "" {
+				start := p.i // "a Boeing 737 on a seven mile final"
+				for p.i < len(p.ws) && !p.instructionNext() {
+					p.i++
+				}
+				if strings.Contains(strings.Join(text(p.ws[start:p.i]), " "), "final") {
+					p.traffic = "traffic " + strings.Join(text(p.ws[start:p.i]), " ")
+				} else {
+					p.i = start
+				}
+			}
 			p.add(order.Order{Kind: order.LineUp, Runway: r, At: at, Traffic: p.traffic})
 			p.traffic = ""
 		case p.take("cleared to land", "clear to land", "cleared for landing"):
@@ -552,7 +575,7 @@ func (p *parser) contact() {
 	o.Frequency = p.frequency()
 	if o.Position == "ground" && o.Frequency == "" && p.take("point") {
 		// "Contact ground point niner" is 121.9 (7110.65 2-1-17b2(c)).
-		o.Frequency = "121." + p.number(3)
+		o.Frequency = "121." + channel(p.number(3))
 	}
 	if o.Position == "" && o.Frequency == "" {
 		p.fail("contact whom?")

@@ -25,7 +25,6 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md DATA_MANIFEST.json READM
 	for a in PCT ORF ZDC; do ls resources/wx/atmos/$a.msgpack.zst 2>/dev/null || true; done
 	echo resources/traffic/flights/metadata.json
 	ls resources/videomaps/ZDC*
-	echo resources/models/manifest.json
 	# every scenario file of the VICE facilities that ours are in
 	grep -lE '"(tracon|artcc)": *"(PCT|ORF|ZDC)"' resources/scenarios/*.json
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
@@ -42,7 +41,6 @@ pack() {
 	cp -a "$stage" "dist/$os/$name"
 	if [ "$os" = windows ]; then
 		cp scripts/package/get-speech.bat "dist/$os/$name/"
-		cp windows/sync-models.ps1 "dist/$os/$name/get-speech.ps1"
 	else
 		cp scripts/package/get-speech.sh "dist/$os/$name/"
 	fi

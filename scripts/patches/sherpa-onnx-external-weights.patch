@@ -1,0 +1,21 @@
+diff --git a/sherpa-onnx/csrc/offline-transducer-nemo-model.cc b/sherpa-onnx/csrc/offline-transducer-nemo-model.cc
+index 01e7392..dae37d6 100644
+--- a/sherpa-onnx/csrc/offline-transducer-nemo-model.cc
++++ b/sherpa-onnx/csrc/offline-transducer-nemo-model.cc
+@@ -36,7 +36,15 @@ class OfflineTransducerNeMoModel::Impl {
+         sess_opts_(GetSessionOptions(config)),
+         allocator_{} {
+     {
+-      auto buf = ReadFile(config.transducer.encoder_filename);
++      // The weights of large models are in a file beside the encoder.
++      const std::string &f = config.transducer.encoder_filename;
++      auto slash = f.find_last_of("/\\");
++      if (slash != std::string::npos) {
++        sess_opts_.AddConfigEntry(
++            "session.model_external_initializers_file_folder_path",
++            f.substr(0, slash).c_str());
++      }
++      auto buf = ReadFile(f);
+       InitEncoder(buf.data(), buf.size());
+     }
+ 
