@@ -67,6 +67,7 @@ const (
 	DoFinishRelief = "finish_relief" // relief ID
 	DoClose        = "close"         // To, a runway pair or a taxiway, because of Text
 	DoReopen       = "reopen"
+	DoRunways      = "runways" // To, a configuration, or "" to let the wind decide
 )
 
 // Output is what an input led to right away.
@@ -100,7 +101,7 @@ func (s *Session) Do(in Input) (Output, error) {
 }
 
 func (s *Session) do2(in Input) (out Output, err error) {
-	now, manager := s.Now(), in.Role == policy.RoleSupervisor || in.Role == policy.RoleInstructor
+	now, manager := s.Now(), in.Role == policy.RoleSupervisor || in.Role == policy.RoleInstructor || s.Cfg.InCharge && in.Who == s.Cfg.Player
 	switch in.Kind {
 	case DoKeyDown:
 		s.key(in.Who, true)
@@ -131,6 +132,9 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		if err = s.mayReconfigure(in, manager); err == nil {
 			err = s.Board.Reconfigure(in.Changes)
 		}
+		if err == nil && s.combined() && s.busy() {
+			s.find(policy.Finding{Rule: "combining", Severity: policy.Advisory, Text: "other functions were combined at local control in busy traffic"}, in.Who, s.position("tower"), "", 0)
+		}
 	case DoRing:
 		if s.Board.Staff(in.From) != in.Who && !manager {
 			return out, fmt.Errorf("%w: you do not work %s", coord.ErrNotOwner, in.From)
@@ -157,7 +161,15 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		err = s.Board.AckRelief(in.ID, in.Item)
 	case DoFinishRelief:
 		err = s.Board.FinishRelief(in.ID, now)
+	case DoRunways:
+		if tw := s.position("tower"); !manager && s.Board.Staff(tw) != in.Who {
+			return out, fmt.Errorf("%w: whoever is in charge or works the tower chooses the runways", coord.ErrNotOwner)
+		}
+		err = s.decide(in)
 	case DoClose, DoReopen:
+		if !manager && s.Board.Staff(s.position("tower")) != in.Who && s.Board.Staff(s.position("ground")) != in.Who {
+			return out, fmt.Errorf("%w: whoever is in charge or works on the field closes and opens it", coord.ErrNotOwner)
+		}
 		if r, _ := s.F.Runway(in.To); r != nil {
 			in.To = r.ID
 		} else if !slices.Contains(s.F.Taxiways(), in.To) {
@@ -227,6 +239,18 @@ func (s *Session) mayReconfigure(in Input, manager bool) error {
 		}
 	}
 	return nil
+}
+
+// busy is more traffic on the runways than one controller should have next
+// to something else.
+func (s *Session) busy() bool {
+	n := 0
+	for _, f := range s.Flights() {
+		if f.Phase == Final || f.Phase == Surface {
+			n++
+		}
+	}
+	return n >= 6
 }
 
 // Briefing prepares the position relief checklist for a position from what

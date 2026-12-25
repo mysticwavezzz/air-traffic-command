@@ -91,10 +91,11 @@ type Leg struct {
 	// Live legs are flown by a session, which reports what happens to them.
 	Live bool `json:"live,omitempty"`
 
-	Held     bool          `json:"held,omitempty"`     // it has had its share of a ground delay
-	Told     time.Duration `json:"told,omitempty"`     // the delay that was last announced
-	Extra    bool          `json:"extra,omitempty"`    // added to bring an aircraft back
-	Diverted string        `json:"diverted,omitempty"` // where it was to go
+	Held      bool          `json:"held,omitempty"`     // it has had its share of a ground delay
+	Told      time.Duration `json:"told,omitempty"`     // the delay that was last announced
+	Extra     bool          `json:"extra,omitempty"`    // added to bring an aircraft back
+	Diverted  string        `json:"diverted,omitempty"` // where it was to go
+	Alternate string        `json:"alternate,omitempty"`
 }
 
 // Delay is how late a leg is expected to arrive.
@@ -156,6 +157,7 @@ type World struct {
 	Digest    string     `json:"digest"` // of the log
 	Quiet     bool       `json:"quiet,omitempty"`
 	Positions []string   `json:"positions,omitempty"` // of the facility, to be staffed
+	Farewells []string   `json:"farewells,omitempty"` // friends of the player who left and have not said goodbye yet
 	carrier   map[string][]*Crew
 	numbers   map[string]bool
 }

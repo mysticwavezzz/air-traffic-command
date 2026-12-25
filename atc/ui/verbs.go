@@ -38,18 +38,21 @@ func init() {
 		"open":   on(needNothing, true, (*Server).open),
 		"close":  on(needGame, true, (*Server).closeSave),
 		// Outside of a shift.
-		"office":   on(needGame, false, (*Server).officePage),
-		"lesson":   on(needGame, false, (*Server).lesson),
-		"quiz":     on(needGame, true, (*Server).quiz),
-		"library":  on(needNothing, false, (*Server).library),
-		"bookmark": on(needGame, true, (*Server).bookmark),
-		"read":     on(needGame, true, (*Server).read),
-		"away":     on(needGame, true, (*Server).away),
-		"case":     on(needGame, false, (*Server).caseInfo),
-		"report":   on(needGame, true, (*Server).report),
-		"accept":   on(needGame, true, (*Server).acceptDecision),
-		"appeal":   on(needGame, true, (*Server).appeal),
-		"debrief":  on(needGame, false, (*Server).debrief),
+		"office":    on(needGame, false, (*Server).officePage),
+		"lesson":    on(needGame, false, (*Server).lesson),
+		"quiz":      on(needGame, true, (*Server).quiz),
+		"library":   on(needNothing, false, (*Server).library),
+		"bookmark":  on(needGame, true, (*Server).bookmark),
+		"read":      on(needGame, true, (*Server).read),
+		"away":      on(needGame, true, (*Server).away),
+		"case":      on(needGame, false, (*Server).caseInfo),
+		"inquiry":   on(needGame, false, (*Server).inquiry),
+		"state":     on(needGame, true, (*Server).state),
+		"scenarios": on(needNothing, false, (*Server).scenarios),
+		"report":    on(needGame, true, (*Server).report),
+		"accept":    on(needGame, true, (*Server).acceptDecision),
+		"appeal":    on(needGame, true, (*Server).appeal),
+		"debrief":   on(needGame, false, (*Server).debrief),
 		// Starting and ending one.
 		"begin":   on(needGame, true, (*Server).begin),
 		"resume":  on(needGame, true, (*Server).resume),
@@ -186,6 +189,13 @@ func (s *Server) officePage(none) (any, error) {
 		Text  string       `json:"text"`
 		At    time.Time    `json:"at"`
 	}
+	type inquiryLine struct {
+		ID       string       `json:"id"`
+		State    review.State `json:"state"`
+		Callsign string       `json:"cs"`
+		Text     string       `json:"text"`
+		At       time.Time    `json:"at"`
+	}
 	v := struct {
 		ID        string            `json:"id"`
 		Name      string            `json:"name"`
@@ -208,9 +218,11 @@ func (s *Server) officePage(none) (any, error) {
 		Sessions  []session         `json:"sessions"`
 		Cases     []caseLine        `json:"cases"`
 		Bookmarks []string          `json:"bookmarks"`
+		Coach     []game.Drill      `json:"coach"`
+		Inquiries []inquiryLine     `json:"inquiries"`
 	}{ID: g.Save.ID, Name: g.Save.Name, Mode: g.Save.Mode, Ladder: g.Profile.Ladder(), Next: g.Profile.Next(), Hours: g.Profile.Hours(),
 		Training: g.Profile.Training, Unread: g.Profile.Unread(), Away: g.Away, Offers: []career.Offer{}, Roster: []person{}, Flights: []leg{},
-		Sessions: []session{}, Cases: []caseLine{}, Bookmarks: g.Profile.Bookmarks}
+		Sessions: []session{}, Cases: []caseLine{}, Bookmarks: g.Profile.Bookmarks, Coach: []game.Drill{}, Inquiries: []inquiryLine{}}
 	if p := g.Pending(); p != nil {
 		v.Pending = &pending{p.ID, p.Kind, p.Start, p.Positions}
 	}
@@ -228,6 +240,10 @@ func (s *Server) officePage(none) (any, error) {
 		v.Cases = append(v.Cases, caseLine{k.ID, k.State, k.Rule, k.Text, k.Opened})
 	}
 	slices.Reverse(v.Cases)
+	for _, q := range g.Inquiries {
+		v.Inquiries = append(v.Inquiries, inquiryLine{q.ID, q.State, q.Callsign, q.Text, q.Opened})
+	}
+	slices.Reverse(v.Inquiries)
 	ids, err := g.Sessions()
 	if err != nil {
 		return nil, err
@@ -246,6 +262,7 @@ func (s *Server) officePage(none) (any, error) {
 		return v, nil
 	}
 	v.Now = w.Now
+	v.Coach = g.Coach()
 	for _, p := range s.env.Facility.Positions {
 		if p.Kind != "center" {
 			v.Access = append(v.Access, access{p.ID, p.Kind, p.RadioName, g.Profile.May(p.Kind, w.Now)})
@@ -407,6 +424,27 @@ func (s *Server) caseInfo(q byID) (any, error) {
 	return k, nil
 }
 
+func (s *Server) inquiry(q byID) (any, error) {
+	k := s.g.Inquiry(q.ID)
+	if k == nil {
+		return nil, errors.New("no such inquiry")
+	}
+	return k, nil
+}
+
+func (s *Server) state(q struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}) (any, error) {
+	k, err := s.g.State(q.ID, q.Text)
+	if err != nil {
+		return nil, err
+	}
+	return k, s.keep()
+}
+
+func (s *Server) scenarios(none) (any, error) { return game.Scenarios, nil }
+
 func (s *Server) report(q struct {
 	ID      string   `json:"id"`
 	Text    string   `json:"text"`
@@ -464,12 +502,14 @@ func (s *Server) begin(q struct {
 	Exercise  string      `json:"exercise"`
 	Override  bool        `json:"override"`
 	Calm      bool        `json:"calm"`
+	Scenario  string      `json:"scenario"`
+	InCharge  bool        `json:"in_charge"`
 }) (any, error) {
 	if q.Rate < 0 || q.Rate > 60 {
 		return nil, errors.New("between 1 and 60 flights an hour")
 	}
 	sh, err := s.g.Begin(game.ShiftOptions{Kind: q.Kind, Positions: q.Positions, TopDown: q.TopDown, Role: q.Role,
-		Length: time.Duration(q.Minutes) * time.Minute, At: q.At, Relief: q.Relief, Rate: q.Rate, Exercise: q.Exercise, Override: q.Override, Calm: q.Calm})
+		Length: time.Duration(q.Minutes) * time.Minute, At: q.At, Relief: q.Relief, Rate: q.Rate, Exercise: q.Exercise, Override: q.Override, Calm: q.Calm, Scenario: q.Scenario, InCharge: q.InCharge})
 	if err != nil {
 		return nil, err
 	}

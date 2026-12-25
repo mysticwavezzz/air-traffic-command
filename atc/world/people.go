@@ -9,16 +9,22 @@ import (
 
 // Person is a made-up colleague at the facility.
 type Person struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Role       string   `json:"role"` // controller, mentor or supervisor
-	Years      int      `json:"years"`
-	Kinds      []string `json:"kinds"`       // of position they can work
-	Trust      int      `json:"trust"`       // in the player, 0 to 100
-	Patience   int      `json:"patience"`    // 1 to 5
-	Thorough   int      `json:"thorough"`    // 1 to 5
-	Worked     int      `json:"worked_with"` // shifts together
-	LastChange uint64   `json:"last_change,omitempty"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Role       string    `json:"role"` // controller, mentor or supervisor
+	Years      int       `json:"years"`
+	Kinds      []string  `json:"kinds"`       // of position they can work
+	Trust      int       `json:"trust"`       // in the player, 0 to 100
+	Patience   int       `json:"patience"`    // 1 to 5
+	Thorough   int       `json:"thorough"`    // 1 to 5
+	Worked     int       `json:"worked_with"` // shifts together
+	LastChange uint64    `json:"last_change,omitempty"`
+	Left       string    `json:"left,omitempty"`      // where to; they do not work here any more
+	Shifts     int       `json:"shifts,omitempty"`    // worked here
+	Certified  int       `json:"certified,omitempty"` // Shifts when they last learned a position
+	Until      time.Time `json:"until,omitzero"`      // the end of their last shift
+	Night      bool      `json:"night,omitempty"`     // which was a midnight shift
+	Row        int       `json:"row,omitempty"`       // shifts without a day off
 }
 
 // Duty is somebody's shift on a position.
@@ -73,12 +79,13 @@ func (w *World) roster(d *Day) {
 			found := false
 			for _, k := range r.Perm(len(w.People)) {
 				p := w.People[k]
-				if busy[p.ID] || p.Role == "supervisor" || !slices.Contains(p.Kinds, kind) {
+				if busy[p.ID] || p.Left != "" || p.Role == "supervisor" || !slices.Contains(p.Kinds, kind) || !w.rested(p, from, s.name == "night") {
 					continue
 				}
 				if busy[p.ID] = true; !w.Quiet && r.IntN(12) == 0 {
 					continue // called in sick
 				}
+				w.works(p, from, to, s.name == "night")
 				d.Roster = append(d.Roster, Duty{p.ID, kind, from, to})
 				found = true
 				break
@@ -94,10 +101,13 @@ func (w *World) roster(d *Day) {
 		}
 	}
 	for i, p := range w.People {
-		if p.Role == "supervisor" {
+		if p.Role == "supervisor" && p.Left == "" {
 			s := shifts[(i+int(d.Start.Unix()/86400))%2]
 			d.Roster = append(d.Roster, Duty{p.ID, "supervisor", w.clock(w.Net.Home, s.from), w.clock(w.Net.Home, s.to)})
 		}
+	}
+	for _, s := range shifts {
+		w.charge(d, w.clock(w.Net.Home, s.from), w.clock(w.Net.Home, s.to))
 	}
 }
 
@@ -138,7 +148,7 @@ func (w *World) Trusts(id string, by int, reason string, causes ...uint64) {
 func (w *World) Mentors(kind string) []*Person {
 	var ms []*Person
 	for _, p := range w.People {
-		if p.Role == "mentor" && slices.Contains(p.Kinds, kind) {
+		if p.Role == "mentor" && p.Left == "" && slices.Contains(p.Kinds, kind) {
 			ms = append(ms, p)
 		}
 	}

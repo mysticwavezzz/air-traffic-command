@@ -136,6 +136,8 @@ type Config struct {
 	Player    string
 	Role      policy.Role
 	Positions []string
+	// InCharge has the player supervise the shift besides working in it.
+	InCharge bool
 }
 
 // Session is a shift in progress. It is not safe for concurrent use.
@@ -160,6 +162,7 @@ type Session struct {
 	rng     *rand.Rand
 	last    map[string]*lastDeparture // by runway pair
 	flow    string
+	chosen  string                       // the configuration that somebody has decided on
 	landing string                       // the runways that arrivals are sent to
 	spaced  bool                         // the tower has asked approach for room to depart
 	hooks   map[int]func(outcome string) // what answered phone calls lead to
@@ -442,6 +445,13 @@ func (s *Session) chooseFlow() {
 	if s.flow != "" && nowWind > -1000 && (bestWind < nowWind+4 || nowWind > 3) {
 		best = s.flow
 	}
+	if s.chosen != "" {
+		for _, fl := range s.F.Flows {
+			if fl.ID == s.chosen && len(s.open(fl.Arrivals)) > 0 {
+				best = s.chosen
+			}
+		}
+	}
 	was := s.flow
 	s.flow = best
 	landing := ""
@@ -465,6 +475,44 @@ func (s *Session) chooseFlow() {
 		}
 	}
 	s.log("runway.flow", event.SourceSystem, "", s.F.ID, map[string]string{"flow": best, "metar": w.METAR})
+}
+
+// decide sets the runway configuration by hand, or leaves it to the wind
+// again. Landing with much tailwind is noted (7210.3FF 10-1-6).
+func (s *Session) decide(in Input) error {
+	i := slices.IndexFunc(s.F.Flows, func(f facility.Flow) bool { return f.ID == in.To })
+	if in.To != "" && i < 0 {
+		return fmt.Errorf("no runway configuration %q", in.To)
+	}
+	if in.To != "" {
+		rs := s.open(s.F.Flows[i].Arrivals)
+		if len(rs) == 0 {
+			return fmt.Errorf("the runways of %s are closed", in.To)
+		}
+		tail := 1000.0
+		for _, r := range rs {
+			rw, end := s.F.Runway(r)
+			tail = min(tail, -headwind(rw.Ends[end].TrueHdg, s.Air.Weather()))
+		}
+		if tail > 7 {
+			s.find(policy.Finding{Rule: "active-runway", Severity: policy.Advisory, Text: fmt.Sprintf("%s was chosen with %.0f knots of tailwind", in.To, tail)}, in.Who, s.first("tower"), "", 0)
+		}
+	}
+	s.chosen = in.To
+	s.chooseFlow()
+	s.log("runway.decided", s.sourceOf(in.Who), in.Who, s.F.ID, map[string]string{"flow": in.To, "reason": in.Text})
+	return nil
+}
+
+// combined reports whether the tower position has other functions with it.
+func (s *Session) combined() bool {
+	tw := s.position("tower")
+	for id, p := range s.Board.Positions {
+		if tw != "" && p.Into == tw && s.kindOf(id) != "tower" && s.kindOf(id) != "center" {
+			return true
+		}
+	}
+	return false
 }
 
 // open leaves out the runways that are closed.

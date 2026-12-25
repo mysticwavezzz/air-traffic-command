@@ -212,6 +212,9 @@ func TestPeople(t *testing.T) {
 	for _, d := range w.Days {
 		seen := map[string]bool{}
 		for _, x := range d.Roster {
+			if x.Kind == "in_charge" {
+				continue // on top of a position
+			}
 			if seen[x.Person] {
 				t.Errorf("%s works twice on one day", x.Person)
 			}

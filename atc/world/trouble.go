@@ -17,6 +17,8 @@ type Trouble struct {
 	Lat      float64   `json:"lat,omitempty"`     // or all within a radius
 	Lon      float64   `json:"lon,omitempty"`
 	Radius   float64   `json:"radius_nm,omitempty"`
+	Airline  string    `json:"airline,omitempty"` // or all flights of one airline
+	Major    bool      `json:"major,omitempty"`   // news for the whole country
 	Severity int       `json:"severity"`
 	From     time.Time `json:"from"`
 	To       time.Time `json:"to"`
@@ -25,6 +27,9 @@ type Trouble struct {
 }
 
 func (w *World) covers(t *Trouble, airport string) bool {
+	if t.Airline != "" {
+		return false
+	}
 	if t.Airport != "" {
 		return t.Airport == airport
 	}
@@ -108,13 +113,16 @@ func (w *World) trouble() {
 		}
 		if t.Event == 0 && !t.From.After(w.Now) {
 			t.Event = w.log("trouble.began", t.ID, data()).Seq
-			if t.Severity >= 2 || t.Airport == w.Net.Home {
+			if t.Severity >= 2 || t.Major || t.Airport == w.Net.Home {
 				w.post("Delays: "+t.Text, w.effect(t), w.scope(t), t.Event)
 			}
 		}
 		if t.Event != 0 && !t.Over && !t.To.After(w.Now) {
 			t.Over = true
 			w.log("trouble.ended", t.ID, data(), t.Event)
+			if t.Major {
+				w.after(t)
+			}
 		}
 	}
 }
@@ -151,7 +159,7 @@ func (w *World) scope(t *Trouble) string {
 func (w *World) effect(t *Trouble) string {
 	legs, home := 0, 0
 	for _, l := range w.Legs {
-		if l.done() || l.EstOut.After(t.To) || l.EstIn.Before(w.Now) || !w.covers(t, l.From) && !w.covers(t, l.To) {
+		if l.done() || l.EstOut.After(t.To) || l.EstIn.Before(w.Now) || !w.touches(t, l) {
 			continue
 		}
 		legs++
@@ -160,6 +168,9 @@ func (w *World) effect(t *Trouble) string {
 		}
 	}
 	what := map[int]string{1: "some delays", 2: "long delays", 3: "a full stop of traffic"}[t.Severity]
+	if t.Airline != "" {
+		return fmt.Sprintf("Expect %s until about %s. %d flights of the airline are affected, %d of them to or from %s.", what, t.To.UTC().Format("15:04Z"), legs, home, w.Net.Airports[w.Net.Home].Name)
+	}
 	return fmt.Sprintf("Expect %s until about %s. %d flights are scheduled through the area, %d of them to or from %s.",
 		what, t.To.UTC().Format("15:04Z"), legs, home, w.Net.Airports[w.Net.Home].Name)
 }

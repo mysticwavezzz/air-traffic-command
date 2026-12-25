@@ -419,7 +419,8 @@ func (s *Surface) HoldPosition(callsign string, hold bool) error {
 
 // Authorize lets an aircraft use a runway. For a takeoff or a line up,
 // runway is the end it departs from and it must be the end of its route; for
-// a crossing it may be either the end or the pair.
+// a crossing it may be either the end or the pair. A closed runway can still
+// be crossed.
 func (s *Surface) Authorize(callsign, runway string, use Use) error {
 	a := s.aircraft[callsign]
 	if a == nil {
@@ -429,7 +430,7 @@ func (s *Surface) Authorize(callsign, runway string, use Use) error {
 	if r == nil {
 		return fmt.Errorf("%w: runway %s", ErrUnknownPlace, runway)
 	}
-	if why := s.closed[r.ID]; why != "" {
+	if why := s.closed[r.ID]; why != "" && use != Cross {
 		return fmt.Errorf("runway %s is closed: %s", r.ID, why)
 	}
 	switch use {

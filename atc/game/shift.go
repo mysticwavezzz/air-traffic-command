@@ -49,8 +49,11 @@ type Setup struct {
 	Qual     string            `json:"qualification,omitempty"` // that a check is for
 	Mentor   string            `json:"mentor,omitempty"`
 	Trainee  bool              `json:"trainee,omitempty"`
+	InCharge bool              `json:"in_charge,omitempty"`
 	Override bool              `json:"override,omitempty"`
 	Closures map[string]string `json:"closures,omitempty"`
+	Scenario string            `json:"scenario,omitempty"`
+	Events   []Happens         `json:"events,omitempty"`
 }
 
 // configure builds a session's airspace. w is changed by the session.
@@ -61,7 +64,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	}
 	cfg := viceair.ConfigFor(f, u.Start, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
-	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role}
+	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge}
 	if !u.Relief {
 		ec.Positions = u.Positions
 	}
@@ -134,13 +137,15 @@ func (u Setup) begin(e *Env, w *world.World, inputs []engine.Input, ticks int) (
 		if s.Metrics().Ticks >= ticks {
 			return sh, nil
 		}
-		sh.Step()
+		sh.Session.Step() // what happened by itself is among the inputs
+		sh.Tape.Record(s)
 	}
 }
 
 // Step goes on by a second.
 func (s *Shift) Step() {
 	s.Session.Step()
+	s.happens()
 	s.Tape.Record(s.Session)
 }
 

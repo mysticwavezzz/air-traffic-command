@@ -46,15 +46,23 @@ const (
 func (s Severity) String() string { return [...]string{"info", "advisory", "minor", "major"}[s] }
 
 const (
-	orderURL = "https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7110.65"
-	order65  = "FAA Order JO 7110.65"
-	edition  = "CC, effective 2026-12-24"
-	vzdcURL  = "https://vzdc.org/publications/downloads"
+	orderURL  = "https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7110.65"
+	order65   = "FAA Order JO 7110.65"
+	order7210 = "FAA Order JO 7210.3"
+	edition   = "CC, effective 2026-12-24"
+	vzdcURL   = "https://vzdc.org/publications/downloads"
 )
 
 func faa(id, title, section, summary string, st Status, sev Severity, enforced bool, topics ...string) Rule {
 	return Rule{ID: id, Title: title, Source: order65, Section: section, Edition: edition, URL: orderURL,
 		Summary: summary, Topics: topics, Status: st, Severity: sev, Enforced: enforced}
+}
+
+// adm is a rule of the order on how facilities are run.
+func adm(id, title, section, summary string, st Status, sev Severity, enforced bool, topics ...string) Rule {
+	r := faa(id, title, section, summary, st, sev, enforced, topics...)
+	r.Source, r.Edition, r.URL = order7210, "FF, effective 2026-12-24", "https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap2_section_6.html"
+	return r
 }
 
 // Rules is the registry.
@@ -157,6 +165,21 @@ var Rules = []Rule{
 	faa("lost-comm", "Losing contact with an aircraft", "10-4-4",
 		"The controller tries every appropriate means to get in touch again. The pilot can be expected to set transponder code 7600 and to do what the regulations say.",
 		Verified, Info, false, "emergency", "radio"),
+	adm("in-charge", "Who is in charge", "2-6-2",
+		"Somebody supervises every shift. Without a supervisor one fully qualified controller is designated controller-in-charge. Working traffic at the same time is for quiet periods.",
+		Verified, Info, false, "supervision", "relief"),
+	adm("combining", "Combining positions", "2-6-6",
+		"Positions are combined as activity and qualifications allow. Other functions are not combined at local control except when there is much less traffic than usual.",
+		Verified, Advisory, true, "supervision", "tower"),
+	adm("luaw-combined", "No line up and wait at a combined tower position", "2-6-6",
+		"While local control is combined with any other position, line up and wait is not used.",
+		Verified, Minor, true, "tower", "runway"),
+	adm("rest", "Rest between shifts", "2-6-8",
+		"No more than 10 operational hours in a shift, at least 10 hours off after one and 12 around a midnight shift, and no more than six shifts in a row.",
+		Simplified, Info, true, "supervision"),
+	adm("active-runway", "Choosing the runway in use", "10-1-6",
+		"The tower supervisor or controller-in-charge chooses it, by wind, weather, traffic and airport conditions. Tailwind and crosswind come before delay and noise. Chasing every change of the wind does harm.",
+		Simplified, Info, true, "tower", "supervision"),
 	{ID: "vzdc-ric", Title: "Richmond ATCT standard operating procedures", Source: "vZDC RIC SOP", URL: vzdcURL,
 		Summary: "The virtual Washington ARTCC publishes its own Richmond procedures. They could not be read when this version was built, so nothing here follows them: runway use, taxi flows and consolidation at Richmond are this game's own.",
 		Topics:  []string{"local", "ground", "tower"}, Modes: []Mode{Virtual}, Status: Unverified},

@@ -98,11 +98,13 @@ func (w *World) day() {
 	}
 	w.log("day.began", "", map[string]string{"date": w.Now.Format(time.DateOnly), "demand": fmt.Sprintf("%.2f", d.Factor), "notes": strings.Join(d.Notes, "; ")})
 	w.weather()
+	w.national()
 	w.carrier, w.numbers = nil, nil
 	for _, tail := range sorted(w.Aircraft) {
 		w.plan(w.Aircraft[tail], &d)
 	}
 	w.advance()
+	w.careers()
 }
 
 func (w *World) forget(before time.Time) {

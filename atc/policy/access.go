@@ -105,6 +105,8 @@ func For(m Mode) (Adapter, error) {
 				Lessons: []string{"enroute"}, Check: "center-basic", Hours: 5},
 			{ID: "p-supervisor", Title: "Simulated Supervisor", Kinds: []string{"supervisor"}, Requires: []string{"p-tower"},
 				Lessons: []string{"supervision"}, Check: "tower-basic", Hours: 5},
+			{ID: "p-charge", Title: "Simulated Controller-in-Charge", Kinds: []string{"in_charge"}, Requires: []string{"p-tower"},
+				Lessons: []string{"supervision"}, Hours: 2.5},
 		}, false}, nil
 	case Sandbox:
 		return ladder{mode: Sandbox, topDown: true}, nil

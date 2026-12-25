@@ -93,6 +93,7 @@ type Shift struct {
 	Override  bool          `json:"override,omitempty"` // opened without the qualification
 	Aircraft  int           `json:"aircraft"`
 	Mentor    string        `json:"mentor,omitempty"`
+	Scenario  string        `json:"scenario,omitempty"`
 }
 
 // Training is what somebody has to do before they work a kind of position
@@ -132,6 +133,8 @@ type Profile struct {
 	Inbox     []Message            `json:"inbox,omitempty"`
 	Bookmarks []string             `json:"bookmarks,omitempty"` // rules
 	Mentor    string               `json:"mentor,omitempty"`
+	Skills    map[string]*Skill    `json:"skills,omitempty"` // for the coach
+	Advised   []Advised            `json:"advised,omitempty"`
 }
 
 var (
@@ -227,6 +230,8 @@ func (p *Profile) Answer(lesson string, answers []int, now time.Time) (Answered,
 			s.Passed = now
 		}
 		p.trained(now)
+		p.refreshed(lesson, now)
+		p.award(now)
 	}
 	return a, nil
 }
@@ -368,7 +373,20 @@ func (p *Profile) May(kind string, now time.Time) Access {
 }
 
 // Log adds a shift.
-func (p *Profile) Log(s Shift) { p.Shifts = append(p.Shifts, s) }
+func (p *Profile) Log(s Shift) {
+	p.Shifts = append(p.Shifts, s)
+	p.award(s.To)
+}
+
+// award gives the qualifications that take no check once all else is done.
+func (p *Profile) award(now time.Time) {
+	for _, s := range p.Ladder() {
+		if s.Check == "" && !s.Held && s.Ready {
+			p.Held[s.ID] = now
+			p.Tell(now, "training department", "You now hold: "+s.Title+". It is part of this simulation only.", "")
+		}
+	}
+}
 
 // Require adds training that was decided on.
 func (p *Profile) Require(t Training) {

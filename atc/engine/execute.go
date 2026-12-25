@@ -698,7 +698,11 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 	case order.Takeoff:
 		return policy.CheckTakeoff(s.runwayState(o.Runway, f.Callsign), f.CWT, policy.SRS(f.SRS))
 	case order.LineUp:
-		return policy.CheckLineUp(s.runwayState(o.Runway, f.Callsign), o.Traffic != "")
+		fs := policy.CheckLineUp(s.runwayState(o.Runway, f.Callsign), o.Traffic != "")
+		if s.combined() {
+			fs = append(fs, policy.Finding{Rule: "luaw-combined", Severity: policy.Minor, Text: "line up and wait while the tower position is combined with another"})
+		}
+		return fs
 	case order.Land:
 		return policy.CheckLanding(s.runwayState(o.Runway, f.Callsign), f.Seconds)
 	case order.Cross:

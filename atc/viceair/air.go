@@ -119,6 +119,10 @@ type Air struct {
 	written map[string]string    // how to write what a pilot said, for captions
 }
 
+// opening keeps two airspaces from being set up at the same time. What
+// seeds their random numbers is global in VICE.
+var opening sync.Mutex
+
 // Open sets up the airspace with the given traffic and runs it up to the
 // start time under the AI radar controller.
 func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
@@ -126,6 +130,8 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 	if err != nil {
 		return nil, err
 	}
+	opening.Lock()
+	defer opening.Unlock()
 	rand.SetMakeSeed(cfg.Seed)
 	var c *sim.NewSimConfiguration
 	for _, name := range cfg.Scenarios {
@@ -133,8 +139,13 @@ func Open(cfg Config, traffic func(*Catalog) Traffic) (*Air, error) {
 		if err != nil {
 			return nil, err
 		}
-		if c == nil {
+		if c == nil { // the tables are shared, so that what is changed has to be copied
 			c = o
+			c.LaunchConfig.DepartureRates = maps.Clone(c.LaunchConfig.DepartureRates)
+			for ap, rs := range c.LaunchConfig.DepartureRates {
+				c.LaunchConfig.DepartureRates[ap] = maps.Clone(rs)
+			}
+			c.DepartureRunways, c.ArrivalRunways = slices.Clip(c.DepartureRunways), slices.Clip(c.ArrivalRunways)
 			continue
 		}
 		c.DepartureRunways = append(c.DepartureRunways, o.DepartureRunways...)

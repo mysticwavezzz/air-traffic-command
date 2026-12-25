@@ -584,7 +584,7 @@ func (s *Session) towers(who, pos string) bool {
 			}
 			continue
 		}
-		if s.Surf.Closed(r.ID) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
+		if s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
 			continue
 		}
 		at := ""
@@ -607,7 +607,7 @@ func (s *Session) towers(who, pos string) bool {
 		if len(bad) == 0 && s.gap(st) > s.toRoll(a) {
 			return s.tell(who, f, append(os, order.Order{Kind: order.Takeoff, Runway: f.Runway, At: at, Wind: wind})...)
 		}
-		if len(policy.CheckLineUp(st, true)) > 0 || s.gap(st) < luawMinGap || len(bad) == 0 ||
+		if s.combined() || len(policy.CheckLineUp(st, true)) > 0 || s.gap(st) < luawMinGap || len(bad) == 0 ||
 			slices.ContainsFunc(bad, func(b policy.Finding) bool { return b.Rule != "same-runway-dep" }) {
 			continue
 		}

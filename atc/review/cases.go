@@ -51,6 +51,8 @@ type Evidence struct {
 	Aircraft   int               `json:"aircraft"`            // on the controller's frequencies then
 	Inherited  bool              `json:"inherited,omitempty"` // taken over less than two minutes before
 	Doubts     []string          `json:"doubts,omitempty"`
+	Track      []Fix             `json:"track,omitempty"`      // where the aircraft concerned were
+	Statements []Statement       `json:"statements,omitempty"` // of the crews
 }
 
 // Form is the controller's own report.

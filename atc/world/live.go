@@ -142,6 +142,21 @@ func (w *World) Release() {
 	}
 }
 
+// Found makes a bulletin of a closed inquiry. It names no airline, flight or
+// controller, as such bulletins do.
+func (w *World) Found(id, kind, cause string, serious bool) {
+	e := w.log("inquiry.closed", w.Net.Home, map[string]string{"inquiry": id, "kind": kind, "cause": cause})
+	what := map[string]string{"altitude": "left the altitude it was assigned", "heading": "turned to another heading than it was assigned", "taxi": "taxied another way than it was cleared"}[kind]
+	why := map[string]string{"pilot": "The clearance and its readback were right. Crews are reminded to check what they set against what they read back.",
+		"controller": "The readback was wrong and was not corrected. Controllers are reminded to listen to the whole readback.",
+		"system":     "The cause was technical.", "undetermined": "The recording does not show what the crew had heard."}[cause]
+	text := "An aircraft " + what + ". " + why
+	if serious {
+		text += " Separation was lost."
+	}
+	w.post("Safety bulletin, "+w.Net.Airports[w.Net.Home].Name, text, "local", e.Seq)
+}
+
 // Worked is reported when a session has ended. It gives the bulletin
 // something to say about the home airport.
 func (w *World) Worked(session, text string, data map[string]string) event.Event {

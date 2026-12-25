@@ -47,6 +47,9 @@ func (w *World) fly(a *Aircraft) {
 		if l.Status == Off && !l.EstOn.After(w.Now) {
 			l.Status = On
 		}
+		if w.Now.Minute()%15 == 0 {
+			w.swap(a, i+1)
+		}
 		if l.Status == On && !l.EstIn.After(w.Now) {
 			w.arrive(a, i)
 			continue
@@ -161,6 +164,9 @@ func (w *World) release(a *Aircraft, l *Leg) bool {
 	if s, c := w.severity(l.To); s > sev {
 		sev, cause = s, c
 	}
+	if s, c := w.airline(l.Airline); s > sev {
+		sev, cause = s, c
+	}
 	switch {
 	case sev >= 3:
 		l.Why = cause
@@ -174,6 +180,7 @@ func (w *World) release(a *Aircraft, l *Leg) bool {
 			return false
 		}
 	}
+	w.dispatch(l)
 	if c := w.Crews[l.Crew]; c != nil && c.Start.IsZero() {
 		c.Start = l.EstOut.Add(-reporting)
 	}
@@ -242,16 +249,14 @@ func (w *World) divert(a *Aircraft, l *Leg) bool {
 	if sev < 3 || l.Diverted != "" {
 		return false
 	}
-	alt, best := "", 1e9
-	for _, id := range sorted(w.Net.Airports) {
-		s, _ := w.severity(id)
-		if d := w.miles(id, l.To); id != l.To && id != w.Net.Home && s < 2 && d < best {
-			alt, best = id, d
-		}
+	alt := l.Alternate
+	if s, _ := w.severity(alt); alt == "" || s >= 2 {
+		alt = w.alternate(l.To)
 	}
 	if alt == "" {
 		return false
 	}
+	best := w.miles(alt, l.To)
 	e := w.log("leg.diverted", l.ID, map[string]string{"callsign": l.Callsign, "to": alt, "instead_of": l.To}, cause)
 	to := l.To
 	l.Diverted, l.To, l.Why, a.At = to, alt, e.Seq, alt

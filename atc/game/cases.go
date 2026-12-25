@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mmp/vice/atc/career"
@@ -15,11 +16,17 @@ import (
 const ReportTime = 72 * time.Hour
 
 // opened starts the reviews of what happened in a session.
-func (g *Game) opened(r *Record, events []event.Event, kinds map[string]string) {
+func (g *Game) opened(r *Record, s *Shift, events []event.Event, kinds map[string]string) {
 	cs := review.Find(r.Setup.ID, events, player, kinds, g.Settings.Cases+1)
 	g.Settings.Cases += len(cs)
 	for _, c := range cs {
 		r.Cases = append(r.Cases, c.ID)
+		c.Evidence.Track = track(s, c.Opened, c.Callsign, c.Text)
+		for _, d := range s.Deviations {
+			if d.Account != "" && (d.Callsign == c.Callsign || strings.Contains(c.Text, d.Callsign)) && d.At.Sub(c.Opened).Abs() < 4*time.Minute {
+				c.Evidence.Statements = append(c.Evidence.Statements, review.Statement{By: d.Callsign, Role: "crew", Text: d.Account, At: d.At})
+			}
+		}
 		g.Cases = append(g.Cases, c)
 		g.Profile.Tell(r.End, "quality office", fmt.Sprintf("We are looking at what happened at %s UTC in %s (%s). Please describe it from your point of view. Nothing has been decided about the reason.",
 			c.Opened.UTC().Format("15:04"), r.Setup.ID, c.Text), c.ID)
@@ -108,6 +115,13 @@ func (g *Game) past(c *review.Case) int {
 
 // proceed moves cases on that wait for somebody other than the player.
 func (g *Game) proceed() {
+	for _, id := range g.World.Farewells {
+		if p := g.World.Person(id); p != nil {
+			g.Profile.Tell(g.World.Now, p.Name, fmt.Sprintf("Today was my last day here: I have %s. I enjoyed the %d shifts we worked together. Good luck.", p.Left, p.Worked), "")
+		}
+	}
+	g.World.Farewells = nil
+	g.conclude()
 	now := g.World.Now
 	for _, c := range g.Cases {
 		switch {
@@ -132,6 +146,92 @@ func (g *Game) proceed() {
 			}
 			g.Profile.Tell(now, by.Name, "I have looked at "+c.ID+" again. "+outcome(c.Second), c.ID)
 		}
+	}
+}
+
+// track takes from the recording where the aircraft concerned were from three
+// minutes before an event to one after it.
+func track(s *Shift, at time.Time, callsign, text string) []review.Fix {
+	var out []review.Fix
+	for _, f := range s.Tape.Frames {
+		t := s.Tape.Start.Add(time.Duration(f.Tick) * time.Second)
+		if t.Before(at.Add(-3*time.Minute)) || t.After(at.Add(time.Minute)) {
+			continue
+		}
+		for _, m := range f.Marks {
+			if m.Callsign == callsign || strings.Contains(text, m.Callsign) {
+				out = append(out, review.Fix{At: t, Callsign: m.Callsign, Lat: m.Lat, Lon: m.Lon, Altitude: m.Altitude, Heading: m.Heading, Speed: m.Speed, Phase: m.Phase, Owner: m.Owner})
+			}
+		}
+	}
+	return out
+}
+
+// inquire opens inquiries into the aircraft that did not do as cleared at
+// the player's positions.
+func (g *Game) inquire(r *Record, s *Shift, events []event.Event) {
+	var seen []review.Observed
+	for _, d := range s.Deviations {
+		if slices.Contains(s.Positions, d.Position) {
+			seen = append(seen, review.Observed{Callsign: d.Callsign, Position: d.Position, Kind: d.Kind, Text: d.Text, Event: d.Event, At: d.At, Notified: d.Notified, Account: d.Account})
+		}
+	}
+	qs := review.Inquire(s.ID, seen, events, g.Settings.Inquiries+1)
+	g.Settings.Inquiries += len(qs)
+	for _, q := range qs {
+		q.Evidence.Track = track(s, q.Opened, q.Callsign, "")
+		r.Inquiries = append(r.Inquiries, q.ID)
+		g.Inquiries = append(g.Inquiries, q)
+		g.Profile.Tell(r.End, "quality office", fmt.Sprintf("%s did not do as it was cleared at %s UTC (%s). The crew has made a report. You can add a statement of your own; without one it is decided on the recording.",
+			q.Callsign, q.Opened.UTC().Format("15:04"), q.Text), q.ID)
+	}
+}
+
+// Inquiry returns an inquiry, or nil.
+func (g *Game) Inquiry(id string) *review.Inquiry {
+	if i := slices.IndexFunc(g.Inquiries, func(q *review.Inquiry) bool { return q.ID == id }); i >= 0 {
+		return g.Inquiries[i]
+	}
+	return nil
+}
+
+// State adds the player's statement to an inquiry.
+func (g *Game) State(id, text string) (*review.Inquiry, error) {
+	if g.Shift != nil {
+		return nil, ErrBusy
+	}
+	if g.pending != nil {
+		return nil, ErrPending
+	}
+	q := g.Inquiry(id)
+	if q == nil {
+		return nil, fmt.Errorf("no inquiry %q", id)
+	}
+	if err := q.Say(player, text, g.World.Now); err != nil {
+		return nil, err
+	}
+	g.proceed()
+	return q, g.Store()
+}
+
+// conclude ends the inquiries that are ready, and tells everybody.
+func (g *Game) conclude() {
+	now := g.World.Now
+	for _, q := range g.Inquiries {
+		if q.State != review.Reported && (q.State != review.Open || now.Sub(q.Opened) <= ReportTime) {
+			continue
+		}
+		by := g.supervisor("")
+		if by == nil || q.Conclude(by.ID, now) != nil {
+			continue
+		}
+		o := q.Outcome
+		text := "The inquiry " + q.ID + " about " + q.Callsign + " is closed. What was found: " + strings.Join(o.Findings, "; ") + ". " + o.Action
+		if o.Lesson != "" && q.Worked == player {
+			g.Profile.Recommend(o.Lesson, q.ID, now)
+		}
+		g.Profile.Tell(now, by.Name, text, q.ID)
+		g.World.Found(q.ID, q.Kind, string(o.Cause), o.Serious)
 	}
 }
 

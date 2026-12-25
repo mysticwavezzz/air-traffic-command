@@ -163,6 +163,7 @@ type Settings struct {
 	Seed      uint64        `json:"seed"`
 	Sessions  int           `json:"sessions"` // so far
 	Cases     int           `json:"cases"`
+	Inquiries int           `json:"inquiries"`
 	Left      time.Time     `json:"left"` // when it was last stored, by the wall clock
 }
 
@@ -176,29 +177,31 @@ type live struct {
 
 // Record is a session that has ended.
 type Record struct {
-	Setup  Setup          `json:"setup"`
-	Inputs []engine.Input `json:"inputs"`
-	Ticks  int            `json:"ticks"`
-	Digest string         `json:"digest"`
-	End    time.Time      `json:"end"`
-	Report review.Report  `json:"report"`
-	Cases  []string       `json:"cases,omitempty"`
-	Passed *bool          `json:"passed,omitempty"` // for a check
-	Notes  []string       `json:"notes,omitempty"`
-	Events int            `json:"events"`
+	Setup     Setup          `json:"setup"`
+	Inputs    []engine.Input `json:"inputs"`
+	Ticks     int            `json:"ticks"`
+	Digest    string         `json:"digest"`
+	End       time.Time      `json:"end"`
+	Report    review.Report  `json:"report"`
+	Cases     []string       `json:"cases,omitempty"`
+	Inquiries []string       `json:"inquiries,omitempty"`
+	Passed    *bool          `json:"passed,omitempty"` // for a check
+	Notes     []string       `json:"notes,omitempty"`
+	Events    int            `json:"events"`
 }
 
 // Game is a save that is open. It is not safe for concurrent use.
 type Game struct {
-	Env      *Env
-	St       *store.Store
-	Save     store.Save
-	Settings Settings
-	Profile  *career.Profile
-	World    *world.World
-	Cases    []*review.Case
-	Shift    *Shift // nil if none is going on
-	Away     *world.Summary
+	Env       *Env
+	St        *store.Store
+	Save      store.Save
+	Settings  Settings
+	Profile   *career.Profile
+	World     *world.World
+	Cases     []*review.Case
+	Inquiries []*review.Inquiry
+	Shift     *Shift // nil if none is going on
+	Away      *world.Summary
 
 	pending *live
 	written uint64 // the last world event that is stored
@@ -290,6 +293,16 @@ func Open(e *Env, st *store.Store, id string) (*Game, error) {
 		}
 		g.Cases = append(g.Cases, k)
 	}
+	if ids, err = st.Docs(id, "inquiry"); err != nil {
+		return nil, err
+	}
+	for _, c := range ids {
+		k := &review.Inquiry{}
+		if err := st.Read(id, "inquiry", c, k); err != nil {
+			return nil, err
+		}
+		g.Inquiries = append(g.Inquiries, k)
+	}
 	l := &live{}
 	switch err := st.Read(id, "live", "", l); {
 	case err == nil && l.Setup.ID != "":
@@ -344,6 +357,9 @@ func (g *Game) Store(extra ...store.Doc) error {
 	docs := append(extra, store.Doc{Kind: "settings", Value: g.Settings}, store.Doc{Kind: "profile", Value: g.Profile})
 	for _, c := range g.Cases {
 		docs = append(docs, store.Doc{Kind: "case", ID: c.ID, Value: c})
+	}
+	for _, q := range g.Inquiries {
+		docs = append(docs, store.Doc{Kind: "inquiry", ID: q.ID, Value: q})
 	}
 	b := store.Batch{App: App, Events: map[string][]event.Event{}}
 	head := g.written
@@ -438,6 +454,8 @@ type ShiftOptions struct {
 	Exercise  string // for a check
 	Override  bool   // work a position without the qualification; it does not count
 	Calm      bool   // for practice
+	InCharge  bool   // also be the controller-in-charge
+	Scenario  string // for practice; it decides the rest
 }
 
 var below = map[string][]string{"approach": {"tower", "ground", "delivery"}, "tower": {"ground", "delivery"}, "ground": {"delivery"}}
@@ -468,6 +486,11 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 			return nil, err
 		}
 	}
+	if o.Scenario != "" {
+		if err := g.scenario(&u, &o); err != nil {
+			return nil, err
+		}
+	}
 	if err := g.staff(&u, o); err != nil {
 		return nil, err
 	}
@@ -475,6 +498,11 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 		u.Rate = 20
 	}
 
+	if o.InCharge {
+		if err := g.charge(&u, o); err != nil {
+			return nil, err
+		}
+	}
 	if o.Kind == Work {
 		if o.At.After(g.World.Now.Add(7 * 24 * time.Hour)) {
 			return nil, errors.New("that is more than a week ahead")
@@ -487,7 +515,9 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 		}
 	}
 	g.proceed()
-	u.Start = g.World.Now
+	if u.Start.IsZero() {
+		u.Start = g.World.Now
+	}
 	g.Settings.Sessions++
 	u.ID = fmt.Sprintf("S%04d", g.Settings.Sessions)
 	h := fnv.New64a()
@@ -506,6 +536,26 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	}
 	g.Shift = s
 	return s, nil
+}
+
+// charge checks that the player may be in charge: there has to be nobody else
+// for it, and in a career it takes the qualification.
+func (g *Game) charge(u *Setup, o ShiftOptions) error {
+	if len(u.Positions) == 0 || u.Role != policy.RoleController || u.Facility != "" {
+		return errors.New("a controller-in-charge works a position at the airport")
+	}
+	at := g.World.Now
+	if o.At.After(at) {
+		at = o.At
+	}
+	if a := g.Profile.May("in_charge", at); !a.OK && !o.Override {
+		return fmt.Errorf("%w: %s", career.ErrLocked, a.Why)
+	}
+	if o.Kind == Work && slices.ContainsFunc(g.World.OnDuty(at), func(d world.Duty) bool { return d.Kind == "supervisor" }) {
+		return errors.New("a supervisor is on duty, who is in charge")
+	}
+	u.InCharge = true
+	return nil
 }
 
 // exam fills in a check: for the next qualification, or for training.
@@ -633,7 +683,7 @@ func (g *Game) End() (*Record, error) {
 	r := &Record{Setup: s.Setup, Inputs: s.Inputs, Ticks: s.Metrics().Ticks, Digest: s.Digest(), End: s.Now(), Report: review.Assess(events, player), Events: len(events)}
 	dur, pos, ks := worked(events, player, kinds)
 	entry := career.Shift{Session: s.ID, Kinds: ks, Positions: pos, From: s.Start(), To: s.Now(), Worked: dur, Score: r.Report.Score, Practice: s.Kind != Work,
-		Override: s.Override, Aircraft: r.Report.Aircraft, Mentor: s.Mentor}
+		Override: s.Override, Aircraft: r.Report.Aircraft, Mentor: s.Mentor, Scenario: s.Scenario}
 
 	if s.World != nil {
 		s.World.Advance(s.Now())
@@ -647,6 +697,7 @@ func (g *Game) End() (*Record, error) {
 	}
 	if len(pos) > 0 {
 		g.Profile.Log(entry)
+		g.Profile.Learn(s.ID, learned(r.Report, ks))
 	}
 	switch {
 	case s.Kind == Exam:
@@ -664,8 +715,15 @@ func (g *Game) End() (*Record, error) {
 		} else {
 			g.Profile.Retrained(c)
 		}
+	case s.Scenario != "":
+		ok, notes := ScenarioFor(s.Scenario).Judge(r.Report)
+		if !s.Over() {
+			ok, notes = false, append(notes, "it was ended early")
+		}
+		r.Passed, r.Notes = &ok, notes
 	case s.Kind == Work && len(pos) > 0 && s.Mode != policy.Sandbox && !s.Override:
-		g.opened(r, events, kinds)
+		g.inquire(r, s, events)
+		g.opened(r, s, events, kinds)
 		g.feedback(s, r)
 	}
 	if len(r.Cases) == 0 && s.Kind == Work {
@@ -734,12 +792,12 @@ func (g *Game) feedback(s *Shift, r *Record) {
 // supervisor finds one, but not a certain one: who is on duty, or anybody.
 func (g *Game) supervisor(not string) *world.Person {
 	for _, d := range g.World.OnDuty(g.World.Now) {
-		if d.Kind == "supervisor" && d.Person != not {
+		if d.Kind == "supervisor" && d.Person != not && g.World.Person(d.Person).Left == "" {
 			return g.World.Person(d.Person)
 		}
 	}
 	for _, p := range g.World.People {
-		if p.Role == "supervisor" && p.ID != not {
+		if p.Role == "supervisor" && p.Left == "" && p.ID != not {
 			return p
 		}
 	}
