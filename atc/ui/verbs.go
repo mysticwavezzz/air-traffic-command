@@ -150,6 +150,7 @@ func (s *Server) officePage(none) (any, error) {
 		Kind      game.Kind `json:"kind"`
 		Start     time.Time `json:"start"`
 		Positions []string  `json:"positions"`
+		Hours     float64   `json:"hours"` // as planned
 	}
 	type person struct {
 		Name  string    `json:"name"`
@@ -177,6 +178,11 @@ func (s *Server) officePage(none) (any, error) {
 		Rated     bool      `json:"rated"`
 		Passed    *bool     `json:"passed,omitempty"`
 		Cases     []string  `json:"cases,omitempty"`
+		// How long it was, in seconds of the simulated clock, and how much of
+		// that the player held a position. Not there if the record of an old
+		// save does not say.
+		Seconds float64 `json:"seconds,omitempty"`
+		Worked  float64 `json:"worked,omitempty"`
 	}
 	type access struct {
 		ID   string `json:"id"`
@@ -239,7 +245,7 @@ func (s *Server) officePage(none) (any, error) {
 		Traffic:  cmp.Or(g.World.Net.Traffic, world.SyntheticTraffic),
 		Sessions: []session{}, Cases: []caseLine{}, Bookmarks: g.Profile.Bookmarks, Coach: []game.Drill{}, Inquiries: []inquiryLine{}}
 	if p := g.Pending(); p != nil {
-		v.Pending = &pending{p.ID, p.Kind, p.Start, p.Positions}
+		v.Pending = &pending{p.ID, p.Kind, p.Start, p.Positions, p.Length.Hours()}
 	}
 	for _, l := range career.Lessons() {
 		x := lesson{ID: l.ID, Title: l.Title, Minutes: l.Minutes}
@@ -268,7 +274,11 @@ func (s *Server) officePage(none) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		v.Sessions = append(v.Sessions, session{id, r.Setup.Kind, r.Setup.Start, r.Setup.Positions, r.Report.Score, r.Report.Rated, r.Passed, r.Cases})
+		x := session{id, r.Setup.Kind, r.Setup.Start, r.Setup.Positions, r.Report.Score, r.Report.Rated, r.Passed, r.Cases, r.Lasted().Seconds(), 0}
+		if i := slices.IndexFunc(g.Profile.Shifts, func(e career.Shift) bool { return e.Session == id }); i >= 0 {
+			x.Worked = g.Profile.Shifts[i].Worked.Seconds()
+		}
+		v.Sessions = append(v.Sessions, x)
 	}
 	slices.Reverse(v.Sessions)
 

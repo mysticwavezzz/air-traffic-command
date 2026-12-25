@@ -114,11 +114,15 @@ type ears struct {
 	mu    sync.Mutex
 	words string
 	fail  func() error // instead of recognizing anything
+	slow  func()       // what goes on while it works
 }
 
 func (e *ears) Recognize(audio []int16) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.slow != nil {
+		e.slow()
+	}
 	if e.fail != nil {
 		return "", e.fail()
 	}
@@ -610,7 +614,7 @@ func TestTelephoneKeyHeld(t *testing.T) {
 	if !ended {
 		t.Fatal("the call was never ended")
 	}
-	if h := w.say(e, call.ID, "roger"); h.OK || h.Why != "that call has ended" {
+	if h := w.say(e, call.ID, "roger"); h.OK || !strings.Contains(h.Why, "ended") {
 		t.Errorf("words for an ended call: %+v", h)
 	}
 	if code := keep(); code != http.StatusConflict {

@@ -56,9 +56,12 @@ export class Radio {
     return this.opening;
   }
 
-  async press() {
+  /** Begins to transmit on the telephone line call, or on the radio if it is
+   *  0. What is said goes there, whatever happens meanwhile. */
+  async press(call = 0) {
     if (this.down) return;
     this.down = true;
+    const at = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), call };
     this.hush();
     let mic;
     try { mic = await this.open(); } catch { this.down = false; return; }
@@ -66,25 +69,26 @@ export class Radio {
     if (!this.down || this.closed) return;
     this.chunks = [];
     this.length = 0;
-    fetch('/api/key?down=1', { method: 'POST' }).catch(() => {});
+    this.on = at;
+    fetch(`/api/key?down=1&capture=${at.id}&call=${call}`, { method: 'POST' }).catch(() => {});
     this.state = 'listening';
     this.result = null;
     this.changed();
   }
 
-  /** Ends the transmission; call is the telephone line it is on, or 0. */
-  async release(call = 0) {
+  /** Ends the transmission. */
+  async release() {
     if (!this.down) return;
     this.down = false;
     if (this.state !== 'listening') return;
     this.state = 'working';
     this.changed();
     await new Promise(r => setTimeout(r, TAIL * 1000));
-    const chunks = this.chunks, length = this.length, { ctx } = await this.opening;
+    const on = this.on, chunks = this.chunks, length = this.length, { ctx } = await this.opening;
     this.chunks = null;
     try {
       const pcm = await resample(chunks, length, ctx.sampleRate);
-      const r = await fetch('/api/radio' + (call ? '?call=' + call : ''), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
+      const r = await fetch(`/api/radio?capture=${on.id}&call=${on.call}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
       const v = await r.json();
       this.result = r.ok ? v : { heard: '', ok: false, why: v.error };
     } catch {

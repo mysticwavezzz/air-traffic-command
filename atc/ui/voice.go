@@ -38,11 +38,52 @@ type speech struct {
 	mic     *voice.Mic
 	speaker *voice.Speaker
 	rate    int
-	keyed   bool // the page's key is down
-	onCall  bool // what is being recognized was said on the telephone
+	keyed   bool                // the page's key is down
+	heard   *capture            // what is being recognized now
+	begun   map[string]*capture // by the page's number, from the key going down until it is dealt with
 	waits   []waiting
 	latency []Latency
 	queued  map[string]bool // what has been given to the speaker ahead of time
+}
+
+// capture is where somebody was talking when the key went down. Recognizing the
+// words takes time, in which a call can end and a position can be handed over.
+// What was said counts there or nowhere: it is never sent to another place.
+type capture struct {
+	id        string
+	shift     string
+	call      int      // the telephone call, or 0 for the radio
+	positions []string // that the speaker worked, and so transmitted on
+	at        time.Time
+}
+
+// here is the capture that would begin now. The caller holds s.mu, and there is
+// a shift.
+func (s *Server) here(id string, call int) *capture {
+	g := s.g.Shift
+	return &capture{id: id, shift: g.ID, call: call, positions: g.Board.Works(g.Player), at: time.Now()}
+}
+
+// gone says why what was said can no longer be delivered to where it was said,
+// or "". The caller holds s.mu.
+func (s *Server) gone(c *capture) string {
+	if s.g == nil || s.g.Shift == nil || s.g.Shift.ID != c.shift {
+		return "that shift has ended"
+	}
+	g := s.g.Shift
+	if c.call != 0 {
+		switch x := g.Board.Call(c.call); {
+		case x == nil || x.State == coord.Ended || x.State == coord.Missed:
+			return "the call ended before that was understood; nothing was sent"
+		case x.State != coord.Talking:
+			return "that call is " + string(x.State) + "; nothing was sent"
+		}
+		return ""
+	}
+	if !slices.Equal(g.Board.Works(g.Player), c.positions) {
+		return "your positions changed before that was understood; say it again"
+	}
+	return ""
 }
 
 // Speech has the models loaded, which takes a while, and then used.
@@ -62,7 +103,7 @@ func (s *Server) Speech(load func() (Models, error)) {
 		}()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		v := speech{voiced: voiced{Listens: m.Recognizer != nil, Speaks: m.Synthesizer != nil}, rate: m.Rate, queued: map[string]bool{}}
+		v := speech{voiced: voiced{Listens: m.Recognizer != nil, Speaks: m.Synthesizer != nil}, rate: m.Rate, queued: map[string]bool{}, begun: map[string]*capture{}}
 		if err != nil {
 			v.Why = err.Error()
 		}
@@ -79,7 +120,7 @@ func (s *Server) Speech(load func() (Models, error)) {
 func (s *Server) understood(text string, sure float64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.voice.onCall || s.g == nil || s.g.Shift == nil {
+	if s.voice.heard != nil && (s.voice.heard.call != 0 || s.gone(s.voice.heard) != "") || s.g == nil || s.g.Shift == nil {
 		return true
 	}
 	return s.g.Shift.Interpret(s.g.Shift.Player, text, max(sure, 0.01)).Status == radio.OK
@@ -196,7 +237,17 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	mic, shift := s.voice.mic, s.g != nil && s.g.Shift != nil
 	listens := s.voice.Listens
-	s.voice.onCall = call != 0
+	var c *capture
+	if shift {
+		id := r.URL.Query().Get("capture")
+		if c = s.voice.begun[id]; c == nil {
+			c = s.here(id, call) // the key's own message was lost, or comes from a program without one
+		} else if c.call != call {
+			call = c.call // where the key went down is what counts
+		}
+		delete(s.voice.begun, id)
+		s.voice.heard = c
+	}
 	s.mu.Unlock()
 	switch {
 	case !shift:
@@ -227,9 +278,10 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.g == nil || s.g.Shift == nil {
-			reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
-			return
+		if why := s.gone(c); why != "" {
+			out.Why = why
+			s.misses(c, h.Text, why)
+			break
 		}
 		if call != 0 {
 			out.OK, out.Why = s.onPhone(call, h.Text)
@@ -240,6 +292,20 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 		s.publish()
 	}
 	reply(w, http.StatusOK, out)
+}
+
+// misses records what was said and could not be delivered. The caller holds s.mu.
+func (s *Server) misses(c *capture, text, why string) {
+	s.voice.keyed = false
+	if s.g == nil || s.g.Shift == nil {
+		return
+	}
+	where := "radio"
+	if c.call != 0 {
+		where = "call " + strconv.Itoa(c.call)
+	}
+	_, _ = s.g.Shift.Act(engine.Input{Kind: engine.DoKeyUp, Text: why + " (said on " + where + ": " + text + ")"})
+	s.publish()
 }
 
 // tail is how long the page goes on recording after the key is let go.
@@ -263,6 +329,19 @@ func (s *Server) key(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.voice.keyed = in.Kind == engine.DoKeyDown
+	if id := r.URL.Query().Get("capture"); id != "" {
+		if in.Kind == engine.DoKeyUp {
+			delete(s.voice.begun, id)
+		} else {
+			for k, c := range s.voice.begun {
+				if time.Since(c.at) > time.Minute {
+					delete(s.voice.begun, k)
+				}
+			}
+			call, _ := strconv.Atoi(r.URL.Query().Get("call"))
+			s.voice.begun[id] = s.here(id, call)
+		}
+	}
 	reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

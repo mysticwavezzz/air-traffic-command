@@ -199,6 +199,15 @@ type Record struct {
 	Events    int            `json:"events"`
 }
 
+// Lasted is how long the session was, or 0 if the record does not say. The
+// clock moves a second a tick, so that older records say it as well.
+func (r *Record) Lasted() time.Duration {
+	if !r.End.IsZero() && !r.Setup.Start.IsZero() && r.End.After(r.Setup.Start) {
+		return r.End.Sub(r.Setup.Start)
+	}
+	return time.Duration(max(0, r.Ticks)) * time.Second
+}
+
 // Game is a save that is open. It is not safe for concurrent use.
 type Game struct {
 	Env       *Env

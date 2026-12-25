@@ -8,12 +8,14 @@ export class Surface extends View {
   constructor(field, options = {}) {
     super('Map of the airport. Arrow keys move it, plus and minus zoom, 0 shows all of it.');
     this.f = field;
-    this.o = options; // select(cs), pad, tags, rot, and near: only the stands whose names begin so
+    this.o = options; // select(cs), pad, tags ('auto', 'all' or 'off'), rot, moved(): a block was put somewhere, and near: only the stands whose names begin so
     this.rot = options.rot || 0;
     this.node = new Map(field.nodes.map(n => [n.id, n]));
     this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed', 'field-building', 'field-name', 'field-dep', 'field-arr',
       'dep', 'arr', 'ink', 'dim', 'pick', 'warn', 'bad', 'route', 'font-mono');
     this.marks = new Map();
+    this.put = new Map(); // where somebody has put a data block, from the aircraft
+    this.side = new Map(); // the side each block is on, which it keeps
     this.min = 0.01; this.max = 0.9;
     this.byName = new Map();
     this.lines = new Map(); // the way from one place to the next, bends and all
@@ -43,6 +45,7 @@ export class Surface extends View {
       next.set(m.cs, { ...m, from: p && !far ? p : [m.x, m.y, m.hdg], t0: now, dt: interval });
     }
     this.marks = next;
+    for (const m of [this.put, this.side]) for (const cs of m.keys()) if (!next.has(cs)) m.delete(cs);
     this.info = info; // closed taxiways, runways, selected, wants
     this.dirty = true;
     this.until = now + interval;
@@ -185,15 +188,22 @@ export class Surface extends View {
       this.hits.push([s[0], s[1], m.cs]);
     }
     g.textAlign = 'left'; g.textBaseline = 'top';
-    for (const { m, s } of list) {
-      const picked = m.cs === info.selected, want = info.wants?.get(m.cs);
-      if (!picked && (m.mute || !want && (m.phase === 'at_stand' && !this.o.near || this.o.tags === false))) continue;
-      const l1 = m.cs, l2 = [m.type, m.goes, m.kt >= 40 ? m.kt + 'KT' : ''].filter(Boolean).join(' '), l3 = want ? '*' + want.toUpperCase() : '', tall = l3 ? 39 : 27, tone = picked ? c.pick : m.dep ? c.field_dep : c.field_arr;
+    // The ones that matter most are placed first, so that the others give way:
+    // who is selected, then who has been put somewhere, who wants something, and
+    // who moves. Within each the order never changes, so that nothing jumps.
+    const mode = this.o.tags === false ? 'off' : this.o.tags === true || !this.o.tags ? 'auto' : this.o.tags;
+    const rank = m => m.cs === info.selected ? 0 : this.put.has(m.cs) ? 1 : info.wants?.has(m.cs) ? 2 : m.phase === 'at_stand' ? 4 : 3;
+    const shown = list.filter(({ m }) => rank(m) < 2 || !m.mute && mode !== 'off' && (m.phase !== 'at_stand' || info.wants?.has(m.cs) || mode === 'all' || this.o.near)).map(o => ({ ...o, rank: rank(o.m) })).sort((a, b) => a.rank - b.rank || (a.m.cs < b.m.cs ? -1 : 1));
+    const inside = shown.filter(({ s }) => s[0] > 0 && s[1] > 0 && s[0] < this.w && s[1] < this.h).length, full = this.w * this.h / 21000;
+    const crowded = mode === 'auto' && inside > full;
+    for (const { m, s, rank } of shown) {
+      const picked = !rank, want = info.wants?.get(m.cs), brief = crowded && rank > 1 && !(rank === 2 && inside < full * 1.6), l1 = m.cs + (brief && want ? '*' : ''), l2 = brief ? '' : [m.type, m.goes, m.kt >= 40 ? m.kt + 'KT' : ''].filter(Boolean).join(' '), l3 = want && !brief ? '*' + want.toUpperCase() : '', tall = l3 ? 39 : l2 ? 27 : 15, tone = picked ? c.pick : m.dep ? c.field_dep : c.field_arr;
       g.font = `700 12px ${c.font_mono}`; const w1 = g.measureText(l1).width;
       g.font = `400 10.5px ${c.font_mono}`; const w = Math.max(w1, g.measureText(l2).width, g.measureText(l3).width) + 6;
-      const [x, y, i] = lb.place(s[0], s[1], w, tall, size * 0.75 + 5, m.spot || 0);
-      m.spot = i;
-      g.strokeStyle = tone; g.globalAlpha = 0.75; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(Math.max(x, Math.min(x + w, s[0])), Math.max(y, Math.min(y + tall, s[1]))); g.stroke(); g.globalAlpha = 1;
+      const tag = this.put.get(m.cs), [x, y, i] = lb.settle(s[0], s[1], w, tall, size * 0.75 + 7, this.side.get(m.cs) ?? 1, tag);
+      if (!tag) this.side.set(m.cs, i);
+      const ex = Math.max(x, Math.min(x + w, s[0])), ey = Math.max(y, Math.min(y + tall, s[1]));
+      if (Math.hypot(ex - s[0], ey - s[1]) > 4) { g.strokeStyle = tone; g.globalAlpha = 0.75; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(ex, ey); g.stroke(); g.globalAlpha = 1; }
       g.fillStyle = c.field_label_bg; g.fillRect(x, y, w, tall);
       if (picked) { g.strokeStyle = c.pick; g.strokeRect(x - .5, y - .5, w + 1, tall + 1); }
       g.fillStyle = tone; g.font = `700 12px ${c.font_mono}`; g.fillText(l1, x + 3, y + 2);
@@ -201,7 +211,28 @@ export class Surface extends View {
       if (l3) { g.fillStyle = c.warn; g.font = `700 10.5px ${c.font_mono}`; g.fillText(l3, x + 3, y + 27); }
       this.hits.push([x + w / 2, y + tall / 2, m.cs, w / 2, tall / 2]);
     }
+    this.canvas.blocks = this.hits.filter(h => h[3]).map(([x, y, cs, w, h]) => [x - w, y - h, w * 2, h * 2, cs]); // for tests
   }
+  /** The data block at a place, for moving it. */
+  block(px, py) { return (this.hits || []).findLast(h => h[3] && Math.abs(px - h[0]) <= h[3] && Math.abs(py - h[1]) <= h[4]); }
+  down(e) {
+    const at = this.at(e), b = this.block(...at);
+    super.down(e);
+    if (b && this.drag) this.held = { cs: b[2], dx: b[0] - b[3] - at[0], dy: b[1] - b[4] - at[1], from: at };
+  }
+  move(e) {
+    const o = this.held;
+    if (!o) { if (!this.pointers.size) this.canvas.style.cursor = this.block(...this.at(e)) ? 'grab' : ''; return super.move(e); }
+    const at = this.at(e), m = this.marks.get(o.cs);
+    if (!m || !o.far && Math.hypot(at[0] - o.from[0], at[1] - o.from[1]) < 5) return;
+    o.far = this.drag.far = true;
+    const p = this.place(m, performance.now()), s = this.px(p[0], p[1]);
+    this.put.set(o.cs, [at[0] + o.dx - s[0], at[1] + o.dy - s[1]]);
+    this.dirty = true;
+  }
+  up(e) { this.held = null; super.up(e); }
+  /** Gives the blocks their own places again. */
+  tidy() { this.put.clear(); this.side.clear(); this.dirty = true; }
   click(px, py) {
     let best, d = 16;
     for (const [x, y, cs, w, hh] of this.hits || []) {

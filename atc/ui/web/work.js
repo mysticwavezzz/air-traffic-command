@@ -125,8 +125,10 @@ export class Desk {
     else if (field) {
       // The windows on the left stand where the map would be empty.
       const pad = w => ({ left: w > 760 && innerWidth > 1100 ? Math.max(300, innerWidth * .27) + 165 : 50, right: 40, top: 40, bottom: 34 });
-      const m = this.map = new Surface(app.field, { select: cs => this.select(cs), pad, tags: this.p.tags !== false, rot: this.p.rot || 0 });
-      const tags = press('labels', 'LABELS', 'Data blocks of moving aircraft', this.p.tags !== false, e => { m.o.tags = this.p.tags = !m.o.tags; e.target.setAttribute('aria-pressed', String(m.o.tags)); m.dirty = true; this.save(); });
+      const m = this.map = new Surface(app.field, { select: cs => this.select(cs), pad, tags: this.p.tags ?? 'auto', rot: this.p.rot || 0 });
+      const modes = ['auto', 'all', 'off'], mode = () => this.p.tags === false ? 'off' : modes.includes(this.p.tags) ? this.p.tags : 'auto', named = () => 'LABELS ' + mode().toUpperCase();
+      const tags = press('labels', named(), 'Data blocks: automatic shortens them where it is crowded. Drag a block to put it elsewhere; double-click here to put all of them back', null, e => { m.o.tags = this.p.tags = modes[(modes.indexOf(mode()) + 1) % 3]; e.target.textContent = named(); m.dirty = true; this.save(); });
+      tags.addEventListener('dblclick', () => m.tidy());
       this.dockButton = press('strips', 'STRIPS', 'Flight strips (S)', this.p.strips, () => this.showStrips(!this.p.strips));
       E.display.append(m.canvas, h('div.tools', { role: 'group', 'aria-label': 'Map' }, h('button', { type: 'button', onclick: () => m.zoom(1.3), 'aria-label': 'Zoom in', title: 'Zoom in (+)' }, '+'), h('button', { type: 'button', onclick: () => m.zoom(1 / 1.3), 'aria-label': 'Zoom out', title: 'Zoom out (−)' }, '−'),
         press('fit', 'FIT', 'Show the whole field (0)', null, () => m.reset()), press('rotate', 'ROTATE', 'Turn the map by 30 degrees', null, () => { m.rot = this.p.rot = ((this.p.rot || 0) + Math.PI / 6) % (2 * Math.PI); m.reset(); this.save(); }),
@@ -372,7 +374,7 @@ export class Desk {
     if (!this.mine || !app.state.voice?.listens || this.radio.down) return;
     if (this.line && this.s?.calls.find(c => c.id === this.line)?.state !== 'talking') return; // not on the air; see talking()
     this.held = how;
-    this.radio.press();
+    this.radio.press(this.line || 0);
     if (this.line) {
       this.holding = this.line;
       this.keep();
@@ -383,7 +385,7 @@ export class Desk {
     if (!this.held) return;
     this.held = null;
     this.stopKeep();
-    this.radio.release(this.line);
+    this.radio.release();
   }
   /** Tells the program the key is still held on the call, so it is not ended mid-sentence. */
   keep() {

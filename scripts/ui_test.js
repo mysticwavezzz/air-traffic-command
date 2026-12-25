@@ -620,7 +620,7 @@ const parts = {
         const v = parse(...a), s = v?.shift;
         if (s?.targets && s.surface) {
           s.targets = many(s.targets, 120, (x, i) => ({ ...x, cs: 'SIM' + (100 + i), lat: 37.505 + Math.sin(i * 2.4) * (.05 + i / 220), lon: -77.32 + Math.cos(i * 2.4) * (.06 + i / 180), alt: 1500 + i * 130 }));
-          s.surface = many(s.surface, 60, (x, i) => ({ ...x, cs: 'GND' + (100 + i), x: x.x + Math.sin(i * 2.4) * i * 60, y: x.y + Math.cos(i * 2.4) * i * 60 }));
+          s.surface = many(s.surface, 60, (x, i) => ({ ...x, cs: 'GND' + (100 + i), phase: i % 3 ? 'taxiing' : x.phase, x: x.x + Math.sin(i * 2.4) * i * 60, y: x.y + Math.cos(i * 2.4) * i * 60 }));
         }
         return v;
       };
@@ -636,6 +636,13 @@ const parts = {
         await p.evaluate(() => { window.atcPerf.draw.length = window.atcPerf.frame.length = 0; });
         await sleep(5000);
         for (const b of await p.evaluate(inspect)) wrong.push(`${id} at ${width}: ${b}`);
+        const over = await p.evaluate(() => {
+          const b = document.querySelector('.display > canvas').blocks || [];
+          let worst = 0, n = 0;
+          b.forEach((p, i) => b.slice(i + 1).forEach(q => { const a = Math.max(0, Math.min(p[0] + p[2], q[0] + q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[1] + p[3], q[1] + q[3]) - Math.max(p[1], q[1])) / Math.min(p[2] * p[3], q[2] * q[3]); if (a > .12) n++; worst = Math.max(worst, a); }));
+          return b.length ? [b.length, n, worst] : null;
+        });
+        if (over) { said.push(`${over[0]} data blocks, ${over[1]} pairs overlap`); if (over[1] > over[0] * .05) wrong.push(`${id} at ${width}: ${over[1]} of ${over[0]} data blocks cover another by up to ${Math.round(over[2] * 100)} %`); }
         const { draw, frame } = await p.evaluate(() => window.atcPerf), q = (a, x) => [...a].sort((p, q) => p - q)[Math.floor(a.length * x)];
         must(draw.length, 'nothing was drawn at ' + id);
         said.push(`${id} ${width}: drawing p50 ${q(draw, .5).toFixed(1)} p95 ${q(draw, .95).toFixed(1)}, frames p95 ${q(frame, .95).toFixed(0)}`);
