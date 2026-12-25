@@ -533,6 +533,28 @@ func (p *parser) run() {
 			p.add(order.Order{Kind: order.Say, Text: "conditions"})
 		case p.take("say gate number", "say your gate number", "say gate", "say parking"):
 			p.add(order.Order{Kind: order.Say, Text: "gate"})
+		case p.take("squawk ident", "ident"):
+			p.add(order.Order{Kind: order.Transponder, Text: "ident"})
+		case p.take("squawk altitude", "squawk mode charlie", "transponder on", "squawk normal", "turn on your transponder", "turn your transponder on", "check transponder on", "check your transponder", "check transponder"):
+			p.add(order.Order{Kind: order.Transponder, Text: "altitude"})
+		case p.take("squawk standby", "squawk stand by"):
+			p.add(order.Order{Kind: order.Transponder, Text: "standby"})
+		case p.take("reset transponder", "reset your transponder", "recycle transponder", "recycle your transponder", "cycle your transponder"):
+			o := order.Order{Kind: order.Transponder, Text: "reset"}
+			p.skipFiller()
+			if p.take("squawk", "code") {
+				o.Squawk = p.code()
+			}
+			p.add(o)
+		case p.take("squawk", "squawking", "reset squawk", "change squawk to"):
+			o := order.Order{Kind: order.Transponder, Squawk: p.code()}
+			p.skipFiller()
+			if p.take("ident") {
+				o.Text = "ident"
+			}
+			p.add(o)
+		case p.take("verify altitude", "verify your altitude", "say altitude", "say your altitude"):
+			p.add(order.Order{Kind: order.Transponder, Text: "say altitude"})
 		case p.take("stand by", "standby"):
 			p.add(order.Order{Kind: order.StandBy})
 		case p.take("unable"):
@@ -672,6 +694,16 @@ func (p *parser) wholeFrequency(f string) {
 	if f != "" && (!channelled(f) || p.digits() > 0) {
 		p.fail("frequency and squawk code not heard apart")
 	}
+}
+
+// code reads the four digits of a transponder code.
+func (p *parser) code() string {
+	p.skipFiller()
+	c := p.number(4)
+	if len(c) != 4 || strings.ContainsAny(c, "89") || p.digits() > 0 {
+		p.fail("squawk code not heard")
+	}
+	return c
 }
 
 // digits counts the digits that come next.

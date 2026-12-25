@@ -34,7 +34,7 @@ func (s *Session) inScope(kind string, k order.Kind) bool {
 		return true
 	}
 	switch k {
-	case order.Contact, order.SayAgain, order.Say, order.StandBy, order.Unable, order.Approve, order.Roger, order.PilotDeviation:
+	case order.Contact, order.SayAgain, order.Say, order.StandBy, order.Unable, order.Approve, order.Roger, order.PilotDeviation, order.Transponder:
 		return true
 	}
 	return slices.Contains(scope[kind], k)
@@ -485,7 +485,9 @@ func (s *Session) heard(t radio.Transmission) {
 }
 
 // toAnyone are what any controller can say to an aircraft, wherever it is.
-func toAnyone(k order.Kind) bool { return k == order.PilotDeviation || k == order.Say }
+func toAnyone(k order.Kind) bool {
+	return k == order.PilotDeviation || k == order.Say || k == order.Transponder
+}
 
 // asked has a crew answer a question from what it knows of its flight.
 func (s *Session) asked(t radio.Transmission) bool {
@@ -573,7 +575,7 @@ func souls(typ string, r uint32) int {
 // toCrew has a crew take in what a controller said to it.
 func (s *Session) toCrew(t radio.Transmission) {
 	f := s.flights[t.To]
-	if s.asked(t) || s.notified(t) || s.airAnswer(t) || f == nil && s.changes(t) {
+	if s.asked(t) || s.transpond(t) || s.notified(t) || s.airAnswer(t) || f == nil && s.changes(t) {
 		return
 	}
 	if f == nil || t.Orders[0].Kind == order.Radar {

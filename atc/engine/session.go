@@ -17,6 +17,7 @@ import (
 	"github.com/mmp/vice/atc/pilot"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/radio"
+	"github.com/mmp/vice/atc/surveil"
 )
 
 // Phase is where a flight is in its life.
@@ -189,6 +190,15 @@ type Session struct {
 	ago      time.Duration        // since the key was let go
 	keyed    map[string]time.Time // who holds the key down, and since when
 	atis     int
+	// Eyes is what the sensors make of the traffic. told holds the crews that
+	// were told about their transponder, noted what was last recorded of each
+	// track, and the others what AI controllers have asked about one and when.
+	Eyes     *surveil.System
+	told     map[string]bool
+	noted    map[int]string
+	asked2   map[string]time.Time
+	asks2    map[string]int
+	unseen   map[string]time.Time
 	cockpits map[string]*Cockpit // of aircraft in the air
 	close    map[string]bool     // pairs that have lost radar separation
 
@@ -251,6 +261,7 @@ func New(cfg Config) (*Session, error) {
 		Start: cfg.Air.Now(), flights: map[string]*Flight{}, nextID: 1, rng: rand.New(rand.NewPCG(cfg.Seed, 0xa7c)),
 		last: map[string]*lastDeparture{}, hooks: map[int]func(string){}, aiBusy: map[string]time.Time{},
 		promised: map[string]promise{}, cockpits: map[string]*Cockpit{},
+		Eyes: newEyes(cfg.Facility, cfg.Seed), told: map[string]bool{}, noted: map[int]string{}, asked2: map[string]time.Time{}, asks2: map[string]int{}, unseen: map[string]time.Time{},
 		radars: cfg.Facility.Radars(), offered: map[string]time.Time{}, inside: map[string]string{}, astray: map[string]time.Time{}}
 	s.Surf = ground.New(s.F, s.Start, s.surfaceNotice)
 
@@ -402,6 +413,7 @@ func (s *Session) Step() {
 
 	s.takeDepartures()
 	s.track()
+	s.watch()
 	if s.metrics.Ticks%look == 0 {
 		s.flightDecks()
 	}
@@ -617,6 +629,7 @@ func (s *Session) park(f *Flight) bool {
 				if s.Surf.Rename(o.Callsign, f.Callsign) != nil {
 					return false
 				}
+				s.Eyes.Rename(o.Callsign, f.Callsign)
 				f.Stand = stand
 				s.log("flight.turnaround", event.SourceWorld, "", f.Callsign, map[string]string{"from": o.Callsign, "tail": f.Tail, "stand": stand})
 				s.removeFlight(o, "turned around as "+f.Callsign)

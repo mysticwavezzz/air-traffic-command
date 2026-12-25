@@ -353,6 +353,11 @@ func (a *Air) target(ac *sim.Aircraft) engine.Target {
 		Origin: string(ac.DepartureAirport), Dest: string(ac.ArrivalAirport), Lat: float64(p[1]), Lon: float64(p[0]),
 		Altitude: float64(ac.Altitude()), Speed: float64(ac.GS()), Heading: float64(ac.Heading()), Airborne: ac.IsAirborne(),
 		SRS: srs(ac.AircraftType), VFR: ac.FlightRules != av.FlightRulesIFR, Ours: a.radar.known[string(ac.ADSBCallsign)] != nil}
+	if t.VFR {
+		t.Code = "1200"
+	} else if fp := a.radar.plan(ac); fp != nil {
+		t.Code = fp.AssignedSquawk.String()
+	}
 	if ac.OnTowerFrequency() {
 		t.OnTower = true
 	} else {

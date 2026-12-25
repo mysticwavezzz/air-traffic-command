@@ -240,8 +240,12 @@ func (s *Surface) goAround(a *Aircraft) {
 		(o.Phase == Pushed || o.Blocked == "traffic" && s.Now.Sub(o.BlockedSince) >= stuck) {
 		// On a small ramp with one way in, one that comes and one that goes
 		// can wait for each other. Then the one that comes is led past.
-		if i := slices.Index(a.Path, o.Node()); i > 0 && i-1 <= a.Leg && i >= a.Leg && i+1 < len(a.Path) && s.F.Node(a.Path[i+1]).Kind == facility.KindParking {
+		if i := slices.Index(a.Path, o.Node()); i > 0 && i-1 <= a.Leg && i >= a.Leg && i+1 < len(a.Path) && (s.F.Node(a.Path[i+1]).Kind == facility.KindParking || s.circle(a)) {
+			// Or several wait for each other all the way round.
 			a.Around, a.AroundSide = o.Callsign, passing
+			if s.F.Node(a.Path[i+1]).Kind != facility.KindParking && s.clearance(a, aroundGap) >= roomSide {
+				a.AroundSide = aroundGap
+			}
 			s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node())
 			return
 		}
@@ -262,6 +266,21 @@ func (s *Surface) goAround(a *Aircraft) {
 	}
 	a.Around, a.AroundSide = o.Callsign, side
 	s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node())
+}
+
+// circle reports whether an aircraft waits for one that waits for another, and
+// so on, until somebody waits for it.
+func (s *Surface) circle(a *Aircraft) bool {
+	o := a
+	for range len(s.order) {
+		if o.Blocked != "traffic" || s.Now.Sub(o.BlockedSince) < stuck {
+			return false
+		}
+		if o = s.aircraft[o.BlockedBy]; o == nil || o == a {
+			return o == a
+		}
+	}
+	return false
 }
 
 // isBox reports whether a place is a junction on a ramp that is reserved.

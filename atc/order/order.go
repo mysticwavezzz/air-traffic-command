@@ -37,6 +37,7 @@ const (
 	Unable          Kind = "unable"
 	Approve         Kind = "approve" // what the crew asked for
 	Roger           Kind = "roger"
+	Transponder     Kind = "transponder"     // Squawk is a code; Text is ident, altitude, standby, reset or verify altitude
 	PilotDeviation  Kind = "pilot_deviation" // tells the crew to call the facility
 	Radar           Kind = "radar"           // Text holds a command for the airborne simulation
 )
@@ -300,6 +301,23 @@ func (st Style) Phrase(o Order) string {
 		add("say again")
 	case Say:
 		add("say %s", Asks[o.Text])
+	case Transponder:
+		if o.Text == "reset" {
+			add("reset transponder")
+		}
+		if o.Squawk != "" {
+			add("squawk %s", o.Squawk)
+		}
+		switch o.Text {
+		case "ident":
+			add("ident")
+		case "altitude":
+			add("squawk altitude")
+		case "standby":
+			add("squawk standby")
+		case "say altitude", "verify altitude":
+			add("%s", o.Text)
+		}
 	case StandBy:
 		if o.Text != "" {
 			add("%s", o.Text)

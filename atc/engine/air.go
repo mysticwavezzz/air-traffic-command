@@ -151,6 +151,7 @@ type Target struct {
 	Owner    string  `json:"owner,omitempty"` // the radar position that has it
 	Ours     bool    `json:"ours,omitempty"`  // which is one of the facility's
 	VFR      bool    `json:"vfr,omitempty"`
+	Code     string  `json:"code,omitempty"` // that its flight plan has
 }
 
 type Weather struct {

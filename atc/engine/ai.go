@@ -36,7 +36,7 @@ func (s *Session) controllers() {
 	for _, who := range staff {
 		s.desk(who)
 		if s.worksRadar(who) {
-			for _, what := range s.Air.Assist(s.onScope(who)) {
+			for _, what := range s.Air.Assist(s.known(s.onScope(who))) {
 				s.log("radar.assist", s.sourceOf(who), who, "", map[string]string{"what": what})
 			}
 		}
@@ -62,7 +62,7 @@ func (s *Session) controllers() {
 			case "approach":
 				acted = s.answersAir(who, pos) || s.passes(who, pos)
 			}
-			acted = acted || s.notifies(who, pos)
+			acted = acted || s.checksCodes(who, pos) || s.notifies(who, pos)
 			if acted {
 				break
 			}
