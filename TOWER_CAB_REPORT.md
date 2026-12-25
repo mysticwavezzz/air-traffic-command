@@ -48,7 +48,7 @@ Linux, Chromium, **no graphics card**.
 | Approach radar, drawing | 3.9 ms | 2.1 ms |
 | All four, frame to frame | 17 ms | 17 ms |
 
-While zooming and turning without pause, with some 25 aircraft: frames p50 / p95 of 17 / 20 ms at 1280, 22 / 27 ms at 1920 and 30 / 45 ms at 2560. The large sizes are **below 60 frames a second** here because the processor does the work of the graphics card. Not measured with one.
+While zooming and turning without pause, with some 25 aircraft: frames p50 / p95 of 17 / 20 ms at 1280, 22 / 27 ms at 1920 and 38 / 73 ms at 2560. The large sizes are **below 60 frames a second** here because the processor does the work of the graphics card. Not measured with one.
 
 **Not run**, at the owner's wish or for lack of the equipment: the 33-minute acceptance matrix, the days-long stress run, the package under Wine or on Windows, a real microphone, a graphics card. Delivery, approach and center were not spoken again; their code was not changed.
 
