@@ -54,6 +54,7 @@ type shift struct {
 	Findings  []finding       `json:"findings"`
 	Storms    []engine.Storm  `json:"storms"` // cells as the radar shows them
 	InCharge  bool            `json:"in_charge,omitempty"`
+	Stopped   bool            `json:"releases_stopped,omitempty"` // departures wait for a release from approach
 	// Staffing is a change of positions that whoever is in charge suggests.
 	Staffing *engine.Staffing `json:"staffing,omitempty"`
 	Off      int              `json:"departures"`
@@ -214,7 +215,7 @@ func (s *Server) shift() *shift {
 	g := s.g.Shift
 	w, m := g.Air.Weather(), g.Metrics()
 	v := &shift{ID: g.ID, Kind: string(g.Setup.Kind), Role: string(g.Role), Facility: g.F.ID, Player: g.Player, Now: g.Now(), Elapsed: g.Elapsed().Seconds(),
-		Length: g.Length.Seconds(), Flow: g.Flow(), Weather: w, Wind: w.Spoken(g.F.MagVarWest), Off: m.Departures, On: m.Arrivals,
+		Length: g.Length.Seconds(), Stopped: g.Stopped(), Flow: g.Flow(), Weather: w, Wind: w.Spoken(g.F.MagVarWest), Off: m.Departures, On: m.Arrivals,
 		Offered: g.Air.Offered(), Closed: []closure{}, Runways: []runway{}, Handoffs: []coord.Handoff{}, Calls: []coord.Call{}, Reliefs: []coord.Relief{}, Findings: []finding{}, Flights: []flight{}, Radio: []caption{}}
 	if v.Storms = g.Air.Storms(); v.Storms == nil {
 		v.Storms = []engine.Storm{}

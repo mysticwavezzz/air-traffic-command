@@ -1,17 +1,17 @@
 # What comes next
 
-[ATC_BACKEND_COMPLETION_REPORT.md](ATC_BACKEND_COMPLETION_REPORT.md) has the state, the measurements and the full list. To check a copy of this project:
+[ATC_ALPHA_RELEASE_REPORT.md](ATC_ALPHA_RELEASE_REPORT.md) has the state and the measurements. To check a copy of this project:
 
     python3 scripts/fetch_upstream_data.py          # VICE's data, once
     CGO_ENABLED=0 go build -o dist/ ./cmd/atc ./cmd/viceserver ./cmd/atcaccept
     CGO_ENABLED=0 go test ./atc/...
+    scripts/build_speech.sh linux dist/atc-speech
     scripts/package.sh && dist/atcaccept
 
 In this order:
 
-1. **Windows.** Unpack the package on the computer it is meant for, run `atc.exe selftest`, `atc.exe bench` and `get-speech.bat`, then speak to it.
-2. **The owner's design.** [docs/API.md](docs/API.md) is what a frontend talks to.
-3. **Recognizer's license.** VICE downloads `ggml-rasr-parakeet-v1-q8_0.bin` without a stated license. Ask its author before it goes into a package.
-4. **Local procedures.** Read the vZDC documents and VATSIM's policy, then replace the unverified entries in `atc/policy`.
-5. **Center.** Sectors that can be split and combined during a shift, boundaries that count, point-outs between them.
-6. **Ground.** Norfolk's real taxiways, from its diagram; aircraft kept apart on the ramp.
+1. **A person at a real Windows computer** (D02). Unpack the package, run `atc.exe selftest`, `atc.exe bench` and `get-speech.bat`, then speak to it. Everything about voice so far was tried with synthetic speech.
+2. **Letters of agreement.** The virtual network's between Richmond, Potomac and Washington Center were not read. They would settle which sector comes next and at what altitude.
+3. **Center.** A split into three sectors, metering, sector altitudes from a source instead of practice values.
+4. **Ground.** Norfolk's real taxiways, from its diagram. Three in a thousand made-up busy ramps still bring two aircraft within about 30 feet.
+5. **The world.** Cancellations are rarer than in the records.

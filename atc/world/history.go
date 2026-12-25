@@ -226,6 +226,11 @@ func ReadHistory(name, home string) (*History, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ParseHistory(b, home)
+}
+
+// ParseHistory is ReadHistory for the contents of a file.
+func ParseHistory(b []byte, home string) (*History, error) {
 	var h History
 	if err := json.Unmarshal(b, &h); err != nil {
 		return nil, err

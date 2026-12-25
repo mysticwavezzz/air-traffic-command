@@ -50,8 +50,25 @@ const (
 	order65   = "FAA Order JO 7110.65"
 	order7210 = "FAA Order JO 7210.3"
 	edition   = "CC, effective 2026-12-24"
-	vzdcURL   = "https://vzdc.org/publications/downloads"
+
+	// Documents of volunteers on a simulated network. They count only in the
+	// virtual career.
+	vzdcRIC      = "vZDC Richmond ATCT SOP"
+	vzdcPCT      = "vZDC Potomac TRACON SOP"
+	vzdcZDC      = "vZDC Washington ARTCC SOP"
+	vzdcTraining = "vZDC training policy"
+	gcap         = "VATSIM GCAP"
 )
+
+// local is a rule of the virtual network, for the virtual career. Its edition
+// and link are those of its source.
+func local(source, id, title, section, summary string, st Status, sev Severity, enforced bool, topics ...string) Rule {
+	r := Rule{ID: id, Title: title, Source: source, Section: section, Summary: summary, Topics: topics, Modes: []Mode{Virtual}, Status: st, Severity: sev, Enforced: enforced}
+	if s := SourceOf(r); s != nil {
+		r.Edition, r.URL = s.Edition+", effective "+s.Effective.Format("2006-01-02"), s.URL
+	}
+	return r
+}
 
 func faa(id, title, section, summary string, st Status, sev Severity, enforced bool, topics ...string) Rule {
 	return Rule{ID: id, Title: title, Source: order65, Section: section, Edition: edition, URL: orderURL,
@@ -186,12 +203,45 @@ var Rules = []Rule{
 	adm("active-runway", "Choosing the runway in use", "10-1-6",
 		"The tower supervisor or controller-in-charge chooses it, by wind, weather, traffic and airport conditions. Tailwind and crosswind come before delay and noise. Chasing every change of the wind does harm.",
 		Simplified, Info, true, "tower", "supervision"),
-	{ID: "vzdc-ric", Title: "Richmond ATCT standard operating procedures", Source: "vZDC RIC SOP", URL: vzdcURL,
-		Summary: "The virtual Washington ARTCC publishes its own Richmond procedures. They could not be read when this version was built, so nothing here follows them: runway use, taxi flows and consolidation at Richmond are this game's own.",
-		Topics:  []string{"local", "ground", "tower"}, Modes: []Mode{Virtual}, Status: Unverified},
-	{ID: "gcap", Title: "VATSIM Global Controller Administration Policy", Source: "VATSIM GCAP", URL: "https://vatsim.net/docs/policy/global-controller-administration-policy",
-		Summary: "The real network's rating structure. The virtual-network career is only inspired by it and awards nothing that the network recognizes.",
-		Topics:  []string{"career"}, Modes: []Mode{Virtual}, Status: Unverified},
+	local(vzdcRIC, "vzdc-ric-release", "Releases stop after a go-around", "5-2-3, 5-3-1",
+		"Richmond departures are released by themselves. After a missed approach or a go-around the tower tells Potomac at once, and departures wait for a release until Potomac gives the automatic ones back. A departure from a runway outside the configuration in use needs a release as well, which is not checked here.",
+		Simplified, Minor, true, "tower", "coordination", "local"),
+	local(vzdcRIC, "vzdc-ric-config", "Runway configurations", "2-2-1 to 2-2-4",
+		"North uses runways 2 and 34 and south 16 and 20, for departures and arrivals alike. Another choice is possible for weather or traffic if Potomac knows of it. When the configuration changes, Potomac hears which departure is the last, and nobody else leaves without a release until it is done.",
+		Verified, Info, false, "tower", "ground", "local"),
+	local(vzdcRIC, "vzdc-ric-clearance", "Clearances out of Richmond", "3-1-2 to 3-2-1",
+		"IFR departures get a departure procedure and transition that fit their route, and climb via it; without one, vectors to the first fix, 3,000 feet first and the filed altitude ten minutes after departure. VFR flights with flight following stay at or below 2,500. Short flights keep low: to Baltimore 11,000 for jets and 7,000 or 9,000 for others, to Dulles or National 10,000 and 6,000 or 8,000, to Norfolk 7,000 or 9,000.",
+		Verified, Info, false, "delivery", "clearance", "local"),
+	local(vzdcRIC, "vzdc-ric-ground", "Taxiing at Richmond", "4-1-2 to 4-2-3",
+		"No runway may be crossed without agreement with the tower, or the aircraft goes to the tower's frequency for it. Departures for runway 16 from the west side hold short of runway 20, which the tower has them cross with the takeoff clearance. Pushbacks onto taxiway A are approved with the direction of the tail.",
+		Verified, Info, false, "ground", "taxi", "runway", "local"),
+	local(vzdcRIC, "vzdc-ric-tower", "Local control at Richmond", "5-1-1 to 5-3-2",
+		"The tower has the air within 5 miles, up to 2,000 or 3,000 feet depending on the place. Aircraft on a departure procedure get no heading. Line up and wait is authorized. A go-around climbs to 3,000 feet on runway heading, and arrivals go to ground once they are clear of the runway.",
+		Verified, Info, false, "tower", "local"),
+	local(vzdcPCT, "vzdc-pct-ric", "The approach sectors around Richmond", "3-2, 4-9 to 4-11",
+		"The James River area is worked as one sector on 126.75, or split into a west feeder on 126.75, an east feeder on 126.4 and a final on 118.2. Feeders bring arrivals to final at 4,000 feet, or 3,000 from the north, on or near the base leg; final gives them to the tower cleared for the approach at or below 4,000. Departures climb to 10,000 or 12,000, or to a lower altitude they ask for.",
+		Verified, Info, false, "approach", "radar", "local"),
+	local(vzdcPCT, "vzdc-pct-points", "Point outs by the computer", "2-3-2",
+		"A point out may be made on the display instead of by telephone if the scratchpad says where the aircraft goes and it is level, a departure climbing above the other sector, or an arrival descending to the runway.",
+		Verified, Info, false, "approach", "coordination", "local"),
+	local(vzdcZDC, "vzdc-zdc-split", "Splitting Washington Center", "1-3-2, 3-2, 3-3",
+		"One controller works everything as sector 32, Gordonsville, on 133.725. The first split gives the south and east to sector 12, Brooke, on 126.875; Gordonsville keeps the arrivals to the Washington airports and the air over Potomac. The second gives the northeast to sector 19.",
+		Verified, Info, false, "enroute", "local"),
+	local(vzdcZDC, "vzdc-zdc-turns", "Control on contact", "2-5-2",
+		"The sector that receives an aircraft may turn it up to 20 degrees either way once it calls. Changes of altitude wait for the boundary unless they were released.",
+		Verified, Info, false, "enroute", "coordination", "local"),
+	local(vzdcZDC, "vzdc-zdc-ric", "Arrivals for Richmond", "chapter 4, restrictions of each sector",
+		"Between sectors, arrivals for Richmond are brought down before the boundary: from the south over NEAVL to flight level 240 or below, from the west over Montebello to flight level 270 and then 210, over Lynchburg to 250. Potomac takes those from the south at 11,000 and the others descending via their arrival.",
+		Simplified, Info, false, "enroute", "local"),
+	local(gcap, "gcap-ratings", "Ratings on the network", "4.1, 6.3, 8.5",
+		"One rating each for delivery and ground, for tower, for approach and for center, earned in that order. The first takes a written examination, the others a practical one as well; 80 percent passes. The virtual career follows the same steps under names of its own and awards none of them.",
+		Verified, Info, false, "career"),
+	local(gcap, "gcap-topdown", "Covering the positions below", "4.6",
+		"A controller also works the positions under theirs that nobody has opened. Whoever has too much to do may give that up, or take a smaller position.",
+		Verified, Info, false, "career", "coordination"),
+	local(vzdcTraining, "vzdc-endorsements", "Which positions need more than a rating", "3-5",
+		"Richmond's tower, ground and delivery are open to anybody with the rating. The approach areas around Baltimore, Dulles and National, the towers there and Washington Center each need an endorsement of their own.",
+		Verified, Info, false, "career", "local"),
 	{ID: "game-topdown", Title: "Working positions below your own", Source: "Air Traffic Command",
 		Summary: "In the virtual-network career, a controller also works the positions under theirs that nobody has opened. In the professional career each open position has its own controller.",
 		Topics:  []string{"local", "coordination"}, Status: GameRule, Enforced: true},

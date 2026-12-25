@@ -399,6 +399,7 @@ func (s *Session) goAround(f *Flight, why string) error {
 	f.GoArounds++
 	s.metrics.GoArounds++
 	s.log("flight.go_around", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "runway": f.Runway, "reason": why})
+	s.stopReleases(f)
 	return nil
 }
 
@@ -696,7 +697,11 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 			return []policy.Finding{{Rule: "taxi-route", Severity: policy.Minor, Text: "taxi clearance without a route"}}
 		}
 	case order.Takeoff:
-		return policy.CheckTakeoff(s.runwayState(o.Runway, f.Callsign), f.CWT, policy.SRS(f.SRS))
+		fs := policy.CheckTakeoff(s.runwayState(o.Runway, f.Callsign), f.CWT, policy.SRS(f.SRS))
+		if s.Stopped() {
+			fs = append(fs, policy.Finding{Rule: releaseRule, Severity: policy.Minor, Text: "takeoff without a release after " + s.stopped.callsign + " went around"})
+		}
+		return fs
 	case order.LineUp:
 		fs := policy.CheckLineUp(s.runwayState(o.Runway, f.Callsign), o.Traffic != "")
 		if s.combined() {

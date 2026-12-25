@@ -173,6 +173,7 @@ type Session struct {
 	busySince, calmSince time.Time
 	chosen               string                       // the configuration that somebody has decided on
 	landing              string                       // the runways that arrivals are sent to
+	stopped              releases                     // departures wait for approach after a go-around
 	spaced               bool                         // the tower has asked approach for room to depart
 	hooks                map[int]func(outcome string) // what answered phone calls lead to
 	aiBusy               map[string]time.Time
@@ -423,6 +424,7 @@ func (s *Session) Step() {
 	}
 	if s.metrics.Ticks%60 == 0 {
 		s.spacing()
+		s.releasing()
 		s.staffing()
 	}
 	if s.metrics.Ticks%300 == 0 {

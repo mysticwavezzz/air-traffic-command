@@ -35,6 +35,9 @@ You need [Go](https://go.dev/dl/) 1.27.5 and Python 3. No C compiler is needed f
     ./dist/atc selftest
     scripts/package.sh                          both packages, in dist/ (Linux, needs zip)
 
+New careers rest on how often airlines flew to and from Richmond from September 2025 to August 2026, by public records. `atc import-traffic FILE...` takes other months
+from the monthly files at transtats.bts.gov instead.
+
 The data comes from VICE's public storage on GitHub; it is the only step that uses the network. `fetch_upstream_data.py --check` verifies what you
 have without the network. Where all data comes from is in [DATA_MANIFEST.json](DATA_MANIFEST.json).
 

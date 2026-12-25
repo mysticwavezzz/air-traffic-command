@@ -19,6 +19,7 @@ import (
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/viceair"
 	"github.com/mmp/vice/atc/world"
+	atcres "github.com/mmp/vice/resources/atc"
 )
 
 // network turns the routes that the airspace can fly into what the world's
@@ -303,6 +304,25 @@ func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int,
 	}
 	slices.SortStableFunc(t.Arrivals, func(a, b viceair.Flight) int { return cmp.Compare(a.At.Unix(), b.At.Unix()) })
 	return t
+}
+
+// ImportTraffic reads flight records for the home airport; see
+// world.ImportHistory.
+func (e *Env) ImportTraffic(files []string) (*world.History, error) {
+	if _, err := e.catalog(); err != nil { // it loads the list of airports
+		return nil, err
+	}
+	return world.ImportHistory(e.Facility.ID, files, ICAO)
+}
+
+// ShippedTraffic is the traffic that new worlds rest on unless the player
+// has imported other records, or nil if there is none for the home airport.
+func (e *Env) ShippedTraffic() (*world.History, error) {
+	b, err := atcres.FS.ReadFile("traffic/" + strings.ToLower(e.Facility.ID) + ".json")
+	if err != nil {
+		return nil, nil
+	}
+	return world.ParseHistory(b, e.Facility.ID)
 }
 
 // ICAO gives the code of an airport in the United States from the three

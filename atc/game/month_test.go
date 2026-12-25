@@ -23,6 +23,9 @@ func TestMonth(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	if env.History, err = env.ShippedTraffic(); err != nil || env.History == nil || env.History.Flights < 30000 {
+		t.Fatalf("the recorded traffic: %v, %v", env.History, err)
+	}
 	g, err := Create(env, st, Options{ID: "month", Name: "Month", Player: "Pat", Mode: policy.Virtual, Seed: 11})
 	if err != nil {
 		t.Fatal(err)

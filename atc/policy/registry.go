@@ -9,7 +9,7 @@ import (
 // RuleSet is the version of the rules and of how they are checked. It goes
 // into every shift, so that a review can say what somebody was held to. It
 // changes when a rule, its source or a check does.
-const RuleSet = "2026-12-25.1"
+const RuleSet = "2026-12-25.2"
 
 // Observability is how much of a rule the simulation can see.
 type Observability string
@@ -46,6 +46,7 @@ var checks = map[string]check{
 	"radar-separation":    {"the distance and height between aircraft on radar, and their courses", "TestSuccessiveDepartures"},
 	"combining":           {"who works which position, and how many aircraft there are", ""},
 	"rest":                {"the schedule, which is made to keep to it", "TestPeople"},
+	"vzdc-ric-release":    {"takeoff clearances between a go-around and the next release", "TestReleases"},
 	"active-runway":       {"the reported wind", ""},
 }
 

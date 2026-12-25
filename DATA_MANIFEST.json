@@ -202,11 +202,36 @@
   },
   {
    "id": "vzdc-procedures",
-   "title": "Local procedures of the virtual Washington centre",
+   "title": "Local procedures of the virtual Washington centre: Richmond ATCT SOP (B, 2024-07-05), Potomac TRACON SOP (P-01G, 2025-12-18), Washington ARTCC SOP (P-01J, 2026-06-03), training policy (A-02G, 2026-11-12)",
    "source": "https://vzdc.org/publications/downloads",
    "license": "copyright marked; not for redistribution",
-   "status": "not imported: the documents could not be read. Nothing was made up in their place; local values in the simulator are marked as the project's own",
+   "status": "read while writing; not included. The library in atc/policy gives short paraphrases with paragraph numbers and links, for the virtual career only; one of them, releases after a go-around, is simulated and checked",
+   "synthetic": false,
+   "limits": "the letters of agreement were not read"
+  },
+  {
+   "id": "vatsim-gcap",
+   "title": "VATSIM Global Controller Administration Policy 2.0",
+   "source": "https://vatsim.net/docs/policy/global-controller-administration-policy",
+   "license": "VATSIM's; not for redistribution",
+   "status": "read while writing; not included. Paraphrased in atc/policy. The game is not connected with VATSIM and awards none of its ratings",
    "synthetic": false
+  },
+  {
+   "id": "bts-ontime",
+   "title": "Reporting Carrier On-Time Performance, flights to and from Richmond, September 2025 to August 2026, summed by airline and airport",
+   "source": "https://www.transtats.bts.gov/",
+   "license": "US Government work, public domain (17 USC 105)",
+   "status": "imported by `atc import-traffic`; the monthly files are not included, their hashes are in the file",
+   "synthetic": false,
+   "limits": "scheduled domestic flights of the larger United States airlines only; it sets how often routes are flown, the single flights are made up",
+   "files": [
+    {
+     "path": "resources/atc/traffic/kric.json",
+     "sha256": "6e0566d5d9ef4b03a49eb593d618d587c2ecd6c23b981ca228c5855125b5aa87",
+     "size": 5859
+    }
+   ]
   },
   {
    "id": "vice-cifp",

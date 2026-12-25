@@ -58,8 +58,17 @@ func TestRegistry(t *testing.T) {
 	if ok, why := Graded("luaw", date(2024, 6, 1), Virtual, "KRIC"); ok || why == "" {
 		t.Error("somebody is graded by an edition that came later")
 	}
-	if ok, _ := Graded("vzdc-ric", now, Virtual, "KRIC"); ok {
-		t.Error("somebody is graded by what was not read")
+	// The local procedures count in the virtual career, at Richmond, since
+	// they took effect.
+	for _, c := range []struct {
+		at       time.Time
+		mode     Mode
+		facility string
+		want     bool
+	}{{now, Virtual, "KRIC", true}, {old, Virtual, "KRIC", true}, {now, Professional, "KRIC", false}, {now, Sandbox, "KRIC", false}, {now, Virtual, "KORF", false}, {date(2024, 7, 4), Virtual, "KRIC", false}} {
+		if ok, why := Graded("vzdc-ric-release", c.at, c.mode, c.facility); ok != c.want {
+			t.Errorf("releases at %s on %s, %s: %v (%s)", c.facility, c.at.Format(time.DateOnly), c.mode, ok, why)
+		}
 	}
 	if a, b := At(Professional, "KRIC", old), At(Professional, "KRIC", now); len(a.Graded) < 15 || len(b.Graded) < 15 || !b.From.After(a.From) || a.Revision != RuleSet {
 		t.Errorf("snapshots: %v and %v", a, b)

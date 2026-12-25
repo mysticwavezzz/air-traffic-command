@@ -42,18 +42,28 @@ var Sources = []Source{
 		Status: Verified, Limits: "The same paragraphs of the basic edition were read; its changes were not found. It asks for 8 or 9 hours off between shifts where edition FF asks for 10; schedules here keep 10."},
 	{ID: "ric-chart", Publisher: "FAA", Title: "Richmond International airport diagram and instrument procedures", Edition: "as listed in DATA_MANIFEST.json", URL: "https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/",
 		Facilities: []string{"KRIC"}, Status: Simplified, Limits: "Taxiways, hold lines and stands were digitized from the diagram and are approximate."},
-	{ID: "vzdc-ric", Publisher: "vZDC (virtual)", Title: "Richmond ATCT standard operating procedures", URL: vzdcURL, Modes: []Mode{Virtual}, Facilities: []string{"KRIC"}, Status: Unverified,
-		Limits: "It could not be downloaded. Nothing in the game follows it and nobody is graded by it."},
-	{ID: "vzdc-zdc", Publisher: "vZDC (virtual)", Title: "Washington ARTCC sector procedures and letters of agreement", URL: vzdcURL, Modes: []Mode{Virtual}, Facilities: []string{"ZDC32", "ZDC36", "ZDC37", "ZDC52", "ZDCA1"}, Status: Unverified,
-		Limits: "They could not be downloaded. Which sector comes next is approximate."},
-	{ID: "gcap", Publisher: "VATSIM (virtual)", Title: "Global Controller Administration Policy", URL: "https://vatsim.net/docs/policy/global-controller-administration-policy", Modes: []Mode{Virtual}, Status: Unverified,
-		Limits: "It could not be read. The virtual career is made up and awards nothing that the network recognizes."},
+	{ID: "vzdc-ric", Publisher: "vZDC (virtual)", Title: "Richmond ATCT standard operating procedures, 7110.65B", Edition: "B", Effective: date(2024, 7, 5), Read: date(2026, 12, 25),
+		URL: "https://vzdc.org/publications/cm0vt1br204d6orsjkx3h38gx", Modes: []Mode{Virtual}, Facilities: []string{"KRIC"}, Status: Verified,
+		Limits: "All of it was read. The two pictures of the tower's airspace were not measured."},
+	{ID: "vzdc-pct", Publisher: "vZDC (virtual)", Title: "Potomac TRACON standard operating procedures, P-01G", Edition: "P-01G", Effective: date(2025, 12, 18), Read: date(2026, 12, 25),
+		URL: "https://vzdc.org/publications/cmcmd6vsw0000mo019zfvwd8c", Modes: []Mode{Virtual}, Facilities: []string{"KRIC"}, Status: Verified,
+		Limits: "Read: chapter 2 sections 1, 3 and 6, the James River area (chapter 3 section 2) and its sectors 2L, 2F and 2P. Here one controller works the whole area."},
+	{ID: "vzdc-zdc", Publisher: "vZDC (virtual)", Title: "Washington ARTCC standard operating procedures, P-01J", Edition: "P-01J", Effective: date(2026, 6, 3), Read: date(2026, 12, 25),
+		URL: "https://vzdc.org/publications/cmavmveof01vao201wtuj76ro", Modes: []Mode{Virtual}, Facilities: []string{"ZDC32", "ZDC36", "ZDC37", "ZDC52", "ZDCA1"}, Status: Simplified,
+		Limits: "Read: areas and frequencies, coordination, the two- and three-way splits and the crossing restrictions for Richmond. The letters of agreement were not read. Sector outlines and the next sector are approximate here."},
+	{ID: "vzdc-training", Publisher: "vZDC (virtual)", Title: "Training policy, A-02G", Edition: "A-02G", Effective: date(2026, 11, 12), Read: date(2026, 12, 25),
+		URL: "https://vzdc.org/publications/cmfhl7qfn004kjs01kg2ha9zp", Modes: []Mode{Virtual}, Status: Verified,
+		Limits: "Read: the order of training, endorsements and solo endorsements. Lessons here are this game's own."},
+	{ID: "gcap", Publisher: "VATSIM (virtual)", Title: "Global Controller Administration Policy", Edition: "2.0", Effective: date(2026, 8, 15), Read: date(2026, 12, 25),
+		URL: "https://vatsim.net/docs/policy/global-controller-administration-policy", Modes: []Mode{Virtual}, Status: Verified,
+		Limits: "The effective date is the one in the name of the document; its text dates the policy itself from March 1, 2024. The virtual career is modeled on it and awards nothing that the network recognizes."},
 	{ID: "game", Publisher: "Air Traffic Command", Title: "Rules of this game", Edition: "1", Effective: date(2025, 7, 1), Read: date(2026, 12, 25), Status: GameRule},
 }
 
 // SourceOf returns the publication of a rule.
 func SourceOf(r Rule) *Source {
-	id := map[string]string{order65: "7110.65CC", order7210: "7210.3FF", "vZDC RIC SOP": "vzdc-ric", "VATSIM GCAP": "gcap", "Air Traffic Command": "game"}[r.Source]
+	id := map[string]string{order65: "7110.65CC", order7210: "7210.3FF", vzdcRIC: "vzdc-ric", vzdcPCT: "vzdc-pct", vzdcZDC: "vzdc-zdc",
+		vzdcTraining: "vzdc-training", gcap: "gcap", "Air Traffic Command": "game"}[r.Source]
 	if i := slices.IndexFunc(Sources, func(s Source) bool { return s.ID == id }); i >= 0 {
 		return &Sources[i]
 	}

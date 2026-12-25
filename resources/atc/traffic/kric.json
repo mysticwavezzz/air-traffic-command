@@ -1,0 +1,395 @@
+{
+ "schema": 1,
+ "home": "KRIC",
+ "source": "Bureau of Transportation Statistics, Reporting Carrier On-Time Performance (1987-present)",
+ "from": "2025-09-01",
+ "to": "2026-08-31",
+ "files": [
+  {
+   "name": "2025_9.zip",
+   "sha256": "adc722b1c14944451b20ddcdbeec69bbc092310ab8044f758b8f4b82fde8d017"
+  },
+  {
+   "name": "2025_10.zip",
+   "sha256": "05d14d3fd67fa3e04b97c4d6bc7386f4a6c1cda13d2506cf0e9f0a6c620ed111"
+  },
+  {
+   "name": "2025_11.zip",
+   "sha256": "6d5b68eea3ebb25f3cb2843e701a6c809b5455301b3bbd7802a20d522ed770c8"
+  },
+  {
+   "name": "2025_12.zip",
+   "sha256": "a2af96d186bc9997fef47382b8589198281c9a722286d88f30032af8ee7dcd0f"
+  },
+  {
+   "name": "2026_1.zip",
+   "sha256": "9ff58f560519dbc8fbd1b8b9fd2a172ca46d0a9e80f1df4fd48891efca41e89c"
+  },
+  {
+   "name": "2026_2.zip",
+   "sha256": "a18b6de822a63bb881b55983ef039bf02a7cac046e9624e5c1b19b470a5e05cb"
+  },
+  {
+   "name": "2026_3.zip",
+   "sha256": "c0864d5dabd522517976e29bb81f0c094d114e3e0e40cd51bc5a238ae4292b9d"
+  },
+  {
+   "name": "2026_4.zip",
+   "sha256": "70e685ffa6042e6c851c4f1e821d774dfe7318d3eb212ac5bfc6a53ea23f3cfb"
+  },
+  {
+   "name": "2026_5.zip",
+   "sha256": "4e7b96999440afec8c92dd23bfbc68a5852e14d9a56c3d0d366f884542ea80b3"
+  },
+  {
+   "name": "2026_6.zip",
+   "sha256": "acd9d03e223e079e54b77065015f0ce9b6de92f1f46148048600cc9813a47a6e"
+  },
+  {
+   "name": "2026_7.zip",
+   "sha256": "61d657eb17f5b6f800ed2f05262a2223c5edf66fe7d9cfb3598c6664a34ed0b6"
+  },
+  {
+   "name": "2026_8.zip",
+   "sha256": "203509350f574f81728ca51175a17360d0413aa990512f8e0c8f1342f5baf23a"
+  }
+ ],
+ "flights": 38557,
+ "links": [
+  {
+   "airline": "AAL",
+   "other": "KCLT",
+   "out": 1951,
+   "in": 1950
+  },
+  {
+   "airline": "AAL",
+   "other": "KDFW",
+   "out": 993,
+   "in": 993
+  },
+  {
+   "airline": "AAL",
+   "other": "KMIA",
+   "out": 478,
+   "in": 479
+  },
+  {
+   "airline": "AAY",
+   "other": "KBNA",
+   "out": 66,
+   "in": 66
+  },
+  {
+   "airline": "AAY",
+   "other": "KPIE",
+   "out": 94,
+   "in": 94
+  },
+  {
+   "airline": "AAY",
+   "other": "KSFB",
+   "out": 14,
+   "in": 14
+  },
+  {
+   "airline": "DAL",
+   "other": "KATL",
+   "out": 2599,
+   "in": 2599
+  },
+  {
+   "airline": "DAL",
+   "other": "KDTW",
+   "out": 263,
+   "in": 262
+  },
+  {
+   "airline": "DAL",
+   "other": "KMSP",
+   "out": 1,
+   "in": 1
+  },
+  {
+   "airline": "ENY",
+   "other": "KCLT",
+   "out": 57,
+   "in": 57
+  },
+  {
+   "airline": "ENY",
+   "other": "KDFW",
+   "out": 78,
+   "in": 78
+  },
+  {
+   "airline": "ENY",
+   "other": "KMIA",
+   "out": 106,
+   "in": 106
+  },
+  {
+   "airline": "ENY",
+   "other": "KORD",
+   "out": 458,
+   "in": 459
+  },
+  {
+   "airline": "FFT",
+   "other": "KATL",
+   "out": 69,
+   "in": 69
+  },
+  {
+   "airline": "FFT",
+   "other": "KDEN",
+   "out": 89,
+   "in": 89
+  },
+  {
+   "airline": "FFT",
+   "other": "KMCO",
+   "out": 27,
+   "in": 27
+  },
+  {
+   "airline": "JBU",
+   "other": "KBOS",
+   "out": 758,
+   "in": 757
+  },
+  {
+   "airline": "JBU",
+   "other": "KFLL",
+   "out": 600,
+   "in": 601
+  },
+  {
+   "airline": "JBU",
+   "other": "KMCO",
+   "out": 689,
+   "in": 688
+  },
+  {
+   "airline": "JIA",
+   "other": "KCLT",
+   "out": 417,
+   "in": 417
+  },
+  {
+   "airline": "JIA",
+   "other": "KPHL",
+   "out": 107,
+   "in": 107
+  },
+  {
+   "airline": "NKS",
+   "other": "KFLL",
+   "out": 208,
+   "in": 208
+  },
+  {
+   "airline": "NKS",
+   "other": "KMCO",
+   "out": 163,
+   "in": 163
+  },
+  {
+   "airline": "RPA",
+   "other": "KBOS",
+   "out": 935,
+   "in": 934
+  },
+  {
+   "airline": "RPA",
+   "other": "KDTW",
+   "out": 118,
+   "in": 118
+  },
+  {
+   "airline": "RPA",
+   "other": "KEWR",
+   "out": 590,
+   "in": 511
+  },
+  {
+   "airline": "RPA",
+   "other": "KIAD",
+   "out": 93,
+   "in": 164
+  },
+  {
+   "airline": "RPA",
+   "other": "KJFK",
+   "out": 69,
+   "in": 70
+  },
+  {
+   "airline": "RPA",
+   "other": "KLGA",
+   "out": 2192,
+   "in": 2190
+  },
+  {
+   "airline": "RPA",
+   "other": "KMIA",
+   "out": 3,
+   "in": 3
+  },
+  {
+   "airline": "RPA",
+   "other": "KORD",
+   "out": 928,
+   "in": 937
+  },
+  {
+   "airline": "RPA",
+   "other": "KPHL",
+   "out": 27,
+   "in": 27
+  },
+  {
+   "airline": "SKW",
+   "other": "KCLT",
+   "out": 31,
+   "in": 31
+  },
+  {
+   "airline": "SKW",
+   "other": "KDTW",
+   "out": 206,
+   "in": 206
+  },
+  {
+   "airline": "SKW",
+   "other": "KIAH",
+   "out": 21,
+   "in": 21
+  },
+  {
+   "airline": "SKW",
+   "other": "KLGA",
+   "out": 88,
+   "in": 88
+  },
+  {
+   "airline": "SKW",
+   "other": "KMSP",
+   "out": 85,
+   "in": 85
+  },
+  {
+   "airline": "SKW",
+   "other": "KORD",
+   "out": 583,
+   "in": 582
+  },
+  {
+   "airline": "SWA",
+   "other": "KBNA",
+   "out": 400,
+   "in": 400
+  },
+  {
+   "airline": "SWA",
+   "other": "KBWI",
+   "out": 730,
+   "in": 730
+  },
+  {
+   "airline": "SWA",
+   "other": "KDEN",
+   "out": 290,
+   "in": 290
+  },
+  {
+   "airline": "SWA",
+   "other": "KMCO",
+   "out": 311,
+   "in": 311
+  },
+  {
+   "airline": "SWA",
+   "other": "KMDW",
+   "out": 413,
+   "in": 413
+  },
+  {
+   "airline": "UAL",
+   "other": "KDEN",
+   "out": 439,
+   "in": 439
+  },
+  {
+   "airline": "UAL",
+   "other": "KIAH",
+   "out": 80,
+   "in": 80
+  },
+  {
+   "airline": "UAL",
+   "other": "KORD",
+   "out": 295,
+   "in": 295
+  }
+ ],
+ "out_by_hour": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  782,
+  3172,
+  1220,
+  1246,
+  549,
+  1334,
+  1119,
+  1105,
+  1041,
+  606,
+  1296,
+  782,
+  1501,
+  1647,
+  1373,
+  425,
+  59,
+  22,
+  1
+ ],
+ "in_by_hour": [
+  605,
+  17,
+  1,
+  4,
+  0,
+  0,
+  0,
+  133,
+  575,
+  960,
+  944,
+  1515,
+  949,
+  664,
+  1174,
+  961,
+  1509,
+  1421,
+  1589,
+  975,
+  335,
+  1203,
+  1871,
+  1872
+ ],
+ "cancelled": 1138,
+ "diverted": 98,
+ "late": 8693,
+ "taxi_out_median_min": 15,
+ "taxi_in_median_min": 6,
+ "limits": "Only scheduled domestic flights of the larger United States airlines. Cargo, international, military and private flights are not in it.",
+ "sum": "98587eba8cf57792d8aefa30f385eed435db53b484dd23d5b590463516a97226"
+}

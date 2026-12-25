@@ -3,12 +3,12 @@
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
-//        [center] [windows] [pages] [dense] [frames]
+//        [center] [releases] [windows] [pages] [dense] [frames]
 //
 // All parts run, one after the other, if none is named; "dense" and
 // "frames", which measure drawing, go last. It needs Playwright with Chromium and dist/atc (or
 // ATC_EXE). The parts that talk need a program built with -tags speech and the
-// speech models; "windows", "pages", "dense" and "frames" do not. Pictures go to the directory in
+// speech models; "releases", "windows", "pages", "dense" and "frames" do not. Pictures go to the directory in
 // ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
@@ -133,13 +133,14 @@ async function start(name) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // begin makes a save and starts a practice shift with the forms of the pages.
-async function begin(t, ids) {
+async function begin(t, ids, mode = 'sandbox') {
   const p = t.page;
   await p.fill('.start input[type=text]', 'Test');
-  await p.check('input[value=sandbox]');
+  await p.check(`input[value=${mode}]`);
   await p.click('.start button[type=submit]');
   await p.click('[data-key=control]');
   await p.waitForSelector('.begin');
+  await p.check('[data-key=kpractice]');
   if (!await p.$(`[data-key="p${ids[0]}"]`)) for (const v of await p.$$eval('select[data-key=facility] option', os => os.map(o => o.value))) {
     await p.selectOption('select[data-key=facility]', v);
     if (await p.$(`[data-key="p${ids[0]}"]`)) break;
@@ -147,7 +148,6 @@ async function begin(t, ids) {
   for (const id of ids) await p.check(`[data-key="p${id}"]`);
   for (const id of ['RIC_DEL', 'RIC_GND', 'RIC_TWR', 'PCT_RIC']) if (!ids.includes(id) && await p.$(`[data-key="p${id}"]`)) await p.uncheck(`[data-key="p${id}"]`);
   await p.selectOption('.begin label:has-text("Flights an hour") select', '30');
-  await p.click('.begin input[value=practice], [data-key=kpractice]').catch(() => {});
   await p.click('.begin button[type=submit]');
   await p.waitForSelector('.desk', { timeout: 30000 });
   // What the earlier screens had for giving instructions is not there.
@@ -314,6 +314,28 @@ const parts = {
     await t.page.waitForFunction(() => window.atcSpoken > 0, null, { timeout: 60000 });
     await t.picture('readback');
     return 'a sector of Washington Center worked by itself; heading and altitude spoken and flown. ' + report(t);
+  },
+
+  // In the virtual career a go-around stops the releases of departures. The
+  // tower calls approach for them; nobody clears the first arrival to land.
+  async releases(t) {
+    await begin(t, ['RIC_TWR'], 'virtual');
+    await t.click('tabRIC_TWR');
+    await t.click('rate8');
+    await t.until('a go-around that stops the releases', s => s.releases_stopped, 120);
+    await t.click('rate1');
+    await t.page.waitForSelector('.card:has-text("Releases stopped")');
+    await t.picture('stopped');
+    await t.click('rate4');
+    for (const end = Date.now() + 120000; (await t.state()).shift.releases_stopped;) {
+      must(Date.now() < end, 'no release');
+      await t.page.click('[data-key=release]', { timeout: 300 }).catch(() => {}); // a no is asked again
+      await sleep(200);
+    }
+    await t.page.waitForSelector('.card:has-text("Releases stopped")', { state: 'detached' });
+    const s = (await t.state()).shift;
+    must(s.calls.some(c => c.topic === 'release'), 'it ended without a call');
+    return 'a go-around stops departures, the tower calls approach, approach releases them';
   },
 
   // Every page at five sizes, with nothing cut off; back; the keyboard; names.

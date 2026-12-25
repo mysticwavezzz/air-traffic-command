@@ -818,10 +818,17 @@
      "./atc/policy"
     ],
     "test": "TestRegistry|TestRegistryIsHonest|TestWakeByDate"
+   },
+   {
+    "claim": "the virtual network's Richmond procedure for releases: a go-around stops them, a call gives them back, for a person at either end and between AI controllers; not in the other career",
+    "ids": [
+     "P02"
+    ],
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestReleases"
    }
-  ],
-  "skipped": [
-   "local vZDC procedures: the document could not be read here, and nothing was made up in its place"
   ]
  },
  {
@@ -904,6 +911,19 @@
     "ids": [
      "U03"
     ]
+   },
+   {
+    "claim": "in the virtual career a go-around stops departures; the tower calls approach from its display and gets them released",
+    "ids": [
+     "P02"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "releases"
+    ],
+    "alone": true,
+    "show": true
    },
    {
     "claim": "windows, strips and settings stay where they are put; the transcript folds away; another monitor",

@@ -429,6 +429,7 @@ func (s *Session) resolved(id int) {
 		delete(s.hooks, id)
 		h(s.Board.Call(id).Outcome)
 	}
+	s.released(s.Board.Call(id))
 }
 
 // untangle reroutes an aircraft that has been stopped by traffic for long.
@@ -553,7 +554,7 @@ func (s *Session) towers(who, pos string) bool {
 		if s.gap(st) < s.toRoll(a) || s.inTheWay() != "" {
 			continue
 		}
-		if len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
+		if !s.Stopped() && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
 			return s.tell(who, f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind})
 		}
 	}
@@ -588,7 +589,7 @@ func (s *Session) towers(who, pos string) bool {
 			}
 			continue
 		}
-		if s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
+		if s.Stopped() || s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
 			continue
 		}
 		at := ""
@@ -649,8 +650,10 @@ func (s *Session) desk(who string) {
 				out, text = s.crossingAnswer(c)
 			case coord.TopicPointOut:
 				out, text = "approved", "point out approved"
-			case coord.TopicRelease, coord.TopicSpacing:
+			case coord.TopicSpacing:
 				out, text = "approved", "approved"
+			case coord.TopicRelease:
+				out, text = s.releaseAnswer(c)
 			}
 			if s.Board.Resolve(c.ID, who, out, text+", "+s.Board.Working(c.To), s.Now()) == nil {
 				s.resolved(c.ID)

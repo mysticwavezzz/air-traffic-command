@@ -48,6 +48,8 @@ type Qualification struct {
 	Lessons  []string `json:"lessons"`
 	Check    string   `json:"check"` // the practical exercise
 	Hours    float64  `json:"hours"` // simulated hours on position beforehand
+	// Like is the step it is modeled on, for the virtual career.
+	Like string `json:"like,omitempty"`
 }
 
 type ladder struct {
@@ -79,16 +81,21 @@ func (l ladder) MayWork(held []string, kind string) error {
 func For(m Mode) (Adapter, error) {
 	switch m {
 	case Virtual:
-		// A few broad steps, each including all below it.
+		// A few broad steps, each including all below it, as in the rule
+		// "gcap-ratings". Names and requirements are the game's own.
 		return ladder{Virtual, []Qualification{
 			{ID: "v-ground", Title: "Simulated Ground Student", Kinds: []string{"delivery", "ground"},
-				Lessons: []string{"orientation", "radio", "clearance", "ground"}, Check: "ground-basic"},
+				Lessons: []string{"orientation", "radio", "clearance", "ground"}, Check: "ground-basic",
+				Like: "Developing Controller (S1), which on the network takes a written examination only"},
 			{ID: "v-tower", Title: "Simulated Tower Student", Kinds: []string{"tower"}, Requires: []string{"v-ground"},
-				Lessons: []string{"tower", "sequencing"}, Check: "tower-basic", Hours: 1},
+				Lessons: []string{"tower", "sequencing"}, Check: "tower-basic", Hours: 1,
+				Like: "Aerodrome Controller (S2)"},
 			{ID: "v-approach", Title: "Simulated Radar Student", Kinds: []string{"approach"}, Requires: []string{"v-tower"},
-				Lessons: []string{"radar", "coordination", "degraded", "exceptions"}, Check: "approach-basic", Hours: 2},
+				Lessons: []string{"radar", "coordination", "degraded", "exceptions"}, Check: "approach-basic", Hours: 2,
+				Like: "Terminal Controller (S3)"},
 			{ID: "v-center", Title: "Simulated Enroute Student", Kinds: []string{"center"}, Requires: []string{"v-approach"},
-				Lessons: []string{"enroute"}, Check: "center-basic", Hours: 3},
+				Lessons: []string{"enroute"}, Check: "center-basic", Hours: 3,
+				Like: "Enroute Controller (C1), with the endorsement that Washington Center needs there"},
 		}, true}, nil
 	case Professional:
 		// Each position is certified by itself.

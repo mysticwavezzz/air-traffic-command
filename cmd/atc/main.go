@@ -125,15 +125,20 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 		if len(args) < 2 {
 			return errors.New("import-traffic FILE...")
 		}
-		h, err := world.ImportHistory(env.Facility.ID, args[1:], game.ICAO)
+		h, err := env.ImportTraffic(args[1:])
 		if err != nil {
 			return err
 		}
 		fmt.Println(h)
 		return h.Write(records)
 	}
-	if env.History, err = world.ReadHistory(records, env.Facility.ID); err != nil && !errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintln(os.Stderr, "atc: the recorded traffic is not used:", err)
+	if env.History, err = world.ReadHistory(records, env.Facility.ID); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(os.Stderr, "atc: the imported traffic is not used:", err)
+		}
+		if env.History, err = env.ShippedTraffic(); err != nil {
+			return err
+		}
 	}
 	st, err := store.Open(saves)
 	if err != nil {
