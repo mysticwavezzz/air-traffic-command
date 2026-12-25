@@ -4,8 +4,8 @@
 import { h } from './core.js';
 
 export class Win {
-  /** state is kept by the owner: {open, x, y}, x and y as parts of the room
-   *  that there is. options: bare (no frame), fixed (cannot be closed),
+  /** state is kept by the owner: {open, x, y}, x and y as parts of the
+   *  display, 1 being its far edge, so that a window which grows stays put. options: bare (no frame), fixed (cannot be closed),
    *  pop (a function that opens it elsewhere), changed. */
   constructor(id, title, body, state, options = {}) {
     this.id = id; this.state = state; this.o = options; this.body = body;
@@ -32,17 +32,18 @@ export class Win {
     if (on) this.place();
     this.o.changed?.(this.id, on);
   }
-  room() { const p = this.el.offsetParent; return p ? [Math.max(1, p.clientWidth - this.el.offsetWidth), Math.max(1, p.clientHeight - this.el.offsetHeight)] : null; }
+  // room is how far to the right and down it can go, and the size of the display.
+  room() { const p = this.el.offsetParent; return p ? [Math.max(0, p.clientWidth - this.el.offsetWidth), Math.max(0, p.clientHeight - this.el.offsetHeight), Math.max(1, p.clientWidth), Math.max(1, p.clientHeight)] : null; }
   place() {
     const r = this.room();
     if (!r) return;
-    this.el.style.left = Math.round(r[0] * this.state.x) + 'px';
-    this.el.style.top = Math.round(r[1] * this.state.y) + 'px';
+    this.el.style.left = Math.round(Math.min(r[0], r[2] * this.state.x)) + 'px';
+    this.el.style.top = Math.round(Math.min(r[1], r[3] * this.state.y)) + 'px';
   }
   to(x, y) {
     const r = this.room();
     if (!r) return;
-    this.state.x = Math.min(1, Math.max(0, x / r[0])); this.state.y = Math.min(1, Math.max(0, y / r[1]));
+    this.state.x = x >= r[0] ? 1 : Math.max(0, x / r[2]); this.state.y = y >= r[1] ? 1 : Math.max(0, y / r[3]);
     this.place();
     this.o.changed?.(this.id, true);
   }

@@ -424,7 +424,7 @@ const parts = {
     const [other] = await Promise.all([p.context().waitForEvent('page'), p.click('.win.radar button[title*="own window"]')]);
     await other.waitForSelector('.win.radar canvas'); must(await other.evaluate(() => document.querySelector('.win.radar').getBoundingClientRect().width > innerWidth * .9), 'the radar does not fill its window');
     must(!await p.isVisible('.win.radar'), 'the radar is still on the map as well'); await other.close();
-    await p.keyboard.press('Alt+2'); must(await p.isVisible('.dock'), 'no strips'); await p.keyboard.press('s'); must(!await p.isVisible('.dock'), 'the strips stay');
+    await p.keyboard.press('Alt+2'); await p.waitForSelector('[data-key=tabRIC_GND][aria-current]'); must(await p.isVisible('.dock'), 'no strips'); await p.keyboard.press('s'); must(!await p.isVisible('.dock'), 'the strips stay');
 
     // The simulation goes on where it was when it is stopped and run.
     const at = (await t.state()).shift.elapsed_s; await sleep(1200); must((await t.state()).shift.elapsed_s === at, 'the clock goes on while it is stopped');
