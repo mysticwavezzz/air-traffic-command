@@ -341,7 +341,15 @@ const parts = {
   // Every page at five sizes, with nothing cut off; back; the keyboard; names.
   async pages(t) {
     const p = t.page;
+    // On a busy computer the answer to begin is here before the state that has
+    // the shift in it. The display must open all the same.
+    await p.route('**/api/begin', async (r, q) => {
+      const late = sleep(1500).then(() => p.request.post(q.url(), { headers: { ...q.headers() }, data: q.postData() }));
+      await r.fulfill({ contentType: 'application/json', body: '{}' });
+      await late;
+    });
     await begin(t, ['RIC_GND']);
+    await p.unroute('**/api/begin');
     await t.click('rate8');
     await t.until('some traffic', s => s.elapsed_s > 120);
     await t.click('rate0');

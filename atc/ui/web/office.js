@@ -124,7 +124,13 @@ export class Office {
     return [h('h1', 'Control'), box];
   }
   begin(f, override) { return busy('Filling the sky…', () => this.go('begin', { kind: f.kind, positions: [...f.pos], minutes: f.minutes, rate: f.kind === 'practice' ? f.rate : 0, relief: f.relief, calm: f.calm, top_down: f.below && this.o.mode !== 'professional', role: f.role, override })); }
-  async go(verb, body) { await api(verb, body); location.hash = '#/work'; }
+  // The answer may be here before the state that has the shift in it, and
+  // without a shift there is no position to show.
+  async go(verb, body) {
+    await api(verb, body);
+    if (!app.state.shift) await new Promise(done => { const on = () => { if (app.state.shift) { app.listeners.delete(on); done(); } }; app.listeners.add(on); });
+    location.hash = '#/work';
+  }
 
   career(o) {
     const plain = t => t.replace(/^lesson (\S+)$/, (_, id) => 'the lesson “' + (o.lessons.find(l => l.id === id)?.title || id) + '”').replace(/^qualification (\S+)$/, (_, id) => o.ladder.find(s => s.id === id)?.title || id);
