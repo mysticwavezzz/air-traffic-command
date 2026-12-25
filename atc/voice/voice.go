@@ -223,6 +223,7 @@ type Speaker struct {
 	order   []string
 	closed  bool
 	heard   map[string]time.Time // when what was last heard on a frequency began
+	making  map[string]chan struct{}
 }
 
 const (
@@ -234,7 +235,7 @@ const (
 // is ever spoken.
 func NewSpeaker(syn Synthesizer) *Speaker {
 	s := &Speaker{syn: syn, queue: make(chan radio.Transmission, queued), out: make(chan Clip, queued), done: make(chan struct{}), cache: map[string][]int16{},
-		heard: map[string]time.Time{}}
+		heard: map[string]time.Time{}, making: map[string]chan struct{}{}}
 	if syn == nil {
 		close(s.out)
 		close(s.done)
@@ -300,23 +301,7 @@ func (s *Speaker) work() {
 	defer close(s.out)
 	for t := range s.queue {
 		began := time.Now()
-		text, voice := Speakable(t.Text), VoiceFor(t.From)
-		key := voice + "|" + text
-		s.mu.Lock()
-		pcm, ok := s.cache[key]
-		s.mu.Unlock()
-		var err error
-		if !ok {
-			if pcm, err = s.syn.Speak(text, voice, seed(t.From)); err == nil {
-				s.mu.Lock()
-				s.cache[key], s.order = pcm, append(s.order, key)
-				if len(s.order) > cached {
-					delete(s.cache, s.order[0])
-					s.order = s.order[1:]
-				}
-				s.mu.Unlock()
-			}
-		}
+		pcm, err := s.Speak(t.From, t.Text)
 		select {
 		case s.out <- Clip{t, pcm, time.Since(began), err}:
 		default: // nobody plays them
@@ -325,6 +310,50 @@ func (s *Speaker) work() {
 			s.mu.Unlock()
 		}
 	}
+}
+
+// ErrNoVoices means that nothing can be spoken; there are still captions.
+var ErrNoVoices = errors.New("there are no voices; read the captions")
+
+// Speak returns the audio of what a station says, synthesizing it if it has
+// not been made yet. One that is being made is waited for, not made twice.
+func (s *Speaker) Speak(who, words string) ([]int16, error) {
+	if s.syn == nil {
+		return nil, ErrNoVoices
+	}
+	text, voice := Speakable(words), VoiceFor(who)
+	key := voice + "|" + text
+	for {
+		s.mu.Lock()
+		if pcm, ok := s.cache[key]; ok {
+			s.mu.Unlock()
+			return pcm, nil
+		}
+		other, busy := s.making[key]
+		if !busy {
+			break // with the lock held
+		}
+		s.mu.Unlock()
+		<-other
+	}
+	done := make(chan struct{})
+	s.making[key] = done
+	s.mu.Unlock()
+
+	pcm, err := s.syn.Speak(text, voice, seed(who))
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.making, key)
+	close(done)
+	if err == nil {
+		s.cache[key], s.order = pcm, append(s.order, key)
+		if len(s.order) > cached {
+			delete(s.cache, s.order[0])
+			s.order = s.order[1:]
+		}
+	}
+	return pcm, err
 }
 
 func seed(who string) uint32 {
@@ -359,6 +388,20 @@ func Speakable(text string) string {
 	return strings.Join(out, " ")
 }
 
+// respelled are names that the voice says as they are heard, checked by
+// hearing them back. KALLI is left as it is, because the voice says kalli as kali.
+var respelled = map[string]string{"KALLI": "kalli", "WATSN": "watson"}
+
+// spokenName says a name that is not a word. A name the voice says well is
+// respelled; any other is spelled in the phonetic alphabet, as a pilot spells
+// a name nobody knows.
+func spokenName(name string) string {
+	if r, ok := respelled[name]; ok {
+		return r
+	}
+	return order.Spell(name)
+}
+
 func speak(w, prev string) string {
 	var digits, letters int
 	upper := true
@@ -373,7 +416,10 @@ func speak(w, prev string) string {
 		}
 	}
 	if letters == len(w)-1 && letters >= 4 && digits == 1 && w[letters] >= '0' && w[letters] <= '9' { // a procedure, like KALLI7
-		return strings.ToLower(w[:letters]) + " " + order.Spell(w[letters:])
+		return spokenName(w[:letters]) + " " + order.Spell(w[letters:])
+	}
+	if upper && digits == 0 && letters == len(w) && letters >= 4 && letters <= 6 { // a fix, like GRACO
+		return spokenName(w)
 	}
 	switch {
 	case digits == 0 && letters == 1 && len(w) == 1 && (w != "A" && w != "I" || prev == "via" || prev == "at" || prev == "taxiway" || prev == "on"):

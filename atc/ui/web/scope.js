@@ -5,7 +5,7 @@ import { View, Labels, colors } from './view.js';
 const RAD = Math.PI / 180;
 
 export class Scope extends View {
-  /** options: select(cs), vector(cs, heading), range in miles, small. */
+  /** options: select(cs), range in miles, small. */
   constructor(field, chart, options = {}) {
     super('Radar display. Arrow keys move it, plus and minus change the range, 0 goes back to the airport.');
     this.f = field; this.chart = chart; this.o = options;
@@ -156,16 +156,6 @@ export class Scope extends View {
       lines.forEach((l, j) => { g.font = font(!j); g.fillText(l, x, y + j * lh); });
       this.hits.push([x + w / 2, y + hh / 2, a.cs, w / 2 + 3, hh / 2 + 2]);
     }
-    const v = this.vector;
-    if (v) {
-      const a = this.targets.find(t => t.cs === v.cs);
-      if (a) {
-        const s = this.px(...this.xy(a.lat, a.lon)), t = (v.hdg - mag) * RAD, r = v.len || 90;
-        g.strokeStyle = c.pick; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(...s); g.lineTo(s[0] + r * Math.sin(t), s[1] - r * Math.cos(t)); g.stroke(); g.setLineDash([]);
-        const label = String(v.hdg).padStart(3, '0') + '°', x = s[0] + (r + 16) * Math.sin(t), y = s[1] - (r + 16) * Math.cos(t);
-        g.font = `700 13px ${c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c.scope; g.fillRect(x - 20, y - 9, 40, 18); g.fillStyle = c.pick; g.fillText(label, x, y);
-      }
-    }
   }
   hit(px, py) {
     let best = null, d = 14;
@@ -176,16 +166,4 @@ export class Scope extends View {
     return best;
   }
   click(px, py) { this.o.select?.(this.hit(px, py)); }
-  // Pulling at an aircraft that is on the frequency draws a heading for it.
-  grab(px, py) { const cs = this.o.vector && this.hit(px, py); return cs && this.targets.find(a => a.cs === cs)?.ours ? cs : null; }
-  pulled(cs, px, py, done) {
-    const a = this.targets.find(t => t.cs === cs);
-    if (!a) return;
-    const s = this.px(...this.xy(a.lat, a.lon));
-    let hdg = Math.round((Math.atan2(px - s[0], s[1] - py) / RAD + (this.f.magnetic_variation_west || 0)) / 5) * 5;
-    hdg = ((hdg % 360) + 360) % 360 || 360;
-    this.vector = { cs, hdg, len: Math.hypot(px - s[0], py - s[1]) };
-    this.dirty = true;
-    if (done) this.o.vector(cs, hdg);
-  }
 }

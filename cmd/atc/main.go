@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -36,6 +37,8 @@ const usage = `usage: atc [flags] command
                        this is what happens without a command
   play                 read commands from the standard input ("help" lists them)
   selftest             start, work a shift, save, replay and compare
+  speechtest [TEXT]    say something with a synthetic voice and recognize it
+  synthesize           make a synthetic controller's voice, for tests
   bench [SECONDS]      measure the simulation with about 25 and 100 aircraft
   export SAVE FILE     write a save to a file
   import FILE [ID]     read a save from a file
@@ -61,14 +64,16 @@ func main() {
 	if len(args) == 0 {
 		args = []string{"ui"}
 	}
-	show := func(env *game.Env, st *store.Store) error { return display(env, st, *port, *browser) }
+	show := func(env *game.Env, st *store.Store, logs string) error {
+		return display(env, st, logs, *port, *browser)
+	}
 	if err := run(*saves, *llmURL, *llmModel, args, show); err != nil {
 		fmt.Fprintln(os.Stderr, "atc:", err)
 		os.Exit(1)
 	}
 }
 
-func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *store.Store) error) error {
+func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *store.Store, string) error) error {
 	if _, err := util.FindResources(); err != nil {
 		return err
 	}
@@ -89,6 +94,10 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 		return selftest(env, logs)
 	case "bench":
 		return bench(env, args[1:])
+	case "speechtest":
+		return speechtest(logs, strings.Join(args[1:], " "))
+	case "synthesize":
+		return synthesize(logs)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(saves), 0o755); err != nil {
@@ -101,7 +110,7 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 	defer st.Close()
 	switch {
 	case args[0] == "ui" && len(args) == 1:
-		return show(env, st)
+		return show(env, st, logs)
 	case args[0] == "play":
 		c := &console.Console{Env: env, St: st, Out: os.Stdout}
 		return c.Run(os.Stdin)
@@ -130,7 +139,7 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 }
 
 // display serves the interface until the program is told to stop.
-func display(env *game.Env, st *store.Store, port int, browser bool) error {
+func display(env *game.Env, st *store.Store, logs string, port int, browser bool) error {
 	s, err := ui.New(env, st)
 	if err != nil {
 		return err
@@ -139,6 +148,7 @@ func display(env *game.Env, st *store.Store, port int, browser bool) error {
 	if err != nil {
 		return err
 	}
+	s.Speech(speech(logs))
 	fmt.Printf("Air Traffic Command. Simulation only.\n\nOpen this address in a browser on this computer:\n\n  %s\n\nIt works until this window is closed or Ctrl+C is pressed. The game is saved then.\n", address)
 	if browser {
 		if err := openBrowser(address); err != nil {

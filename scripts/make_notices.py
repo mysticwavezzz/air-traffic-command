@@ -49,16 +49,25 @@ This file is written by `scripts/make_notices.py` and checked by `scripts/check_
 
 ## Native libraries and models of the voices
 
-They are used by VICE's graphical program and by `atc/voice/native`. They are **not** part of the `atc` program or its packages.
+The libraries are part of the `atc` program in its packages, which is how it hears and speaks. The Windows package also has
+`onnxruntime.dll` and `libsherpa-onnx-c-api.dll` beside the program, and both are linked with the GCC and MinGW-w64 runtime
+libraries (GCC Runtime Library Exception; MinGW-w64's permissive licenses). Their sources are the submodules `sherpa-onnx` and
+`whisper.cpp` and what sherpa-onnx's build downloads; `scripts/build_windows_voice.sh` builds them. The texts of their licenses are
+at the end of this file. The models are **not** in the packages: `get-speech` downloads them from VICE's server.
 
 | What | License | Where |
 |---|---|---|
-| sherpa-onnx | Apache-2.0 | sherpa-onnx/LICENSE (submodule) |
-| ONNX Runtime | MIT | downloaded by sherpa-onnx's build |
-| eSpeak NG, piper-phonemize | GPL-3.0-or-later, MIT | built by sherpa-onnx |
-| whisper.cpp with ggml and the Parakeet port | MIT | whisper.cpp/LICENSE (submodule) |
-| Kokoro 82M voices v1.0 | Apache-2.0 | resources/models/kokoro-multi-lang-v1_0/LICENSE |
-| ggml-rasr-parakeet-v1-q8_0 (VICE's fine-tuned recognizer) | **not stated where it is downloaded**; its base, NVIDIA Parakeet TDT, is CC-BY-4.0 | downloaded by VICE's build; not to be passed on until VICE's author has said how it is licensed |
+| sherpa-onnx | Apache-2.0 | submodule |
+| whisper.cpp with ggml and the Parakeet port | MIT | submodule |
+| ONNX Runtime | MIT | published with sherpa-onnx |
+| eSpeak NG | GPL-3.0-or-later, with parts under BSD-2-Clause, Apache-2.0 and the Unicode license | built by sherpa-onnx |
+| piper-phonemize | MIT | built by sherpa-onnx |
+| kaldi-decoder, kaldi-native-fbank, kaldifst, OpenFst, simple-sentencepiece | Apache-2.0 | built by sherpa-onnx |
+| kissfft | BSD-3-Clause | built by sherpa-onnx |
+| Eigen | MPL-2.0 | built by sherpa-onnx |
+| JSON for Modern C++ | MIT | built by sherpa-onnx |
+| Kokoro 82M voices v1.0 (model) | Apache-2.0 | resources/models/kokoro-multi-lang-v1_0/LICENSE |
+| ggml-rasr-parakeet-v1-q8_0 (model, VICE's fine-tuned recognizer) | **not stated where it is downloaded**; its base, NVIDIA Parakeet TDT, is CC-BY-4.0 | downloaded by `get-speech`; not to be passed on until VICE's author has said how it is licensed |
 
 ## Fonts of the displays
 
@@ -93,6 +102,21 @@ See DATA_MANIFEST.json.
     goroot = subprocess.run(["go", "env", "GOROOT"], check=True, capture_output=True, text=True).stdout.strip()
     body.append(f"\n### The Go standard library\n\n```text\n{(pathlib.Path(goroot) / 'LICENSE').read_text().strip()}\n```\n")
     body.append(f"\n### B612 and B612 Mono\n\n```text\n{(ROOT / 'atc/ui/web/fonts/OFL.txt').read_text().strip()}\n```\n")
+    body.append("\n## License texts of the native libraries\n")
+    deps = "sherpa-onnx/build_go/_deps/"
+    for name, files in (("sherpa-onnx", ["sherpa-onnx/LICENSE"]), ("whisper.cpp and ggml", ["whisper.cpp/LICENSE"]),
+                        ("ONNX Runtime", ["scripts/licenses/onnxruntime.txt"]),
+                        ("eSpeak NG", [deps + "espeak_ng-src/" + f for f in ("COPYING", "COPYING.BSD2", "COPYING.APACHE", "COPYING.UCD")]),
+                        ("piper-phonemize", [deps + "piper_phonemize-src/LICENSE.md"]),
+                        ("kaldi-decoder", [deps + "kaldi_decoder-src/LICENSE"]), ("kaldi-native-fbank", [deps + "kaldi_native_fbank-src/LICENSE"]),
+                        ("kaldifst", [deps + "kaldifst-src/LICENSE"]), ("OpenFst", [deps + "openfst-src/COPYING"]),
+                        ("simple-sentencepiece", [deps + "simple-sentencepiece-src/LICENSE"]), ("kissfft", [deps + "kissfft-src/COPYING"]),
+                        ("Eigen", [deps + "eigen-src/COPYING.MPL2"]), ("JSON for Modern C++", [deps + "json-src/LICENSE.MIT"])):
+        body.append(f"\n### {name}\n")
+        for f in files:
+            if not (ROOT / f).exists():
+                raise SystemExit(f"{f} is missing; build VICE's speech libraries with build.sh first")
+            body.append(f"\n```text\n{(ROOT / f).read_text(errors='replace').strip()}\n```\n")
     (ROOT / "THIRD_PARTY_NOTICES.md").write_text("".join(out + body))
 
 

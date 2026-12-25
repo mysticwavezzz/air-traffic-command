@@ -53,6 +53,7 @@ const (
 	DoHold         = "hold"          //
 	DoUnhold       = "unhold"        //
 	DoTalk         = "talk"          // Text
+	DoKeep         = "keep"          // ID: the key is still held down on that call
 	DoHangUp       = "hang_up"       // Outcome and Text
 	DoRelief       = "relief"        // To takes From
 	DoAck          = "ack"           // Item of relief ID
@@ -129,6 +130,8 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		err = s.Board.Hold(in.ID, in.Who, in.Kind == DoHold, now)
 	case DoTalk:
 		err = s.Board.Say(in.ID, in.Who, in.Text, now)
+	case DoKeep:
+		err = s.Board.Keep(in.ID, in.Who, now)
 	case DoHangUp:
 		if err = s.Board.Resolve(in.ID, in.Who, in.Outcome, in.Text, now); err == nil {
 			s.resolved(in.ID)

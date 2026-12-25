@@ -1,3 +1,5 @@
+//go:build cgo
+
 // Package native uses the speech models that come with VICE. It needs cgo
 // and VICE's native libraries.
 package native

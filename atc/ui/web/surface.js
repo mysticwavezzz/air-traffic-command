@@ -8,7 +8,7 @@ export class Surface extends View {
   constructor(field, options = {}) {
     super('Map of the airport. Arrow keys move it, plus and minus zoom, 0 shows all of it.');
     this.f = field;
-    this.o = options; // select(cs), taxiway(name), wide: include the ramps' stands
+    this.o = options; // select(cs), wide: include the ramps' stands
     this.node = new Map(field.nodes.map(n => [n.id, n]));
     this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed',
       'dep', 'arr', 'ink', 'dim', 'pick', 'warn', 'bad', 'route', 'font-mono');
@@ -132,7 +132,6 @@ export class Surface extends View {
     }
     const sel = this.marks.get(info.selected);
     if (sel?.path?.length > 1) { const p = this.place(sel, now); g.beginPath(); g.moveTo(...this.px(p[0], p[1])); this.route(g, sel.path, c.route, []); }
-    this.route(g, this.preview, c.pick, [8, 6]);
     const lb = new Labels();
     lb.taken = [...still.labels];
     const list = [...this.marks.values()].map(m => ({ m, p: this.place(m, now) })).map(o => ({ ...o, s: this.px(o.p[0], o.p[1]) }));
@@ -170,17 +169,6 @@ export class Surface extends View {
       if (e < d) { d = e; best = cs; }
     }
     if (best) return this.o.select?.(best);
-    if (this.o.taxiway && this.picking) {
-      const [x, y] = this.un(px, py);
-      let name, near = 14 / this.scale;
-      for (const e of this.f.edges) {
-        if (!e.name) continue;
-        const a = this.node.get(e.from), b = this.node.get(e.to), dx = b.x - a.x, dy = b.y - a.y;
-        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
-        if (q < near) { near = q; name = e.name; }
-      }
-      if (name) return this.o.taxiway(name);
-    }
     this.o.select?.(null);
   }
 }

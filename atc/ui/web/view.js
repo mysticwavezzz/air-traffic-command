@@ -65,7 +65,7 @@ export class View {
     this.canvas.focus({ preventScroll: true });
     this.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, this.at(e));
-    if (this.pointers.size === 1) this.drag = { from: this.at(e), x: this.x, y: this.y, far: false, grab: this.grab?.(...this.at(e)) };
+    if (this.pointers.size === 1) this.drag = { from: this.at(e), x: this.x, y: this.y, far: false };
   }
   move(e) {
     const p = this.at(e), was = this.pointers.get(e.pointerId);
@@ -84,7 +84,8 @@ export class View {
     const dx = p[0] - g.from[0], dy = p[1] - g.from[1];
     if (!g.far && Math.hypot(dx, dy) < 6) return;
     g.far = true;
-    if (g.grab) { g.at = p; this.pulled?.(g.grab, ...p, false); } else { this.x = g.x - dx / this.scale; this.y = g.y + dy / this.scale; this.touched = true; }
+    this.x = g.x - dx / this.scale; this.y = g.y + dy / this.scale;
+    this.touched = true;
     this.dirty = true;
   }
   up(e) {
@@ -93,7 +94,6 @@ export class View {
     this.drag = null;
     if (!g) return;
     if (!g.far) this.click?.(...this.at(e));
-    else if (g.grab) this.pulled?.(g.grab, ...this.at(e), true);
     this.dirty = true;
   }
   key(e) {

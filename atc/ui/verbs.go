@@ -13,8 +13,6 @@ import (
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/game"
-	"github.com/mmp/vice/atc/ground"
-	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/replay"
 	"github.com/mmp/vice/atc/review"
@@ -60,9 +58,6 @@ func init() {
 		// During it.
 		"rate":     on(needShift, true, (*Server).setRate),
 		"act":      on(needShift, true, (*Server).act),
-		"suggest":  on(needShift, false, (*Server).suggest),
-		"words":    on(needShift, false, (*Server).words),
-		"route":    on(needShift, false, (*Server).route),
 		"facility": on(needNothing, false, (*Server).facility),
 		"chart":    on(needShift, false, (*Server).charts),
 		"map":      on(needShift, false, (*Server).videoMap),
@@ -536,33 +531,33 @@ func (s *Server) setRate(q struct {
 	return none{}, nil
 }
 
+// buttons are what a controller does by hand: at the radar scope, the
+// telephone's keys and the supervisor's desk. Everything else is said.
+var buttons = []string{engine.DoHandoff, engine.DoAccept, engine.DoReject, engine.DoRecall, engine.DoReconfigure, engine.DoRing,
+	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen}
+
 // action is an engine.Input as a window may give it: who does it is not the
 // window's to say.
 type action struct {
 	Kind     string         `json:"kind"`
 	Callsign string         `json:"callsign"`
 	Text     string         `json:"text"`
-	Orders   []order.Order  `json:"orders"`
 	To       string         `json:"to"`
 	From     string         `json:"from"`
 	ID       int            `json:"id"`
 	Item     int            `json:"item"`
 	Topic    coord.Topic    `json:"topic"`
-	Outcome  string         `json:"outcome"`
 	Changes  []coord.Change `json:"changes"`
 }
 
 func (s *Server) act(q action) (any, error) {
 	g := s.g.Shift
-	in := engine.Input{Kind: q.Kind, Callsign: q.Callsign, Text: strings.TrimSpace(q.Text), Orders: q.Orders, To: q.To, From: q.From, ID: q.ID,
-		Item: q.Item, Topic: q.Topic, Outcome: q.Outcome, Changes: q.Changes, Wait: true}
+	if !slices.Contains(buttons, q.Kind) {
+		return nil, badRequest{errors.New("that is said on the radio or the telephone")}
+	}
+	in := engine.Input{Kind: q.Kind, Callsign: q.Callsign, Text: strings.TrimSpace(q.Text), To: q.To, From: q.From, ID: q.ID,
+		Item: q.Item, Topic: q.Topic, Changes: q.Changes}
 	switch in.Kind {
-	case engine.DoInstruct:
-		// What is heard on the frequency is always what the orders say.
-		var err error
-		if in.Text, err = s.phrase(in.Callsign, in.Orders); err != nil {
-			return nil, err
-		}
 	case engine.DoRelief:
 		if in.To == "" {
 			in.To = g.Player
@@ -576,110 +571,10 @@ func (s *Server) act(q action) (any, error) {
 			}
 		}
 	}
-	out, err := g.Act(in)
-	if err != nil {
+	if _, err := g.Act(in); err != nil {
 		return nil, err
 	}
-	v := map[string]any{"ok": true}
-	if r := out.Result; r != nil && out.Clearance == nil {
-		v["ok"], v["reason"], v["status"] = false, r.Reason, r.Status
-		if r.Reason == "" {
-			v["reason"] = "nothing was transmitted"
-		}
-	}
-	if out.Clearance != nil {
-		v["text"] = out.Clearance.Text
-	}
-	return v, nil
-}
-
-// phrase puts orders into words.
-func (s *Server) phrase(callsign string, orders []order.Order) (string, error) {
-	g := s.g.Shift
-	if len(orders) == 0 {
-		return "", errors.New("no instruction")
-	}
-	if orders[0].Kind == order.Radar {
-		a, ok := g.Air.(*viceair.Air)
-		if !ok || len(orders) != 1 {
-			return "", errors.New("give radar instructions by themselves")
-		}
-		return a.Words(callsign, orders[0].Text)
-	}
-	f := g.Flight(callsign)
-	if f == nil {
-		return "", fmt.Errorf("no flight %s", callsign)
-	}
-	return order.Written.Transmission(f.Said(), orders), nil
-}
-
-func (s *Server) words(q struct {
-	Callsign string        `json:"callsign"`
-	Orders   []order.Order `json:"orders"`
-}) (any, error) {
-	t, err := s.phrase(q.Callsign, q.Orders)
-	return map[string]string{"text": t}, err
-}
-
-// suggest returns what an AI controller would do now, for the window to
-// carry out as it is.
-func (s *Server) suggest(none) (any, error) {
-	g := s.g.Shift
-	in := g.Advise(g.Player)
-	if in == nil {
-		return map[string]any{"action": nil}, nil
-	}
-	a := action{Kind: in.Kind, Callsign: in.Callsign, Text: in.Text, Orders: in.Orders, To: in.To, From: in.From, ID: in.ID, Item: in.Item,
-		Topic: in.Topic, Outcome: in.Outcome}
-	name := a.Callsign
-	if t, ok := g.Air.Target(a.Callsign); ok {
-		name = engine.CallName(a.Callsign, t.Telephony)
-	}
-	text := in.Text
-	switch in.Kind {
-	case engine.DoAccept:
-		text = "Accept the handoff of " + name
-	case engine.DoHandoff:
-		text = "Hand " + name + " off to the center"
-	case engine.DoAnswer:
-		text = "Answer the telephone"
-	case engine.DoHangUp:
-		text = "Tell the caller: " + in.Text
-	case engine.DoRing:
-		text = "Ring " + s.radioName(in.To) + ": " + in.Text
-	}
-	return map[string]any{"action": a, "text": text, "callsign": a.Callsign}, nil
-}
-
-func (s *Server) radioName(id string) string {
-	if p := s.env.Facility.Position(id); p != nil {
-		return p.RadioName
-	}
-	return id
-}
-
-// route plans a taxi route without giving it.
-func (s *Server) route(q struct {
-	Callsign string   `json:"callsign"`
-	To       string   `json:"to"` // a runway end or a stand
-	Via      []string `json:"via"`
-	At       string   `json:"at"` // the taxiway of an intersection departure
-}) (any, error) {
-	g := s.g.Shift
-	node := q.To
-	if r, _ := g.F.Runway(q.To); r != nil {
-		n, err := g.Surf.DepartureNode(q.To, q.At)
-		if err != nil {
-			return nil, err
-		}
-		node = n
-	}
-	r, err := g.Surf.PlanTaxi(q.Callsign, node, ground.Options{Via: q.Via})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"nodes": r.Nodes, "length_ft": r.Length, "via": ground.TaxiwaysOf(g.F, r.Nodes),
-		"crosses": ground.Crossings(g.F, r.Nodes), "opposing": g.Surf.Opposing(q.Callsign, r.Nodes)}, nil
+	return map[string]any{"ok": true}, nil
 }
 
 func (s *Server) facility(none) (any, error) {

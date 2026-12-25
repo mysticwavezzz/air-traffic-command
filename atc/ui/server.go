@@ -4,7 +4,9 @@
 //
 // The server owns the game. It steps the shift by the clock, sends every
 // open window the state after each step, and passes on what the windows ask
-// for one at a time. The windows hold no state that matters: closing or
+// for one at a time. What a controller says into the microphone it turns
+// into words and hands to the shift; what is said to them it speaks. Audio
+// stays in memory until it has been used and is never stored. The windows hold no state that matters: closing or
 // reloading one changes nothing, and several can each show a position.
 package ui
 
@@ -55,6 +57,8 @@ type Server struct {
 	chart   *chart
 	subs    map[chan []byte]bool
 	last    []byte
+
+	voice speech
 }
 
 // New returns a server that is not yet listening.
@@ -140,6 +144,9 @@ func (s *Server) run(ctx context.Context) {
 			stepped = true
 		}
 		owed = min(owed, 1) // a slow computer slows time down
+		if stepped {
+			s.prepare()
+		}
 		if stepped && time.Since(sent) >= 200*time.Millisecond {
 			s.publish()
 			sent = time.Now()
@@ -187,6 +194,9 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/stream", s.stream)
 	mux.HandleFunc("POST /api/{verb}", s.call)
+	mux.HandleFunc("POST /api/radio", s.transmit)
+	mux.HandleFunc("POST /api/keep", s.keyHeld)
+	mux.HandleFunc("POST /api/speak", s.speak)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		static.ServeHTTP(w, r)
@@ -275,13 +285,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 
 // call does what a window asks for.
 func (s *Server) call(w http.ResponseWriter, r *http.Request) {
-	reply := func(code int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(v)
-	}
-	fail := func(code int, err error) { reply(code, map[string]string{"error": err.Error()}) }
+	fail := func(code int, err error) { reply(w, code, map[string]string{"error": err.Error()}) }
 	v, ok := verbs[r.PathValue("verb")]
 	if !ok {
 		fail(http.StatusNotFound, errors.New("no such request"))
@@ -316,7 +320,7 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(http.StatusUnprocessableEntity, err)
 	default:
-		reply(http.StatusOK, out)
+		reply(w, http.StatusOK, out)
 	}
 	if v.changes {
 		if v.need != needShift {
@@ -324,6 +328,13 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 		}
 		s.publish()
 	}
+}
+
+func reply(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 type badRequest struct{ error }

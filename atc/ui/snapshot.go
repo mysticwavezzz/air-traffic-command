@@ -21,6 +21,7 @@ type state struct {
 	Office  int    `json:"office"`         // changes when the pages outside of the shift do
 	Rate    int    `json:"rate"`
 	Trouble string `json:"trouble,omitempty"`
+	Voice   voiced `json:"voice"`
 	Shift   *shift `json:"shift,omitempty"`
 }
 
@@ -164,6 +165,7 @@ type caption struct {
 	From    string    `json:"from"`
 	To      string    `json:"to"`
 	Text    string    `json:"text"`
+	Speech  string    `json:"speech,omitempty"` // the words, as they are to be spoken
 	At      time.Time `json:"at"`
 	End     time.Time `json:"end"`
 	Now     bool      `json:"now,omitempty"` // still being said
@@ -181,7 +183,7 @@ type finding struct {
 }
 
 func (s *Server) snapshot() state {
-	st := state{Office: s.office, Rate: s.rate, Trouble: s.trouble}
+	st := state{Office: s.office, Rate: s.rate, Trouble: s.trouble, Voice: s.voice.voiced}
 	if s.g == nil {
 		return st
 	}
@@ -416,7 +418,7 @@ func (s *Server) captions(v *shift) {
 		return id
 	}
 	add := func(t radio.Transmission, now bool) {
-		c := caption{ID: t.ID, Channel: t.Channel, Pilot: t.Speaker != radio.Controller, Who: who(t.From), From: t.From, To: t.To, Text: t.Text,
+		c := caption{ID: t.ID, Channel: t.Channel, Pilot: t.Speaker != radio.Controller, Who: who(t.From), From: t.From, To: t.To, Text: t.Text, Speech: t.Text,
 			At: t.Start, End: t.End, Now: now, Blocked: t.Blocked}
 		if a, ok := g.Air.(*viceair.Air); ok && c.Pilot {
 			c.Text = a.Written(c.Text)
@@ -439,11 +441,11 @@ func (s *Server) captions(v *shift) {
 					continue
 				}
 				said := x.At.Add(radio.Duration(x.Text))
-				v.Radio = append(v.Radio, caption{Channel: p.ID, Who: p.RadioName, From: p.ID, To: x.Callsign, Text: x.Text, At: x.At, End: said, Now: g.Now().Before(said)})
+				v.Radio = append(v.Radio, caption{Channel: p.ID, Who: p.RadioName, From: p.ID, To: x.Callsign, Text: x.Text, Speech: x.Text, At: x.At, End: said, Now: g.Now().Before(said)})
 				if x.Reply != "" {
 					end := said.Add(time.Second + radio.Duration(x.Reply))
 					if !g.Now().Before(said) {
-						v.Radio = append(v.Radio, caption{Channel: p.ID, Pilot: true, Who: who(x.Callsign), From: x.Callsign, To: p.ID, Text: a.Written(x.Reply), At: said, End: end, Now: g.Now().Before(end)})
+						v.Radio = append(v.Radio, caption{Channel: p.ID, Pilot: true, Who: who(x.Callsign), From: x.Callsign, To: p.ID, Text: a.Written(x.Reply), Speech: x.Reply, At: said, End: end, Now: g.Now().Before(end)})
 					}
 				}
 			}

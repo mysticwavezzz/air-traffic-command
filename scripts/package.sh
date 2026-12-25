@@ -5,11 +5,14 @@
 #   scripts/package.sh [linux] [windows]     both if nothing is named
 #
 # Only the data of the area that can be played is included: Potomac approach,
-# to which Richmond belongs. The speech models and VICE's recorded traffic
-# are left out; atc does not use them.
+# to which Richmond belongs. VICE's recorded traffic is left out, and so are
+# the speech models: get-speech in the package downloads them.
+#
+# The program that hears and speaks is built by scripts/build_speech.sh: for
+# Linux, VICE's speech libraries must have been built with build.sh.
 set -e
 cd "$(dirname "$0")/.."
-export CGO_ENABLED=0 GOARCH=amd64 TZ=UTC
+export TZ=UTC
 stamp=$(git log -1 --format=%ct)
 rm -rf dist/stage
 mkdir -p dist/stage/resources/briefs
@@ -22,6 +25,7 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md DATA_MANIFEST.json READM
 	echo resources/wx/atmos/PCT.msgpack.zst
 	echo resources/traffic/flights/metadata.json
 	ls resources/videomaps/ZDC*
+	echo resources/models/manifest.json
 	grep -l '"tracon": *"PCT"' resources/scenarios/*.json
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
 mkdir -p "$stage/docs"
@@ -35,9 +39,16 @@ pack() {
 	rm -rf "dist/$os"
 	mkdir -p "dist/$os"
 	cp -a "$stage" "dist/$os/$name"
-	GOOS=$os go build -trimpath -ldflags="-s -w -buildid=" -buildvcs=false -o "dist/$os/$name/$exe" ./cmd/atc
+	if [ "$os" = windows ]; then
+		cp scripts/package/get-speech.bat "dist/$os/$name/"
+		cp windows/sync-models.ps1 "dist/$os/$name/get-speech.ps1"
+	else
+		cp scripts/package/get-speech.sh "dist/$os/$name/"
+	fi
+	scripts/build_speech.sh "$os" "dist/$os/$name/$exe"
 	find "dist/$os/$name" -type d -exec chmod 755 {} +
-	find "dist/$os/$name" -type f ! -name "$exe" -exec chmod 644 {} +
+	find "dist/$os/$name" -type f ! -name "$exe" ! -name get-speech.sh -exec chmod 644 {} +
+	[ "$os" = windows ] || chmod 755 "dist/$os/$name/get-speech.sh"
 	find "dist/$os/$name" -exec touch -h -d "@$stamp" {} +
 	if [ "$os" = windows ]; then
 		out=$name.zip

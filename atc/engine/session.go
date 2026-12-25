@@ -97,6 +97,9 @@ func CallName(callsign, telephony string) string {
 	}
 	n := strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 	ws := strings.Fields(telephony)
+	if prefix := callsign[:len(callsign)-len(n)]; prefix != "" && radio.Spelled(telephony) {
+		ws = strings.Fields(order.Spell(prefix))
+	}
 	for i, w := range ws {
 		ws[i] = strings.ToUpper(w[:1]) + w[1:]
 	}

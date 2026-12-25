@@ -46,6 +46,20 @@ type Call struct {
 	Since   time.Time `json:"since"`
 	Lines   []Line    `json:"transcript"`
 	Outcome string    `json:"outcome,omitempty"` // approved, denied, noted
+	Heard   time.Time `json:"-"`                 // the key was last held down on it
+}
+
+// LastHeard is when something was last said on a call, by anybody, or the key
+// was last held down on it. A call is not ended while it is being spoken.
+func (c *Call) LastHeard() time.Time {
+	t := c.Since
+	if c.Heard.After(t) {
+		t = c.Heard
+	}
+	if n := len(c.Lines); n > 0 && c.Lines[n-1].At.After(t) {
+		t = c.Lines[n-1].At
+	}
+	return t
 }
 
 // RingTime is how long a call rings before the caller gives up.
@@ -133,6 +147,17 @@ func (b *Board) Say(id int, staff, text string, now time.Time) error {
 		c.Lines = append(c.Lines, Line{now, as, text})
 	}
 	return err
+}
+
+// Keep says that the key is still held down on a call, so the call is not
+// ended while it is being spoken.
+func (b *Board) Keep(id int, staff string, now time.Time) error {
+	c, _, err := b.party(id, staff, Talking)
+	if err != nil {
+		return err
+	}
+	c.Heard = now
+	return nil
 }
 
 // Resolve ends a call with an outcome. Only the position that was called can

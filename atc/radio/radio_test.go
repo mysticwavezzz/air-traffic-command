@@ -184,3 +184,29 @@ func TestMisheardName(t *testing.T) {
 		}
 	}
 }
+
+// TestProcedureNames checks that a departure procedure is read back whether
+// it was said as a word or spelled in the phonetic alphabet.
+func TestProcedureNames(t *testing.T) {
+	ctx := Context{Stations: []Station{{"RPA3879", "brickyard"}}}
+	for said, want := range map[string]string{
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the kali seven departure, maintain 5000, squawk 1740.":                           "KALI7",
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the lima uniform charlie yankee lima six departure, maintain 5000, squawk 1740.": "LUCYL6",
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the golf romeo alfa charlie oscar departure, maintain 5000, squawk 1740.":        "GRACO",
+	} {
+		r := Parse(said, ctx)
+		if r.Status != OK || len(r.Orders) == 0 || r.Orders[0].Procedure != want {
+			t.Errorf("%q: %+v, want procedure %s", said, r, want)
+		}
+	}
+}
+
+// TestSpelledAirline checks that an airline called by its spelled ICAO code
+// is understood as the airline's flight.
+func TestSpelledAirline(t *testing.T) {
+	ctx := Context{Stations: []Station{{"RPA3879", "brickyard"}}}
+	r := Parse("Romeo Papa Alfa 3879, cleared to Chicago O'Hare airport, maintain 5000, squawk 1740.", ctx)
+	if r.Callsign != "RPA3879" {
+		t.Errorf("callsign %q, want RPA3879", r.Callsign)
+	}
+}

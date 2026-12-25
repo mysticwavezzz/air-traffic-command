@@ -189,6 +189,8 @@ func TestSpeakable(t *testing.T) {
 		"Sim 229, cleared to zebra airport, maintain 5000, departure frequency 126.75, squawk 4600": "Sim two two niner, cleared to zebra airport, maintain five thousand, departure frequency one two six point seven five, squawk four six zero zero",
 		"runway 16, taxi via A, M10, hold short of runway 2":                                        "runway one six, taxi via alfa, mike one zero, hold short of runway two",
 		"KALLI7 departure, squawk 4600":                                                             "kalli seven departure, squawk four six zero zero",
+		"LUCYL6 departure":                                                                          "lima uniform charlie yankee lima six departure",
+		"GRACO":                                                                                     "golf romeo alfa charlie oscar",
 		"climb to 12500":                                                                            "climb to one two thousand five hundred",
 		"Sim 1, a B738 on a 5 mile final":                                                           "Sim one, a bravo seven three eight on a five mile final",
 		"runway 34L, wind 340 at 12":                                                                "runway three four left, wind three four zero at one two",

@@ -167,6 +167,7 @@ func (s *Session) isDest(f *Flight, said string) bool {
 			return -1
 		}, t)
 	}
+	words := said
 	said = plain(said)
 	if said == strings.ToLower(f.Dest) || len(f.Dest) > 1 && said == strings.ToLower(f.Dest[1:]) {
 		return true
@@ -174,7 +175,64 @@ func (s *Session) isDest(f *Flight, said string) bool {
 	return len(f.Filed.DestNames) == 0 || slices.ContainsFunc(f.Filed.DestNames, func(n string) bool {
 		n = plain(n)
 		return n != "" && said != "" && (strings.Contains(said, n) || strings.Contains(n, said))
+	}) || endsAlike(words, f.Filed.DestNames)
+}
+
+// endsAlike reports whether the last telling word of what was said is a word
+// of the destination's name. A recognizer may make "John F" into "June
+// Foxtrot" and still hear "Kennedy". The last word, because it is what tells
+// Chicago Midway from Chicago O'Hare. A near miss on it, Dallas for Dulles,
+// counts if another word of the same name was heard as it is.
+func endsAlike(said string, names []string) bool {
+	words := func(t string) []string {
+		return strings.Fields(strings.ToLower(strings.NewReplacer("'", "", "’", "", ".", " ", "-", " ", "/", " ").Replace(t)))
+	}
+	telling := slices.DeleteFunc(words(said), func(w string) bool {
+		return len(w) < 4 || slices.Contains([]string{"international", "intl", "regional", "county", "field", "municipal", "memorial", "airport"}, w)
 	})
+	if len(telling) == 0 {
+		return false
+	}
+	last, before := telling[len(telling)-1], telling[:len(telling)-1]
+	return slices.ContainsFunc(names, func(n string) bool {
+		name := words(n)
+		return slices.Contains(name, last) ||
+			slices.ContainsFunc(before, func(w string) bool { return slices.Contains(name, w) }) &&
+				slices.ContainsFunc(name, func(w string) bool {
+					return len(consonants(w)) > 1 && consonants(w) == consonants(last) || closeWord(last, w)
+				})
+	})
+}
+
+// closeWord reports whether a word heard is a near spelling of a word of a
+// name: fewer than half of the letters of the longer one are wrong. Alta is
+// close to Atlanta, and Dallas to Dulles.
+func closeWord(heard, word string) bool {
+	if len(heard) < 4 || len(word) < 4 {
+		return heard == word
+	}
+	return 2*levenshtein(heard, word) <= max(len(heard), len(word))
+}
+
+// levenshtein counts the letters to add, drop or change to make a into b.
+func levenshtein(a, b string) int {
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur := make([]int, len(b)+1)
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(b)]
 }
 
 // contactPosition resolves whom a crew was told to contact. A frequency

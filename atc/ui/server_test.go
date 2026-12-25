@@ -2,8 +2,10 @@ package ui
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -11,9 +13,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/game"
 	"github.com/mmp/vice/atc/store"
 )
@@ -99,6 +103,65 @@ func (w *window) begin(positions string) {
 	w.t.Helper()
 	w.do("create", `{"name":"Test","mode":"sandbox","seed":7}`)
 	w.do("begin", `{"kind":"practice","positions":[`+positions+`],"minutes":60,"rate":30}`)
+}
+
+// ears stands in for the speech models: the recognizer hears what the test
+// puts in words, and the synthesizer makes a few samples.
+type ears struct {
+	mu    sync.Mutex
+	words string
+}
+
+func (e *ears) Recognize(audio []int16) (string, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.words, nil
+}
+
+func (e *ears) Speak(text, voice string, seed uint32) ([]int16, error) {
+	return []int16{1, 2, 3}, nil
+}
+
+// speech gives the server stand-in models and waits until it has them.
+func (w *window) speech() *ears {
+	w.t.Helper()
+	e := &ears{}
+	w.s.Speech(func() (Models, error) { return Models{Recognizer: e, Synthesizer: e, Rate: 24000}, nil })
+	for range 500 {
+		w.s.mu.Lock()
+		ok := w.s.voice.Listens
+		w.s.mu.Unlock()
+		if ok {
+			return e
+		}
+		time.Sleep(time.Millisecond)
+	}
+	w.t.Fatal("the models never loaded")
+	return nil
+}
+
+// say holds the button for a while, says something and lets go. call is the
+// telephone line, or 0 for the radio.
+func (w *window) say(e *ears, call int, words string) heard {
+	w.t.Helper()
+	e.mu.Lock()
+	e.words = words
+	e.mu.Unlock()
+	path := w.url + "/api/radio"
+	if call != 0 {
+		path += fmt.Sprint("?call=", call)
+	}
+	seconds := 1 + len(strings.Fields(words))/3
+	r, err := w.c.Post(path, "application/octet-stream", bytes.NewReader(make([]byte, 2*16000*seconds)))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer r.Body.Close()
+	var h heard
+	if err := json.NewDecoder(r.Body).Decode(&h); err != nil || r.StatusCode != 200 {
+		w.t.Fatalf("said %q: %d %v", words, r.StatusCode, err)
+	}
+	return h
 }
 
 // state steps the session and returns what a window would see then.
@@ -259,11 +322,12 @@ func TestBegin(t *testing.T) {
 	}
 }
 
-// TestDelivery works the first departure through clearance delivery the way
-// the display does, and reads the captions.
+// TestDelivery works the first departure through clearance delivery by
+// voice, reads the captions and has the readback spoken.
 func TestDelivery(t *testing.T) {
 	w := open(t)
 	w.begin(`"RIC_DEL"`)
+	e := w.speech()
 	find := func(s *shift, ok func(flight) bool) *flight {
 		for i, f := range s.Flights {
 			if ok(f) {
@@ -279,20 +343,20 @@ func TestDelivery(t *testing.T) {
 		}
 		f = find(w.state(1), func(f flight) bool { return f.Wants == "clearance" })
 	}
-	clearance := `{"kind":"clear_ifr","dest":"` + f.ToName + `","procedure":"` + f.SID + `","altitude":5000,"frequency":"126.75","squawk":"` + f.Squawk + `"}`
-	said := w.do("words", `{"callsign":"`+f.Callsign+`","orders":[`+clearance+`]}`)["text"].(string)
-	if !strings.HasPrefix(said, f.Said+", cleared to "+f.ToName) {
-		t.Errorf("words %q", said)
-	}
-	if r := w.do("act", `{"kind":"instruct","callsign":"`+f.Callsign+`","orders":[`+clearance+`]}`); r["ok"] != true || r["text"] != said {
-		t.Fatalf("%v", r)
+	clearance := fmt.Sprintf("%s, cleared to %s via the %s departure, maintain five thousand, departure frequency 126.75, squawk %s",
+		f.Said, f.ToName, f.SID, f.Squawk)
+	if h := w.say(e, 0, clearance); !h.OK || h.Heard != clearance {
+		t.Fatalf("%+v", h)
 	}
 	var own, back bool
+	var spoken caption
 	for range 60 {
 		s := w.state(1)
 		for _, c := range s.Radio {
-			own = own || !c.Pilot && c.Text == said && c.Who == "Richmond Clearance"
-			back = back || c.Pilot && c.Who == f.Said && strings.Contains(c.Text, "squawk "+f.Squawk)
+			own = own || !c.Pilot && c.Text == clearance && c.Who == "Richmond Clearance"
+			if c.Pilot && c.Who == f.Said && strings.Contains(c.Text, "squawk "+f.Squawk) {
+				back, spoken = true, c
+			}
 		}
 		if g := find(s, func(x flight) bool { return x.Callsign == f.Callsign }); back && g.Cleared {
 			break
@@ -301,8 +365,43 @@ func TestDelivery(t *testing.T) {
 	if !own || !back {
 		t.Fatalf("captions: own %v, readback %v", own, back)
 	}
-	if code, m := w.try("act", `{"kind":"instruct","callsign":"`+f.Callsign+`","orders":[{"kind":"takeoff","runway":"2"}]}`); code == 200 && m["ok"] == true {
-		t.Error("delivery cleared a flight for takeoff")
+	r, err := w.c.Post(w.url+"/api/speak", "application/json", strings.NewReader(fmt.Sprintf(`{"who":%q,"text":%q}`, spoken.From, spoken.Speech)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Body.Close()
+	if b, _ := io.ReadAll(r.Body); r.StatusCode != 200 || len(b) != 6 || r.Header.Get("X-Rate") != "24000" {
+		t.Errorf("the readback as audio: %d, %d bytes", r.StatusCode, len(b))
+	}
+	if h := w.say(e, 0, f.Said+", runway two, cleared for takeoff"); h.OK || h.Why == "" {
+		t.Errorf("delivery cleared a flight for takeoff: %+v", h)
+	}
+	if h := w.say(e, 0, "Speedbird nine, stand by"); h.OK || h.Why == "" {
+		t.Errorf("somebody who is not there: %+v", h)
+	}
+}
+
+// TestInstructionsAreSpoken checks that a page cannot give them any other way.
+func TestInstructionsAreSpoken(t *testing.T) {
+	w := open(t)
+	w.begin(`"RIC_GND"`)
+	for _, kind := range []string{"say", "instruct", "talk", "hang_up"} {
+		if code, m := w.try("act", `{"kind":"`+kind+`","text":"United 931, pushback approved"}`); code != 400 {
+			t.Errorf("%s: %d %v", kind, code, m)
+		}
+	}
+	for _, verb := range []string{"suggest", "words", "route"} {
+		if code, _ := w.try(verb, `{}`); code != 404 {
+			t.Errorf("%s: %d", verb, code)
+		}
+	}
+	r, err := w.c.Post(w.url+"/api/radio", "application/octet-stream", bytes.NewReader(make([]byte, 32000)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if r.StatusCode != 409 {
+		t.Errorf("without speech models: %d", r.StatusCode)
 	}
 }
 
@@ -310,6 +409,7 @@ func TestDelivery(t *testing.T) {
 func TestWaitsForAGap(t *testing.T) {
 	w := open(t)
 	w.begin(`"RIC_DEL"`)
+	e := w.speech()
 	for i := 0; ; i++ {
 		if i > 900 {
 			t.Fatal("no pilot was talking while another one waited")
@@ -326,7 +426,7 @@ func TestWaitsForAGap(t *testing.T) {
 			if f.Wants != "clearance" {
 				continue
 			}
-			w.do("act", `{"kind":"instruct","callsign":"`+f.Callsign+`","orders":[{"kind":"stand_by"}]}`)
+			w.say(e, 0, f.Said+", stand by")
 			waiting := 0
 			for _, c := range w.state(0).Radio {
 				if c.Waiting {
@@ -349,23 +449,51 @@ func TestWaitsForAGap(t *testing.T) {
 	}
 }
 
-// TestSuggestionsCanBeFollowed has every position worked by what the screens
-// suggest.
-func TestSuggestionsCanBeFollowed(t *testing.T) {
+// TestTelephone calls the position below and talks on the line.
+func TestTelephone(t *testing.T) {
+	w := open(t)
+	w.begin(`"RIC_TWR"`)
+	e := w.speech()
+	w.do("act", `{"kind":"ring","from":"RIC_TWR","to":"RIC_GND","topic":"runway","text":"Crossing of runways"}`)
+	var call coord.Call
+	for i := 0; call.ID == 0; i++ {
+		if i > 120 {
+			t.Fatal("nobody answered")
+		}
+		for _, c := range w.state(1).Calls {
+			if c.State == coord.Talking {
+				call = c
+			}
+		}
+	}
+	// The one who calls cannot approve; the words are only said.
+	if h := w.say(e, call.ID, "request approved"); !h.OK {
+		t.Fatalf("%+v", h)
+	}
+	for _, c := range w.state(0).Calls {
+		if c.ID == call.ID && (len(c.Lines) == 0 || c.Outcome == "approved" && c.State != coord.Ended) {
+			t.Errorf("%+v", c)
+		}
+	}
+}
+
+// TestShiftIsAssessed has every position worked by the computer's advice and
+// ends the shift.
+func TestShiftIsAssessed(t *testing.T) {
 	w := open(t)
 	w.begin(`"RIC_DEL","RIC_GND","RIC_TWR","PCT_RIC"`)
 	n := 0
 	for range 1500 {
 		w.state(1)
-		x := w.do("suggest", "{}")
-		if x["action"] == nil {
-			continue
+		w.s.mu.Lock()
+		g := w.s.g.Shift
+		if in := g.Advise(g.Player); in != nil {
+			if _, err := g.Act(*in); err != nil {
+				t.Error(err)
+			}
+			n++
 		}
-		b, _ := json.Marshal(x["action"])
-		if r := w.do("act", string(b)); r["ok"] != true {
-			t.Errorf("%v: %v", x["text"], r["reason"])
-		}
-		n++
+		w.s.mu.Unlock()
 	}
 	s := w.state(0)
 	if n < 60 || s.Off+s.On < 6 {
@@ -403,4 +531,66 @@ func TestSavedOnTheWayOut(t *testing.T) {
 	if n := w.s.g.Shift.Metrics().Ticks; n != tick {
 		t.Errorf("it goes on at %d instead of %d", n, tick)
 	}
+}
+
+// TestTelephoneKeyHeld checks that a key held down on a call keeps the
+// computer from ending it, and that words for a call that has ended are
+// refused, not sent to the radio.
+func TestTelephoneKeyHeld(t *testing.T) {
+	w := open(t)
+	w.begin(`"RIC_TWR"`)
+	e := w.speech()
+	w.do("act", `{"kind":"ring","from":"RIC_TWR","to":"RIC_GND","topic":"runway","text":"Crossing of runways"}`)
+	var call coord.Call
+	for i := 0; call.ID == 0; i++ {
+		if i > 120 {
+			t.Fatal("nobody answered")
+		}
+		for _, c := range w.state(1).Calls {
+			if c.State == coord.Talking {
+				call = c
+			}
+		}
+	}
+	keep := func() int {
+		r, err := w.c.Post(fmt.Sprintf("%s/api/keep?call=%d", w.url, call.ID), "text/plain", strings.NewReader(""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	// Eight seconds, longer than the computer waits, with the key held.
+	for range 8 {
+		if code := keep(); code != http.StatusOK {
+			t.Fatalf("keep: %d", code)
+		}
+		w.state(1)
+	}
+	if c := w.state(0).Calls; !callState(c, call.ID, coord.Talking) {
+		t.Fatalf("the call ended while the key was held: %+v", c)
+	}
+	// Let go: the computer ends the call.
+	ended := false
+	for i := 0; i < 60 && !ended; i++ {
+		ended = callState(w.state(1).Calls, call.ID, coord.Ended)
+	}
+	if !ended {
+		t.Fatal("the call was never ended")
+	}
+	if h := w.say(e, call.ID, "roger"); h.OK || h.Why != "that call has ended" {
+		t.Errorf("words for an ended call: %+v", h)
+	}
+	if code := keep(); code != http.StatusConflict {
+		t.Errorf("keep on an ended call: %d", code)
+	}
+}
+
+func callState(calls []coord.Call, id int, s coord.CallState) bool {
+	for _, c := range calls {
+		if c.ID == id {
+			return c.State == s
+		}
+	}
+	return false
 }

@@ -569,7 +569,7 @@ func (s *Session) desk(who string) {
 		switch {
 		case c.State == coord.Ringing && wait > 4*time.Second:
 			_ = s.Board.Answer(c.ID, who, s.Now())
-		case c.State == coord.Talking && wait > 5*time.Second:
+		case c.State == coord.Talking && s.Now().Sub(c.LastHeard()) > 5*time.Second:
 			out, text := "noted", "roger"
 			switch c.Topic {
 			case coord.TopicRunway:

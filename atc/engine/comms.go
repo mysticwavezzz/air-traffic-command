@@ -208,9 +208,12 @@ func (s *Session) complete(f *Flight, orders []order.Order) {
 			o.Text = "no route given"
 		}
 		if o.Kind == order.ClearIFR {
-			for _, n := range f.Filed.DestNames {
-				if strings.EqualFold(n, o.Dest) {
-					o.Dest = n
+			said := o.Dest
+			// The pilot reads back the airport's name, not what was heard.
+			if n := f.Filed.DestNames; len(n) > 0 && o.Dest != "" && s.isDest(f, o.Dest) {
+				o.Dest = n[len(n)-1]
+				if strings.EqualFold(n[0], said) {
+					o.Dest = n[0]
 				}
 			}
 			if sameProcedure(o.Procedure, f.Filed.Procedure) {
@@ -228,7 +231,21 @@ func sameProcedure(said, filed string) bool {
 	if len(a) < 3 || len(b) < 3 || said[len(a):] != filed[len(b):] {
 		return false
 	}
-	return strings.EqualFold(a, b) || len(b) > 3 && strings.EqualFold(a[:3], b[:3])
+	return strings.EqualFold(a, b) || len(b) > 3 && strings.EqualFold(a[:3], b[:3]) ||
+		len(consonants(b)) > 1 && consonants(a) == consonants(b)
+}
+
+// consonants is how a name sounds, roughly: a recognizer is surer of its
+// consonants than of its vowels.
+func consonants(name string) string {
+	var out []rune
+	for _, r := range strings.ToUpper(name) {
+		if strings.ContainsRune("AEIOUY ", r) || len(out) > 0 && out[len(out)-1] == r {
+			continue
+		}
+		out = append(out, r)
+	}
+	return string(out)
 }
 
 // find records a finding.

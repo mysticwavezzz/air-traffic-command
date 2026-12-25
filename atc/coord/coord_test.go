@@ -143,3 +143,33 @@ func TestReliefNeedsTheWholeBriefing(t *testing.T) {
 		t.Error("relief did not happen")
 	}
 }
+
+// TestKeyHeldKeepsCall checks that a call counts as heard from the last word
+// or the last time the key was held down on it, and that only somebody on the
+// call can hold it.
+func TestKeyHeldKeepsCall(t *testing.T) {
+	b := board()
+	c, err := b.Ring("TEST_TWR", "TEST_APP", TopicRelease, "SIM101", "", now)
+	must(t, err)
+	must(t, b.Answer(c.ID, "a", now))
+	if !c.LastHeard().Equal(now) {
+		t.Fatalf("answered at %v, heard at %v", now, c.LastHeard())
+	}
+	later := now.Add(4 * time.Second)
+	must(t, b.Keep(c.ID, "a", later))
+	if !c.LastHeard().Equal(later) {
+		t.Errorf("held down at %v, heard at %v", later, c.LastHeard())
+	}
+	if b.Keep(c.ID, "g", later) == nil {
+		t.Error("somebody not on the call held it")
+	}
+	said := later.Add(time.Second)
+	must(t, b.Say(c.ID, "t", "request release", said))
+	if !c.LastHeard().Equal(said) {
+		t.Errorf("said at %v, heard at %v", said, c.LastHeard())
+	}
+	must(t, b.Resolve(c.ID, "a", "approved", "", said))
+	if b.Keep(c.ID, "t", said) == nil {
+		t.Error("kept a call that had ended")
+	}
+}

@@ -30,7 +30,7 @@ func TestProcedureNames(t *testing.T) {
 	for _, c := range []struct {
 		said, filed string
 		same        bool
-	}{{"KALLI7", "KALLI7", true}, {"KALLIE7", "KALLI7", true}, {"KALLI6", "KALLI7", false}, {"COLIN7", "KALLI7", false},
+	}{{"KALLI7", "KALLI7", true}, {"KALLIE7", "KALLI7", true}, {"KLIE7", "KALLI7", true}, {"KALLI6", "KALLI7", false}, {"COLIN7", "KALLI7", false},
 		{"RVS", "RVS", true}, {"RVR", "RVS", false}, {"", "KALLI7", false}} {
 		if got := sameProcedure(c.said, c.filed); got != c.same {
 			t.Errorf("%s for %s: %v", c.said, c.filed, got)
@@ -131,5 +131,22 @@ func TestAwaits(t *testing.T) {
 	}
 	if calls > 1 {
 		t.Errorf("it called ready %d times", calls)
+	}
+}
+
+// TestDestinationHeardRoughly checks that a clearance limit is known by its
+// last telling word, and that another airport in the same city is not it.
+func TestDestinationHeardRoughly(t *testing.T) {
+	for _, c := range []struct {
+		said, name string
+		same       bool
+	}{{"june foxtrot kennedy", "John F. Kennedy", true}, {"atlanta", "Hartsfield Jackson Atlanta", true},
+		{"reagan national", "Ronald Reagan Washington National", true},
+		{"washington dallas", "Washington Dulles", true}, {"dallas", "Washington Dulles", false},
+		{"hartsfield jackson alta", "Hartsfield Jackson Atlanta International", true}, {"chicago midway", "Chicago O'Hare", false}, {"chicago midway", "Chicago O'Hare", false},
+		{"washington dulles", "Ronald Reagan Washington National", false}, {"dulles international", "Miami International", false}} {
+		if got := endsAlike(c.said, []string{c.name}); got != c.same {
+			t.Errorf("%s for %s: %v", c.said, c.name, got)
+		}
 	}
 }

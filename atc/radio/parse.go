@@ -565,17 +565,23 @@ func (p *parser) clearance() {
 }
 
 // procedure returns the name before the word "departure" that was just read,
-// such as KALLI7.
+// such as KALLI7. A name that is not a word is said in the phonetic alphabet,
+// as lima uniform charlie yankee lima six, and is read back as its letters.
 func (p *parser) procedure() string {
-	name := ""
-	for i := p.i - 2; i >= 0; i-- {
-		w := p.ws[i].text
-		if name = w + name; w[0] < '0' || w[0] > '9' {
-			if slices.Contains([]string{"airport", "via", "the", "then", "filed", "vectors", "heading"}, w) {
-				return ""
-			}
-			return strings.ToUpper(name)
-		}
+	i := p.i - 2
+	number := ""
+	for ; i >= 0 && p.ws[i].digit; i-- {
+		number = p.ws[i].text + number
 	}
-	return ""
+	stem := ""
+	for ; i >= 0 && p.ws[i].letter != ""; i-- {
+		stem = p.ws[i].letter + stem
+	}
+	if stem == "" {
+		if i < 0 || slices.Contains([]string{"airport", "via", "the", "then", "filed", "vectors", "heading"}, p.ws[i].text) {
+			return ""
+		}
+		stem = strings.ToUpper(p.ws[i].text)
+	}
+	return stem + number
 }

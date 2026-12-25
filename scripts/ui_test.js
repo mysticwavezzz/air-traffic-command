@@ -1,20 +1,71 @@
 // Uses the displays the way a person does, in a real browser, and checks them.
+// Instructions are spoken: a synthetic voice takes the place of the
+// microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach] [pages] [frames]
 //
-// All parts run side by side if none is named, except for "frames", which
-// measures drawing and goes last. It needs dist/atc and Playwright with
-// Chromium. Pictures go to the directory in ATC_PICTURES, if that is set.
+// All parts run, two side by side, if none is named; "frames", which measures
+// drawing, goes last. It needs Playwright with Chromium and dist/atc (or
+// ATC_EXE). The parts that talk need a program built with -tags speech and the
+// speech models; "pages" and "frames" do not. Pictures go to the directory in
+// ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 
 const root = path.join(__dirname, '..');
-const exe = path.join(root, 'dist', process.platform === 'win32' ? 'atc.exe' : 'atc');
+const exe = process.env.ATC_EXE || path.join(root, 'dist', process.platform === 'win32' ? 'atc.exe' : 'atc');
 const pictures = process.env.ATC_PICTURES;
 
 function must(ok, what) { if (!ok) throw new Error(what); }
+
+// The controller's mouth: one process that turns sentences into audio.
+let mouth, spoken = 0;
+const mouthDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atc-voice-'));
+function synthesize(words) {
+  if (!mouth) {
+    const program = spawn(exe, ['synthesize'], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] });
+    const waiting = new Map();
+    let buffered = '';
+    program.stdout.on('data', d => {
+      buffered += d;
+      for (let i; (i = buffered.indexOf('\n')) >= 0; buffered = buffered.slice(i + 1)) {
+        const line = buffered.slice(0, i).trim();
+        waiting.get(line)?.();
+        waiting.delete(line);
+      }
+    });
+    mouth = { program, waiting };
+  }
+  const file = path.join(mouthDir, `${spoken++}.pcm`);
+  return new Promise((done, fail) => {
+    const timer = setTimeout(() => fail(new Error('no voice for: ' + words)), 60000);
+    mouth.waiting.set(file, () => { clearTimeout(timer); done(fs.readFileSync(file).toString('base64')); });
+    mouth.program.stdin.write(file + '\t' + words + '\n');
+  });
+}
+
+// ears runs in the page before anything else: the microphone becomes what
+// window.atcSay plays.
+function ears() {
+  let context, mouth;
+  navigator.mediaDevices.getUserMedia = async () => {
+    context ||= new AudioContext();
+    mouth = context.createMediaStreamDestination();
+    return mouth.stream;
+  };
+  window.atcSay = async b64 => {
+    await context.resume();
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), pcm = new Int16Array(bytes.buffer);
+    const buffer = context.createBuffer(1, pcm.length, 16000), data = buffer.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(mouth);
+    await new Promise(done => { source.onended = done; source.start(); });
+  };
+}
 
 async function start(name) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atc-ui-'));
@@ -23,8 +74,9 @@ async function start(name) {
   let out = '';
   for (const s of [program.stdout, program.stderr]) s.on('data', d => { out += d; });
   for (let i = 0; !/http:\S+/.test(out); i++) { must(i < 600, 'it did not start: ' + out); await sleep(50); }
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: pictures ? 2 : 1 });
+  await context.addInitScript(ears);
   const page = await context.newPage(), errors = [], address = out.match(/http:\S+/)[0], host = new URL(address).host;
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.stack));
@@ -43,22 +95,30 @@ async function start(name) {
       }
     },
     click: k => page.click(`[data-key="${k}"]`, { timeout: 8000 }),
-    press: text => page.click(`.panel button:has-text("${text}")`, { timeout: 8000 }),
-    draft: re => page.waitForFunction(s => new RegExp(s).test(document.querySelector('.draft .words')?.textContent), re.source, { timeout: 8000 }),
+    heardBy: [], repeats: 0,
+    // talk holds the space bar, speaks, lets go and returns what the page
+    // then shows. A call that was not understood is said again, as on the air.
+    talk: async (words, tries = 3) => {
+      await t.until('the speech models', () => true, 1);
+      await page.waitForSelector('[data-key=ptt]:not([disabled])', { timeout: 90000 });
+      const audio = await synthesize(words);
+      for (let i = 1; ; i++) {
+        await page.keyboard.down('Space');
+        await page.waitForSelector('.ptt.down', { timeout: 8000 });
+        await page.evaluate(a => window.atcSay(a), audio);
+        const released = Date.now();
+        await page.keyboard.up('Space');
+        await page.waitForFunction(() => /^(Heard|Say again)/.test(document.querySelector('.heard').textContent), null, { timeout: 30000 });
+        const shown = await page.textContent('.heard');
+        t.heardBy.push({ words, shown, ms: Date.now() - released });
+        if (shown.startsWith('Heard')) return shown;
+        t.repeats++;
+        must(i < tries, `not understood ${tries} times: ${words}\n  ${shown}`);
+      }
+    },
     // heard waits for a caption on the page, from a pilot or the controller.
     heard: (who, re) => page.waitForFunction(([who, s]) => [...document.querySelectorAll('.captions li')].some(e => e.querySelector('b')?.textContent === who && new RegExp(s, 'i').test(e.querySelector('span').textContent)), [who, re.source], { timeout: 60000 }),
     picture: async n => { if (pictures) { fs.mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: path.join(pictures, `${name}-${n}.png`) }); } },
-    // follow does what is suggested until something is true.
-    follow: async (what, f, seconds = 60) => {
-      for (const end = Date.now() + seconds * 1000; ;) {
-        const v = f((await t.state()).shift);
-        if (v) return v;
-        must(Date.now() < end, 'not within ' + seconds + ' s: ' + what);
-        const b = await page.$('[data-key=do]');
-        if (b) await b.click({ timeout: 500 }).catch(() => {});
-        await sleep(100);
-      }
-    },
     stop: async () => { await browser.close(); program.kill('SIGINT'); await gone; fs.rmSync(dir, { recursive: true, force: true }); },
   };
   return t;
@@ -78,106 +138,145 @@ async function begin(t, ids) {
   await p.selectOption('.begin label:has-text("Flights an hour") select', '30');
   await p.click('.begin button[type=submit]');
   await p.waitForSelector('.desk', { timeout: 30000 });
+  // What the earlier screens had for giving instructions is not there.
+  must(!await p.$('.desk .panel, .desk .say, .desk [data-key=do], .desk input[type=text], .desk .hint'), 'there is still a panel or a text box');
 }
 
 const asks = (id, need) => s => s.flights.find(f => f.owner === id && f.wants === need);
 const flight = (s, f) => s.flights.find(x => x.cs === f.cs) || {};
+
+const report = t => {
+  const ms = t.heardBy.map(h => h.ms).sort((a, b) => a - b);
+  return `${ms.length} calls spoken, ${t.repeats} to be repeated; from letting go to understood: median ${(ms[ms.length >> 1] / 1000).toFixed(1)} s, worst ${(ms.at(-1) / 1000).toFixed(1)} s`;
+};
 
 const parts = {
   async delivery(t) {
     await begin(t, ['RIC_DEL']);
     await t.click('rate8');
     const f = await t.until('a request for a clearance', asks('RIC_DEL', 'clearance'));
-    await t.click('rate4');
+    await t.click('rate1');
     await t.click('s' + f.cs);
-    await t.press('Clear to destination');
-    await t.draft(/squawk \d{4}/);
-    await t.picture('draft');
+    const s = (await t.state()).shift, freq = k => s.positions.find(p => p.kind === k).freq;
+    await t.talk(`${f.said}, cleared to ${f.to_name} airport via the ${f.sid} departure, maintain ${f.alt}, departure frequency ${freq('approach')}, squawk ${f.sq}.`);
+    await t.heard('Richmond Clearance', /cleared to/);
+    await t.heard(f.said, /squawk/);
+    await t.page.waitForFunction(() => window.atcSpoken > 0, null, { timeout: 60000 }); // the readback is heard
+    await t.picture('readback');
+    await t.until('the readback to confirm', s => flight(s, f).cleared, 60);
     // A second window shows the same shift, at another position.
     const second = await t.page.context().newPage();
     await second.goto(new URL('/#/work/RIC_GND', t.page.url()).href);
     await second.waitForSelector('.desk');
     await second.click('[data-key=tabRIC_DEL]');
-    await t.click('send');
-    await t.heard('Richmond Clearance', new RegExp('cleared to .*squawk ' + f.sq));
-    await t.heard(f.said, new RegExp('cleared to .*squawk ' + f.sq));
-    await t.picture('readback');
-    await second.waitForSelector(`.captions li:has-text("squawk ${f.sq}")`);
+    await second.waitForSelector(`.captions li:has-text("squawk")`);
     must(new URL(t.page.url()).hash === '#/work/RIC_DEL', 'the windows are not independent');
     await second.close();
-    await t.press('Readback correct, contact ground');
+    await t.talk(`${f.said}, readback correct, contact ground ${freq('ground')}.`);
     await t.until('the flight going to ground', s => flight(s, f).owner === 'RIC_GND');
-    // By typing: what names nobody goes nowhere, and the rest goes out.
-    const say = async text => { await t.page.fill('[data-key=say]', text); await t.page.press('[data-key=say]', 'Enter'); };
-    await t.page.keyboard.press('Escape');
-    const g = await t.until('another request', asks('RIC_DEL', 'clearance'), 90);
-    if (await t.page.$('.panel [aria-label=Deselect]')) await t.page.click('.panel [aria-label=Deselect]');
-    await say('nobody 99, stand by');
-    await t.page.waitForSelector('text=Nothing was transmitted');
-    await say(g.said + ', stand by');
-    await t.heard('Richmond Clearance', new RegExp(g.said + ', stand by'));
-    return 'a clearance given, read back, confirmed, sent to ground; a typed call sent and an unclear one refused';
+    const sheet = await t.talk('Speedbird nine, stand by.', 1).catch(e => e.message);
+    must(/not understood/.test(sheet) && /Say again/.test(sheet), 'a call to nobody: ' + sheet);
+    t.repeats--; t.heardBy.pop();
+    return 'a clearance given, read back aloud, confirmed, sent to ground; a call to nobody refused. ' + report(t);
   },
   async ground(t) {
     await begin(t, ['RIC_GND']);
     await t.click('rate8');
     const f = await t.until('a request to push', asks('RIC_GND', 'push'), 90);
+    await t.click('rate1');
     await t.click('s' + f.cs);
-    await t.press('Pushback approved');
-    await t.until('a request to taxi', s => flight(s, f).wants === 'taxi', 90);
+    await t.talk(`${f.said}, pushback approved.`);
+    await t.heard(f.said, /push/);
     await t.click('rate4');
-    await t.press('Taxi to the runway');
-    await t.draft(/taxi via/);
-    await t.picture('draft');
-    await t.click('send');
-    await t.heard(f.said, /runway .*taxi via/);
-    await t.picture('readback');
+    await t.until('a request to taxi', s => flight(s, f).wants === 'taxi', 90);
+    await t.click('rate1');
+    await t.talk(`${f.said}, taxi to runway ${f.rwy}.`);
+    await t.heard(f.said, /taxi/);
+    await t.page.waitForFunction(() => window.atcSpoken > 0, null, { timeout: 60000 });
     await t.until('it taxiing', s => flight(s, f).ground === 'taxiing');
-    return 'a pushback and a taxi clearance given and followed';
+    await t.picture('readback');
+    return 'a pushback and a taxi clearance spoken and followed. ' + report(t);
   },
   async tower(t) {
     await begin(t, ['RIC_TWR']);
     await t.click('rate8');
-    const f = await t.follow('a departure at the runway', s => s.flights.find(f => f.owner === 'RIC_TWR' && f.awaits === 'takeoff') && s.runways.every(r => !r.occupied.length) && s.flights.find(f => f.awaits === 'takeoff'), 90);
-    await t.click('rate4');
+    // Arrivals are cleared to land while a departure is awaited, as the job is.
+    const landed = new Set();
+    let f;
+    for (const end = Date.now() + 180000; !f;) {
+      const s = (await t.state()).shift;
+      const a = s.flights.find(x => x.owner === 'RIC_TWR' && x.wants === 'landing' && !landed.has(x.cs));
+      f = s.runways.every(r => !r.occupied.length) && s.flights.find(x => x.owner === 'RIC_TWR' && x.awaits === 'takeoff');
+      if (!f && a) {
+        await t.click('rate1');
+        landed.add(a.cs);
+        // It may go around before it can be cleared, and leave the frequency.
+        await t.talk(`${a.said}, runway ${a.rwy}, cleared to land.`).catch(async e => {
+          if ((await t.state()).shift.flights.some(x => x.cs === a.cs && x.owner === 'RIC_TWR')) throw e;
+          t.repeats -= t.heardBy.splice(t.heardBy.findIndex(h => h.words.startsWith(a.said + ','))).length;
+        });
+        await t.click('rate8');
+      }
+      must(Date.now() < end, 'no departure came to the runway');
+      await sleep(100);
+    }
+    await t.click('rate1');
     await t.click('s' + f.cs);
-    await t.press('Cleared for takeoff');
+    await t.talk(`${f.said}, runway ${f.rwy}, cleared for takeoff.`);
     await t.heard(f.said, /cleared for takeoff/);
-    await t.picture('readback');
     await t.until('the takeoff roll', s => flight(s, f).ground === 'takeoff_roll');
     await t.picture('roll');
-    return 'a takeoff clearance given, read back and followed';
+    // The telephone: ring ground and talk on the line.
+    await t.click('menu');
+    await t.page.click('dialog button:has-text("Ring")');
+    await t.page.waitForSelector('[data-key^=line]', { timeout: 60000 });
+    await t.page.click('[data-key^=line]');
+    await t.page.waitForSelector('.card.phone.on');
+    must((await t.page.textContent('.line')).startsWith('Telephone'), 'the key is not on the telephone');
+    await t.talk('Ground, tower. Request information.');
+    await t.picture('telephone');
+    return 'a takeoff clearance spoken, read back and followed; a call made on the telephone. ' + report(t);
   },
   async landing(t) {
     await begin(t, ['RIC_TWR']);
     await t.click('rate8');
     const f = await t.until('an arrival on the frequency', asks('RIC_TWR', 'landing'), 90);
+    await t.click('rate1');
     await t.click('s' + f.cs);
-    await t.press('Cleared to land');
+    await t.talk(`${f.said}, runway ${f.rwy}, cleared to land.`);
     await t.heard(f.said, /cleared to land/);
     await t.picture('readback');
-    await t.until('it off the runway', s => flight(s, f).ground === 'clear_of_runway', 90);
-    await t.press('Contact ground');
+    await t.click('rate4');
+    await t.until('it off the runway', s => flight(s, f).ground === 'clear_of_runway', 120);
+    await t.click('rate1');
+    const ground = (await t.state()).shift.positions.find(p => p.kind === 'ground').freq;
+    await t.talk(`${f.said}, contact ground ${ground}.`);
     await t.until('ground having it', s => flight(s, f).owner === 'RIC_GND', 60);
-    return 'a landing clearance given, read back and followed, then sent to ground';
+    return 'a landing clearance spoken, read back and followed, then sent to ground. ' + report(t);
   },
   async approach(t) {
     await begin(t, ['PCT_RIC']);
     await t.click('rate8');
-    const a = await t.follow('an arrival to vector', s => s.elapsed_s > 100 && s.targets.find(x => x.ours && !x.departure && !x.cleared && x.alt > 5000));
-    await t.click('rate2');
+    let a;
+    for (const end = Date.now() + 120000; !a;) {
+      const offer = await t.page.$('[data-key^=of], [data-key^=ho]');
+      if (offer) await offer.click({ timeout: 500 }).catch(() => {});
+      const s = (await t.state()).shift;
+      a = s.elapsed_s > 60 && s.targets.find(x => x.ours && !x.departure && !x.cleared && x.alt > 5000);
+      must(Date.now() < end, 'no arrival to vector');
+      await sleep(150);
+    }
+    await t.click('rate1');
     await t.click('s' + a.cs);
-    await t.click('t10');
-    await t.click('altD40');
-    await t.click('spdS210');
-    await t.draft(/heading \d{3}.*maintain 4,000.*210 knots/);
-    await t.picture('draft');
-    await t.click('send');
-    await t.heard('Potomac Approach', new RegExp(a.said + ', fly heading .*4,000.*210 knots'));
-    await t.heard(a.said, /4,000.*210|210.*4,000/);
-    await t.picture('readback');
+    await t.talk(`${a.said}, turn left heading two seven zero.`);
+    await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 270);
+    await t.talk(`${a.said}, descend and maintain four thousand.`);
     await t.until('the descent', s => s.targets.find(x => x.cs === a.cs)?.assigned_ft === 4000);
-    return 'heading, altitude and speed in one transmission, read back and flown';
+    await t.talk(`${a.said}, reduce speed to two one zero.`);
+    await t.until('the speed', s => s.targets.find(x => x.cs === a.cs)?.assigned_kt === 210);
+    await t.page.waitForFunction(() => window.atcSpoken > 0, null, { timeout: 60000 });
+    await t.picture('readback');
+    return 'heading, altitude and speed spoken, read back and flown. ' + report(t);
   },
 
   // Every page at five sizes, with nothing cut off; back; the keyboard; names.
@@ -185,7 +284,7 @@ const parts = {
     const p = t.page;
     await begin(t, ['RIC_GND']);
     await t.click('rate8');
-    await t.follow('some traffic', s => s.elapsed_s > 120);
+    await t.until('some traffic', s => s.elapsed_s > 120);
     await t.click('rate0');
     const wrong = [], go = async h => { await p.evaluate(h => { location.hash = h; }, '#/' + h); await sleep(200); };
     const look = async where => { for (const x of await p.evaluate(inspect)) wrong.push(where + ': ' + x); };
@@ -204,9 +303,6 @@ const parts = {
       await p.keyboard.press(key); await sleep(150);
       must(await p.evaluate(() => location.hash) === '#/work/' + hash, key + ' did not go to ' + hash);
     }
-    await p.keyboard.press('/');
-    must(await p.evaluate(() => document.activeElement.dataset.key) === 'say', '/ did not go to the radio');
-    await p.keyboard.press('Escape');
     const seen = new Set();
     for (let i = 0; i < 40; i++) {
       await p.keyboard.press('Tab');
@@ -215,7 +311,7 @@ const parts = {
       seen.add(at.key);
       if (!at.ring) wrong.push('no focus ring on ' + at.key);
     }
-    for (const k of ['tabRIC_TWR', 'rate1', 'menu', 'end', 'CANVAS', 'say']) must(seen.has(k), 'Tab never reached ' + k);
+    for (const k of ['tabRIC_TWR', 'rate1', 'menu', 'end', 'CANVAS', 'voices']) must(seen.has(k), 'Tab never reached ' + k);
     await t.click('menu'); await p.waitForSelector('dialog[open]'); await look('facility');
     await p.keyboard.press('Escape'); await sleep(150);
     must(!await p.$('dialog[open]'), 'Escape did not close the dialog');
@@ -240,7 +336,7 @@ const parts = {
     for (const end = Date.now() + 30000; Date.now() < end; i++) {
       await t.page.evaluate(h => { location.hash = h; }, '#/work/' + ids[i % 3]);
       const until = Date.now() + 3000;
-      await t.follow('', () => Date.now() > until, 10);
+      await sleep(until - Date.now());
     }
     const s = (await t.state()).shift, { draw, frame } = await t.page.evaluate(() => window.atcPerf);
     const q = (a, x) => [...a].sort((p, q) => p - q)[Math.floor(a.length * x)].toFixed(1);
@@ -294,7 +390,11 @@ async function run(name) {
 (async () => {
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(parts);
   for (const n of names) if (!parts[n]) { console.error('no part ' + n); process.exit(2); }
-  const oks = await Promise.all(names.filter(n => n !== 'frames').map(run));
+  // One at a time: each starts a program and a browser, and two together ran out of memory.
+  const oks = [];
+  for (const n of names.filter(n => n !== 'frames')) oks.push(await run(n));
   if (names.includes('frames')) oks.push(await run('frames'));
+  mouth?.program.stdin.end();
+  fs.rmSync(mouthDir, { recursive: true, force: true });
   process.exit(oks.every(Boolean) ? 0 : 1);
 })();
