@@ -1,12 +1,13 @@
-    latency_test.go:82:  0.59s text,  0.73s first sound,  1.31s release to sound: tower 121.1, American 2210
-    latency_test.go:82:  0.64s text,  0.85s first sound,  1.49s release to sound: runway 16, cleared for takeoff, UPS 4305
-    latency_test.go:82:  0.50s text,  0.66s first sound,  1.16s release to sound: left heading 270, Jetblue 612
-    latency_test.go:82:  0.61s text,  0.81s first sound,  1.42s release to sound: down to 4,000, Southwest 318
-    latency_test.go:82:  0.87s text,  0.77s first sound,  1.64s release to sound: runway 16, taxi via A, U1, hold short of runway 20, Skywest 5120
-    latency_test.go:82:  1.28s text,  0.72s first sound,  1.99s release to sound: right heading 190, 2,000 until established, cleared ILS runway 16 approach, United 877
-    latency_test.go:82:  0.79s text,  0.74s first sound,  1.53s release to sound: runway 16, cleared to land, Fedex 1402
-    latency_test.go:86: release to text: median 640ms, longest 1.28s
-    latency_test.go:86: text to first sound: median 740ms, longest 850ms
-    latency_test.go:86: text to all of it: median 1.47s, longest 3.37s
-    latency_test.go:86: release to first sound: median 1.49s, longest 1.99s
---- PASS: TestLatency (37.87s)
+    latency_test.go:82:  0.53s text,  0.74s first sound,  1.27s release to sound: tower 121.1, American 2210
+    latency_test.go:82:  0.65s text,  0.85s first sound,  1.51s release to sound: runway 16, cleared for takeoff, UPS 4305
+    latency_test.go:82:  0.53s text,  0.66s first sound,  1.20s release to sound: left heading 270, Jetblue 612
+    latency_test.go:82:  0.61s text,  0.80s first sound,  1.41s release to sound: down to 4,000, Southwest 318
+    latency_test.go:82:  0.98s text,  0.78s first sound,  1.76s release to sound: runway 16, taxi via A, U1, hold short of runway 20, Skywest 5120
+    latency_test.go:82:  1.37s text,  0.75s first sound,  2.12s release to sound: right heading 190, 2,000 until established, cleared ILS runway 16 approach, United 877
+    latency_test.go:82:  0.69s text,  0.75s first sound,  1.43s release to sound: runway 16, cleared to land, Fedex 1402
+    latency_test.go:86: release to text: median 650ms, longest 1.37s
+    latency_test.go:86: text to first sound: median 750ms, longest 850ms
+    latency_test.go:86: text to all of it: median 1.5s, longest 3.19s
+    latency_test.go:86: release to first sound: median 1.43s, longest 2.12s
+--- PASS: TestLatency (36.27s)
+PASS

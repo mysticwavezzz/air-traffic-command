@@ -92,7 +92,11 @@ func tables(logDir string) (*scenario.Tables, *log.Logger, error) {
 		db.InitDB()
 		wx.Init()
 		var e util.ErrorLogger
-		t := scenario.Load(util.GetResourcesFS(), &e, lg)
+		files, err := only(util.GetResourcesFS())
+		if err != nil {
+			return nil, nil, err
+		}
+		t := scenario.Load(files, &e, lg)
 		if e.HaveErrors() {
 			return nil, nil, errors.New("the scenarios have errors: " + e.String())
 		}
