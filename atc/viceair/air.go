@@ -185,6 +185,7 @@ func (a *Air) Now() time.Time { return a.Sim.State.SimTime.Time() }
 
 func (a *Air) Step() {
 	a.Sim.Step(time.Second)
+	a.radar.adjacent()
 	if a.Now().Sub(a.radar.ai) > 30*time.Second { // a person works, who may ask for a suggestion
 		a.radar.watch()
 		a.radar.restart()

@@ -95,7 +95,7 @@ func (s *Session) flightDecks() {
 		}
 		c := s.cockpits[t.Callsign]
 		if c == nil {
-			c = &Cockpit{Callsign: t.Callsign, Fuel: 35 + float64(s.stable(t.Callsign, "fuel")%50)}
+			c = &Cockpit{Callsign: t.Callsign, Fuel: 55 + float64(s.stable(t.Callsign, "fuel")%50)}
 			if f := s.flights[t.Callsign]; f != nil {
 				c.Traits = f.Crew.Traits
 			} else {

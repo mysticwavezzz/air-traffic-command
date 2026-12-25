@@ -614,11 +614,23 @@ func (s *Session) ownHold(a *ground.Aircraft) bool {
 	if last := ground.RunwayAt(s.F, a.Path[len(a.Path)-1]); last == nil || last.ID != own {
 		return false
 	}
+	started := false
 	for i := a.Leg; i+1 < len(a.Path); i++ {
-		if e := s.F.EdgeBetween(a.Path[i], a.Path[i+1]); len(e.Protects) > 0 && (i > a.Leg || a.Along == 0) {
+		e := s.F.EdgeBetween(a.Path[i], a.Path[i+1])
+		if len(e.Protects) == 0 || !started && i == a.Leg && a.Along != 0 {
+			if started {
+				return false // clear of the first runway and not yet at its own
+			}
+			continue
+		}
+		if started && s.F.Node(a.Path[i]).Kind == facility.KindHold {
+			return false // there is another place to wait
+		}
+		started = true
+		if slices.Contains(e.Protects, own) {
 			// It is not if another hold line follows, as when an aircraft
 			// crosses the runway to get to its far end.
-			return slices.Contains(e.Protects, own) && !slices.ContainsFunc(a.Path[i+2:], func(n string) bool {
+			return !slices.ContainsFunc(a.Path[i+2:], func(n string) bool {
 				return s.F.Node(n).Kind == facility.KindHold
 			})
 		}

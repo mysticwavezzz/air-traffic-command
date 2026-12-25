@@ -1,1 +1,526 @@
-[]
+[
+ {
+  "icao": "AAL",
+  "telephony": "american",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "AAY",
+  "telephony": "allegiant",
+  "say": "uh-leejent",
+  "voices": [
+   "af_river",
+   "af_sarah",
+   "bf_emma",
+   "bf_isabella"
+  ],
+  "tried": 19,
+  "aliases": [
+   "allegian",
+   "allegiation",
+   "algi",
+   "algient",
+   "algian",
+   "legion",
+   "alge",
+   "allegi",
+   "algehe",
+   "aligian",
+   "allection"
+  ]
+ },
+ {
+  "icao": "ASH",
+  "telephony": "air shuttle",
+  "voices": [
+   "af_river",
+   "am_adam"
+  ],
+  "tried": 19,
+  "aliases": [
+   "air shell",
+   "air short",
+   "air al"
+  ]
+ },
+ {
+  "icao": "CSB",
+  "telephony": "cargo south",
+  "voices": [
+   "af_heart",
+   "af_kore",
+   "af_sarah",
+   "bm_daniel",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "DAL",
+  "telephony": "delta",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "EDV",
+  "telephony": "endeavor",
+  "voices": null,
+  "tried": 19,
+  "aliases": [
+   "indiver",
+   "anever",
+   "indovir"
+  ]
+ },
+ {
+  "icao": "EJA",
+  "telephony": "execjet",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "ENY",
+  "telephony": "envoy",
+  "voices": null,
+  "tried": 19,
+  "aliases": [
+   "convoy"
+  ]
+ },
+ {
+  "icao": "FDX",
+  "telephony": "fedex",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "FFT",
+  "telephony": "frontier flight",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "GJS",
+  "telephony": "lindbergh",
+  "voices": null,
+  "tried": 19,
+  "aliases": [
+   "lindburg",
+   "lindbar",
+   "lindberg",
+   "lindbark",
+   "lindbarks",
+   "lindbug",
+   "linburg"
+  ]
+ },
+ {
+  "icao": "GPD",
+  "telephony": "goodspeed",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "am_eric",
+   "am_liam",
+   "am_onyx",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel"
+  ],
+  "tried": 19,
+  "aliases": [
+   "ground speed",
+   "blue speed",
+   "twin speed"
+  ]
+ },
+ {
+  "icao": "JBU",
+  "telephony": "jetblue",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "LXJ",
+  "telephony": "flexjet",
+  "voices": [
+   "af_jessica",
+   "am_michael",
+   "bf_emma",
+   "bf_isabella"
+  ],
+  "tried": 19,
+  "aliases": [
+   "flx jet",
+   "lexjet",
+   "lex jet",
+   "glex jet",
+   "lexia"
+  ]
+ },
+ {
+  "icao": "MXY",
+  "telephony": "moxy",
+  "voices": null,
+  "tried": 19,
+  "aliases": [
+   "boxi",
+   "marxi",
+   "foxy",
+   "foxi",
+   "marzi",
+   "maxi",
+   "moxi",
+   "monxi"
+  ]
+ },
+ {
+  "icao": "N",
+  "telephony": "november",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "NKS",
+  "telephony": "spirit wings",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19,
+  "aliases": [
+   "sprit wings"
+  ]
+ },
+ {
+  "icao": "PDT",
+  "telephony": "piedmont",
+  "voices": [
+   "af_alloy",
+   "af_nova",
+   "am_adam"
+  ],
+  "tried": 19,
+  "aliases": [
+   "beeymour",
+   "bee bon",
+   "bee month",
+   "eima",
+   "ponce",
+   "temont",
+   "yeeam"
+  ]
+ },
+ {
+  "icao": "RPA",
+  "telephony": "brickyard",
+  "say": "brick yard",
+  "voices": [
+   "bf_emma",
+   "bf_isabella"
+  ],
+  "tried": 19,
+  "aliases": [
+   "breakyard",
+   "ricard",
+   "bricard",
+   "rifeguard",
+   "bricaltwr",
+   "breckair",
+   "breckyard",
+   "bricalapp",
+   "richard",
+   "breakair",
+   "bricaldtr",
+   "lifeguard",
+   "ratr",
+   "rayair",
+   "recair",
+   "ricar",
+   "righidtr"
+  ]
+ },
+ {
+  "icao": "SCX",
+  "telephony": "sun country",
+  "voices": [
+   "af_alloy",
+   "af_sarah",
+   "am_adam",
+   "bf_emma",
+   "bf_isabella",
+   "bm_george"
+  ],
+  "tried": 19,
+  "aliases": [
+   "sunway",
+   "sunwing",
+   "sunw",
+   "suncounty"
+  ]
+ },
+ {
+  "icao": "SKW",
+  "telephony": "skywest",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "SWA",
+  "telephony": "southwest",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19,
+  "aliases": [
+   "alt less"
+  ]
+ },
+ {
+  "icao": "UAL",
+  "telephony": "united",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ },
+ {
+  "icao": "UPS",
+  "telephony": "ups",
+  "voices": [
+   "af_alloy",
+   "af_heart",
+   "af_jessica",
+   "af_kore",
+   "af_nova",
+   "af_river",
+   "af_sarah",
+   "am_adam",
+   "am_echo",
+   "am_eric",
+   "am_liam",
+   "am_michael",
+   "am_onyx",
+   "am_puck",
+   "bf_emma",
+   "bf_isabella",
+   "bm_daniel",
+   "bm_george",
+   "bm_lewis"
+  ],
+  "tried": 19
+ }
+]

@@ -446,6 +446,9 @@ func (s *Session) gap(st policy.Runway) float64 {
 	if len(st.Arrivals) == 0 {
 		return math.Inf(1)
 	}
+	if o := s.flights[st.Arrivals[0].Callsign]; o != nil && o.Runway != st.ID && s.pair(o.Runway) == s.pair(st.ID) {
+		return st.Arrivals[0].Seconds - 200 // it comes the other way
+	}
 	return st.Arrivals[0].Seconds
 }
 
@@ -453,7 +456,7 @@ func (s *Session) gap(st policy.Runway) float64 {
 // being out of an arrival's way: the talking, getting to the centerline and
 // the takeoff roll.
 func (s *Session) toRoll(a *ground.Aircraft) float64 {
-	return 12 + s.remaining(a)/18 + 50
+	return 30 + s.remaining(a)/18 + 55
 }
 
 func (s *Session) towers(who, pos string) bool {

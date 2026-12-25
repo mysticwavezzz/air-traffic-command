@@ -1,0 +1,147 @@
+package viceair
+
+import (
+	"slices"
+	"time"
+
+	av "github.com/mmp/vice/aviation"
+	"github.com/mmp/vice/sim"
+	"github.com/mmp/vice/util"
+)
+
+// The center next door is a controller too. It keeps the arrivals apart that
+// it brings, and when approach is full, or no runway is open, it holds them
+// where they are, stacked, and lets them go one after another.
+
+const (
+	fullAt  = 9 // arrivals being worked by approach when center begins to hold
+	roomAt  = 6 // and when it lets one go
+	release = 100 * time.Second
+)
+
+// holding is an arrival that the center holds.
+type holding struct {
+	fix   string
+	level int
+	since time.Time
+}
+
+func (r *radar) adjacent() []string {
+	now := r.a.Now()
+	if now.Second()%10 != 0 {
+		return nil
+	}
+	var did []string
+	working := 0
+	for _, v := range r.known {
+		if !v.cleared && !v.course {
+			working++
+		}
+	}
+	ps := map[string]*path{}
+	var mine []string // the center's, the nearest first
+	far := map[string]float64{}
+	for _, cs := range util.SortedMapKeys(r.a.Sim.Aircraft) {
+		ac := r.a.Sim.Aircraft[cs]
+		if !ac.IsAirborne() || ac.FlightRules != av.FlightRulesIFR || ac.OnTowerFrequency() {
+			continue
+		}
+		ps[string(cs)] = r.predict(ac)
+		if r.known[string(cs)] == nil && ac.ArrivalAirport == r.a.airport && !ac.DepartedHere() {
+			mine = append(mine, string(cs))
+			if f := r.finals[r.land]; f != nil {
+				x, y := r.place(f, ac.Position())
+				far[string(cs)] = x*x + y*y
+			}
+		}
+	}
+	slices.SortStableFunc(mine, func(a, b string) int { return int(far[a] - far[b]) })
+	for cs := range r.held {
+		if !slices.Contains(mine, cs) {
+			delete(r.held, cs)
+		}
+	}
+
+	if (r.closed || working >= fullAt) && len(mine) > 0 {
+		for _, cs := range mine {
+			if r.held[cs] != nil {
+				continue
+			}
+			if h := r.hold(r.a.Sim.Aircraft[av.ADSBCallsign(cs)]); h != nil {
+				r.held[cs] = h
+				did = append(did, cs+" held by center at "+h.fix)
+			}
+		}
+	} else if !r.closed && working < roomAt && len(r.held) > 0 && now.Sub(r.let) >= release {
+		// The one that has waited longest goes first.
+		best := ""
+		for _, cs := range util.SortedMapKeys(r.held) {
+			if best == "" || r.held[cs].since.Before(r.held[best].since) {
+				best = cs
+			}
+		}
+		ac := r.a.Sim.Aircraft[av.ADSBCallsign(best)]
+		ac.DirectFix(r.held[best].fix, av.TurnClosest, r.a.Sim.State.SimTime, 0)
+		delete(r.held, best)
+		r.let = now
+		did = append(did, best+" released by center")
+	}
+
+	for i, cs := range mine {
+		for _, o := range mine[:i] {
+			if r.held[cs] != nil && r.held[o] != nil {
+				continue
+			}
+			t, _ := meet(ps[cs], ps[o], 5)
+			if t < 0 {
+				continue
+			}
+			// The one that is farther out stays above or goes below.
+			ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]
+			lead := int(round(float64(r.a.Sim.Aircraft[av.ADSBCallsign(o)].Altitude()), 1000))
+			for _, d := range []int{1000, 2000, 3000, -1000, -2000} {
+				a := lead + d
+				if a < 5000 || a > ac.CruiseAltitude {
+					continue
+				}
+				p := r.predict(ac, r.altitude(ac, a)...)
+				if t2, _ := meet(p, ps[o], 5); t2 < 0 || t2 > t+60 {
+					ac.AssignAltitude(a, false, r.a.Sim.State.SimTime, 0)
+					ps[cs] = p
+					break
+				}
+			}
+			break
+		}
+	}
+	return did
+}
+
+// hold has an arrival hold at the first fix on its way that it can still
+// slow down for.
+func (r *radar) hold(ac *sim.Aircraft) *holding {
+	for _, wp := range ac.Nav.Waypoints {
+		at := r.a.Sim.State.NmPerLongitude
+		p, q := ac.Position(), wp.Location
+		dx, dy := float64(p[0]-q[0])*float64(at), float64(p[1]-q[1])*60
+		if !av.IsNamedFix(wp.Fix) || dx*dx+dy*dy < 16 {
+			continue
+		}
+		level := int(max(11000, round(float64(ac.Altitude()), 1000)))
+		for used := true; used; {
+			used = false
+			for _, h := range r.held {
+				if h.level == level {
+					level, used = level+1000, true
+				}
+			}
+		}
+		h := av.Hold{Fix: wp.Fix, InboundCourse: ac.Heading(), TurnDirection: av.TurnRight, LegMinutes: 1}
+		if n := ac.HoldAtFix(wp.Fix, &h); n == nil {
+			return nil
+		}
+		ac.AssignAltitude(level, false, r.a.Sim.State.SimTime, 0)
+		return &holding{fix: wp.Fix, level: level, since: r.a.Now()}
+	}
+	return nil
+}

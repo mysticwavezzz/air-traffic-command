@@ -100,6 +100,7 @@ func (r *radar) predict(ac *sim.Aircraft, commands ...string) *path {
 		slowDown, fastDown = 900.0 / 60, 2400.0 / 60
 		slowUp, fastUp     = 1000.0 / 60, 3600.0 / 60
 	)
+	holds := ac.Nav.Heading.Hold != nil && len(route) > 0
 	final := ac.Nav.Approach.Cleared && ac.ArrivalAirport == r.a.airport
 	for i := range p.x {
 		t := float64(i * every)
@@ -117,7 +118,11 @@ func (r *radar) predict(ac *sim.Aircraft, commands ...string) *path {
 		}
 		for range every {
 			want := h
-			if !math.IsNaN(heading) {
+			if holds {
+				if d := math.Hypot(route[0][0]-x, route[0][1]-y); d > 5 {
+					want = math.Atan2(route[0][0]-x, route[0][1]-y) * 180 / math.Pi
+				}
+			} else if !math.IsNaN(heading) {
 				want = heading
 			} else {
 				for len(route) > 0 && math.Hypot(route[0][0]-x, route[0][1]-y) < 0.8 {

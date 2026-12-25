@@ -120,12 +120,11 @@ func (a *Air) schedule(t Traffic) (sim.FlightSchedule, error) {
 	in := slices.Clone(t.Arrivals)
 	slices.SortStableFunc(in, func(a, b Flight) int { return a.At.Compare(b.At) })
 	for i := range in {
-		if last := a.fed[in[i].Route.Flow]; !last.IsZero() && in[i].At.Sub(last) < feed {
-			if in[i].At.After(last.Add(-feed)) {
-				in[i].At = last.Add(feed)
-			}
+		from := a.entry(in[i].Route)
+		if last := a.fed[from]; !last.IsZero() && in[i].At.Before(last.Add(feed)) && in[i].At.After(last.Add(-feed)) {
+			in[i].At = last.Add(feed)
 		}
-		a.fed[in[i].Route.Flow] = in[i].At
+		a.fed[from] = in[i].At
 	}
 	for _, f := range in {
 		sf, err := flight(f, av.ICAOAirportCode(f.Route.Other), a.airport)
@@ -148,6 +147,21 @@ func (a *Air) Add(t Traffic) error {
 
 // Catalog lists the flights the airspace can fly.
 func (a *Air) Catalog() *Catalog { return a.catalog() }
+
+// entry is where a flow comes in, more or less: flows that come in at the same
+// place share the room there.
+func (a *Air) entry(r Route) string {
+	arr := a.Sim.State.InboundFlows[r.Flow].Arrivals
+	if r.index < len(arr) {
+		for _, wps := range arr[r.index].RoutesAndRunwayTransitions() {
+			if len(wps) > 0 {
+				p := wps[0].Location
+				return fmt.Sprintf("%.0f/%.0f", p[0]*3, p[1]*3)
+			}
+		}
+	}
+	return r.Flow
+}
 
 // feed is the least time between two arrivals of a flow as they come in: ten
 // miles in trail at 300 knots or so, and never less than five.

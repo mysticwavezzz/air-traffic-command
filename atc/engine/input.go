@@ -169,6 +169,7 @@ func (s *Session) do2(in Input) (out Output, err error) {
 			return out, errors.New("a closure needs a reason")
 		}
 		s.Surf.Close(in.To, in.Text)
+		s.chooseFlow()
 		s.log("field."+in.Kind, s.sourceOf(in.Who), in.Who, in.To, map[string]string{"reason": in.Text})
 	default:
 		err = fmt.Errorf("unknown input %q", in.Kind)

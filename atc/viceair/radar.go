@@ -63,11 +63,14 @@ type radar struct {
 	known  map[string]*vector
 	order  []string // arrivals in landing order
 	said   []Exchange
-	ps     map[string]*path // where everybody will be, while deciding
+	held   map[string]*holding // arrivals that the center holds
+	let    time.Time           // when it let the last one go
+	closed bool                // no runway can take arrivals
+	ps     map[string]*path    // where everybody will be, while deciding
 }
 
 func (r *radar) init(a *Air) {
-	*r = radar{a: a, finals: map[string]*final{}, known: map[string]*vector{}}
+	*r = radar{a: a, finals: map[string]*final{}, known: map[string]*vector{}, held: map[string]*holding{}}
 	for _, rw := range a.Sim.State.ArrivalRunways {
 		if rw.Airport == a.airport {
 			if f := r.findFinal(string(rw.Runway.Base())); f != nil {
@@ -134,6 +137,7 @@ func (r *radar) toward(f *final, x, y, tx, ty float64) int {
 
 // SetLanding tells the controller which runways arrivals land on.
 func (a *Air) SetLanding(runways []string) {
+	a.radar.closed = len(runways) == 0
 	for _, id := range runways {
 		if a.radar.finals[id] != nil {
 			a.radar.land = id
@@ -360,6 +364,9 @@ func (r *radar) sequence() {
 		if ac.ArrivalAirport != r.a.airport || !ac.IsAirborne() || ac.FlightRules != av.FlightRulesIFR || v == nil && !ac.OnTowerFrequency() {
 			continue
 		}
+		if v == nil && ac.Instructions.WentAround {
+			continue // it gets a new place when it is back on this frequency
+		}
 		in[string(cs)] = true
 		own := f
 		if v != nil && v.on != nil {
@@ -394,7 +401,7 @@ func (r *radar) sequence() {
 		// passed twice.
 		a, b := r.known[r.order[i-1]], r.known[r.order[i]]
 		if a != nil && b != nil && !a.passed && !a.direct && !a.cleared && !b.direct && !b.cleared &&
-			etas[r.order[i]]+3*time.Minute < etas[r.order[i-1]] {
+			!a.first && (b.first || etas[r.order[i]]+3*time.Minute < etas[r.order[i-1]]) {
 			r.order[i-1], r.order[i] = r.order[i], r.order[i-1]
 			a.passed = true
 		}

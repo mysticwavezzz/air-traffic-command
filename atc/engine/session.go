@@ -156,6 +156,7 @@ type Session struct {
 	rng     *rand.Rand
 	last    map[string]*lastDeparture // by runway pair
 	flow    string
+	landing string                       // the runways that arrivals are sent to
 	hooks   map[int]func(outcome string) // what answered phone calls lead to
 	aiBusy  map[string]time.Time
 	// promised holds the routes that AI ground has given out lately.
@@ -402,29 +403,57 @@ func (s *Session) chooseFlow() {
 		return
 	}
 	w := s.Air.Weather()
-	best, bestWind := s.flow, -1000.0
+	best, bestWind, nowWind := s.flow, -1000.0, -1000.0
 	for _, fl := range s.F.Flows {
 		h := 1000.0
-		for _, r := range fl.Arrivals {
+		for _, r := range s.open(fl.Arrivals) {
 			if rw, end := s.F.Runway(r); rw != nil {
 				h = min(h, headwind(rw.Ends[end].TrueHdg, w))
 			}
+		}
+		if h == 1000 {
+			continue // closed
+		}
+		if fl.ID == s.flow {
+			nowWind = h
 		}
 		if h > bestWind {
 			best, bestWind = fl.ID, h
 		}
 	}
-	if s.flow != "" && w.WindKnots < 5 || best == s.flow {
-		return
+	// Turning an airport around costs everybody time, so it takes more than a
+	// knot or two.
+	if s.flow != "" && nowWind > -1000 && (bestWind < nowWind+4 || nowWind > 3) {
+		best = s.flow
 	}
+	was := s.flow
 	s.flow = best
-	s.atis++
+	landing := ""
 	for _, fl := range s.F.Flows {
 		if fl.ID == best {
-			s.Air.SetLanding(s.landingOrder(fl.Arrivals, w))
+			rs := s.landingOrder(s.open(fl.Arrivals), w)
+			if landing = strings.Join(rs, ","); landing != s.landing || was == "" {
+				s.landing = landing
+				s.Air.SetLanding(rs)
+			}
+		}
+	}
+	if best == was {
+		return
+	}
+	s.atis++
+	// Whoever has not been told a runway yet gets a new one.
+	for _, f := range s.Flights() {
+		if a := s.Surf.Get(f.Callsign); a != nil && f.Departure && (a.Phase == ground.AtStand || a.Phase == ground.Pushing || a.Phase == ground.Pushed) {
+			s.toFlow(f)
 		}
 	}
 	s.log("runway.flow", event.SourceSystem, "", s.F.ID, map[string]string{"flow": best, "metar": w.METAR})
+}
+
+// open leaves out the runways that are closed.
+func (s *Session) open(runways []string) []string {
+	return slices.DeleteFunc(slices.Clone(runways), func(r string) bool { return s.Surf.Closed(s.pair(r)) != "" })
 }
 
 // takeDepartures creates a flight for each departure that the airborne
@@ -458,7 +487,7 @@ func (s *Session) toFlow(f *Flight) {
 		if fl.ID != s.flow || slices.Contains(fl.Departures, f.Runway) {
 			continue
 		}
-		for _, r := range s.landingOrder(fl.Departures, s.Air.Weather()) {
+		for _, r := range s.landingOrder(s.open(fl.Departures), s.Air.Weather()) {
 			if slices.Contains(offered, r) && s.Air.AssignRunway(f.Callsign, r) == nil {
 				f.Runway = r
 				return

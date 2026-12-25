@@ -61,6 +61,20 @@ func TestStress(t *testing.T) {
 		m := s.Metrics()
 		w := a.Weather()
 		fmt.Printf("day %d %s wind %03d@%d: dep %d arr %d ga %d findings %d waiting %d\n", d, s.Flow(), w.WindDir, w.WindKnots, m.Departures, m.Arrivals, m.GoArounds, len(s.Findings), len(a.radar.known))
+		n := map[string]int{}
+		for _, e := range s.Log.Since(0) {
+			switch e.Type {
+			case "pilot.request":
+				n["asks "+e.Data["need"]]++
+			case "pilot.answered":
+				n["told "+e.Data["answer"]]++
+			case "pilot.decision", "deviation.observed", "deviation.notified":
+				n[e.Type]++
+			case "flight.go_around":
+				n["go around: "+e.Data["reason"]]++
+			}
+		}
+		fmt.Printf("   %v, %d storms\n", n, len(a.Storms()))
 		for _, fd := range s.Findings {
 			fmt.Printf("   %s %s %s %s: %s\n", fd.At.Format("15:04:05"), fd.Severity, fd.Rule, fd.Callsign, fd.Text)
 		}
