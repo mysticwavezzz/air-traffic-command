@@ -73,6 +73,13 @@ func Parse(s string, ctx Context) Result {
 	}
 	ws := words(s)
 	m := address(ws, ctx.Stations)
+	if m.Confidence < MinConfidence {
+		if c := counted(ws); c != nil {
+			if n := address(c, ctx.Stations); n.Callsign != "" && n.Confidence > m.Confidence {
+				ws, m = c, n
+			}
+		}
+	}
 	if m.Callsign == "" {
 		r := Result{Status: Clarify, Confidence: m.Confidence * heard, Candidates: m.Candidates, Reason: "nobody by that callsign"}
 		if len(m.Candidates) > 0 {

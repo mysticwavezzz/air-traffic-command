@@ -5,6 +5,7 @@ package radio
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -187,6 +188,52 @@ func address(ws []word, roster []Station) Match {
 var opening = map[string]bool{"runway": true, "maintain": true, "climb": true, "descend": true, "turn": true, "fly": true, "heading": true, "left": true,
 	"right": true, "contact": true, "taxi": true, "cross": true, "hold": true, "wind": true, "squawk": true, "cleared": true, "line": true, "reduce": true,
 	"increase": true, "speed": true, "altimeter": true, "gate": true, "expect": true, "traffic": true, "caution": true, "and": true, "monitor": true}
+
+// counted writes a flight number that was said as an amount, "two thousand nine
+// hundred" or "twenty nine hundred", as its digits. It returns nil if there is
+// none at the start.
+func counted(ws []word) []word {
+	n := 0
+	for n < len(ws) && n <= 2 && !ws[n].digit {
+		if opening[ws[n].text] {
+			return nil
+		}
+		n++
+	}
+	i := n
+	digits := func() int {
+		v, from := 0, i
+		for ; i < len(ws) && ws[i].digit && i < from+2; i++ {
+			v = v*10 + int(ws[i].text[0]-'0')
+		}
+		return v
+	}
+	unit := func(u string) bool {
+		if i < len(ws) && ws[i].text == u {
+			i++
+			return true
+		}
+		return false
+	}
+	total, v := 0, digits()
+	named := false
+	if v > 0 && unit("thousand") {
+		total, named = v*1000, true
+		v = digits()
+	}
+	if v > 0 && unit("hundred") {
+		total, named = total+v*100, true
+		v = digits()
+	}
+	if total += v; !named || total > 9999 || i < len(ws) && ws[i].digit {
+		return nil
+	}
+	out := slices.Clone(ws[:n])
+	for _, c := range strconv.Itoa(total) {
+		out = append(out, word{text: string(c), digit: true})
+	}
+	return append(out, ws[i:]...)
+}
 
 // misheard finds the aircraft when the name of the airline makes no sense but
 // the whole flight number is there. Speech recognition gets names wrong far

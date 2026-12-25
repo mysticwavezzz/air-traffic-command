@@ -615,7 +615,14 @@
      "center"
     ],
     "alone": true,
-    "show": true
+    "show": true,
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "dist/atc-speech",
+     "resources/models/ggml-rasr-parakeet-v1-q8_0.bin"
+    ]
    },
    {
     "claim": "every page at several window sizes with nothing cut off; back; keyboard alone; focus; names for screen readers; contrast",
