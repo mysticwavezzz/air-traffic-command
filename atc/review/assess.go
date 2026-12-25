@@ -298,6 +298,7 @@ var exercises = []Exercise{
 	{"ground-basic", "ground", 30 * time.Minute, 20, 4, 75},
 	{"tower-basic", "tower", 30 * time.Minute, 20, 5, 75},
 	{"approach-basic", "approach", 40 * time.Minute, 16, 5, 75},
+	{"center-basic", "center", 40 * time.Minute, 0, 8, 75},
 }
 
 // ExerciseFor returns a check by its ID, or nil.

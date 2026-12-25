@@ -8,11 +8,24 @@ import { Office, Start } from './office.js';
 const root = document.getElementById('app');
 let page = null, at = '';
 
+// The facility changes when a shift at another one begins or ends.
+let loading = false;
+function moved() {
+  const at = app.state.shift?.facility;
+  if (!at || at === app.field.id) return false;
+  if (!loading) {
+    loading = true;
+    attempt(() => api('facility')).then(f => { loading = false; if (f) { app.field = f; show(); } });
+  }
+  return true;
+}
+
 function show() {
+  if (moved()) return;
   const s = app.state, path = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
   let want;
   if (!s.save) want = ['start'];
-  else if (path[0] === 'work' && s.shift && app.field.positions.some(p => p.id === path[1] && p.kind !== 'center')) want = path.slice(0, 2);
+  else if (path[0] === 'work' && s.shift && app.field.positions.some(p => p.id === path[1] && (p.kind !== 'center' || app.field.airspace?.enroute))) want = path.slice(0, 2);
   else if (s.shift && path[0] !== 'office') want = ['work', s.shift.positions.find(p => p.mine && !p.into)?.id || s.shift.positions.find(p => p.open)?.id || 'RIC_TWR'];
   else want = ['office', ...(path[0] === 'office' && path[1] ? path.slice(1) : ['work'])];
   const key = want.join('/');

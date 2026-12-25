@@ -27,15 +27,17 @@ const (
 // Setup is everything a session is made from, besides the world. Together
 // with the inputs it reproduces the session.
 type Setup struct {
-	ID        string        `json:"id"`
-	Kind      Kind          `json:"kind"`
-	Start     time.Time     `json:"start"`
-	Length    time.Duration `json:"length"` // planned; a shift may end before or after
-	Seed      uint64        `json:"seed"`
-	Mode      policy.Mode   `json:"mode"`
-	Player    string        `json:"player"`
-	Role      policy.Role   `json:"role"`
-	Positions []string      `json:"positions,omitempty"`
+	ID     string        `json:"id"`
+	Kind   Kind          `json:"kind"`
+	Start  time.Time     `json:"start"`
+	Length time.Duration `json:"length"` // planned; a shift may end before or after
+	Seed   uint64        `json:"seed"`
+	Mode   policy.Mode   `json:"mode"`
+	Player string        `json:"player"`
+	Role   policy.Role   `json:"role"`
+	// Facility is a center sector, or "" for the home airport.
+	Facility  string   `json:"facility,omitempty"`
+	Positions []string `json:"positions,omitempty"`
 	// Relief has the player take over with a briefing. Otherwise they are on
 	// position from the first second.
 	Relief    bool    `json:"relief,omitempty"`
@@ -53,11 +55,20 @@ type Setup struct {
 
 // configure builds a session's airspace. w is changed by the session.
 func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error) {
-	cfg := viceair.Richmond(u.Start, u.Seed)
+	f := e.facility(u.Facility)
+	if f == nil {
+		return engine.Config{}, nil, fmt.Errorf("there is no facility %q", u.Facility)
+	}
+	cfg := viceair.ConfigFor(f, u.Start, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
-	ec := engine.Config{Facility: e.Facility, Seed: u.Seed, Mode: u.Mode, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role}
+	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role}
 	if !u.Relief {
 		ec.Positions = u.Positions
+	}
+	if cfg.Enroute { // its traffic is the scenario's, not the world's
+		air, err := viceair.Open(cfg, nil)
+		ec.Air = air
+		return ec, nil, err
 	}
 	var b *bridge
 	air, err := viceair.Open(cfg, func(c *viceair.Catalog) viceair.Traffic {

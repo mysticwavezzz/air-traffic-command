@@ -14,7 +14,8 @@ const RATES = [[0, '❚❚', 'Pause'], [1, '1×', 'Real time'], [2, '2×', 'Twic
 export class Desk {
   constructor(root, id) {
     this.id = id;
-    this.kind = app.field.positions.find(p => p.id === id).kind;
+    this.enroute = !!app.field.airspace?.enroute;
+    this.kind = this.enroute ? 'approach' : app.field.positions.find(p => p.id === id).kind; // both are radar positions
     this.selected = null;
     this.line = 0; // the telephone call the key is on; 0 for the radio
     this.gone = false;
@@ -77,25 +78,24 @@ export class Desk {
     if (!chart || this.gone) return;
     this.chart = chart;
     const small = this.kind === 'tower';
-    const sc = this.scope = new Scope(app.field, chart, { small, range: small ? 11 : 42, select: cs => this.select(cs),
+    const sc = this.scope = new Scope(app.field, chart, { small, range: small ? 11 : this.enroute ? 110 : 42, select: cs => this.select(cs),
       zoomed: nm => { if (this.rangeLabel) this.rangeLabel.textContent = Math.round(nm) + ' NM'; } });
     if (small) {
       this.el.display.append(h('div.inset', { 'aria-label': 'Radar repeater' }, sc.canvas, h('span.inset-title', 'Radar ', this.rangeLabel = h('span', '11 NM'))));
     } else {
-      this.rangeLabel = h('span.range', '42 NM');
+      this.rangeLabel = h('span.range', (this.enroute ? 110 : 42) + ' NM');
       const maps = h('div.maps', { hidden: true });
       const names = { J_NORTH: 'Sector, north flow', J_SOUTH: 'Sector, south flow', J_BDRYS: 'Boundaries', P_MVA: 'Minimum vectoring altitudes', P_WATER: 'Water', P_ARPT: 'Airports', 'V-ROUTE': 'Low airways', P_SUA: 'Special use airspace', J_IR: 'Military routes' };
       const toggle = async (m, on) => { const l = on ? await attempt(() => api('map', { id: m.id })) : null; sc.setMap(m.id, l); };
-      const shown = chart.maps.filter(m => names[m.label]);
+      const shown = this.enroute ? chart.maps : chart.maps.filter(m => names[m.label]), on = m => this.enroute ? m.on : m.label === 'J_BDRYS';
       const view = (key, text) => h('label', h('input', { type: 'checkbox', checked: sc.show[key], onchange: e => { sc.show[key] = e.target.checked; sc.dirty = true; } }), text);
-      maps.append(h('fieldset', h('legend', 'Video maps'), shown.map(m => h('label', h('input', { type: 'checkbox', checked: m.label === 'J_BDRYS', onchange: e => toggle(m, e.target.checked) }), names[m.label]))),
+      maps.append(h('fieldset', h('legend', 'Video maps'), shown.map(m => h('label', h('input', { type: 'checkbox', checked: on(m), onchange: e => toggle(m, e.target.checked) }), names[m.label] || m.label))),
         h('fieldset', h('legend', 'Show'), view('rings', 'Range rings'), view('finals', 'Final approach courses'), view('fixes', 'Fixes'), view('trails', 'Position history'),
           h('label', 'Prediction ', h('select', { onchange: e => { sc.show.lines = +e.target.value; sc.dirty = true; } }, [[0, 'off'], [1, '1 minute'], [2, '2 minutes'], [4, '4 minutes']].map(([v, t]) => h('option', { value: String(v), selected: v === 1 }, t))))));
       const button = h('button', { type: 'button', 'aria-expanded': 'false', onclick: () => { maps.hidden = !maps.hidden; button.setAttribute('aria-expanded', String(!maps.hidden)); } }, 'Maps');
-      const step = by => { const r = [6, 10, 15, 20, 30, 42, 60, 80], now = sc.miles(); sc.setRange(by < 0 ? [...r].reverse().find(x => x < now - 1) || 6 : r.find(x => x > now + 1) || 80); sc.touched = true; };
+      const step = by => { const r = [6, 10, 15, 20, 30, 42, 60, 80, ...(this.enroute ? [110, 150, 200] : [])], now = sc.miles(); sc.setRange(by < 0 ? [...r].reverse().find(x => x < now - 1) || 6 : r.find(x => x > now + 1) || r.at(-1)); sc.touched = true; };
       this.el.display.append(sc.canvas, this.tools(sc, () => step(-1), () => step(1), () => sc.reset(), this.rangeLabel, button), maps);
-      const b = shown.find(m => m.label === 'J_BDRYS');
-      if (b) toggle(b, true);
+      for (const m of shown.filter(on)) toggle(m, true);
     }
     this.update();
   }
@@ -137,11 +137,11 @@ export class Desk {
   header() {
     const s = this.s, rate = app.state.rate, w = s.weather, alt = /\bA(\d\d)(\d\d)\b/.exec(w.metar || '');
     const left = s.length_s - s.elapsed_s;
-    const tabs = s.positions.filter(p => p.kind !== 'center');
+    const tabs = s.positions.filter(p => p.kind !== 'center' || this.enroute);
     const alerts = Object.fromEntries(tabs.map(p => [p.id, this.alerts(p)]));
     mount(this.el.bar, JSON.stringify([tabs.map(p => [p.mine, p.into, p.who, alerts[p.id]]), this.id, zulu(s.now, true), rate, w, s.flow, Math.floor(left / 60), app.state.trouble]), () => [
       h('nav.tabs', { 'aria-label': 'Positions' }, tabs.map((p, i) => h('a' + (p.id === this.id ? '.on' : '') + (p.mine ? '.mine' : ''), { href: '#/work/' + p.id, 'data-key': 'tab' + p.id, 'aria-current': p.id === this.id ? 'page' : undefined, title: `${p.name}${p.freq ? ' ' + p.freq : ''}: ${p.into ? 'combined with ' + this.name(p.into) : p.who} (Alt+${i + 1})` },
-        h('b', { delivery: 'DEL', ground: 'GND', tower: 'TWR', approach: 'APP' }[p.kind]), alerts[p.id] ? h('span.count', { 'aria-label': alerts[p.id] + ' waiting' }, alerts[p.id]) : null, h('small', p.mine ? 'You' : p.who || '')))),
+        h('b', { delivery: 'DEL', ground: 'GND', tower: 'TWR', approach: 'APP', center: 'CTR' }[p.kind]), alerts[p.id] ? h('span.count', { 'aria-label': alerts[p.id] + ' waiting' }, alerts[p.id]) : null, h('small', p.mine ? 'You' : p.who || '')))),
       h('div.clock', h('time', zulu(s.now, true)), h('small', 'UTC')),
       h('dl.wx', h('div', h('dt', 'Wind'), h('dd', w.fallback ? 'calm' : s.wind)), h('div', h('dt', 'Altimeter'), h('dd', alt ? alt[1] + '.' + alt[2] : '29.92')), h('div', h('dt', 'Visibility'), h('dd', w.visibility_sm ? w.visibility_sm + ' SM' : '10 SM')), h('div', h('dt', 'Ceiling'), h('dd', w.ceiling_ft ? w.ceiling_ft.toLocaleString('en-US') + ' ft' : 'none'))),
       h('div.speed', { role: 'group', 'aria-label': 'Speed of the simulation' }, RATES.map(([r, t, l]) => h('button' + (r === rate ? '.on' : ''), { type: 'button', 'data-key': 'rate' + r, 'aria-pressed': String(r === rate), 'aria-label': l, title: l, onclick: () => attempt(() => api('rate', { rate: r })) }, t))),
@@ -155,7 +155,7 @@ export class Desk {
     if (!p.mine || p.into) return 0;
     const at = this.s.positions.filter(q => q.id === p.id || q.into === p.id).map(q => q.id);
     let n = this.s.flights.filter(f => at.includes(f.owner) && f.wants).length + this.s.calls.filter(c => at.includes(c.to) && c.state === 'ringing').length + this.s.handoffs.filter(x => at.includes(x.to) && x.state === 'offered').length;
-    if (p.kind === 'approach') n += this.s.offered.length;
+    if (p.kind === 'approach' || this.enroute) n += this.s.offered.length;
     return n;
   }
   fieldStatus() {
@@ -194,7 +194,7 @@ export class Desk {
       rel.map(r => h('div.card', h('p', `${this.name(r.position)}: a relief briefing is under way.`), h('button.main', { type: 'button', onclick: () => this.brief(r.id) }, 'Go on with it'))),
       mis.map(f => h('p.card.' + (f.severity === 'major' ? 'bad' : 'warn'), h('b', capital(f.severity) + ': '), f.text)),
       hos.map(x => h('div.card', h('p', h('b', x.callsign), ` is handed to you by ${this.name(x.from)}.`), mine ? h('div.row', h('button.main', { type: 'button', 'data-key': 'ho' + x.id, onclick: () => this.act({ kind: 'accept', callsign: x.callsign }) }, 'Accept'), h('button', { type: 'button', onclick: () => this.act({ kind: 'reject', callsign: x.callsign, text: 'unable' }) }, 'Refuse')) : null)),
-      offered.map(cs => h('div.card', h('p', h('b', cs), ' is handed to you by the center.'), mine ? h('button.main', { type: 'button', 'data-key': 'of' + cs, onclick: () => this.act({ kind: 'accept', callsign: cs }) }, 'Accept') : null)),
+      offered.map(cs => h('div.card', h('p', h('b', cs), this.enroute ? ' is handed to you by another sector.' : ' is handed to you by the center.'), mine ? h('button.main', { type: 'button', 'data-key': 'of' + cs, onclick: () => this.act({ kind: 'accept', callsign: cs }) }, 'Accept') : null)),
       calls.map(c => this.call(c, at.includes(c.to), mine)),
     ]);
   }
@@ -350,7 +350,7 @@ export class Desk {
   // --- The facility ------------------------------------------------------
 
   menu() {
-    const s = this.s, others = s.positions.filter(p => p.kind !== 'center');
+    const s = this.s, others = s.positions.filter(p => p.kind !== 'center' || this.enroute);
     return dialog('Facility', close => {
       const act = async (a, text) => { if (await this.act(a)) { note(text, 'good'); close(); } };
       const rows = others.map(p => h('tr', h('th', p.name), h('td', p.freq), h('td', p.into ? 'combined with ' + this.name(p.into) : p.mine ? 'you' : p.who), h('td.row',
@@ -397,7 +397,7 @@ export class Desk {
       if (!e.repeat) this.press('key');
       return;
     }
-    if (e.altKey && /^[1-4]$/.test(e.key)) { const p = this.s?.positions.filter(p => p.kind !== 'center')[e.key - 1]; if (p) { e.preventDefault(); location.hash = '#/work/' + p.id; } }
+    if (e.altKey && /^[1-4]$/.test(e.key)) { const p = this.s?.positions.filter(p => p.kind !== 'center' || this.enroute)[e.key - 1]; if (p) { e.preventDefault(); location.hash = '#/work/' + p.id; } }
     else if (e.key === 'Escape') { if (this.selected) this.select(null); else if (typing) e.target.blur(); }
   }
 }

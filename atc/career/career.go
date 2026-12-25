@@ -477,7 +477,7 @@ type Outlook struct {
 // Suggest proposes shifts for the kinds the player may work.
 func (p *Profile) Suggest(o Outlook, seed uint64) []Offer {
 	var kinds []string
-	for _, k := range []string{"delivery", "ground", "tower", "approach"} {
+	for _, k := range []string{"delivery", "ground", "tower", "approach", "center"} {
 		if p.May(k, o.Now).OK {
 			kinds = append(kinds, k)
 		}

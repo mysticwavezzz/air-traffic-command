@@ -47,6 +47,7 @@ type Config struct {
 	Center    string  // what the next facility is called
 	Next      map[string]string
 	Traffic   float64 // scales a center's traffic; 1 if zero
+	Lat, Lon  float64 // the middle of the radar display; the airport if zero
 	Miles     float64 // radar separation; 3 if zero
 	LogDir    string
 }
@@ -54,8 +55,12 @@ type Config struct {
 // ConfigFor is the airspace of a facility.
 func ConfigFor(f *facility.Facility, start time.Time, seed uint64) Config {
 	s := f.Airspace
-	return Config{Tracon: s.Tracon, Scenarios: s.Scenarios, Airport: s.Airport, Start: start, Seed: seed, VFR: s.VFR, Tower: s.Tower,
+	c := Config{Tracon: s.Tracon, Scenarios: s.Scenarios, Airport: s.Airport, Start: start, Seed: seed, VFR: s.VFR, Tower: s.Tower,
 		Center: s.Center, Next: s.Next, Traffic: s.Traffic, Miles: s.Miles, Overs: s.Overflights, Enroute: s.Enroute}
+	if s.Enroute {
+		c.Lat, c.Lon = f.RefLat, f.RefLon
+	}
+	return c
 }
 
 // Richmond is the configuration for KRIC.

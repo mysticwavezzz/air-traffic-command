@@ -118,19 +118,33 @@ type Fix struct {
 	Lon  float64 `json:"lon"`
 }
 
+// middle is where the radar display is centered.
+func (a *Air) middle() vmath.Point2LL {
+	if a.cfg.Lat != 0 {
+		return vmath.Point2LL{float32(a.cfg.Lon), float32(a.cfg.Lat)}
+	}
+	return a.ap.Location
+}
+
 // Chart returns the radar position's approaches, fixes and maps.
 func (a *Air) Chart() Chart {
-	at := a.ap.Location
-	c := Chart{Lat: float64(at[1]), Lon: float64(at[0]), Sector: string(a.tcw)}
+	at, reach := a.middle(), float32(70)
+	if a.cfg.Enroute {
+		reach = 200
+	}
+	c := Chart{Lat: float64(at[1]), Lon: float64(at[0]), Sector: string(a.tcw), Approaches: []Approach{}, Fixes: []Fix{}, Maps: []MapName{}}
 	fixes := map[string]vmath.Point2LL{}
 	add := func(ws []av.Waypoint) {
 		for _, w := range ws {
-			if av.IsNamedFix(w.Fix) && !w.Location.IsZero() && vmath.NMDistance2LL(at, w.Location) < 70 {
+			if av.IsNamedFix(w.Fix) && !w.Location.IsZero() && vmath.NMDistance2LL(at, w.Location) < reach {
 				fixes[w.Fix] = w.Location
 			}
 		}
 	}
 	for _, id := range util.SortedMapKeys(a.ap.Approaches) {
+		if a.cfg.Enroute {
+			break
+		}
 		ap := a.ap.Approaches[id]
 		if ap.CirclingOnly {
 			continue
@@ -146,12 +160,18 @@ func (a *Air) Chart() Chart {
 		c.Approaches = append(c.Approaches, x)
 	}
 	for _, ac := range a.Sim.Aircraft {
-		if string(ac.DepartureAirport) == a.cfg.Airport || string(ac.ArrivalAirport) == a.cfg.Airport {
+		if a.cfg.Enroute || string(ac.DepartureAirport) == a.cfg.Airport || string(ac.ArrivalAirport) == a.cfg.Airport {
 			add(ac.Nav.Waypoints)
 		}
 	}
 	for _, name := range util.SortedMapKeys(fixes) {
 		c.Fixes = append(c.Fixes, Fix{name, float64(fixes[name][1]), float64(fixes[name][0])})
+	}
+	if a.cfg.Enroute {
+		for _, id := range util.SortedMapKeys(a.maps()) {
+			c.Maps = append(c.Maps, MapName{id, a.maps()[id].Label, id == "SECTOR" || id == "ARTCC"})
+		}
+		return c
 	}
 	names, def, _ := a.Sim.State.VideoMapsForTCW(a.tcw)
 	lib := a.maps()
@@ -182,9 +202,42 @@ func (a *Air) maps() map[string]videomaps.STARSMap {
 			a.lg.Errorf("%s: %v", file, err)
 			return nil
 		}
+		if a.cfg.Enroute {
+			l.Maps = centerMaps(l.ERAMMapGroups["MAIN"])
+		}
 		load.maps[file] = l.Maps
 	}
 	return load.maps[file]
+}
+
+// centerMaps makes video maps of a center's display. What it always shows
+// comes in one piece there, and is taken apart by what the lines are: the
+// sectors, the edge of the center, and so on.
+func centerMaps(g videomaps.ERAMMapGroup) map[string]videomaps.STARSMap {
+	ms := map[string]videomaps.STARSMap{}
+	what := map[string]string{"SECTOR": "Sector boundaries", "ARTCC": "Center boundary", "APP CTL": "Approach control boundaries"}
+	add := func(id, label string, l videomaps.Line) {
+		m := ms[id]
+		m.Name, m.Label = id, label
+		m.Lines = append(m.Lines, l)
+		ms[id] = m
+	}
+	for _, l := range g.BaseMap.Lines {
+		if i := int(l.BCGIndex) - 1; i >= 0 && i < len(g.BCGNames) && what[g.BCGNames[i]] != "" {
+			add(g.BCGNames[i], what[g.BCGNames[i]], l)
+		}
+	}
+	names := map[string]string{"APP BNDRY": "Approach control boundaries", "J/Q AIRWAY": "High airways", "V/T AIRWAY": "Low airways",
+		"ZDC SUA": "Special use airspace", "SHD STAR": "Arrivals, Dulles", "MTV STAR": "Arrivals, Washington", "CHP STAR": "Arrivals, Baltimore",
+		"RDU STAR": "Arrivals, Raleigh", "CLT STAR": "Arrivals, Charlotte"}
+	for _, m := range g.Maps {
+		if n := names[m.Label()]; n != "" {
+			for _, l := range m.Lines {
+				add(m.Label(), n, l)
+			}
+		}
+	}
+	return ms
 }
 
 // Map returns the lines of a video map within a distance of the airport, as
@@ -200,7 +253,7 @@ func (a *Air) Map(id string, within float64) [][]float64 {
 		near := false
 		for _, p := range l.Points {
 			cur = append(cur, math.Round(float64(p[1])*1e5)/1e5, math.Round(float64(p[0])*1e5)/1e5)
-			near = near || float64(vmath.NMDistance2LL(a.ap.Location, p)) < within
+			near = near || float64(vmath.NMDistance2LL(a.middle(), p)) < within
 		}
 		if near && len(cur) >= 4 {
 			out = append(out, cur)

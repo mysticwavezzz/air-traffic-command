@@ -506,6 +506,83 @@
   "practice": ""
  },
  {
+  "id": "enroute",
+  "title": "Working a center sector",
+  "minutes": 9,
+  "body": [
+   "You work one sector of the center, not all of it. Neighboring sectors hand aircraft to you and you hand them on; each sector has its own frequency.",
+   "Accept a handoff before the aircraft reaches you. Once you have it and it has called, it is yours to keep apart from the others: five miles or a thousand feet.",
+   "Look far ahead. At these speeds two aircraft on crossing tracks close a mile every four or five seconds. A small turn or a level change early does more than a big one late.",
+   "Descents start a long way out. Clear arrivals to descend via their arrival, or give a crossing altitude, in time for the approach control they go to.",
+   "Climb departures toward their cruise altitude as the traffic above allows.",
+   "Before an aircraft leaves, offer it to the next sector, wait until it is accepted, then send it to that sector's frequency."
+  ],
+  "limits": "The boundaries on the display are drawn for all altitudes at once, and which sector comes next is approximate. The routes and frequencies are VICE's data and have not been checked against current FAA sectors.",
+  "rules": [
+   "radar-separation",
+   "radar-identification",
+   "vectoring",
+   "speed-control"
+  ],
+  "quiz": [
+   {
+    "text": "How far apart do you keep two aircraft at the same altitude in a center sector here?",
+    "options": [
+     "Three miles",
+     "Five miles",
+     "Ten miles"
+    ],
+    "answer": 1,
+    "why": "Center radar needs five miles, more than the three used close to an airport.",
+    "rule": "radar-separation"
+   },
+   {
+    "text": "When do you send an aircraft to the next sector's frequency?",
+    "options": [
+     "After the next sector has accepted the handoff",
+     "When it reaches cruise",
+     "As soon as it calls you"
+    ],
+    "answer": 0,
+    "why": "Until then nobody else is responsible for it.",
+    "rule": "radar-identification"
+   },
+   {
+    "text": "Two aircraft will cross at the same level in ten minutes. What is best?",
+    "options": [
+     "Wait until they are close",
+     "Turn both sharply",
+     "Change one's level or heading a little now"
+    ],
+    "answer": 2,
+    "why": "An early, small change costs the least.",
+    "rule": "radar-separation"
+   },
+   {
+    "text": "You turned an aircraft away from traffic, and they are now clear of each other. What does it need?",
+    "options": [
+     "Nothing, it finds its own way",
+     "A clearance direct to a fix on its route",
+     "A new squawk code"
+    ],
+    "answer": 1,
+    "why": "An aircraft on a heading keeps it until you give it something else to fly.",
+    "rule": "vectoring"
+   },
+   {
+    "text": "Two arrivals for the same airport follow each other, and the second is catching up. What do you do first?",
+    "options": [
+     "Slow the second",
+     "Slow the first",
+     "Descend both"
+    ],
+    "answer": 0,
+    "why": "Slowing the one ahead makes the gap shrink faster.",
+    "rule": "speed-control"
+   }
+  ]
+ },
+ {
   "id": "coordination",
   "title": "Working with others",
   "minutes": 6,

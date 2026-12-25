@@ -279,6 +279,31 @@ const parts = {
     return 'heading, altitude and speed spoken, read back and flown. ' + report(t);
   },
 
+  // One sector of Washington Center.
+  async center(t) {
+    await begin(t, ['ZDC_32']);
+    must((await t.state()).shift.facility === 'ZDC32', 'the shift is not at the sector');
+    await t.click('rate8');
+    let a;
+    for (const end = Date.now() + 120000; !a;) {
+      const offer = await t.page.$('[data-key^=of]');
+      if (offer) await offer.click({ timeout: 500 }).catch(() => {});
+      const s = (await t.state()).shift;
+      a = s.elapsed_s > 90 && s.targets.find(x => x.ours && x.alt > 27000 && x.alt < 34000 && s.radio.some(c => c.from === x.cs));
+      must(Date.now() < end, 'nobody to talk to');
+      await sleep(150);
+    }
+    await t.click('rate1');
+    await t.click('s' + a.cs);
+    await t.talk(`${a.said}, turn left heading one two zero.`);
+    await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 120);
+    await t.talk(`${a.said}, descend and maintain flight level two five zero.`);
+    await t.until('the descent', s => s.targets.find(x => x.cs === a.cs)?.assigned_ft === 25000);
+    await t.page.waitForFunction(() => window.atcSpoken > 0, null, { timeout: 60000 });
+    await t.picture('readback');
+    return 'a sector of Washington Center worked by itself; heading and altitude spoken and flown. ' + report(t);
+  },
+
   // Every page at five sizes, with nothing cut off; back; the keyboard; names.
   async pages(t) {
     const p = t.page;

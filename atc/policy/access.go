@@ -87,6 +87,8 @@ func For(m Mode) (Adapter, error) {
 				Lessons: []string{"tower", "sequencing"}, Check: "tower-basic", Hours: 1},
 			{ID: "v-approach", Title: "Simulated Radar Student", Kinds: []string{"approach"}, Requires: []string{"v-tower"},
 				Lessons: []string{"radar", "coordination", "degraded", "exceptions"}, Check: "approach-basic", Hours: 2},
+			{ID: "v-center", Title: "Simulated Enroute Student", Kinds: []string{"center"}, Requires: []string{"v-approach"},
+				Lessons: []string{"enroute"}, Check: "center-basic", Hours: 3},
 		}, true}, nil
 	case Professional:
 		// Each position is certified by itself.
@@ -99,6 +101,8 @@ func For(m Mode) (Adapter, error) {
 				Lessons: []string{"tower", "sequencing", "exceptions"}, Check: "tower-basic", Hours: 1.5},
 			{ID: "p-approach", Title: "Simulated Terminal Radar Certification", Kinds: []string{"approach"}, Requires: []string{"p-tower"},
 				Lessons: []string{"radar", "degraded"}, Check: "approach-basic", Hours: 3},
+			{ID: "p-center", Title: "Simulated Enroute Radar Certification", Kinds: []string{"center"}, Requires: []string{"p-approach"},
+				Lessons: []string{"enroute"}, Check: "center-basic", Hours: 5},
 			{ID: "p-supervisor", Title: "Simulated Supervisor", Kinds: []string{"supervisor"}, Requires: []string{"p-tower"},
 				Lessons: []string{"supervision"}, Check: "tower-basic", Hours: 5},
 		}, false}, nil

@@ -39,7 +39,8 @@ const App = "atc 0.1"
 
 // Env is what does not belong to a save.
 type Env struct {
-	Facility *facility.Facility
+	Facility *facility.Facility   // the airport that a career is built around
+	Sectors  []*facility.Facility // of the center next door, each worked by itself
 	LogDir   string
 	LLM      *llm.Client      // nil for none
 	Clock    func() time.Time // the wall clock
@@ -55,7 +56,44 @@ func NewEnv(logDir string) (*Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Env{Facility: f, LogDir: logDir, Clock: time.Now, once: &sync.Once{}}, nil
+	var sectors []*facility.Facility
+	for _, id := range facility.Builtins() {
+		x, err := facility.Builtin(id)
+		if err != nil {
+			return nil, err
+		}
+		if x.Airspace.Enroute {
+			sectors = append(sectors, x)
+		}
+	}
+	return &Env{Facility: f, Sectors: sectors, LogDir: logDir, Clock: time.Now, once: &sync.Once{}}, nil
+}
+
+// facility returns one by its ID; "" is the home airport. It is nil if there
+// is none.
+func (e *Env) facility(id string) *facility.Facility {
+	if id == "" || id == e.Facility.ID {
+		return e.Facility
+	}
+	for _, f := range e.Sectors {
+		if f.ID == id {
+			return f
+		}
+	}
+	return nil
+}
+
+// Position finds a position that can be worked, and the facility it is in.
+func (e *Env) Position(id string) (*facility.Position, *facility.Facility) {
+	if p := e.Facility.Position(id); p != nil && p.Kind != "center" {
+		return p, e.Facility
+	}
+	for _, f := range e.Sectors {
+		if p := f.Position(id); p != nil {
+			return p, f
+		}
+	}
+	return nil, nil
 }
 
 // catalog lists what can be flown.
@@ -93,6 +131,11 @@ func (e *Env) kinds() map[string]string {
 	m := map[string]string{}
 	for _, p := range e.Facility.Positions {
 		m[p.ID] = p.Kind
+	}
+	for _, f := range e.Sectors {
+		for _, p := range f.Positions {
+			m[p.ID] = p.Kind
+		}
 	}
 	return m
 }
@@ -439,7 +482,9 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 		if o.At.After(g.World.Now) {
 			g.World.Advance(o.At)
 		}
-		u.Closures = g.World.Closures()
+		if u.Facility == "" {
+			u.Closures = g.World.Closures()
+		}
 	}
 	g.proceed()
 	u.Start = g.World.Now
@@ -485,7 +530,11 @@ func (g *Game) exam(u *Setup, o *ShiftOptions) error {
 		u.Qual = s.ID
 	}
 	u.Exercise, u.Length, u.Rate, u.Relief, u.Role = x.ID, x.Length, x.Traffic, false, policy.RoleController
-	o.Positions, o.TopDown = []string{g.Env.Facility.PositionOf(x.Kind).ID}, false
+	at := g.Env.Facility
+	if x.Kind == "center" {
+		at = g.Env.Sectors[0]
+	}
+	o.Positions, o.TopDown = []string{at.PositionOf(x.Kind).ID}, false
 	// Weather that stops the traffic would make the exercise pointless.
 	sev, _, _ := g.World.Net.Observed(g.World.Net.Home, g.World.Now)
 	u.Calm = sev >= 2
@@ -521,9 +570,16 @@ func (g *Game) staff(u *Setup, o ShiftOptions) error {
 		return errors.New("in this career every position is worked by itself")
 	}
 	for _, id := range o.Positions {
-		p := g.Env.Facility.Position(id)
-		if p == nil || p.Kind == "center" {
+		p, at := g.Env.Position(id)
+		if p == nil {
 			return fmt.Errorf("%q is not a position that can be worked", id)
+		}
+		home := at == g.Env.Facility
+		if u.Facility != "" && (home || u.Facility != at.ID) || home && len(u.Positions) > 0 && u.Facility != "" || !home && u.Facility == "" && len(u.Positions) > 0 {
+			return errors.New("a center sector is worked by itself")
+		}
+		if !home {
+			u.Facility = at.ID
 		}
 		ids := []string{id}
 		if o.TopDown {
@@ -537,7 +593,8 @@ func (g *Game) staff(u *Setup, o ShiftOptions) error {
 			if slices.Contains(u.Positions, id) {
 				continue
 			}
-			k := g.Env.Facility.Position(id).Kind
+			q, _ := g.Env.Position(id)
+			k := q.Kind
 			a := g.Profile.May(k, g.World.Now)
 			switch {
 			case o.Kind == Practice || o.Kind == Exam: // open to all

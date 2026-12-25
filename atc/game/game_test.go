@@ -34,7 +34,7 @@ func env(t testing.TB, clock *time.Time) *Env {
 	if _, err := shared.catalog(); err != nil {
 		t.Fatal(err)
 	}
-	return &Env{Facility: shared.Facility, LogDir: t.TempDir(), Clock: func() time.Time { return *clock }, cat: shared.cat, once: shared.once}
+	return &Env{Facility: shared.Facility, Sectors: shared.Sectors, LogDir: t.TempDir(), Clock: func() time.Time { return *clock }, cat: shared.cat, once: shared.once}
 }
 
 func start(t testing.TB, mode policy.Mode) (*Game, *time.Time) {

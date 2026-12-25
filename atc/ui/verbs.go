@@ -251,6 +251,11 @@ func (s *Server) officePage(none) (any, error) {
 			v.Access = append(v.Access, access{p.ID, p.Kind, p.RadioName, g.Profile.May(p.Kind, w.Now)})
 		}
 	}
+	for _, f := range s.env.Sectors {
+		for _, p := range f.Positions {
+			v.Access = append(v.Access, access{p.ID, p.Kind, positionName(f, &p), g.Profile.May(p.Kind, w.Now)})
+		}
+	}
 	if g.Shift == nil && v.Pending == nil {
 		v.Offers = append(v.Offers, g.Offers()...)
 	}
@@ -584,11 +589,14 @@ func (s *Server) facility(none) (any, error) {
 		Y float64 `json:"y"`
 	}
 	f := s.env.Facility
+	if s.g != nil && s.g.Shift != nil {
+		f = s.g.Shift.F
+	}
 	v := struct {
 		*facility.Facility
 		Nodes    []node   `json:"nodes"`
 		Taxiways []string `json:"taxiways"`
-	}{Facility: f, Taxiways: f.Taxiways()}
+	}{Facility: f, Nodes: []node{}, Taxiways: append([]string{}, f.Taxiways()...)}
 	for _, n := range f.Nodes {
 		v.Nodes = append(v.Nodes, node{n, round(n.P.X, 1), round(n.P.Y, 1)})
 	}
@@ -614,7 +622,11 @@ func (s *Server) videoMap(q byID) (any, error) {
 	if !ok {
 		return nil, errors.New("there is no radar")
 	}
-	m := a.Map(q.ID, 70)
+	reach := 70.0
+	if s.g.Shift.F.Airspace.Enroute {
+		reach = 200
+	}
+	m := a.Map(q.ID, reach)
 	if m == nil {
 		return nil, errors.New("no such map")
 	}

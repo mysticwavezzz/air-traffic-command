@@ -29,6 +29,7 @@ type shift struct {
 	ID        string          `json:"id"`
 	Kind      string          `json:"kind"`
 	Role      string          `json:"role"`
+	Facility  string          `json:"facility"`
 	Player    string          `json:"player"`
 	Mentor    string          `json:"mentor,omitempty"`
 	Now       time.Time       `json:"now"`
@@ -202,9 +203,9 @@ func round(x float64, places int) float64 {
 func (s *Server) shift() *shift {
 	g := s.g.Shift
 	w, m := g.Air.Weather(), g.Metrics()
-	v := &shift{ID: g.ID, Kind: string(g.Setup.Kind), Role: string(g.Role), Player: g.Player, Now: g.Now(), Elapsed: g.Elapsed().Seconds(),
+	v := &shift{ID: g.ID, Kind: string(g.Setup.Kind), Role: string(g.Role), Facility: g.F.ID, Player: g.Player, Now: g.Now(), Elapsed: g.Elapsed().Seconds(),
 		Length: g.Length.Seconds(), Flow: g.Flow(), Weather: w, Wind: w.Spoken(g.F.MagVarWest), Off: m.Departures, On: m.Arrivals,
-		Offered: g.Air.Offered(), Closed: []closure{}, Handoffs: []coord.Handoff{}, Calls: []coord.Call{}, Reliefs: []coord.Relief{}, Findings: []finding{}, Flights: []flight{}, Radio: []caption{}}
+		Offered: g.Air.Offered(), Closed: []closure{}, Runways: []runway{}, Handoffs: []coord.Handoff{}, Calls: []coord.Call{}, Reliefs: []coord.Relief{}, Findings: []finding{}, Flights: []flight{}, Radio: []caption{}}
 	if v.Offered == nil {
 		v.Offered = []string{}
 	}
@@ -219,7 +220,7 @@ func (s *Server) shift() *shift {
 		}
 		at := g.Board.Working(p.ID)
 		works[p.ID] = at
-		x := position{ID: p.ID, Kind: p.Kind, Name: p.RadioName, Freq: p.Frequency, Staff: g.Board.Staff(p.ID), Into: b.Into,
+		x := position{ID: p.ID, Kind: p.Kind, Name: positionName(g.F, &p), Freq: p.Frequency, Staff: g.Board.Staff(p.ID), Into: b.Into,
 			Open: slices.Contains(g.Positions, p.ID)}
 		x.Mine = x.Staff == g.Player
 		x.Who = s.person(x.Staff)
@@ -380,6 +381,21 @@ func (s *Server) targets(v *shift) {
 	}
 }
 
+// positionName is what a position is called on the screens. All sectors of a
+// center have one name on the radio, so theirs is that of the sector.
+func positionName(f *facility.Facility, p *facility.Position) string {
+	if !f.Airspace.Enroute {
+		return p.RadioName
+	}
+	words := strings.Fields(strings.ToLower(f.Name))
+	for i, w := range words {
+		if at := strings.IndexFunc(w, func(r rune) bool { return r >= 'a' && r <= 'z' }); at >= 0 && w != "and" {
+			words[i] = w[:at] + strings.ToUpper(w[at:at+1]) + w[at+1:]
+		}
+	}
+	return strings.Join(words, " ")
+}
+
 // tooClose reports whether two aircraft are, or on their present tracks will be
 // within half a minute, less than three miles and 900 feet apart.
 func tooClose(f *facility.Facility, a, b *target) bool {
@@ -435,7 +451,7 @@ func (s *Server) captions(v *shift) {
 		add(t, false)
 	}
 	if a, ok := g.Air.(*viceair.Air); ok {
-		if p := g.F.PositionOf("approach"); p != nil && engine.IsAI(g.Board.Staff(p.ID)) {
+		if p := g.F.Radar(); p != nil && engine.IsAI(g.Board.Staff(p.ID)) {
 			for _, x := range a.Exchanges() {
 				if x.At.Before(g.Start()) || x.Text == "" {
 					continue

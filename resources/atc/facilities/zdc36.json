@@ -3,7 +3,7 @@
  "id": "ZDC36",
  "name": "WASHINGTON CENTER, SECTOR 36 (RALEIGH)",
  "fictional": false,
- "notice": "SIMULATION ONLY. NOT FOR NAVIGATION. A limited center sector: the airspace, routes, frequencies and traffic flows are VICE's scenario data, whose agreement with current FAA sectorization has not been verified. There are no sector boundaries. Which sector receives an aircraft is chosen by its destination and is approximate.",
+ "notice": "SIMULATION ONLY. NOT FOR NAVIGATION. A limited center sector: the airspace, routes, frequencies and traffic flows are VICE's scenario data, whose agreement with current FAA sectorization has not been verified. Sector boundaries are drawn from VICE's video map, for all altitudes at once, and are not enforced. Which sector receives an aircraft is chosen by its destination and is approximate.",
  "sources": [
   {
    "id": "vice-zdc2",

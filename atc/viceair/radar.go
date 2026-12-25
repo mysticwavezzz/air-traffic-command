@@ -214,6 +214,9 @@ func (r *radar) choose() *proposal {
 	}
 	for _, cs := range util.SortedMapKeys(r.known) {
 		v, ac := r.known[cs], s.Aircraft[av.ADSBCallsign(cs)]
+		if ac == nil { // it has just left
+			continue
+		}
 		if v.left && now.Sub(v.last) < 30*time.Second {
 			continue
 		}
