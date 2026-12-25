@@ -435,6 +435,37 @@
     "save?": "string",
     "shift?": {
      "arrivals": "integer",
+     "atis?": {
+      "approach": "string",
+      "at": "time",
+      "departing": [
+       "string"
+      ],
+      "landing": [
+       "string"
+      ],
+      "letter": "string",
+      "made_up?": "boolean",
+      "notices?": [
+       "string"
+      ],
+      "observed": "time",
+      "text": "string",
+      "weather": {
+       "altimeter_in?": "number",
+       "ceiling_ft?": "integer",
+       "dewpoint_c?": "integer",
+       "fallback?": "boolean",
+       "gust_kt?": "integer",
+       "metar": "string",
+       "observed?": "time",
+       "temperature_c?": "integer",
+       "visibility_sm?": "number",
+       "wind_dir_true": "integer",
+       "wind_kt": "integer"
+      },
+      "why": "string"
+     },
      "calls": [
       {
        "from": "string",
@@ -476,6 +507,7 @@
      "flights": [
       {
        "alt?": "integer",
+       "atis?": "string",
        "awaits?": "string",
        "blocked?": "string",
        "blocked_by?": "string",
@@ -494,7 +526,7 @@
        "holds?": "string",
        "landing?": "boolean",
        "lost?": "boolean",
-       "miles?": "number",
+       "miles": "number",
        "owner?": "string",
        "pending?": "string",
        "phase": "string",
@@ -537,6 +569,14 @@
      "in_charge?": "boolean",
      "kind": "string",
      "length_s": "number",
+     "letters?": [
+      {
+       "at": "time",
+       "letter": "string",
+       "text": "string",
+       "why": "string"
+      }
+     ],
      "mentor?": "string",
      "now": "time",
      "offered": [
@@ -704,10 +744,14 @@
       "string"
      ],
      "weather": {
+      "altimeter_in?": "number",
       "ceiling_ft?": "integer",
+      "dewpoint_c?": "integer",
       "fallback?": "boolean",
       "gust_kt?": "integer",
       "metar": "string",
+      "observed?": "time",
+      "temperature_c?": "integer",
       "visibility_sm?": "number",
       "wind_dir_true": "integer",
       "wind_kt": "integer"

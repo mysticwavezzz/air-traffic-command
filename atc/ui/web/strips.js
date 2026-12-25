@@ -72,7 +72,7 @@ export const strips = {
       cell.replaceChildren(x); x.focus();
     };
     const id = h('button.id', { type: 'button', 'data-key': 's' + f.cs, 'aria-pressed': String(on), title: `“${f.said}”`, onclick: () => this.select(on && del ? null : f.cs), onkeydown: e => { if (e.altKey && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); this.reorder(bay, f.cs, this.sorted(bay).findIndex(x => x.cs === f.cs) + (e.key === 'ArrowUp' ? -1 : 1)); } } },
-      h('b', (del ? '' : f.dep ? '▲' : '▼') + f.cs), h('small', f.type + (f.cwt ? '/' + f.cwt : '')));
+      h('b', (del ? '' : f.dep ? '▲' : '▼') + f.cs), h('small', f.type + (f.cwt ? '/' + f.cwt : ''), f.dep && this.s.atis ? h('i.letter' + (f.atis && f.atis !== this.s.atis.letter ? '.old' : ''), { title: f.atis ? `It said it has information ${f.atis}${f.atis !== this.s.atis.letter ? `; ${this.s.atis.letter} is current` : ''}` : 'It has not said which information it has' }, f.atis || '–') : null));
     const boxes = n => h('span.notes', Array.from({ length: n }, (_, i) => h('button', { type: 'button', 'aria-label': `Box ${i + 1}: ${note_[i] || 'empty'}`, title: 'Write on the strip', onclick: write(i) }, note_[i] || '')));
     const state = h('span.state', h('span', where), tag ? h('em' + (tag[0] ? '.' + tag[0] : ''), tag[1], need && f.wants_at ? [' ', h('time', { 'data-since': new Date(f.wants_at).getTime() }, '')] : null) : null);
     const alts = [f.alt, f.cruise].map(a => a ? String(a / 100).padStart(3, '0') : '---');
@@ -92,9 +92,9 @@ export const strips = {
    *  are told apart. */
   detail() {
     const s = this.s, f = this.selected && this.flight(this.selected), b = this.brief_(), dep = s.positions.find(p => p.kind === 'approach'), gnd = s.positions.find(p => p.kind === 'ground');
-    mount(this.el.detail, JSON.stringify([f && [f.cs, f.cleared, f.confirmed, f.wants, f.readback, f.told, f.owner, f.ground, f.lost, f.sq, f.alt], b, s.weather.metar, dep?.freq, gnd?.freq]), () => {
+    mount(this.el.detail, JSON.stringify([f && [f.cs, f.cleared, f.confirmed, f.wants, f.readback, f.told, f.owner, f.ground, f.lost, f.sq, f.alt], b, s.weather.metar, s.atis?.letter, dep?.freq, gnd?.freq]), () => {
       const line = (k, v, sub, hot) => h('div' + (hot ? '.hot' : ''), h('dt', k), h('dd', v || 'unknown', sub ? h('small', sub) : null));
-      const field = [h('h3', 'Field'), h('dl', line('Runway', b.use || 'none'), line('Wind', b.wind), line('Altimeter', b.qnh)), h('p.metar', s.weather.fallback ? 'No report for this time.' : s.weather.metar)];
+      const field = [h('h3', 'Field'), h('dl', b.atis ? line('Information', b.atis) : null, line('Runway', b.use || 'none'), line('Wind', b.wind), line('Altimeter', b.qnh)), h('p.metar', s.weather.fallback ? 'No report for this time.' : s.weather.metar)];
       if (!f) return [h('div.empty', h('b', 'No strip selected'), h('p', 'Select a strip to see its flight plan and what its clearance says.')), field];
       const given = f.cleared, at = f.confirmed || f.owner && this.kindOf(f.owner) !== 'delivery' ? 4 : f.cleared ? 3 : f.wants ? 2 : 1;
       return [h('header', h('h2', f.cs), h('span', `“${f.said}”`)), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}`),

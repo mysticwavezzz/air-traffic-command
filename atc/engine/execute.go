@@ -281,6 +281,9 @@ func (s *Session) execute(f *Flight, o order.Order, cl *order.Clearance) {
 func (s *Session) do(f *Flight, o order.Order) error {
 	cs := f.Callsign
 	switch o.Kind {
+	case order.Information:
+		s.instructed(f, o)
+		return nil
 	case order.Push:
 		if s.Cfg.Ramp && !s.tug(f.Stand, s.Now().Add(4*time.Minute)) {
 			f.Filed.Ready = s.Now().Add(90 * time.Second)

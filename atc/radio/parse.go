@@ -327,6 +327,15 @@ func (p *parser) route(o *order.Order) {
 	}
 }
 
+// letter takes one letter of the alphabet as it is said.
+func (p *parser) letter() string {
+	if p.i < len(p.ws) && p.ws[p.i].letter != "" {
+		p.i++
+		return p.ws[p.i-1].letter
+	}
+	return ""
+}
+
 func (p *parser) number(max int) string {
 	n := ""
 	for p.i < len(p.ws) && p.ws[p.i].digit && len(n) < max {
@@ -533,6 +542,27 @@ func (p *parser) run() {
 			p.add(order.Order{Kind: order.Say, Text: "conditions"})
 		case p.take("say gate number", "say your gate number", "say gate", "say parking"):
 			p.add(order.Order{Kind: order.Say, Text: "gate"})
+		case p.take("say information you have", "which information do you have", "what information do you have", "say atis", "which atis do you have"):
+			p.add(order.Order{Kind: order.Say, Text: "atis"})
+		case p.take("verify you have information", "confirm you have information", "do you have information", "advise you have information",
+			"advise when you have information", "information", "atis information", "atis"):
+			if l := p.letter(); l != "" {
+				p.take("is now current", "is current", "now current", "current")
+				p.add(order.Order{Kind: order.Information, Text: l})
+			} else {
+				p.skipped = append(p.skipped, "information")
+			}
+		case p.take("altimeter setting", "altimeter"):
+			p.take("is", "now")
+			if n := p.number(4); len(n) == 4 && (n[:2] == "28" || n[:2] == "29" || n[:2] == "30" || n[:2] == "31") {
+				if k := len(p.orders) - 1; k >= 0 && p.orders[k].Kind == order.Information && p.orders[k].Altimeter == "" {
+					p.orders[k].Altimeter = n[:2] + "." + n[2:]
+				} else {
+					p.add(order.Order{Kind: order.Information, Altimeter: n[:2] + "." + n[2:]})
+				}
+			} else {
+				p.fail("altimeter setting not heard")
+			}
 		case p.take("squawk ident", "ident"):
 			p.add(order.Order{Kind: order.Transponder, Text: "ident"})
 		case p.take("squawk altitude", "squawk mode charlie", "transponder on", "squawk normal", "turn on your transponder", "turn your transponder on", "check transponder on", "check your transponder", "check transponder"):
@@ -568,6 +598,9 @@ func (p *parser) run() {
 			p.skipped = append(p.skipped, p.ws[p.i].text)
 			p.i++
 		}
+	}
+	if p.wind != "" && p.err == "" && p.runway == "" && len(p.orders) == 0 {
+		p.add(order.Order{Kind: order.Information, Wind: p.wind})
 	}
 	if p.runway != "" && p.err == "" && len(p.orders) == 0 {
 		p.fail("runway %s, and then what?", p.runway)

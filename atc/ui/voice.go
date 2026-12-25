@@ -450,7 +450,7 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		Tone  voice.Tone `json:"tone"`
 		Clear bool       `json:"clear"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil || q.Text == "" || len(q.Text) > 600 {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil || q.Text == "" || len(q.Text) > 900 {
 		reply(w, http.StatusBadRequest, problem{"nothing to say", "invalid"})
 		return
 	}

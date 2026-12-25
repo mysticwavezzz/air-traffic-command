@@ -70,7 +70,10 @@ type Flight struct {
 	On        time.Time `json:"on,omitzero"`  // landing
 	In        time.Time `json:"in,omitzero"`  // at the stand
 	LostTill  time.Time `json:"lost_until,omitzero"`
-	Back      string    `json:"back,omitempty"`     // why it wants to go back to the gate
+	Back      string    `json:"back,omitempty"` // why it wants to go back to the gate
+	HasATIS   string    `json:"atis,omitempty"` // the letter it is known to have, from what was said
+	getting   string    // the letter it is listening to
+	gets      time.Time // when it has
 	Returned  bool      `json:"returned,omitempty"` // it has been back once
 	Waits     string    `json:"waits,omitempty"`    // what keeps it from being pushed back
 	Managed   bool      `json:"managed,omitempty"`  // under a traffic management program
@@ -206,7 +209,8 @@ type Session struct {
 	spoken   time.Duration        // set while something said into a microphone is dealt with
 	ago      time.Duration        // since the key was let go
 	keyed    map[string]time.Time // who holds the key down, and since when
-	atis     int
+	// Broadcasts are the versions of the ATIS so far, oldest first.
+	Broadcasts []ATIS
 	// Eyes is what the sensors make of the traffic. told holds the crews that
 	// were told about their transponder, noted what was last recorded of each
 	// track, and the others what AI controllers have asked about one and when.
@@ -515,6 +519,7 @@ func (s *Session) chooseFlow() {
 			}
 		}
 	}
+	defer s.information()
 	was := s.flow
 	s.flow = best
 	landing := ""
@@ -530,7 +535,6 @@ func (s *Session) chooseFlow() {
 	if best == was {
 		return
 	}
-	s.atis++
 	// Whoever has not been told a runway yet gets a new one.
 	for _, f := range s.Flights() {
 		if a := s.Surf.Get(f.Callsign); a != nil && f.Departure && (a.Phase == ground.AtStand || a.Phase == ground.Pushing || a.Phase == ground.Pushed) {

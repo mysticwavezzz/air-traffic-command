@@ -162,7 +162,12 @@ type Weather struct {
 	Gust       int     `json:"gust_kt,omitempty"`
 	Visibility float64 `json:"visibility_sm,omitempty"`
 	CeilingFt  int     `json:"ceiling_ft,omitempty"`
-	Fallback   bool    `json:"fallback,omitempty"` // no weather data; calm and clear is assumed
+	Altimeter  float64 `json:"altimeter_in,omitempty"`
+	// Celsius, if they were reported.
+	Temperature *int      `json:"temperature_c,omitempty"`
+	Dewpoint    *int      `json:"dewpoint_c,omitempty"`
+	Observed    time.Time `json:"observed,omitzero"`
+	Fallback    bool      `json:"fallback,omitempty"` // no weather data; calm and clear is assumed
 }
 
 // Spoken gives the wind as the tower says it, in magnetic degrees.
@@ -200,6 +205,7 @@ type Synthetic struct {
 	landed  func(Landing)
 	calls   []PilotCall
 
+	Wx       *Weather      // instead of a calm, clear day
 	Interval time.Duration // between new flights; zero for none
 	Max      int
 }
@@ -300,6 +306,9 @@ func (s *Synthetic) GoAround(callsign string) error {
 func (s *Synthetic) Radar(string, string) (string, error)    { return "", errNoRadar }
 func (s *Synthetic) Interpret(string) (string, string, bool) { return "", "", true }
 func (s *Synthetic) Weather() Weather {
+	if s.Wx != nil {
+		return *s.Wx
+	}
 	return Weather{METAR: "SIMULATED CALM", Visibility: 10, Fallback: true}
 }
 func (s *Synthetic) Calls() []PilotCall                { c := s.calls; s.calls = nil; return c }

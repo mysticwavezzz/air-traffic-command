@@ -265,7 +265,7 @@ export class Desk {
     if (!this.el.which.hidden) mount(this.el.which, '1', () => [['work', 'MAP', 'Map of the airport surface'], ['cab', 'CAB', 'Tower Cab: the airport as it is seen']].map(([to, t, l]) => h('a' + ((to === 'cab') === this.cab ? '.on' : ''), { href: `#/${to}/${this.id}`, 'data-key': 'show' + to, title: l + ' (C)', 'aria-current': (to === 'cab') === this.cab ? 'page' : undefined }, t)));
     mount(this.el.where, JSON.stringify([p.name, p.freq, p.who, p.into, s.role, s.kind, s.mentor]), () => [h('b', p.name), h('span.freq', p.freq || ''), s.role === 'observer' ? h('em.role', 'OBSERVER') : p.mine ? null : h('em.role', p.who === 'Computer' ? 'COMPUTER' : p.who.toUpperCase()),
       s.kind === 'practice' ? h('em.role.calm', 'PRACTICE') : s.kind === 'check' ? h('em.role', 'CHECK') : s.mentor ? h('em.role.calm', { title: 'Your mentor listens' }, 'WITH ' + s.mentor.toUpperCase()) : null]);
-    if (this.kind !== 'approach' && !this.cab) { const w = this.brief_(); mount(this.el.ops, JSON.stringify(w), () => [h('span', 'RWY ', h('b', w.use || '–')), h('span', h('b', w.wind)), h('span', h('b', w.qnh))]); }
+    if (this.kind !== 'approach' && !this.cab) { const w = this.brief_(); mount(this.el.ops, JSON.stringify(w), () => [h('span', 'RWY ', h('b', w.use || '–')), h('span', h('b', w.wind)), h('span', h('b', w.qnh)), w.atis ? h('span.info', { title: 'ATIS on the air' }, h('b', w.atis)) : null]); }
     const t = zulu(s.now, true) + 'Z';
     if (this.el.clock.textContent !== t) this.el.clock.textContent = t;
     this.el.clock.classList.toggle('stopped', !rate);

@@ -44,6 +44,7 @@ type View struct {
 	Blocked  string  // why they can see they are stopped, if it is traffic
 	Distance float64 // miles from the runway on final
 	Workload float64
+	Gusts    bool // near what the aircraft can take
 	Parking  string
 	// RunwayOccupied is set when they can see an aircraft on the runway they
 	// are about to use.
@@ -65,12 +66,15 @@ const (
 	NeedProgress  Need = "progress" // stopped behind traffic for long
 	NeedReturn    Need = "return"   // to the gate
 	NeedEstimate  Need = "estimate" // how long it is going to take
+	NeedWind      Need = "wind"     // on short final, in gusts
 
 	// These come from the air.
 	NeedDeviation Need = "deviation" // around weather
 	NeedFuel      Need = "minimum_fuel"
 	NeedPriority  Need = "priority" // an emergency
 	NeedDivert    Need = "diversion"
+	NeedHigher    Need = "higher"    // it has been level below its cruising altitude for long
+	NeedOnCourse  Need = "on_course" // it has been on a heading for long
 )
 
 // Crew is the state of one flight deck.
@@ -83,8 +87,10 @@ type Crew struct {
 	Confirmed bool   `json:"confirmed,omitempty"` // and has heard that the readback was right
 	Runway    string `json:"runway,omitempty"`    // from the last taxi or landing clearance they understood
 	Landing   bool   `json:"landing,omitempty"`   // cleared to land
+	Winds     bool   `json:"winds,omitempty"`     // has asked for the wind
 	Squawk    string `json:"squawk,omitempty"`
-	ATIS      string `json:"atis,omitempty"`
+	ATIS      string `json:"atis,omitempty"` // the letter they listened to, as it is said, or "none"
+	SaidATIS  string `json:"said_atis,omitempty"`
 
 	Asked   Need      `json:"asked,omitempty"`
 	AskedAt time.Time `json:"asked_at,omitzero"`
@@ -176,6 +182,9 @@ func (c *Crew) want(v View) Need {
 		if v.Position == "tower" && !c.Landing {
 			return NeedLanding
 		}
+		if v.Position == "tower" && v.Gusts && !c.Winds && v.Distance < 5 && v.Distance > 1.5 {
+			return NeedWind
+		}
 	}
 	return NeedNothing
 }
@@ -202,6 +211,7 @@ func (c *Crew) Think(v View, busy bool) *Request {
 	if !first && (n == NeedTakeoff || n == NeedEstimate && c.Asks > 3) {
 		return nil // everyone holding short is waiting; saying so again does not help
 	}
+	c.Winds = c.Winds || n == NeedWind
 	text := c.phrase(n, v, first)
 	c.remember(v.Now, "called: "+text)
 	return &Request{n, text}
@@ -209,8 +219,13 @@ func (c *Crew) Think(v View, busy bool) *Request {
 
 func (c *Crew) phrase(n Need, v View, first bool) string {
 	atis := ""
-	if c.ATIS != "" {
+	if c.ATIS == "none" {
+		atis = " and we couldn't get the ATIS"
+	} else if c.ATIS != "" && c.ATIS != c.SaidATIS {
 		atis = " with information " + c.ATIS
+	}
+	if first && (n == NeedClearance || n == NeedPush || n == NeedTaxi) {
+		c.SaidATIS = c.ATIS
 	}
 	if !first {
 		switch n {
@@ -238,7 +253,7 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 	case NeedReturn:
 		return "we need to go back to the gate, we have " + v.Back
 	case NeedTaxi:
-		return "ready to taxi"
+		return "ready to taxi" + atis
 	case NeedTakeoff:
 		return "holding short of runway " + v.Runway + ", ready"
 	case NeedEstimate:
@@ -247,6 +262,8 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 		return "holding short of runway " + v.AtHold
 	case NeedLanding:
 		return "runway " + v.Runway + ", " + miles(v.Distance) + " mile final"
+	case NeedWind:
+		return "wind check"
 	case NeedParking:
 		return "clear of runway " + v.Runway + ", taxi to parking"
 	case NeedProgress:
@@ -269,6 +286,7 @@ type Answer struct {
 	Text   string        // the readback, without the callsign
 	Unable string        // why it will not
 	Again  bool          // it did not catch the call
+	Missed bool          // nor notice that it was for them
 	Wrong  string        // what was misheard, for the record; the crew does not know
 }
 
@@ -290,6 +308,10 @@ func (c *Crew) Hear(orders []order.Order, v View, check Check, rate float64, r *
 		p *= 1.5
 	}
 	if r.Float64() < p {
+		if r.Float64() < 0.35 {
+			c.remember(v.Now, "missed a call")
+			return Answer{Missed: true}
+		}
 		c.remember(v.Now, "did not catch a call")
 		return Answer{Again: true, Text: "say again?"}
 	}
@@ -321,6 +343,10 @@ func (c *Crew) Hear(orders []order.Order, v View, check Check, rate float64, r *
 
 // follow updates what the crew knows from an order it accepted.
 func (c *Crew) follow(o order.Order, now time.Time) {
+	if o.Kind == order.Information {
+		c.SaidATIS = order.Spell(o.Text)
+		return
+	}
 	c.Asked, c.Asks = NeedNothing, 0
 	switch o.Kind {
 	case order.ClearIFR:
@@ -375,6 +401,11 @@ func mishear(o *order.Order, r *rand.Rand) string {
 		if len(o.HoldShort) > 0 {
 			w := "hold short of runway " + strings.Join(o.HoldShort, ", ") + " not read back"
 			o.HoldShort = nil
+			return w
+		}
+		if n := len(o.Via); n > 1 && r.Float64() < 0.5 {
+			w := "taxiway " + o.Via[n-1] + " not read back"
+			o.Via = o.Via[:n-1]
 			return w
 		}
 	}

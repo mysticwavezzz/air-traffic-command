@@ -38,6 +38,7 @@ const (
 	Approve         Kind = "approve" // what the crew asked for
 	Roger           Kind = "roger"
 	Transponder     Kind = "transponder"     // Squawk is a code; Text is ident, altitude, standby, reset or verify altitude
+	Information     Kind = "information"     // Text is the letter of the ATIS that is current; Altimeter alone gives only that
 	PilotDeviation  Kind = "pilot_deviation" // tells the crew to call the facility
 	Radar           Kind = "radar"           // Text holds a command for the airborne simulation
 )
@@ -60,6 +61,7 @@ type Order struct {
 	Procedure  string   `json:"procedure,omitempty"` // SID
 	Tail       string   `json:"tail,omitempty"`      // where it points after a pushback
 	Text       string   `json:"text,omitempty"`
+	Altimeter  string   `json:"altimeter,omitempty"`
 	Wind       string   `json:"wind,omitempty"`
 	Traffic    string   `json:"traffic,omitempty"` // traffic information given with it
 	Sequence   int      `json:"sequence,omitempty"`
@@ -67,7 +69,7 @@ type Order struct {
 }
 
 // Asks are the questions to a crew, as they are said.
-var Asks = map[string]string{"fuel": "fuel remaining", "souls": "souls on board", "intentions": "intentions", "conditions": "flight conditions", "gate": "gate number"}
+var Asks = map[string]string{"fuel": "fuel remaining", "souls": "souls on board", "intentions": "intentions", "conditions": "flight conditions", "gate": "gate number", "atis": "which information you have"}
 
 // Safety reports whether an order has to be read back: anything about a
 // runway, and the items of a clearance.
@@ -320,6 +322,16 @@ func (st Style) Phrase(o Order) string {
 			add("squawk standby")
 		case "say altitude", "verify altitude":
 			add("%s", o.Text)
+		}
+	case Information:
+		if o.Text != "" {
+			add("information %s is current", Spell(o.Text))
+		}
+		if o.Altimeter != "" {
+			add("altimeter %s", o.Altimeter)
+		}
+		if o.Wind != "" {
+			add("wind %s", o.Wind)
 		}
 	case StandBy:
 		if o.Text != "" {

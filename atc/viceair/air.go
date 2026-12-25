@@ -429,7 +429,11 @@ func (a *Air) Weather() engine.Weather {
 	if a.cfg.Calm || !ok {
 		return engine.Weather{METAR: "no report", Visibility: 10, Fallback: true}
 	}
-	w := engine.Weather{METAR: m.Raw, WindKnots: m.WindSpeed}
+	w := engine.Weather{METAR: m.Raw, WindKnots: m.WindSpeed, Altimeter: math.Round(float64(m.Altimeter)*2.952998) / 100, Observed: m.Time}
+	if g := wx.ParseMETARGroups(m.Raw); g.Temperature != nil && g.Dewpoint != nil {
+		t, d := int(math.Round(float64(*g.Temperature))), int(math.Round(float64(*g.Dewpoint)))
+		w.Temperature, w.Dewpoint = &t, &d
+	}
 	if m.WindDir != nil {
 		w.WindDir = *m.WindDir
 	}

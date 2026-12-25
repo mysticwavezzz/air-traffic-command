@@ -30,18 +30,22 @@ type state struct {
 }
 
 type shift struct {
-	ID        string          `json:"id"`
-	Kind      string          `json:"kind"`
-	Role      string          `json:"role"`
-	Facility  string          `json:"facility"`
-	Player    string          `json:"player"`
-	Mentor    string          `json:"mentor,omitempty"`
-	Now       time.Time       `json:"now"`
-	Elapsed   float64         `json:"elapsed_s"`
-	Length    float64         `json:"length_s"`
-	Flow      string          `json:"flow"`
-	Weather   engine.Weather  `json:"weather"`
-	Wind      string          `json:"wind"`
+	ID       string         `json:"id"`
+	Kind     string         `json:"kind"`
+	Role     string         `json:"role"`
+	Facility string         `json:"facility"`
+	Player   string         `json:"player"`
+	Mentor   string         `json:"mentor,omitempty"`
+	Now      time.Time      `json:"now"`
+	Elapsed  float64        `json:"elapsed_s"`
+	Length   float64        `json:"length_s"`
+	Flow     string         `json:"flow"`
+	Weather  engine.Weather `json:"weather"`
+	Wind     string         `json:"wind"`
+	// ATIS is the information on the air, and Letters what was before it,
+	// newest first.
+	ATIS      *engine.ATIS    `json:"atis,omitempty"`
+	Letters   []letter        `json:"letters,omitempty"`
 	Positions []position      `json:"positions"`
 	Flights   []flight        `json:"flights"`
 	Surface   []mark          `json:"surface"`
@@ -63,6 +67,14 @@ type shift struct {
 	Staffing *engine.Staffing `json:"staffing,omitempty"`
 	Off      int              `json:"departures"`
 	On       int              `json:"arrivals"`
+}
+
+// letter is an ATIS of before.
+type letter struct {
+	Letter string    `json:"letter"`
+	At     time.Time `json:"at"`
+	Why    string    `json:"why"`
+	Text   string    `json:"text"`
 }
 
 type position struct {
@@ -89,6 +101,7 @@ type flight struct {
 	Departure bool      `json:"dep"`
 	Phase     string    `json:"phase"`
 	Ground    string    `json:"ground,omitempty"` // its phase on the surface
+	ATIS      string    `json:"atis,omitempty"`   // the letter it said it has
 	Runway    string    `json:"rwy,omitempty"`
 	Stand     string    `json:"stand,omitempty"`
 	StandID   string    `json:"stand_id,omitempty"`
@@ -107,7 +120,7 @@ type flight struct {
 	WantsAt   time.Time `json:"wants_at,omitzero"`
 	Ready     time.Time `json:"ready,omitzero"`
 	Lost      bool      `json:"lost,omitempty"` // no radio contact
-	Miles     float64   `json:"miles,omitempty"`
+	Miles     float64   `json:"miles"`
 	Seconds   float64   `json:"seconds,omitempty"`
 	Taxi      []string  `json:"taxi,omitempty"`
 	Awaits    string    `json:"awaits,omitempty"` // takeoff or crossing, at a hold line
@@ -237,6 +250,12 @@ func (s *Server) shift() *shift {
 	v := &shift{ID: g.ID, Kind: string(g.Setup.Kind), Role: string(g.Role), Facility: g.F.ID, Player: g.Player, Now: g.Now(), Elapsed: g.Elapsed().Seconds(),
 		Length: g.Length.Seconds(), Stopped: g.Stopped(), Pushes: g.PushControl, Flow: g.Flow(), Weather: w, Wind: w.Spoken(g.F.MagVarWest), Off: m.Departures, On: m.Arrivals,
 		Offered: g.Air.Offered(), Closed: []closure{}, Runways: []runway{}, Handoffs: []coord.Handoff{}, Calls: []coord.Call{}, Reliefs: []coord.Relief{}, Findings: []finding{}, Flights: []flight{}, Radio: []caption{}}
+	if v.ATIS = g.Information(); v.ATIS != nil {
+		for i := len(g.Broadcasts) - 2; i >= 0 && len(v.Letters) < 6; i-- {
+			b := g.Broadcasts[i]
+			v.Letters = append(v.Letters, letter{b.Letter, b.At, b.Why, b.Text})
+		}
+	}
 	if v.Storms = g.Air.Storms(); v.Storms == nil {
 		v.Storms = []engine.Storm{}
 	}
@@ -335,7 +354,7 @@ func (s *Server) person(id string) string {
 
 func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 	g := s.g.Shift
-	v := flight{Callsign: f.Callsign, ToName: shortest(f.Filed.DestNames), Said: f.Said(), Type: f.Type, CWT: f.CWT, From: f.Origin, To: f.Dest, Departure: f.Departure, Phase: string(f.Phase),
+	v := flight{Callsign: f.Callsign, ATIS: f.HasATIS, ToName: shortest(f.Filed.DestNames), Said: f.Said(), Type: f.Type, CWT: f.CWT, From: f.Origin, To: f.Dest, Departure: f.Departure, Phase: string(f.Phase),
 		Runway: f.Runway, StandID: f.Stand, Squawk: f.Filed.Squawk, Altitude: f.Filed.Altitude, Cruise: f.Filed.Cruise, SID: f.Filed.Procedure,
 		Exit: f.Filed.Exit, Route: f.Filed.Route, Owner: g.Board.Owners[f.Callsign], Cleared: f.Crew.Cleared, Confirmed: f.Crew.Confirmed,
 		Landing: f.Crew.Landing, Wants: string(f.Request), Ready: f.Filed.Ready, Lost: g.Silent(f)}

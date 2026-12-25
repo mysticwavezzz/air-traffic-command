@@ -52,6 +52,8 @@ type Cockpit struct {
 	wrongAt     time.Time
 	by          string
 	seen        time.Time
+	level       time.Time // since when it has been level below where it wants to be
+	turned      time.Time // since when it has been on a heading
 	watched     bool
 }
 
@@ -139,6 +141,9 @@ func (s *Session) flightDecks() {
 		}
 		if !d.Cleared && !t.OnTower {
 			s.weather(c, t, storms)
+			if !arriving && t.Ours {
+				s.wishes(c, t)
+			}
 		}
 	}
 	for cs, c := range s.cockpits {
@@ -203,6 +208,38 @@ func (s *Session) airAsk(c *Cockpit, t Target, need pilot.Need, text string) {
 		Ref: string(need), NotUntil: s.Now()})
 	s.log("pilot.request", event.SourceSim, "", c.Callsign, map[string]string{"need": string(need), "text": text})
 }
+
+// wishes has a departing crew that has been level low, or on a heading, for some
+// minutes ask about it. Some never do, and nobody asks while it waits for an
+// answer or has just had one.
+func (s *Session) wishes(c *Cockpit, t Target) {
+	d, now := c.Deck, s.Now()
+	if d.Vertical != "ALT" || d.Altitude < 3000 || d.Altitude > 15000 {
+		c.level = now
+	}
+	if d.AssignedHeading == 0 || d.Altitude < 4000 {
+		c.turned = now
+	}
+	if c.level.IsZero() {
+		c.level = now
+	}
+	if c.turned.IsZero() {
+		c.turned = now
+	}
+	patience := time.Duration(150+200*(1-c.Traits.Chatty)) * time.Second
+	if c.Traits.Chatty < 0.35 || c.Request != "" || c.Avoiding || c.Trouble != "" || !c.AskedAt.IsZero() && now.Sub(c.AskedAt) < 5*time.Minute {
+		return
+	}
+	switch {
+	case now.Sub(c.level) > patience:
+		s.airAsk(c, t, pilot.NeedHigher, "level at "+altitude(d.Altitude)+", any chance of higher?")
+	case now.Sub(c.turned) > patience+time.Minute:
+		s.airAsk(c, t, pilot.NeedOnCourse, "when able we'd like on course")
+	}
+}
+
+// altitude is a height as a crew says it.
+func altitude(ft int) string { return strconv.Itoa((ft + 50) / 100 * 100) }
 
 // seldom is among how many arrivals there is one emergency. It is more often
 // than in life, where most controllers have a few in a year.
@@ -371,6 +408,13 @@ func (s *Session) airAnswer(t radio.Transmission) bool {
 		text = "roger, we have a few more minutes, then we have to go"
 	case need == pilot.NeedDeviation && k == order.Unable:
 		text = "roger, we'll need a turn soon"
+	case need == pilot.NeedHigher || need == pilot.NeedOnCourse:
+		text = "roger, thanks"
+		if k == order.StandBy {
+			text = "standing by"
+		} else if k == order.Unable {
+			text = "no problem"
+		}
 	case k == order.StandBy:
 		text = "standing by"
 	}

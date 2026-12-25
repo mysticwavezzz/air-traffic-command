@@ -47,7 +47,7 @@ export const cabin = {
     el.hidden = p.status === 'off';
     el.className = `cab-line ${p.status} ${category(w).toLowerCase()}${this.fresh ? ' fresh' : ''}`;
     el.style.fontSize = p.statusText + 'px';
-    const text = w.fallback ? 'NO REPORT' : p.metar ? w.metar : `${b.wind.replace('/', '').replace('CALM', '00000')}${b.wind.includes('KT') ? '' : 'KT'}  ${b.qnh}`;
+    const text = (b.atis ? b.atis + '  ' : '') + (w.fallback ? 'NO REPORT' : p.metar ? w.metar : `${b.wind.replace('/', '').replace('CALM', '00000')}${b.wind.includes('KT') ? '' : 'KT'}  ${b.qnh}`);
     mount(el, JSON.stringify([t, text, s.weather, p.metar, b.use]), () => [h('time', `${t[0]}${t[1]}/${t[2]}`), h('b', { title: category(w) }, text), p.metar ? null : h('span', `RWY ${b.use || '--'}`)]);
     el.setAttribute('aria-label', `${t[0]}${t[1]} zulu, ${category(w)}, ${text}`);
   },

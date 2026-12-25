@@ -16,6 +16,10 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 	var parts []string
 	bye := ""
 	for _, o := range orders {
+		if o.Kind == order.Information && o.Wind != "" {
+			parts = append(parts, pick(r, "thanks", "copy the wind"))
+			continue
+		}
 		o.Wind, o.Traffic, o.Sequence = "", "", 0
 		switch o.Kind {
 		case order.ReadbackCorrect:
@@ -34,6 +38,15 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 			parts = append(parts, pick(r, "pushback approved", "push approved"))
 		case order.Unable, order.Approve, order.Roger:
 			parts = append(parts, "roger")
+		case order.Information:
+			switch {
+			case o.Text == "":
+				parts = append(parts, strings.TrimPrefix(o.Altimeter, "altimeter "))
+			case order.Spell(o.Text) == c.ATIS:
+				parts = append(parts, pick(r, "we have ", "and we have ")+c.ATIS)
+			default:
+				parts = append(parts, pick(r, "we'll get ", "we'll pick up ")+order.Spell(o.Text))
+			}
 		case order.PilotDeviation:
 			parts = append(parts, "roger, copied the number, we'll call")
 		case order.SayAgain:
@@ -55,9 +68,14 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 		}
 	}
 	text := strings.Join(slices.Compact(parts), ", ")
-	// A crew that is new to this hesitates now and then.
-	if r.Float64() < 0.12*(1-c.Traits.Experience) {
-		text = "uh, " + text
+	// A crew that is new to this hesitates now and then, more so with a lot to
+	// repeat.
+	if r.Float64() < (0.08+0.04*float64(len(parts)))*(1-c.Traits.Experience) {
+		if n := len(parts); n > 2 && r.Float64() < 0.4 {
+			text = strings.Join(parts[:n-1], ", ") + ", and, uh, " + parts[n-1]
+		} else {
+			text = pick(r, "uh, ", "okay, ", "um, ") + text
+		}
 	}
 	first := 0.15 + 0.2*c.Traits.Experience
 	if len(orders) == 1 && r.Float64() < first {

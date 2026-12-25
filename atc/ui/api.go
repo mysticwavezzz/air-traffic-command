@@ -75,7 +75,7 @@ var mayWatch = []string{"facility", "chart", "map", "library", "scenarios"}
 
 // secret are events that the people in the simulation do not notice when
 // they happen. They come out in the debriefing.
-var secret = []string{"pilot.deviation", "radio.readback_error"}
+var secret = []string{"pilot.deviation", "radio.readback_error", "radio.readback_missed", "radio.no_answer", "avionics.set", "pilot.decision", "clearance.accepted"}
 
 // events sends what is entered in the log of the shift, or of the world
 // outside of one, as it happens. after or the header Last-Event-ID say where

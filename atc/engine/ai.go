@@ -90,14 +90,29 @@ func (s *Session) tell(who string, f *Flight, orders ...order.Order) bool {
 	if s.advise != nil {
 		return s.advised(f, orders)
 	}
-	cl, err := s.Instruct(who, policy.RoleController, f.Callsign, orders, "")
+	if k := orders[0].Kind; k == order.ReadbackCorrect || k == order.Push || k == order.Taxi {
+		if o := s.informs(f); o != nil {
+			orders = append(orders, *o)
+		}
+	}
+	cl, err := s.Instruct(who, policy.RoleController, f.Callsign, orders, s.misspeaks(f, orders))
 	if err != nil {
 		s.log("error", s.sourceOf(who), who, f.Callsign, map[string]string{"what": "instruction", "error": err.Error()})
 		s.aiBusy[who] = s.Now().Add(20 * time.Second)
 		return true
 	}
 	f.Request = "" // it has been answered
-	s.aiBusy[who] = s.Now().Add(radio.Duration(cl.Text) + time.Duration(1+s.rng.IntN(2))*time.Second)
+	think := time.Duration(1+s.rng.IntN(2)) * time.Second
+	n := 0
+	for _, pos := range s.Board.Owners {
+		if s.Board.Staff(pos) == who {
+			n++
+		}
+	}
+	if n > 8 {
+		think += time.Duration(min(n-8, 6)) * 250 * time.Millisecond // more to look at between calls
+	}
+	s.aiBusy[who] = s.Now().Add(radio.Duration(cl.Text) + think)
 	return true
 }
 
@@ -123,10 +138,51 @@ func (s *Session) contact(pos string) order.Order {
 	return order.Order{Kind: order.Contact, Position: k, Frequency: p.Frequency}
 }
 
+// overhears reports whether an AI controller does not notice that something was
+// read back wrong. It happens to people too, but here never with a runway in
+// it: what follows is a crew on a wrong code or a wrong frequency, which
+// somebody has to sort out.
+func (s *Session) overhears(cl *order.Clearance) bool {
+	if s.Cfg.ErrorRate == 0 || slices.ContainsFunc(cl.Orders, func(o order.Order) bool {
+		return o.Runway != "" || len(o.HoldShort) > 0 || len(o.Cross) > 0 || o.Kind != order.ClearIFR && o.Kind != order.Contact
+	}) {
+		return false
+	}
+	return s.of(cl.ID, "hears back") < 0.1*s.Cfg.ErrorRate
+}
+
+// misspeaks is a transmission in which an AI controller says a frequency wrong
+// and corrects itself, or "" for one like any other.
+func (s *Session) misspeaks(f *Flight, orders []order.Order) string {
+	o := orders[0]
+	if o.Kind != order.Contact || len(orders) > 1 || len(o.Frequency) < 5 {
+		return ""
+	}
+	text, n := order.Written.Transmission(f.said(), orders), s.of(f.Callsign+o.Frequency+strconv.Itoa(len(f.Clearances)), "says")
+	switch {
+	case n < 0.012*s.Cfg.ErrorRate:
+		wrong := []byte(o.Frequency)
+		i := len(wrong) - 1
+		if wrong[i] == '.' {
+			return ""
+		}
+		wrong[i] = '0' + (wrong[i]-'0'+1)%10
+		return strings.Replace(text, o.Frequency, string(wrong)+", correction, "+o.Frequency, 1)
+	case n > 0.75:
+		return text + ", " + []string{"good day", "have a good flight", "so long"}[s.stable(s.Board.Owners[f.Callsign], "bye")%3]
+	}
+	return ""
+}
+
 // corrects repeats a clearance that was read back wrong.
 func (s *Session) corrects(who, pos string) bool {
 	for _, f := range s.Flights() {
 		if f.wrong == nil || s.Board.Owners[f.Callsign] != pos || s.Now().Before(f.LostTill) {
+			continue
+		}
+		if s.advise == nil && s.overhears(f.wrong) {
+			s.log("radio.readback_missed", s.sourceOf(who), who, f.Callsign, map[string]string{"id": f.wrong.ID, "what": f.missed})
+			f.wrong = nil
 			continue
 		}
 		os := slices.Clone(f.wrong.Orders)
@@ -544,6 +600,9 @@ func (s *Session) towers(who, pos string) bool {
 		}
 		if f.Request == pilot.NeedLanding && f.Seconds > 60 {
 			return s.tell(who, f, order.Order{Kind: order.ContinueApch, Runway: f.Runway})
+		}
+		if f.Request == pilot.NeedWind {
+			return s.tell(who, f, order.Order{Kind: order.Information, Wind: wind})
 		}
 	}
 	for _, f := range fs {

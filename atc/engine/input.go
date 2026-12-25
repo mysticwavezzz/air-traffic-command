@@ -311,6 +311,9 @@ func (s *Session) Briefing(position string) []coord.BriefItem {
 		{Topic: "Weather", Text: w.METAR},
 		{Topic: "Runways", Text: "configuration " + s.flow},
 	}
+	if a := s.Information(); a != nil {
+		items[0].Text = "information " + a.Letter + ", " + w.METAR
+	}
 	var closed []string
 	for _, n := range slices.Concat(s.pairs(), s.F.Taxiways()) {
 		if why := s.Surf.Closed(n); why != "" {

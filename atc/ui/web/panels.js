@@ -9,12 +9,14 @@ export const panels = {
   /** The runways in use, the wind and the altimeter, as they fit in a line. */
   brief_() {
     const s = this.s, w = s.weather, alt = /\bA(\d\d)(\d\d)\b/.exec(w.metar || ''), m = /^(\S+) at (\d+)(?:.*?gust\w*\s*(\d+))?/i.exec(s.wind || '');
-    return { use: [...new Set(s.runways.flatMap(r => r.use))].join(' '), qnh: alt ? alt[1] + '.' + alt[2] : '29.92', wind: w.fallback ? 'CALM' : m ? `${m[1]}/${m[2].padStart(2, '0')}${m[3] ? 'G' + m[3] : ''}` : (s.wind || 'calm').toUpperCase() };
+    return { atis: s.atis?.letter || '', use: [...new Set(s.runways.flatMap(r => r.use))].join(' '), qnh: alt ? alt[1] + '.' + alt[2] : '29.92', wind: w.fallback ? 'CALM' : m ? `${m[1]}/${m[2].padStart(2, '0')}${m[3] ? 'G' + m[3] : ''}` : (s.wind || 'calm').toUpperCase() };
   },
   simple() {
     if (!this.s || this.gone) return;
     const s = this.s, w = s.weather, E = this.el, b = this.brief_(), on = id => this.wins[id]?.state.open || this.only === id;
-    if (on('weather')) mount(E.weather, JSON.stringify([w, s.wind]), () => [h('p.metar', w.fallback ? 'No report for this time. Calm and clear weather is made up.' : w.metar),
+    if (on('weather')) mount(E.weather, JSON.stringify([w, s.wind, s.atis?.letter, s.atis?.at, !!app.state.voice?.speaks]), () => [s.atis ? h('section.atis', h('header', h('b', { title: 'Information on the air' }, s.atis.letter), h('span', `ATIS, recorded ${zulu(s.atis.at)}Z`), app.state.voice?.speaks ? h('button.quiet', { type: 'button', 'data-key': 'atis', onclick: () => this.radio?.broadcast(s.atis) }, 'Listen') : null),
+      h('p', s.atis.text), s.atis.made_up ? h('p.none', 'There is no real observation for this time; the weather is made up.') : null,
+      (s.letters || []).length ? h('details', h('summary', 'Earlier'), h('ul', s.letters.map(l => h('li', { title: l.text }, h('b', l.letter), ` ${zulu(l.at)}Z, ${l.why === 'first' ? 'at the start' : l.why === 'runways' ? 'other runways before' : l.why}`)))) : null) : null, h('p.metar', w.fallback ? 'No report for this time. Calm and clear weather is made up.' : w.metar),
       h('dl', [['Wind', w.fallback ? 'calm' : s.wind], ['Altimeter', b.qnh], ['Visibility', (w.visibility_sm || 10) + ' SM'], ['Ceiling', w.ceiling_ft ? w.ceiling_ft.toLocaleString('en-US') + ' ft' : 'none'], ['Runways', b.use || 'none']].map(([k, v]) => h('div', h('dt', k), h('dd', v))))]);
     this.pushKey?.setAttribute('aria-pressed', String(!!s.push_control));
     if (on('field')) this.runways(E.field);
@@ -61,7 +63,7 @@ export const panels = {
   runways(el) {
     const s = this.s, far = 12, c = this.kind === 'tower' ? this.coming() : { near: [], far: [] };
     const line = [c.near, c.far].map(l => l.map(t => [t.cs, Math.round(t.nm), t.rwy, Math.round(t.min), t.coast]));
-    const row = t => h('button' + (t.cs === this.selected ? '.on' : ''), { type: 'button', 'data-key': 'c' + t.cs, onclick: () => this.select(t.cs) }, `${t.cs.padEnd(8)}${(t.type || '').padEnd(5)}${(t.rwy || '--').padEnd(4)}${String(Math.round(t.nm)).padStart(3)} NM${t.min === null ? '' : String(Math.round(t.min)).padStart(4) + ' MIN'}${t.coast ? ' CST' : ''}`);
+    const row = t => h('button' + (t.cs === this.selected ? '.on' : ''), { type: 'button', 'data-key': 'c' + t.cs, title: `${t.cs}, ${t.type || 'type unknown'}: ${Math.round(t.nm)} miles${t.min === null ? '' : ', about ' + Math.round(t.min) + ' minutes'}`, onclick: () => this.select(t.cs) }, `${t.cs.padEnd(8)}${(t.rwy || '--').padEnd(3)}${String(Math.round(t.nm)).padStart(4)}NM${t.min === null ? '' : String(Math.round(t.min)).padStart(4) + 'M'}${t.coast ? ' CST' : ''}`);
     const seq = this.kind !== 'tower' ? null : h('div.seq', [['WITH APPROACH', c.near], ['EXPECTED', c.far]].map(([name, l]) => h('div', h('small', name + (l.length ? '' : ': NONE')), l.slice(0, 6).map(row), l.length > 6 ? h('small', `AND ${l.length - 6} MORE`) : null)));
     const rows = s.runways.flatMap(r => (r.use.length ? r.use : [r.id.split('/')[0]]).map(end => ({ r, end,
       due: s.flights.filter(f => f.phase === 'final' && f.rwy === end).sort((a, b) => a.miles - b.miles),

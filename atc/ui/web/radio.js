@@ -112,6 +112,8 @@ export class Radio {
       this.say(this.air, c.ch + '|' + c.from + '|' + c.at, { who: c.voice || c.from, text: c.speech, tone: c.tone || '', clear: !sound.get('effect') });
     }
   }
+  /** Plays the recorded information, as a crew hears it. */
+  broadcast(a) { this.say(this.line, 'atis|' + a.letter + a.at + '|' + Date.now(), { who: 'ATIS', text: a.text, tone: '', clear: !sound.get('effect') }); }
   /** Plays what others say on the telephone, in the other ear as it were: it
    *  has a queue of its own, and the radio is turned down for it. */
   phone(call, line, who) { this.say(this.line, 'call|' + call + '|' + line.at + line.text, { who, text: line.text, tone: '', clear: true }); }
