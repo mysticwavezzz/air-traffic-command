@@ -29,6 +29,10 @@ func (s *Session) controllers() {
 			staff = append(staff, st)
 		}
 	}
+	for _, what := range s.Air.Around() {
+		cs, _, _ := strings.Cut(what, " ")
+		s.log("center.flow", event.SourceSystem, "", cs, map[string]string{"what": what})
+	}
 	for _, who := range staff {
 		s.desk(who)
 		if s.worksRadar(who) {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,12 +13,14 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/mmp/vice/atc/coord"
+	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/game"
 	"github.com/mmp/vice/atc/store"
 )
@@ -110,11 +113,15 @@ func (w *window) begin(positions string) {
 type ears struct {
 	mu    sync.Mutex
 	words string
+	fail  func() error // instead of recognizing anything
 }
 
 func (e *ears) Recognize(audio []int16) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.fail != nil {
+		return "", e.fail()
+	}
 	return e.words, nil
 }
 
@@ -618,4 +625,41 @@ func callState(calls []coord.Call, id int, s coord.CallState) bool {
 		}
 	}
 	return false
+}
+
+// TestRecognizerFails: whatever becomes of the recognizer, nobody is told
+// anything, the frequency is free again, the clock goes on and the record says
+// what happened. When it works again, so does the radio.
+func TestRecognizerFails(t *testing.T) {
+	w := open(t)
+	w.begin(`"RIC_DEL"`)
+	e := w.speech()
+	for name, fail := range map[string]func() error{
+		"error":   func() error { return errors.New("the model is gone") },
+		"panic":   func() error { panic("index out of range") },
+		"nothing": func() error { return nil },
+	} {
+		commands := w.s.g.Shift.Metrics().Commands
+		e.mu.Lock()
+		e.fail = fail
+		e.mu.Unlock()
+		w.key("1")
+		if h := w.say(e, 0, "anything"); h.OK || h.Why == "" {
+			t.Errorf("%s: %+v", name, h)
+		}
+		now := w.state(0).Now
+		if s := w.state(5); !s.Now.After(now) || w.s.g.Shift.Metrics().Commands != commands {
+			t.Errorf("%s: the shift does not go on as before", name)
+		}
+		es := w.s.g.Shift.Log.All()
+		if i := slices.IndexFunc(es, func(e event.Event) bool { return e.Type == "radio.unheard" }); i < 0 || es[i].Data["reason"] == "" {
+			t.Errorf("%s: not in the record", name)
+		}
+	}
+	e.mu.Lock()
+	e.fail = nil
+	e.mu.Unlock()
+	if h := w.say(e, 0, "Nobody 1, radio check"); h.Heard == "" {
+		t.Errorf("%+v", h)
+	}
 }

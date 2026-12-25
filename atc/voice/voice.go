@@ -193,7 +193,12 @@ func (m *Mic) Release() <-chan Heard {
 	return out
 }
 
-func (m *Mic) recognize(audio []int16) Heard {
+func (m *Mic) recognize(audio []int16) (h Heard) {
+	defer func() {
+		if x := recover(); x != nil { // a broken model must not take the shift with it
+			h = Heard{Err: fmt.Errorf("speech recognition failed: %v", x)}
+		}
+	}()
 	held := time.Duration(len(audio)) * time.Second / Rate
 	l, ok := m.rec.(Listener)
 	if !ok {
@@ -202,7 +207,7 @@ func (m *Mic) recognize(audio []int16) Heard {
 		return Heard{Text: text, Confidence: plausible(text, held), Err: err}
 	}
 	text, sure, err := l.Hear(audio, false)
-	h := Heard{Text: text, Confidence: min(plausible(text, held), trust(sure)), Err: err}
+	h = Heard{Text: text, Confidence: min(plausible(text, held), trust(sure)), Err: err}
 	if err != nil || m.Understood == nil || m.Understood(h.Text, h.Confidence) {
 		return h
 	}
@@ -511,15 +516,21 @@ func (s *Speaker) make(who, words string, st Style) (*Audio, error) {
 		s.order = s.order[1:]
 	}
 	go func() {
-		var err error
-		if x, ok := s.syn.(Streamer); ok {
-			err = x.Stream(Parts(text), st, a.add)
-		} else {
-			var pcm []int16
-			if pcm, err = s.syn.Speak(text, st.Voice, st.Seed); err == nil {
+		err := func() (err error) {
+			defer func() {
+				if x := recover(); x != nil { // captions still tell what was said
+					err = fmt.Errorf("the voices failed: %v", x)
+				}
+			}()
+			if x, ok := s.syn.(Streamer); ok {
+				return x.Stream(Parts(text), st, a.add)
+			}
+			pcm, err := s.syn.Speak(text, st.Voice, st.Seed)
+			if err == nil {
 				_ = a.add(pcm)
 			}
-		}
+			return err
+		}()
 		a.finish(err)
 		if err != nil { // the next try may work
 			s.mu.Lock()

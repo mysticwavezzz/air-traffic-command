@@ -25,11 +25,14 @@ type Input struct {
 	Role policy.Role `json:"role"`
 	Kind string      `json:"kind"`
 
-	Callsign string        `json:"callsign,omitempty"`
-	Text     string        `json:"text,omitempty"`
-	Heard    float64       `json:"heard,omitempty"` // confidence of the speech recognizer; 0 for text
-	Orders   []order.Order `json:"orders,omitempty"`
-	Wait     bool          `json:"wait,omitempty"` // transmit when nobody else is talking, not at once
+	Callsign string  `json:"callsign,omitempty"`
+	Text     string  `json:"text,omitempty"`
+	Heard    float64 `json:"heard,omitempty"` // confidence of the speech recognizer; 0 for text
+	// Second is what a second hearing made of it, if neither made sense. It is
+	// only kept for the record.
+	Second string        `json:"second,omitempty"`
+	Orders []order.Order `json:"orders,omitempty"`
+	Wait   bool          `json:"wait,omitempty"` // transmit when nobody else is talking, not at once
 	// Spoken is for how many seconds the key was held to say Text, and Ago how
 	// long ago it was let go; recognizing the words takes time, during which
 	// the crew was already thinking.
@@ -48,7 +51,7 @@ type Input struct {
 const (
 	DoSay          = "say"           // Text as spoken or typed
 	DoKeyDown      = "key_down"      // the microphone's key is pressed: the frequency is taken
-	DoKeyUp        = "key_up"        // it is let go and nothing came of it
+	DoKeyUp        = "key_up"        // it is let go and nothing came of it, with Text as the reason
 	DoInstruct     = "instruct"      // Orders to Callsign
 	DoHandoff      = "handoff"       // offer Callsign To
 	DoAccept       = "accept"        // the handoff of Callsign
@@ -94,6 +97,7 @@ func (s *Session) Do(in Input) (Output, error) {
 		s.log("command.rejected", event.SourcePlayer, in.Who, in.Callsign, map[string]string{"kind": in.Kind, "reason": ErrReadOnly.Error()})
 		return Output{}, ErrReadOnly
 	}
+	s.second = in.Second
 	s.waits, s.spoken, s.ago = in.Wait, seconds(in.Spoken), seconds(min(max(in.Ago, 0), 10))
 	out, err := s.do2(in)
 	s.waits, s.spoken, s.ago = false, 0, 0
@@ -110,6 +114,10 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		s.key(in.Who, true)
 	case DoKeyUp:
 		s.key(in.Who, false)
+		if in.Text != "" {
+			// Not a mistake of anybody's: the microphone or the recognizer failed.
+			s.log("radio.unheard", s.sourceOf(in.Who), in.Who, "", map[string]string{"reason": in.Text})
+		}
 	case DoSay:
 		s.key(in.Who, false)
 		var r radio.Result

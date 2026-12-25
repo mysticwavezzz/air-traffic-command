@@ -177,6 +177,12 @@ func describe(e event.Event) (kind, text string) {
 		return "radio", e.Actor + ": (blocked) " + d["text"]
 	case "radio.unclear":
 		return "radio", e.Actor + ": \"" + d["text"] + "\" was not understood: " + d["reason"]
+	case "radio.unheard":
+		return "radio", e.Actor + " said something that was not recognized: " + d["reason"]
+	case "center.flow":
+		return "traffic", d["what"]
+	case "staffing.suggested":
+		return "staffing", d["text"]
 	case "flight.departed":
 		return "flight", e.Entity + " took off from runway " + d["runway"]
 	case "flight.landed":

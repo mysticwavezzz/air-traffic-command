@@ -4,6 +4,9 @@ import "testing"
 
 func TestTidy(t *testing.T) {
 	for in, want := range map[string]string{
+		"Cargo South 369, or 8 Runway 2":               "Cargo South 3698 Runway 2",
+		"Cargo South 369\u00a0or\u00a08 Runway 2":      "Cargo South 3698 Runway 2",
+		"Delta niner or 8 Runway 2":                    "Delta nine 8 Runway 2",
 		"November 39 or 78, cross runway 2":            "November 3978, cross runway 2",
 		"Contact Ground 121.9er.":                      "Contact Ground 121.9.",
 		"United 4-9 or 2-5. Wind 3-1-0 at 1-4":         "United 4925. Wind 310 at 14",

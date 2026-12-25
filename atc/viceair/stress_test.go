@@ -64,6 +64,12 @@ func TestStress(t *testing.T) {
 		n := map[string]int{}
 		for _, e := range s.Log.Since(0) {
 			switch e.Type {
+			case "center.flow":
+				for _, w := range []string{"held", "released", "later"} {
+					if strings.Contains(e.Data["what"], w) {
+						n["center: "+w]++
+					}
+				}
 			case "pilot.request":
 				n["asks "+e.Data["need"]]++
 			case "pilot.answered":

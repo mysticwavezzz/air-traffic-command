@@ -67,6 +67,9 @@ type Node struct {
 	Label string  `json:"label,omitempty"`
 	Area  string  `json:"area,omitempty"` // parking only: which ramp it is on
 
+	// Basis is where its place is from. It follows from the kind.
+	Basis Verification `json:"basis,omitempty"`
+
 	P Point `json:"-"`
 }
 
@@ -76,6 +79,9 @@ type Edge struct {
 	Kind     string   `json:"kind"`
 	Name     string   `json:"name,omitempty"`     // taxiway designator
 	Protects []string `json:"protects,omitempty"` // runways an aircraft here is occupying
+
+	// Basis is where its course is from. It follows from the kind.
+	Basis Verification `json:"basis,omitempty"`
 
 	Length float64 `json:"-"`
 }
@@ -328,7 +334,33 @@ func (f *Facility) finish() error {
 	return nil
 }
 
+// basis says where the parts of the map are from: runways are where the
+// published data have them, taxiways and hold points were read from the
+// chart, and stands and the ways over the ramps are published nowhere.
+func (f *Facility) basis() {
+	of := func(runway, ramp bool) Verification {
+		switch {
+		case f.Fictional:
+			return Fictional
+		case runway:
+			return Official
+		case ramp:
+			return Approximate
+		}
+		return ChartDerived
+	}
+	for i := range f.Nodes {
+		n := &f.Nodes[i]
+		n.Basis = of(n.Kind == KindRunway, n.Kind == KindParking)
+	}
+	for i := range f.Edges {
+		e := &f.Edges[i]
+		e.Basis = of(e.Kind == EdgeRunway, e.Kind == EdgeRamp)
+	}
+}
+
 func (f *Facility) index() {
+	f.basis()
 	f.node = make(map[string]*Node, len(f.Nodes))
 	f.adj = make(map[string][]Arc)
 	for i := range f.Nodes {

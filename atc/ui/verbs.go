@@ -390,11 +390,23 @@ func (s *Server) library(q struct {
 	}
 	type rule struct {
 		policy.Rule
-		Level string `json:"level"`
+		Level  string               `json:"level"`
+		Seen   policy.Observability `json:"observability"`
+		Sees   string               `json:"sees,omitempty"`
+		Graded bool                 `json:"graded"` // on the date in the simulation
+		Why    string               `json:"why,omitempty"`
+	}
+	now := game.DefaultStart
+	if s.g != nil {
+		now = s.now()
 	}
 	rs := []rule{}
 	for _, r := range policy.Search(q.Query, q.Topic, policy.Status(q.Status), mode) {
-		rs = append(rs, rule{r, r.Severity.String()})
+		x := rule{Level: r.Severity.String()}
+		x.Rule, _, _ = r.On(now)
+		x.Seen, x.Sees = r.Observability()
+		x.Graded, x.Why = policy.Graded(r.ID, now, mode, "KRIC")
+		rs = append(rs, x)
 	}
 	return rs, nil
 }

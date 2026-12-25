@@ -173,8 +173,11 @@ func (s *Session) Say(who string, role policy.Role, text string, heard float64) 
 			s.query(who, r)
 		}
 		s.metrics.Clarified++
-		s.log("radio.unclear", s.sourceOf(who), who, r.Callsign, map[string]string{"text": text, "reason": r.Reason,
-			"confidence": strconv.FormatFloat(r.Confidence, 'f', 2, 64)})
+		data := map[string]string{"text": text, "reason": r.Reason, "confidence": strconv.FormatFloat(r.Confidence, 'f', 2, 64)}
+		if s.second != "" {
+			data["second"] = s.second
+		}
+		s.log("radio.unclear", s.sourceOf(who), who, r.Callsign, data)
 		return r, nil, nil
 	case radio.Cancel:
 		return r, nil, nil
@@ -373,14 +376,22 @@ func consonants(name string) string {
 	return string(out)
 }
 
-// find records a finding.
+// find records a finding. Nobody is held to a rule that was not in force on
+// the day, or that nobody has read; then it is only noted.
 func (s *Session) find(fd policy.Finding, who, pos, callsign string, cause uint64) {
 	var causes []uint64
 	if cause != 0 {
 		causes = append(causes, cause)
 	}
-	ev := s.log("rule.finding", event.SourceSystem, who, callsign, map[string]string{"rule": fd.Rule,
-		"severity": fd.Severity.String(), "text": fd.Text, "position": pos}, causes...)
+	graded, why := policy.Graded(fd.Rule, s.Now(), s.Cfg.Mode, s.F.ID)
+	if !graded {
+		fd.Severity = policy.Info
+	}
+	data := map[string]string{"rule": fd.Rule, "severity": fd.Severity.String(), "text": fd.Text, "position": pos}
+	if !graded {
+		data["ungraded"] = why
+	}
+	ev := s.log("rule.finding", event.SourceSystem, who, callsign, data, causes...)
 	s.Findings = append(s.Findings, Finding{fd, s.Now(), ev.Seq, who, pos, callsign})
 }
 

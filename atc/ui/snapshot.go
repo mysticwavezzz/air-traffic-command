@@ -54,8 +54,10 @@ type shift struct {
 	Findings  []finding       `json:"findings"`
 	Storms    []engine.Storm  `json:"storms"` // cells as the radar shows them
 	InCharge  bool            `json:"in_charge,omitempty"`
-	Off       int             `json:"departures"`
-	On        int             `json:"arrivals"`
+	// Staffing is a change of positions that whoever is in charge suggests.
+	Staffing *engine.Staffing `json:"staffing,omitempty"`
+	Off      int              `json:"departures"`
+	On       int              `json:"arrivals"`
 }
 
 type position struct {
@@ -217,7 +219,7 @@ func (s *Server) shift() *shift {
 	if v.Storms = g.Air.Storms(); v.Storms == nil {
 		v.Storms = []engine.Storm{}
 	}
-	v.InCharge = g.InCharge
+	v.InCharge, v.Staffing = g.InCharge, g.Suggested
 	if v.Offered == nil {
 		v.Offered = []string{}
 	}

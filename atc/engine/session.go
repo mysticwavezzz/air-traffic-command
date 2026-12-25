@@ -131,6 +131,9 @@ type Config struct {
 	World    World
 	Seed     uint64
 	Mode     policy.Mode
+	// Rules is the version of the rules that the shift began with, "" if it
+	// was before they had one.
+	Rules string
 	// ErrorRate scales how often crews mishear; 1 is normal and 0 never.
 	ErrorRate float64
 	// Player is who the person at the controls is; Positions are what they
@@ -164,11 +167,15 @@ type Session struct {
 	rng     *rand.Rand
 	last    map[string]*lastDeparture // by runway pair
 	flow    string
-	chosen  string                       // the configuration that somebody has decided on
-	landing string                       // the runways that arrivals are sent to
-	spaced  bool                         // the tower has asked approach for room to depart
-	hooks   map[int]func(outcome string) // what answered phone calls lead to
-	aiBusy  map[string]time.Time
+	second  string // see Input.Second
+	// Suggested is what whoever is in charge would change, or nil.
+	Suggested            *Staffing
+	busySince, calmSince time.Time
+	chosen               string                       // the configuration that somebody has decided on
+	landing              string                       // the runways that arrivals are sent to
+	spaced               bool                         // the tower has asked approach for room to depart
+	hooks                map[int]func(outcome string) // what answered phone calls lead to
+	aiBusy               map[string]time.Time
 	// promised holds the routes that AI ground has given out lately.
 	promised map[string]promise
 	metrics  Metrics
@@ -249,8 +256,11 @@ func New(cfg Config) (*Session, error) {
 		s.Channels[p.ID] = &radio.Channel{Name: p.ID}
 	}
 	s.Board = coord.New(ps, func(n coord.Notice) { s.log(n.Type, event.SourceSystem, "", n.Entity, n.Data) })
-	s.log("session.started", event.SourceSystem, cfg.Player, s.F.ID, map[string]string{
-		"seed": strconv.FormatUint(cfg.Seed, 10), "mode": string(cfg.Mode), "fictional": strconv.FormatBool(s.F.Fictional)})
+	began := map[string]string{"seed": strconv.FormatUint(cfg.Seed, 10), "mode": string(cfg.Mode), "fictional": strconv.FormatBool(s.F.Fictional)}
+	if cfg.Rules != "" {
+		began["rules"] = cfg.Rules
+	}
+	s.log("session.started", event.SourceSystem, cfg.Player, s.F.ID, began)
 	for _, p := range ps {
 		s.log("position.opened", event.SourceSystem, "", p.ID, map[string]string{"staff": p.Staff})
 	}
@@ -413,6 +423,7 @@ func (s *Session) Step() {
 	}
 	if s.metrics.Ticks%60 == 0 {
 		s.spacing()
+		s.staffing()
 	}
 	if s.metrics.Ticks%300 == 0 {
 		s.chooseFlow()

@@ -201,3 +201,30 @@ func TestSpeakable(t *testing.T) {
 		}
 	}
 }
+
+// broken is a model that fails, first in one way and then in another.
+type broken struct{ fails int }
+
+func (b *broken) Speak(text, voice string, seed uint32) ([]int16, error) {
+	switch b.fails++; b.fails {
+	case 1:
+		return nil, errors.New("the model is gone")
+	case 2:
+		panic("index out of range")
+	}
+	return []int16{1}, nil
+}
+
+// TestVoicesFail: voices that fail say so, take nothing else down, and are
+// tried again.
+func TestVoicesFail(t *testing.T) {
+	s := NewSpeaker(&broken{})
+	defer s.Close()
+	for i, want := range []bool{false, false, true} {
+		pcm, err := s.Speak("DAL1", "good morning")
+		if (err == nil) != want || want != (len(pcm) > 0) {
+			t.Errorf("try %d: %d samples, %v", i+1, len(pcm), err)
+		}
+		time.Sleep(20 * time.Millisecond) // it is forgotten after it is reported
+	}
+}

@@ -171,7 +171,8 @@ type Settings struct {
 	Sessions  int           `json:"sessions"` // so far
 	Cases     int           `json:"cases"`
 	Inquiries int           `json:"inquiries"`
-	Left      time.Time     `json:"left"` // when it was last stored, by the wall clock
+	Rules     string        `json:"rules,omitempty"` // the version of the rules it was last played with
+	Left      time.Time     `json:"left"`            // when it was last stored, by the wall clock
 }
 
 // live is a shift that has been saved in progress.
@@ -254,7 +255,7 @@ func Create(e *Env, st *store.Store, o Options) (*Game, error) {
 	}
 	now := e.Clock().UTC()
 	g := &Game{Env: e, St: st, Save: store.Save{ID: o.ID, Name: o.Name, Mode: string(o.Mode), Created: now, Updated: now, App: App},
-		Settings: Settings{Cap: world.DefaultCap, ErrorRate: 1, Seed: o.Seed}, Profile: p, World: w}
+		Settings: Settings{Cap: world.DefaultCap, ErrorRate: 1, Seed: o.Seed, Rules: policy.RuleSet}, Profile: p, World: w}
 	if ms := w.Mentors("ground"); len(ms) > 0 && o.Mode != policy.Sandbox {
 		p.Mentor = ms[0].ID
 		p.Tell(w.Now, ms[0].Name, "Welcome. I will be with you while you learn. Start with the lesson \""+lessonTitle("orientation")+"\". The simulation keeps going when you are away, so take the time you need.", "")
@@ -286,6 +287,11 @@ func Open(e *Env, st *store.Store, id string) (*Game, error) {
 		return nil, err
 	}
 	g.written = g.World.Head - 1
+	if was := g.Settings.Rules; was != policy.RuleSet {
+		// Shifts that were worked keep the rules they had.
+		g.Settings.Rules = policy.RuleSet
+		g.Profile.Tell(g.World.Now, "the training department", "The rules of the simulation have changed since you were last here (version "+policy.RuleSet+"). New shifts go by them. What you have worked is not judged again.", "")
+	}
 	if err := st.Verify(id, "world", g.World.Digest); err != nil {
 		return nil, err
 	}
@@ -487,7 +493,7 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	if o.Length > 12*time.Hour {
 		return nil, errors.New("a shift is at most 12 hours long")
 	}
-	u := Setup{Kind: o.Kind, Mode: g.Profile.Mode, Player: player, Role: o.Role, Length: o.Length, Relief: o.Relief, Rate: o.Rate, ErrorRate: g.Settings.ErrorRate, Calm: o.Calm && o.Kind != Work}
+	u := Setup{Kind: o.Kind, Mode: g.Profile.Mode, Rules: policy.RuleSet, Player: player, Role: o.Role, Length: o.Length, Relief: o.Relief, Rate: o.Rate, ErrorRate: g.Settings.ErrorRate, Calm: o.Calm && o.Kind != Work}
 	if o.Kind == Exam {
 		if err := g.exam(&u, &o); err != nil {
 			return nil, err
@@ -718,6 +724,10 @@ func (g *Game) End() (*Record, error) {
 	events := s.Log.All()
 	kinds := g.Env.kinds()
 	r := &Record{Setup: s.Setup, Inputs: s.Inputs, Ticks: s.Metrics().Ticks, Digest: s.Digest(), End: s.Now(), Report: review.Assess(events, player), Events: len(events)}
+	if s.Rules != "" {
+		r.Report.Rules = policy.At(s.Mode, s.F.ID, s.Start())
+		r.Report.Rules.Revision = s.Rules
+	}
 	dur, pos, ks := worked(events, player, kinds)
 	entry := career.Shift{Session: s.ID, Kinds: ks, Positions: pos, From: s.Start(), To: s.Now(), Worked: dur, Score: r.Report.Score, Practice: s.Kind != Work,
 		Override: s.Override, Aircraft: r.Report.Aircraft, Mentor: s.Mentor, Scenario: s.Scenario}

@@ -206,7 +206,8 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, problem{"speech recognition is not installed", "no_speech"})
 		return
 	}
-	defer s.keyUp()
+	why := ""
+	defer func() { s.keyUp(why) }()
 	if err := mic.Press(); err != nil {
 		refuse(w, http.StatusConflict, "failed", err)
 		return
@@ -217,10 +218,12 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case h.Err != nil:
 		out.Why = h.Err.Error()
+		why = out.Why
 	case h.Cancelled:
 		out.Why = "the button was not held long enough"
 	case h.Text == "":
 		out.Why = "nothing was understood"
+		why = out.Why
 	default:
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -263,19 +266,20 @@ func (s *Server) key(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// keyUp gives the frequency back when nothing came of a transmission.
-func (s *Server) keyUp() {
+// keyUp gives the frequency back when nothing came of a transmission, and
+// has it noted why if it was not the speaker who let go too soon.
+func (s *Server) keyUp(why string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.voice.keyed && s.g != nil && s.g.Shift != nil {
 		s.voice.keyed = false
-		_, _ = s.g.Shift.Act(engine.Input{Kind: engine.DoKeyUp})
+		_, _ = s.g.Shift.Act(engine.Input{Kind: engine.DoKeyUp, Text: why})
 	}
 }
 
 func (s *Server) onRadio(h voice.Heard, released time.Time) (bool, string) {
 	s.voice.keyed = false
-	out, err := s.g.Shift.Act(engine.Input{Kind: engine.DoSay, Text: h.Text, Heard: h.Confidence, Spoken: round(h.Audio.Seconds(), 1),
+	out, err := s.g.Shift.Act(engine.Input{Kind: engine.DoSay, Text: h.Text, Second: h.Second, Heard: h.Confidence, Spoken: round(h.Audio.Seconds(), 1),
 		Ago: round(time.Since(released).Seconds(), 1)})
 	if out.Clearance != nil {
 		s.voice.waits = append(s.voice.waits, waiting{out.Clearance.Callsign, released, time.Since(released)})

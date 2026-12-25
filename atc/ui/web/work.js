@@ -325,11 +325,12 @@ export class Desk {
     }
     // Aircraft that others hand over: a click on one takes it, here or on the radar.
     const chips = [...hos.map(x => ['ho', x.callsign, this.name(x.from)]), ...offered.map(cs => ['of', cs, this.enroute ? 'another sector' : 'the center'])];
-    mount(this.el.desk, JSON.stringify([calls, hos, offered, rel, mis, mine, cap, app.state.trouble, !app.state.rate, voice, this.line]), () => [
+    mount(this.el.desk, JSON.stringify([calls, hos, offered, rel, mis, mine, cap, app.state.trouble, !app.state.rate, voice, this.line, s.staffing]), () => [
       app.state.rate ? null : h('div.card', h('p', 'The clock is stopped.'), h('button.main', { type: 'button', 'data-key': 'run', onclick: () => attempt(() => api('rate', { rate: 1 })) }, 'Run')),
       app.state.trouble ? h('p.card.bad', app.state.trouble) : null,
       cap ? h('div.card', h('p', 'You may take over this position.'), h('button.main', { type: 'button', 'data-key': 'takeover', onclick: () => this.takeOver() }, 'Take the briefing')) : null,
       rel.map(r => h('div.card', h('p', `${this.name(r.position)}: a relief briefing is under way.`), r.on === s.player ? h('button.main', { type: 'button', 'data-key': 'brief' + r.id, onclick: () => this.brief(r.id) }, 'Go on with it') : null)),
+      s.staffing && s.role !== 'observer' && !this.only ? h('div.card', h('p', s.staffing.text), h('button', { type: 'button', 'data-key': 'staffing', onclick: () => this.act({ kind: 'reconfigure', changes: s.staffing.changes }) }, 'Do that')) : null,
       mis.map(f => h('p.card.' + (f.severity === 'major' ? 'bad' : 'warn'), h('b', capital(f.severity) + ': '), f.text)),
       chips.length ? h('div.card.handoffs', h('span', 'Handoffs'), chips.map(([k, cs, who]) => h('button', { type: 'button', 'data-key': k + cs, disabled: !mine, title: `${cs} from ${who}: accept`, onclick: () => this.act({ kind: 'accept', callsign: cs }) }, cs))) : null,
       calls.map(c => this.call(c, at.includes(c.to), mine)),

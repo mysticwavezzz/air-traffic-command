@@ -34,6 +34,7 @@ type Setup struct {
 	Length time.Duration `json:"length"` // planned; a shift may end before or after
 	Seed   uint64        `json:"seed"`
 	Mode   policy.Mode   `json:"mode"`
+	Rules  string        `json:"rules,omitempty"` // the version of the rules it began with
 	Player string        `json:"player"`
 	Role   policy.Role   `json:"role"`
 	// Facility is a center sector, or "" for the home airport.
@@ -66,7 +67,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	}
 	cfg := viceair.ConfigFor(f, u.Start, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
-	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge}
+	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge}
 	if !u.Relief {
 		ec.Positions = u.Positions
 	}

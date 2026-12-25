@@ -2,12 +2,13 @@
 // Instructions are spoken: a synthetic voice takes the place of the
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
-//   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach] [pages] [frames]
+//   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
+//        [center] [windows] [pages] [frames]
 //
 // All parts run, two side by side, if none is named; "frames", which measures
 // drawing, goes last. It needs Playwright with Chromium and dist/atc (or
 // ATC_EXE). The parts that talk need a program built with -tags speech and the
-// speech models; "pages" and "frames" do not. Pictures go to the directory in
+// speech models; "windows", "pages" and "frames" do not. Pictures go to the directory in
 // ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
@@ -113,7 +114,7 @@ async function start(name) {
         t.heardBy.push({ words, shown, ms: Date.now() - released });
         if (shown.startsWith('Heard')) return shown;
         t.repeats++;
-        must(i < tries, `not understood ${tries} times: ${words}\n  ${shown}`);
+        must(i < tries, `not understood ${tries} times: ${words}\n  ${JSON.stringify(shown).replace(/[^ -~]/g, c => '\\u' + c.charCodeAt(0).toString(16))}`);
       }
     },
     // heard waits for a caption on the page, from a pilot or the controller.
@@ -139,8 +140,8 @@ async function begin(t, ids) {
   await p.click('.start button[type=submit]');
   await p.click('[data-key=control]');
   await p.waitForSelector('.begin');
-  if (!await p.$(`[data-key="p${ids[0]}"]`)) for (const v of await p.$$eval('[data-key=facility] option', os => os.map(o => o.value))) {
-    await p.selectOption('[data-key=facility]', v);
+  if (!await p.$(`[data-key="p${ids[0]}"]`)) for (const v of await p.$$eval('select[data-key=facility] option', os => os.map(o => o.value))) {
+    await p.selectOption('select[data-key=facility]', v);
     if (await p.$(`[data-key="p${ids[0]}"]`)) break;
   }
   for (const id of ids) await p.check(`[data-key="p${id}"]`);

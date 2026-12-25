@@ -21,6 +21,55 @@ const (
 	release = 100 * time.Second
 )
 
+const (
+	meterAt = 8               // arrivals here and held when those still to come are spaced out
+	takes   = 3 * time.Minute // one arrival, when they come one after another for long
+	metered = 25 * time.Minute
+)
+
+// meter has arrivals that have not come in yet come later when there is more
+// traffic than the airport takes, as they would wait at a gate or be slowed
+// down on the way. None is taken away. It returns what it did.
+func (r *radar) meter() []string {
+	now := r.a.Now()
+	if now.Second() != 0 || r.a.cfg.Enroute {
+		return nil
+	}
+	load := len(r.held)
+	for _, ac := range r.a.Sim.Aircraft {
+		if ac.ArrivalAirport == r.a.airport && ac.IsAirborne() && ac.FlightRules == av.FlightRulesIFR && !ac.OnTowerFrequency() && !ac.DepartedHere() {
+			if v := r.known[string(ac.ADSBCallsign)]; r.held[string(ac.ADSBCallsign)] == nil && (v == nil || !v.cleared) {
+				load++
+			}
+		}
+	}
+	if load < meterAt {
+		return nil
+	}
+	var did []string
+	next := now.Add(time.Duration(load-meterAt+1) * takes)
+	in := slices.Clone(r.a.Sim.Schedule.Arrivals)
+	for i := range in {
+		at := in[i].SpawnTime.Time()
+		if at.Before(now) || in[i].DropReason != "" {
+			continue
+		}
+		if at.After(next) || at.After(now.Add(metered)) {
+			break // there is room again
+		}
+		if late := next.Sub(at); late >= time.Minute {
+			in[i].SpawnTime = sim.NewSimTime(next)
+			did = append(did, fmt.Sprintf("%s comes %d minutes later, for traffic", in[i].Callsign, int(late.Round(time.Minute).Minutes())))
+		}
+		next = next.Add(takes)
+	}
+	if did != nil {
+		r.a.Sim.Schedule.Arrivals = in
+		r.a.Sim.SortScheduled()
+	}
+	return did
+}
+
 // holding is an arrival that the center holds.
 type holding struct {
 	fix   string

@@ -184,7 +184,9 @@ export class Radio {
   }
 
   /** Sends the voices to the headset that was chosen, if there is one. */
-  route() { this.out?.setSinkId?.(sound.get('out') || '').catch(() => {}); }
+  // Only to another device than the one it is on: some browsers stop the
+  // sound for a moment, or for good, when they are told to use the same.
+  route() { const to = sound.get('out') || ''; if (this.out && to !== (this.out.sinkId || '')) this.out.setSinkId?.(to).catch(() => {}); }
 
   close() {
     this.closed = true;

@@ -133,6 +133,7 @@ type Air struct {
 
 	radar   radar
 	calls   []engine.PilotCall
+	around  []string             // what other facilities did, not reported yet
 	fed     map[string]time.Time // when the last arrival of a flow comes in
 	written map[string]string    // how to write what a pilot said, for captions
 }
@@ -256,12 +257,20 @@ func (a *Air) Now() time.Time { return a.Sim.State.SimTime.Time() }
 
 func (a *Air) Step() {
 	a.Sim.Step(time.Second)
-	a.radar.adjacent()
+	a.around = append(append(a.around, a.radar.adjacent()...), a.radar.meter()...)
 	if a.Now().Sub(a.radar.ai) > 30*time.Second { // a person works, who may ask for a suggestion
 		a.radar.watch()
 		a.radar.restart()
 		a.radar.sequence()
 	}
+}
+
+// Around returns what other facilities did with the traffic since the last
+// time.
+func (a *Air) Around() []string {
+	did := a.around
+	a.around = nil
+	return did
 }
 
 func (a *Air) Departures() []engine.Filed {

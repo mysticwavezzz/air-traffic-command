@@ -91,7 +91,7 @@ var Rules = []Rule{
 		"A departure does not begin its roll, and an arrival does not cross the threshold, until an arrival ahead is clear of the runway. The daylight distance exceptions are not modeled.",
 		Simplified, Major, true, "tower", "separation"),
 	faa("wake-dep", "Wake turbulence behind a departure", "3-9-6",
-		"Behind a category A aircraft 3 minutes; behind B or D 2 minutes; E through I behind C 2 minutes; I behind E 2 minutes.",
+		"Behind a category A aircraft 3 minutes; behind B or D 2 minutes; E through I behind C 2 minutes; I behind E 2 minutes. Before December 24, 2026 it went by weight: behind a super 3 minutes, behind a heavy 2, and a small aircraft 2 behind a Boeing 757.",
 		Verified, Major, true, "tower", "separation", "wake"),
 	faa("takeoff-phrase", "Takeoff clearance", "3-9-10",
 		"The clearance states the runway, and the intersection if it is not a full-length departure, and is given only when all runways on the way have been crossed.",
@@ -108,6 +108,12 @@ var Rules = []Rule{
 	faa("handoff", "Handoffs", "5-4-5, 5-4-6",
 		"The handoff is complete before the aircraft enters the next airspace, and nothing about it changes after acceptance without the receiving controller's approval.",
 		Verified, Minor, true, "radar", "coordination"),
+	faa("sector-boundary", "Staying out of the next sector until it agrees", "5-4-5, 5-4-9",
+		"An aircraft does not go into airspace that somebody else controls before the handoff is complete, or something else has been coordinated.",
+		Verified, Minor, true, "radar", "coordination", "enroute"),
+	faa("handoff-first", "Handoff before the frequency change", "2-1-15, 5-4-5",
+		"The next controller has accepted the aircraft before its crew is told to call there.",
+		Verified, Minor, true, "radar", "radio", "coordination", "enroute"),
 	faa("comm-transfer", "Communications transfer", "2-1-17",
 		"The pilot is told whom to contact and on what frequency; some frequencies may be left out.",
 		Verified, Info, true, "radio", "coordination"),
@@ -313,6 +319,32 @@ type Runway struct {
 // runway's threshold area; an arrival closer than that is in conflict.
 const rollTime = 55.0
 
+// ByCategory is when the wake intervals behind departures began to go by wake
+// category, with edition CC of the order. Before that they went by weight.
+var ByCategory = date(2026, 12, 24)
+
+// WakeIntervalAt is WakeInterval as the order had it on a date.
+func WakeIntervalAt(at time.Time, ahead, behind string) time.Duration {
+	if !at.Before(ByCategory) || ahead == "" || behind == "" {
+		return WakeInterval(ahead, behind)
+	}
+	switch b := behind[0]; ahead[0] {
+	case 'A': // a super
+		if b != 'A' {
+			return 3 * time.Minute
+		}
+	case 'B', 'C', 'D': // a heavy
+		if b != 'A' {
+			return 2 * time.Minute
+		}
+	case 'E': // a Boeing 757
+		if b >= 'H' { // small
+			return 2 * time.Minute
+		}
+	}
+	return 0
+}
+
 // CheckTakeoff returns what is wrong with clearing an aircraft for takeoff.
 func CheckTakeoff(r Runway, cwt string, srs SRS) []Finding {
 	var fs []Finding
@@ -323,7 +355,7 @@ func CheckTakeoff(r Runway, cwt string, srs SRS) []Finding {
 		if !d.CrossedEnd && (!d.Airborne || d.Distance < DepartureDistance(d.SRS, srs)) {
 			fs = append(fs, finding("same-runway-dep", "%s has not crossed the runway end and is not %.0f ft ahead", d.Callsign, DepartureDistance(d.SRS, srs)))
 		}
-		if w := WakeInterval(d.CWT, cwt); r.Now.Sub(d.RollStart) < w {
+		if w := WakeIntervalAt(r.Now, d.CWT, cwt); r.Now.Sub(d.RollStart) < w {
 			fs = append(fs, finding("wake-dep", "%s, category %s, departed %.0f seconds ago; category %s waits %.0f minutes",
 				d.Callsign, d.CWT, r.Now.Sub(d.RollStart).Seconds(), cwt, w.Minutes()))
 		}

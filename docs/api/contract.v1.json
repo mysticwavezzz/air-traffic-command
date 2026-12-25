@@ -605,6 +605,17 @@
        ]
       }
      ],
+     "staffing?": {
+      "at": "time",
+      "changes": [
+       {
+        "into?": "string",
+        "position": "string",
+        "staff?": "string"
+       }
+      ],
+      "text": "string"
+     },
      "storms": [
       {
        "id": "string",

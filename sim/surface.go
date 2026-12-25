@@ -290,6 +290,10 @@ func (s *Sim) AddScheduled(deps []ScheduledDeparture, arrs []ScheduledArrival) {
 	s.Schedule.sortEntries()
 }
 
+// SortScheduled puts the flights to come in order again after their times
+// were changed.
+func (s *Sim) SortScheduled() { s.Schedule.sortEntries() }
+
 // StationMETAR returns the airport's report in force, or that of the nearest
 // station that has one.
 func (s *Sim) StationMETAR(airport av.ICAOAirportCode) (wx.METAR, bool) {

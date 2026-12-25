@@ -13,8 +13,8 @@ var (
 	hyphened = regexp.MustCompile(`(\d)-(\d)`)
 	// Niner comes out as 9er or as "9 or".
 	niner  = regexp.MustCompile(`(?i)9[ -]?er(\d|\b)`)
-	nineOr = regexp.MustCompile(`(?i)9 or[-, ]*(\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|niner)\b)`)
-	nine2  = regexp.MustCompile(`(?i)\bnine (?:or|er) (\d|zero|one|two|three|four|five|six|seven|eight|nine|niner)\b`)
+	nineOr = regexp.MustCompile(`(?i)9,? or[-, ]*(\d|(?:zero|one|two|three|four|five|six|seven|eight|nine|niner)\b)`)
+	nine2  = regexp.MustCompile(`(?i)\bnine(?:er|r)?,? (?:or|er),? (\d|zero|one|two|three|four|five|six|seven|eight|nine|niner)\b`)
 	// Via is short and gets lost behind taxi.
 	taxiVia = regexp.MustCompile(`(?i)\b(taxi)(?:ed)? (?:via|buyer|vire|vier|fire|wire|viar|by a|by the|bya|by|vi)\b`)
 	glued   = regexp.MustCompile(`(?i)\b(cross|for|of|exit|to)-?runway\b`)
@@ -34,6 +34,7 @@ var (
 // Tidy undoes what a recognizer is known to do to a controller's words. It
 // never adds anything that was not said.
 func Tidy(s string) string {
+	s = strings.Join(strings.Fields(s), " ") // any kind of space
 	for hyphened.MatchString(s) {
 		s = hyphened.ReplaceAllString(s, "$1$2")
 	}

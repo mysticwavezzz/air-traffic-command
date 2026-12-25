@@ -30,10 +30,16 @@ func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0
 // Sources is the registry of publications.
 var Sources = []Source{
 	{ID: "7110.65CC", Publisher: "FAA", Title: "Order JO 7110.65, Air Traffic Control", Edition: "CC", Effective: date(2026, 12, 24), Read: date(2026, 12, 25), URL: orderURL,
-		Status: Verified, Limits: "Only the paragraphs cited by the rules were read. Earlier editions were not; a shift that is dated before this one took effect is judged by it all the same, and says so."},
+		Status: Verified, Limits: "Only the paragraphs cited by the rules were read."},
+	{ID: "7110.65BB", Publisher: "FAA", Title: "Order JO 7110.65, Air Traffic Control", Edition: "BB", Effective: date(2025, 2, 20), Until: date(2026, 12, 24), Read: date(2026, 12, 25),
+		URL:    "https://www.faa.gov/documentLibrary/media/Order/7110.65BB_Basic_dtd_2-20-25.pdf",
+		Status: Verified, Limits: "The basic edition was read for the paragraphs cited by the rules and compared with edition CC. Its changes 1 and 2 were not found; a paragraph that reads alike in BB and CC is taken to have read so in between."},
 	{ID: "7210.3FF", Publisher: "FAA", Title: "Order JO 7210.3, Facility Operation and Administration", Edition: "FF", Effective: date(2026, 12, 24), Read: date(2026, 12, 25),
 		URL:    "https://www.faa.gov/air_traffic/publications/atpubs/foa_html/index.html",
 		Status: Verified, Limits: "Read: chapter 2 section 6 (watch supervision) and 10-1-6 (selecting active runways). It applies to facilities the FAA operates."},
+	{ID: "7210.3EE", Publisher: "FAA", Title: "Order JO 7210.3, Facility Operation and Administration", Edition: "EE", Effective: date(2025, 2, 20), Until: date(2026, 12, 24), Read: date(2026, 12, 25),
+		URL:    "https://www.faa.gov/documentLibrary/media/Order/7210.3EE_Basic_dtd_2-20-25.pdf",
+		Status: Verified, Limits: "The same paragraphs of the basic edition were read; its changes were not found. It asks for 8 or 9 hours off between shifts where edition FF asks for 10; schedules here keep 10."},
 	{ID: "ric-chart", Publisher: "FAA", Title: "Richmond International airport diagram and instrument procedures", Edition: "as listed in DATA_MANIFEST.json", URL: "https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/dtpp/",
 		Facilities: []string{"KRIC"}, Status: Simplified, Limits: "Taxiways, hold lines and stands were digitized from the diagram and are approximate."},
 	{ID: "vzdc-ric", Publisher: "vZDC (virtual)", Title: "Richmond ATCT standard operating procedures", URL: vzdcURL, Modes: []Mode{Virtual}, Facilities: []string{"KRIC"}, Status: Unverified,

@@ -55,6 +55,9 @@ type Air interface {
 	// Assist works the radar for one tick, as an AI controller. mine says
 	// which aircraft are that controller's; nil means all.
 	Assist(mine func(callsign string) bool) []string
+	// Around returns what other facilities did with the traffic since the
+	// last time: whom the center holds, lets go or has come later.
+	Around() []string
 	// SetHearing gives what a crew understands of what the AI radar
 	// controller says to it. Correct has that controller say something
 	// again, because the crew does something else.
@@ -299,11 +302,13 @@ func (s *Synthetic) Weather() Weather {
 }
 func (s *Synthetic) Calls() []PilotCall                { c := s.calls; s.calls = nil; return c }
 func (s *Synthetic) Assist(func(string) bool) []string { return nil }
-func (s *Synthetic) SetLanding([]string)               {}
-func (s *Synthetic) Suggest(func(string) bool) *Hint   { return nil }
-func (s *Synthetic) Offered() []string                 { return nil }
-func (s *Synthetic) Accept(string) error               { return errNoRadar }
-func (s *Synthetic) HandOff(string) (string, error)    { return "", errNoRadar }
+
+func (s *Synthetic) Around() []string                { return nil }
+func (s *Synthetic) SetLanding([]string)             {}
+func (s *Synthetic) Suggest(func(string) bool) *Hint { return nil }
+func (s *Synthetic) Offered() []string               { return nil }
+func (s *Synthetic) Accept(string) error             { return errNoRadar }
+func (s *Synthetic) HandOff(string) (string, error)  { return "", errNoRadar }
 
 func (s *Synthetic) Deck(callsign string) (pilot.Deck, bool) {
 	t, ok := s.Target(callsign)

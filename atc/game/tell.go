@@ -130,7 +130,11 @@ func (g *Game) explains(id string) (Told, error) {
 func (g *Game) rule(r policy.Rule) Told {
 	t := Told{By: "the training department", Purpose: "an instructor's explanation of a rule", Rules: []string{r.ID}, Facts: []string{r.Summary}}
 	t.Text = r.Title + ". " + r.Summary
+	r, _, _ = r.On(g.World.Now)
 	from := r.Source
+	if r.Edition != "" {
+		from += " (" + r.Edition + ")"
+	}
 	if r.Section != "" {
 		from += ", paragraph " + r.Section
 	}

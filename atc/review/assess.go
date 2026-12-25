@@ -59,6 +59,9 @@ type Report struct {
 	Answer       time.Duration `json:"answer"` // median
 	Major        int           `json:"major"`
 	Minor        int           `json:"minor"`
+	Noted        int           `json:"noted,omitempty"` // that nobody is held to
+	// Rules is what applied on the day.
+	Rules policy.Snapshot `json:"rules,omitzero"`
 }
 
 // lessonFor names the lesson that covers a rule.
@@ -139,7 +142,9 @@ func Assess(events []event.Event, who string) Report {
 				errs = append(errs, e.Seq)
 			}
 		case "rule.finding":
-			if e.Actor == who {
+			if e.Actor == who && e.Data["ungraded"] != "" {
+				r.Noted++
+			} else if e.Actor == who {
 				findings = append(findings, e)
 				if strings.HasPrefix(e.Data["rule"], "readback") {
 					missed = append(missed, e.Seq)
