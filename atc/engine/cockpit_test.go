@@ -148,6 +148,43 @@ func TestLowFuel(t *testing.T) {
 	}
 }
 
+// TestEmergency: a crew in trouble says so once, is put first, and knows what
+// it wants. Without errors in the settings nobody has any, and otherwise few.
+func TestEmergency(t *testing.T) {
+	for _, what := range troubles {
+		s, _ := approach(t, 3, 0, true)
+		for range 10 {
+			s.Step()
+		}
+		s.Cockpit("AAL123").Trouble = what
+		for range 120 {
+			s.Step()
+		}
+		n := 0
+		for _, e := range s.Log.All() {
+			if e.Type == "pilot.request" && e.Data["need"] == string(pilot.NeedPriority) {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("%s: %d emergencies were declared", what, n)
+		}
+		if got := s.Cockpit("AAL123").Deck.Intention; !strings.Contains(got, "as soon as possible") {
+			t.Errorf("%s: the crew intends to %s", what, got)
+		}
+	}
+	s, _ := approach(t, 3, 1, true)
+	n := 0
+	for i := range 30000 {
+		if s.stable(fmt.Sprint("AAL", i), "trouble")%seldom == 0 {
+			n++
+		}
+	}
+	if n < 5 || n > 40 {
+		t.Errorf("%d of 30000 have an emergency", n)
+	}
+}
+
 // TestQuestions: crews answer questions from what they know, the same each
 // time.
 func TestQuestions(t *testing.T) {

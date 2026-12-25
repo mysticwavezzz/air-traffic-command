@@ -170,11 +170,11 @@
     "test": "TestPlayerWorksADeparture"
    },
    {
-    "claim": "weather ahead: asks, goes when it may, and by itself when nobody answers; minimum fuel and emergency; answers to questions",
+    "claim": "weather ahead: asks, goes when it may, and by itself when nobody answers; minimum fuel and emergencies; answers to questions",
     "pkgs": [
      "./atc/engine"
     ],
-    "test": "TestStormAhead|TestLowFuel|TestQuestions"
+    "test": "TestStormAhead|TestLowFuel|TestEmergency|TestQuestions"
    },
    {
     "claim": "wrong altitudes: a bad readback is the controller's to catch, a right one flown wrong is the crew's deviation",

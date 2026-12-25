@@ -37,6 +37,7 @@ type Cockpit struct {
 	Weather  string     `json:"weather,omitempty"`
 	Avoiding bool       `json:"avoiding,omitempty"`
 	Declared pilot.Need `json:"declared,omitempty"` // low fuel, once said
+	Trouble  string     `json:"trouble,omitempty"`  // an emergency besides fuel
 
 	// Told is the altitude the controller assigned, which the crew may have
 	// understood or set wrong.
@@ -101,6 +102,9 @@ func (s *Session) flightDecks() {
 			} else {
 				c.Traits = pilot.NewTraits(newRand(uint64(s.stable(t.Callsign, "crew"))))
 			}
+			if s.Cfg.ErrorRate > 0 && s.stable(t.Callsign, "trouble")%seldom == 0 {
+				c.Trouble = troubles[int(s.stable(t.Callsign, "which"))%len(troubles)]
+			}
 			s.cockpits[t.Callsign] = c
 		}
 		c.seen = s.Now()
@@ -121,6 +125,9 @@ func (s *Session) flightDecks() {
 			continue
 		}
 		if arriving {
+			if c.Trouble != "" {
+				s.trouble(c, t)
+			}
 			s.fuel(c, t)
 		}
 		if !d.Cleared && !t.OnTower {
@@ -141,6 +148,9 @@ func (c *Cockpit) concerns(d *pilot.Deck, arriving bool) {
 	if arriving && c.Fuel < 10 {
 		d.Concerns = append(d.Concerns, "fuel")
 	}
+	if c.Trouble != "" {
+		d.Concerns = append(d.Concerns, c.Trouble+" emergency")
+	}
 	if c.Request != "" {
 		d.Concerns = append(d.Concerns, "waiting for an answer")
 	}
@@ -150,6 +160,8 @@ func (c *Cockpit) intends(d pilot.Deck, t Target, arriving bool) string {
 	switch {
 	case c.Avoiding:
 		return "go around the weather, then resume"
+	case c.Trouble != "":
+		return "land at " + t.Dest + " as soon as possible"
 	case c.Request != "":
 		return "get an answer about " + strings.ReplaceAll(string(c.Request), "_", " ")
 	case t.OnTower && arriving:
@@ -183,6 +195,27 @@ func (s *Session) airAsk(c *Cockpit, t Target, need pilot.Need, text string) {
 	ch.Add(radio.Transmission{Speaker: radio.PilotRequest, From: c.Callsign, To: pos, Text: name + ", " + CallName(t.Callsign, t.Telephony) + ", " + text,
 		Ref: string(need), NotUntil: s.Now()})
 	s.log("pilot.request", event.SourceSim, "", c.Callsign, map[string]string{"need": string(need), "text": text})
+}
+
+// seldom is among how many arrivals there is one emergency. It is more often
+// than in life, where most controllers have a few in a year.
+const seldom = 1500
+
+var troubles = []string{"medical", "engine"}
+
+// trouble has a crew declare an emergency when it is near enough to be helped
+// here.
+func (s *Session) trouble(c *Cockpit, t Target) {
+	if c.Declared == pilot.NeedPriority || t.Arriving && t.Final < 5 {
+		return
+	}
+	text := "we have a passenger with chest pain, declaring a medical emergency, request priority and paramedics at the gate"
+	if c.Trouble == "engine" {
+		text = "mayday, mayday, mayday, we have shut down an engine, request the longest runway and the fire trucks"
+	}
+	c.Declared = pilot.NeedPriority
+	s.airAsk(c, t, pilot.NeedPriority, text)
+	s.Air.Prioritize(c.Callsign)
 }
 
 // fuel has a crew say that it cannot take much more delay. "Minimum fuel"
