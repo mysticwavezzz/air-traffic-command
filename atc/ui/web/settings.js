@@ -10,7 +10,7 @@ export const looks = () => prefs('look', { theme: 'system', size: '1', side: tru
 export function theme() { const l = looks(); document.documentElement.dataset.theme = l.theme; document.documentElement.dataset.size = l.size; }
 export function look(k, v) { looks()[k] = v; keep('look'); theme(); }
 
-export const KEYS = [['Space', 'talk while it is held'], ['Alt+1 to 4', 'another position'], ['T', 'transcript'], ['S', 'strips, or the list of aircraft'], ['M', 'measure on the radar'], ['+ − 0 and arrows', 'zoom, show all of it, move'], ['Alt+↑ ↓ on a strip', 'move it in its bay'], ['Esc', 'deselect, or stop measuring']];
+export const KEYS = [['Space', 'talk while it is held'], ['Alt+1 to 4', 'another position'], ['T', 'transcript'], ['S', 'strips, or the list of aircraft'], ['M', 'measure on the radar'], ['C', 'surface map or Tower Cab, at ground and tower'], ['D', 'display of the Tower Cab'], ['+ − 0 and arrows', 'zoom, show all of it, move'], ['Alt+↑ ↓ on a strip', 'move it in its bay'], ['Esc', 'deselect, or stop measuring']];
 
 export function soundSettings(quiet = () => {}) {
   const list = kind => h('select', { 'data-key': kind, onchange: e => sound.set(kind, e.target.value) }, h('option', { value: '' }, 'As the system has it'));

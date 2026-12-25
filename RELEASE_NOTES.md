@@ -1,6 +1,15 @@
-# Private alpha 2A
+# Private alpha 2A.1
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
+
+## New in alpha 2A.1: the Tower Cab
+
+- **A second display for ground and tower.** MAP and CAB in the bar, or C. The cab shows the airport from above on an aerial photograph, with aircraft in their own shape and size. The surface map is as it was.
+- **It shows what can be seen.** A ring of cloud closes in with the reported visibility; aircraft beyond it or above the ceiling are not shown.
+- Wheel zooms, Shift and wheel turns, drag moves. Drag a data block to put it elsewhere. D has the settings.
+- Strips, radar, runways, weather and the surface map open from View, also on another monitor.
+- The photographs are in the program; nothing is fetched. The package is about 50 MB larger.
+- At Norfolk the simulated taxiways and stands are made up and do not match the photograph.
 
 ## New in alpha 2A: the whole interface
 

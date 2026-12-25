@@ -10,6 +10,8 @@ One fault outside the interface was fixed because a test met it: a clearance hea
 
 Nothing of the remaining Alpha 2 features was begun.
 
+The Tower Cab came after this report and has [its own](TOWER_CAB_REPORT.md).
+
 ## 2. Starting, finding and resetting
 
 - Windows: unpack, run `atc.exe selftest`, `get-speech.bat` once, then `atc.exe`.

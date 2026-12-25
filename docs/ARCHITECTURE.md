@@ -87,6 +87,9 @@ Plain modules without a build step; what they send and get is in [API.md](API.md
 | `work.js`, `duty.css` | a position: bar, windows, keys over the radar, push-to-talk |
 | `events.js`, `panels.js`, `strips.js` | the list of what waits; what the windows show; strips and the flight plan at delivery. They are mixed into `Desk` |
 | `scope.js`, `surface.js`, `view.js`, `windows.js`, `radio.js`, `capture.js` | radar, airport map, what both share, windows, microphone and voices |
+| `cab.js`, `cabin.js`, `aircraft.js`, `types.js` | the Tower Cab: its view (camera, photograph, diagram, clouds, aircraft, data blocks), what stands around it (mixed into `Desk`), the outlines and the sizes of aircraft |
 | `office.js`, `parts.js`, `replay.js`, `office.css` | the pages outside of a shift, their pieces, the debriefing |
+
+The Tower Cab is `#/cab/ID`, the surface map `#/work/ID`, one part in its own window `#/window/ID/part` or, with the cab's settings, `#/window/ID/part/cab`. The cab keeps its settings under `ID cab`; notes and the order of strips are those of the position. Its photographs are tiles of 512 pixels at five scales in `resources/atc/imagery`, embedded in the program and served by `GET /imagery/`. `scripts/imagery` makes them from USGS US Topo maps.
 
 A layout is kept per position with a version (`LAYOUT` in `work.js`). When it is another one, all but notes and the order of strips is dropped.

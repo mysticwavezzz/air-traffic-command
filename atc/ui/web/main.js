@@ -4,7 +4,7 @@
 import { api, app, attempt, follow, h } from './core.js';
 import { Desk } from './work.js';
 import { Office, Start } from './office.js';
-import { loadPrefs } from './prefs.js';
+import { loadPrefs, prefs } from './prefs.js';
 import { theme } from './settings.js';
 
 const root = document.getElementById('app');
@@ -27,10 +27,13 @@ function show() {
   const s = app.state, path = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
   let want;
   if (!s.save) want = ['start'];
-  else if (path[0] === 'window' && s.shift && app.field.positions.some(p => p.id === path[1])) want = path.slice(0, 3);
+  else if (path[0] === 'window' && s.shift && app.field.positions.some(p => p.id === path[1])) want = path.slice(0, 4);
   else if (path[0] === 'work' && s.shift && app.field.positions.some(p => p.id === path[1] && (p.kind !== 'center' || app.field.airspace?.enroute))) want = path.slice(0, 2);
+  else if (path[0] === 'cab' && s.shift && app.field.positions.some(p => p.id === path[1] && (p.kind === 'ground' || p.kind === 'tower')) && !app.field.airspace?.enroute) want = path.slice(0, 2);
   else if (s.shift && path[0] !== 'office') want = ['work', s.shift.positions.find(p => p.mine && !p.into)?.id || s.shift.positions.find(p => p.open)?.id || 'RIC_TWR'];
   else want = ['office', ...(path[0] === 'office' && path[1] ? path.slice(1) : ['home'])];
+  // Whoever left the displays at the Tower Cab comes back to it.
+  if (want[0] === 'work' && !(path[0] === 'work' && path[1]) && prefs('all', {}).cab && ['ground', 'tower'].includes(app.field.positions.find(p => p.id === want[1])?.kind)) want[0] = 'cab';
   const key = want.join('/');
   if (key === at) return;
   at = key;
@@ -38,11 +41,11 @@ function show() {
   if (want[0] === 'office' && page instanceof Office) return page.go(want[1], want[2]);
   page?.close();
   page = null;
-  root.className = want[0] === 'window' ? 'work' : want[0];
+  root.className = want[0] === 'window' || want[0] === 'cab' ? 'work' : want[0];
   document.body.className = want[0] === 'office' || want[0] === 'start' ? 'off' : 'on';
-  if (want[0] === 'work' || want[0] === 'window') {
-    page = new Desk(root, want[1], want[0] === 'window' ? want[2] : undefined);
-    document.title = page.pos.name + ' - Air Traffic Command';
+  if (want[0] === 'work' || want[0] === 'window' || want[0] === 'cab') {
+    page = new Desk(root, want[1], want[0] === 'window' ? want[2] : undefined, want[0] === 'cab' || want[2] === 'cab' || want[3] === 'cab');
+    document.title = page.pos.name + (page.cab ? ' Tower Cab' : '') + ' - Air Traffic Command';
   } else if (want[0] === 'office') {
     page = new Office(root, want[1], want[2]);
     document.title = 'Air Traffic Command';

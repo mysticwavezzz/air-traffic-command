@@ -11,6 +11,8 @@ import { events } from './events.js';
 import { panels } from './panels.js';
 import { strips } from './strips.js';
 import { Surface } from './surface.js';
+import { CAB, Cab } from './cab.js';
+import { cabin } from './cabin.js';
 import { SCOPE, Scope } from './scope.js';
 import { Win, popup } from './windows.js';
 
@@ -24,23 +26,33 @@ const WINDOWS = {
   delivery: { events: { open: true, x: 1, y: 1 }, captions: { open: false, x: 0, y: 1 }, weather: { open: false, x: .3, y: 1 } },
   ground: { ramp: { open: true, x: .008, y: .012 }, events: { open: true, x: 1, y: 1 }, captions: { open: false, x: .4, y: 1 }, weather: { open: false, x: .5, y: .02 } },
   tower: { field: { open: true, x: .008, y: .012 }, radar: { open: true, x: .008, y: .985 }, events: { open: true, x: 1, y: 1 }, captions: { open: false, x: .5, y: 1 }, weather: { open: false, x: .5, y: .02 } },
+  // The Tower Cab begins with nothing but what is seen, and what asks for an answer.
+  cab: { radar: { open: false, x: .008, y: .985 }, field: { open: false, x: .008, y: .07 }, map: { open: false, x: .3, y: .985 }, events: { open: true, x: 1, y: 1 }, captions: { open: false, x: .5, y: 1 }, weather: { open: false, x: .5, y: .07 }, look: { open: false, x: 1, y: .05 } },
   approach: { status: { open: true, x: .035, y: .06 }, tower: { open: true, x: .035, y: .52 }, departures: { open: true, x: .035, y: .76 }, events: { open: true, x: .965, y: .06 }, list: { open: false, x: .965, y: .5 }, plan: { open: false, x: .5, y: 1 }, captions: { open: false, x: .3, y: 1 }, weather: { open: false, x: .5, y: .02 } },
   center: { status: { open: true, x: .006, y: .01 }, events: { open: true, x: .994, y: .01 }, list: { open: false, x: .994, y: .6 }, plan: { open: false, x: .3, y: .01 }, captions: { open: false, x: .006, y: 1 }, weather: { open: false, x: .006, y: .3 } },
 };
-const TITLES = { captions: 'Transcript', weather: 'Weather', field: 'Runways', radar: 'Radar', ramp: 'Terminal ramp', status: 'Status', list: 'Aircraft', plan: 'Flight plan', strips: 'Strips', events: 'Coordination', tower: 'Tower list', departures: 'Departure list' };
+const TITLES = { captions: 'Transcript', weather: 'Weather', field: 'Runways', radar: 'Radar', map: 'Surface map', look: 'Tower Cab display', ramp: 'Terminal ramp', status: 'Status', list: 'Aircraft', plan: 'Flight plan', strips: 'Strips', events: 'Coordination', tower: 'Tower list', departures: 'Departure list' };
 
 export class Desk {
-  /** only names one window, to be shown by itself on another monitor. */
-  constructor(root, id, only) {
-    this.id = id; this.only = only;
+  /** only names one window, to be shown by itself on another monitor. cab
+   *  shows the Tower Cab instead of the map of the airport; it is set up
+   *  separately, and the strips are the same ones. */
+  constructor(root, id, only, cab = false) {
+    this.id = id; this.only = only; this.cab = cab;
     this.enroute = !!app.field.airspace?.enroute;
     this.kind = this.enroute ? 'approach' : app.field.positions.find(p => p.id === id).kind; // both are radar positions
-    this.look = this.enroute ? 'center' : this.kind;
-    const was = prefs(id, {});
+    this.look = cab ? 'cab' : this.enroute ? 'center' : this.kind;
+    this.key_ = cab ? id + ' cab' : id;
+    const was = prefs(this.key_, {});
     if (was.layout !== LAYOUT) for (const k of Object.keys(was)) if (k !== 'notes' && k !== 'order') delete was[k];
-    this.p = prefs(id, { layout: LAYOUT, win: {}, strips: true, ...(this.kind === 'approach' ? { ...SCOPE[this.look], ...(screen.width > 2200 ? { size: 16 } : {}) } : {}) });
+    this.p = prefs(this.key_, { layout: LAYOUT, win: {}, strips: !cab, ...(cab ? CAB : {}), ...(this.kind === 'approach' ? { ...SCOPE[this.look], ...(screen.width > 2200 ? { size: 16 } : {}) } : {}) });
     for (const [k, v] of Object.entries(WINDOWS[this.look])) this.p.win[k] ||= { ...v };
+    if (cab) { // what is written on the strips, and their order, belong to the position
+      const at = prefs(id, {});
+      for (const k of ['notes', 'order']) Object.defineProperty(this.p, k, { get: () => at[k], set: v => { at[k] = v; }, configurable: true });
+    }
     this.common = prefs('all', { transcript: false, bigger: 0 });
+    if (!only && this.common.cab !== cab && ['ground', 'tower'].includes(this.kind)) { this.common.cab = cab; keep('all'); }
     if (this.common.transcript) this.p.win.captions.open = true;
     this.selected = null;
     this.quiet = new Set(); // events that have been acknowledged
@@ -57,7 +69,7 @@ export class Desk {
     this.listener = () => this.update();
     app.listeners.add(this.listener);
     this.update();
-    if (this.kind === 'approach' || this.kind === 'tower') this.radar();
+    if (this.kind === 'approach' || this.kind === 'tower' || cab) this.radar();
   }
   close() {
     this.gone = true;
@@ -66,10 +78,10 @@ export class Desk {
     document.removeEventListener('keyup', this.ups);
     window.removeEventListener('blur', this.drop);
     this.radio.close();
-    this.map?.close(); this.ramp?.close(); this.scope?.close();
+    this.map?.close(); this.ramp?.close(); this.plan_?.close(); this.scope?.close();
     for (const w of Object.values(this.wins)) w.close();
   }
-  save() { keep(this.id); }
+  save() { keep(this.key_); if (this.cab) keep(this.id); }
   get s() { return app.state.shift; }
   get pos() { return this.s.positions.find(p => p.id === this.id); }
   get mine() { return this.pos.mine && this.s.role !== 'observer'; }
@@ -90,29 +102,30 @@ export class Desk {
       weather: h('div.weather'), field: h('div.field-status'), status: h('div.ssa'), list: h('div.flights'), plan: h('div.plan'), tools: h('div.dcb'),
       tower: h('div.text-list'), departures: h('div.text-list'), detail: h('aside.detail', { 'aria-label': 'Selected flight' }),
     };
-    E.tabs = h('nav.tabs', { 'aria-label': 'Positions' }); E.where = h('div.where'); E.clock = h('time.clock'); E.sim = h('div.sim'); E.ops = h('div.ops');
+    E.tabs = h('nav.tabs', { 'aria-label': 'Positions' }); E.which = h('nav.which', { 'aria-label': 'Display', hidden: this.enroute || !['ground', 'tower'].includes(this.kind) }); E.map = h('div.inset'); E.look = h('div.look'); E.where = h('div.where'); E.clock = h('time.clock'); E.sim = h('div.sim'); E.ops = h('div.ops');
     E.key = h('button.ptt', { type: 'button', 'data-key': 'ptt', 'aria-pressed': 'false', title: 'Hold this or the space bar to talk',
       onpointerdown: e => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); this.press('pointer'); } },
       onpointerup: () => this.release(), onpointercancel: () => this.release() }, h('i', { 'aria-hidden': 'true' }), h('span', 'PTT'));
     E.line = h('b.line');
     E.heard = h('span.heard', { role: 'status' });
-    E.bar.append(E.tabs, E.where, h('div.talk', E.key, E.line, E.heard), E.ops, E.clock, E.sim);
+    E.bar.append(E.tabs, E.which, E.where, h('div.talk', E.key, E.line, E.heard), E.ops, E.clock, E.sim);
     this.wins = {};
     for (const [id, state] of Object.entries(this.p.win)) if (WINDOWS[this.look][id]) this.wins[id] = new Win(id, TITLES[id], ['radar', 'ramp'].includes(id) ? h('div.inset') : E[id], state, {
-      bare: ['status', 'tower', 'departures'].includes(id), fixed: id === 'events', changed: () => { this.save(); this.simple(); if (state.open) this.update(); },
-      pop: ['captions', 'radar', 'list'].includes(id) ? () => this.pop(id) : null });
+      bare: ['status', 'tower', 'departures'].includes(id), fixed: id === 'events', changed: () => { this.save(); this.simple(); if (state.open) { this.update(); this.setting?.(); } },
+      pop: ['captions', 'radar', 'list', ...(this.cab ? ['map', 'field', 'weather'] : [])].includes(id) ? () => this.pop(id) : null });
     E.dock = h('aside.dock', { 'aria-label': 'Flight strips' }, E.rack);
     const main = h('main', E.display), field = this.kind === 'ground' || this.kind === 'tower';
     if (field) main.append(E.dock);
     if (this.kind === 'delivery') { E.display.append(E.rack); main.append(E.detail); }
     E.display.append(...Object.values(this.wins).map(w => w.el));
+    const press = (key, text, title, on, f) => h('button', { type: 'button', 'data-key': key, title, 'aria-pressed': on === null ? undefined : String(on), onclick: f }, text);
     root.replaceChildren(h('div.desk.' + this.look + (this.only ? '.only.only-' + this.only : ''), E.bar, this.kind === 'approach' ? E.tools : null, main));
     if (this.only) { this.wins[this.only] && (this.wins[this.only].el.hidden = false); E.dock.hidden = this.only !== 'strips'; }
-    if (field) {
+    if (this.cab) this.cabin(press);
+    else if (field) {
       // The windows on the left stand where the map would be empty.
       const pad = w => ({ left: w > 760 && innerWidth > 1100 ? Math.max(300, innerWidth * .27) + 165 : 50, right: 40, top: 40, bottom: 34 });
       const m = this.map = new Surface(app.field, { select: cs => this.select(cs), pad, tags: this.p.tags !== false, rot: this.p.rot || 0 });
-      const press = (key, text, title, on, f) => h('button', { type: 'button', 'data-key': key, title, 'aria-pressed': on === null ? undefined : String(on), onclick: f }, text);
       const tags = press('labels', 'LABELS', 'Data blocks of moving aircraft', this.p.tags !== false, e => { m.o.tags = this.p.tags = !m.o.tags; e.target.setAttribute('aria-pressed', String(m.o.tags)); m.dirty = true; this.save(); });
       this.dockButton = press('strips', 'STRIPS', 'Flight strips (S)', this.p.strips, () => this.showStrips(!this.p.strips));
       E.display.append(m.canvas, h('div.tools', { role: 'group', 'aria-label': 'Map' }, h('button', { type: 'button', onclick: () => m.zoom(1.3), 'aria-label': 'Zoom in', title: 'Zoom in (+)' }, '+'), h('button', { type: 'button', onclick: () => m.zoom(1 / 1.3), 'aria-label': 'Zoom out', title: 'Zoom out (−)' }, '−'),
@@ -124,12 +137,12 @@ export class Desk {
   }
   showStrips(on) {
     this.p.strips = on; this.el.dock.hidden = !on;
-    this.dockButton.setAttribute('aria-pressed', String(on));
+    this.dockButton?.setAttribute('aria-pressed', String(on));
     this.save();
   }
   /** Opens a window in one of the browser's, for another monitor. */
   pop(id) {
-    if (window.open(`#/window/${this.id}/${id}`, 'atc-' + this.id + id, 'popup,width=760,height=620')) this.wins[id]?.show(false);
+    if (window.open(`#/window/${this.id}/${id}${this.cab ? '/cab' : ''}`, 'atc-' + this.id + id, id === 'cab' ? 'popup,width=1280,height=900' : 'popup,width=760,height=620')) this.wins[id]?.show(false);
     else note('The browser did not open the window. Allow pop-ups for this page.', 'bad');
   }
 
@@ -137,8 +150,8 @@ export class Desk {
     const chart = await attempt(() => api('chart'));
     if (!chart || this.gone) return;
     this.chart = chart;
-    const small = this.kind === 'tower', p = small ? this.p.repeater = { ...structuredClone(SCOPE.tower), ...this.p.repeater } : this.p;
-    const sc = this.scope = new Scope(app.field, chart, this.look, p, { here: this.here, select: (cs, clicked) => this.pick(cs, clicked), menu: (cs, x, y) => this.menuFor(cs, x, y), changed: () => { this.save(); this.simple(); this.controls(); } });
+    const small = this.kind !== 'approach', p = small ? this.p.repeater = { ...structuredClone(SCOPE.tower), ...this.p.repeater } : this.p;
+    const sc = this.scope = new Scope(app.field, chart, small ? 'tower' : this.look, p, { here: this.here, select: (cs, clicked) => this.pick(cs, clicked), menu: (cs, x, y) => this.menuFor(cs, x, y), changed: () => { this.save(); this.simple(); this.controls(); } });
     if (small) this.wins.radar.body.append(sc.canvas);
     else {
       this.el.display.prepend(sc.canvas);
@@ -213,19 +226,20 @@ export class Desk {
     if (this.selected && !this.flight(this.selected) && !this.target(this.selected)) this.selected = null;
     this.header(); this.events(); this.rack(); this.captions(); this.simple(); this.talking();
     const interval = app.state.rate ? 1000 / app.state.rate : 0;
-    if (this.map) {
+    if (this.cab) this.look_out(interval);
+    if (this.map && !this.cab || this.plan_ && (this.p.win.map.open || this.only === 'map')) {
       const wants = new Map(s.flights.filter(f => this.needs(f)).map(f => [f.cs, this.needs(f)]));
       const own = new Set(s.flights.filter(f => this.here.includes(f.owner)).map(f => f.cs));
       const goes = new Map(s.flights.map(f => [f.cs, f.dep ? bare(f.to) : stand(f.stand)]));
       const marks = s.surface.map(m => ({ ...m, goes: goes.get(m.cs) || '' })), info = { closed: s.closed.map(c => c.name), runways: s.runways, selected: this.selected, wants, own };
       const inset = this.p.win.ramp?.open && innerWidth > 1100, parked = new Set(inset ? s.flights.filter(f => f.ground === 'at_stand' && /^Terminal/.test(f.stand || '')).map(f => f.cs) : []);
-      this.map.update(marks.map(m => parked.has(m.cs) && m.cs !== this.selected ? { ...m, mute: true } : m), info, Math.max(interval, 200));
+      (this.plan_ || this.map).update(marks.map(m => parked.has(m.cs) && m.cs !== this.selected ? { ...m, mute: true } : m), info, Math.max(interval, 200));
       if (this.ramp && this.p.win.ramp.open) this.ramp.update(marks, info, Math.max(interval, 200));
     }
     if (this.scope) {
       const use = s.runways.flatMap(r => r.use), out = new Map(s.handoffs.filter(x => x.state !== 'offered' || !this.here.includes(x.to)).map(x => [x.callsign, x.to]));
       const ts = s.targets.map(t => ({ ...t, offered: t.offered && (!t.sector || this.here.includes(t.sector)), toMe: this.toMe(t.cs), handing: (t.handoff || out.get(t.cs) || '').replace(/^[A-Z]{3}_/, '') }));
-      const small = this.kind === 'tower';
+      const small = this.kind !== 'approach';
       this.scope.update(ts, { selected: this.selected, use, storms: s.storms, here: this.here, own: t => small ? !!t.tower : this.own(t) }, s.now, interval);
     }
     for (const el of document.querySelectorAll('[data-since]')) el.textContent = span((now - +el.dataset.since) / 1000);
@@ -244,11 +258,12 @@ export class Desk {
   header() {
     const s = this.s, rate = app.state.rate, p = this.pos, tabs = s.positions.filter(p => p.kind !== 'center' || this.enroute);
     const alerts = Object.fromEntries(tabs.map(p => [p.id, this.alerts(p)])), left = Math.round((s.length_s - s.elapsed_s) / 60);
-    mount(this.el.tabs, JSON.stringify([tabs.map(p => [p.mine, p.into, p.who, alerts[p.id]]), this.id]), () => tabs.map((p, i) => h('a' + (p.id === this.id ? '.on' : '') + (p.mine ? '.mine' : ''), { href: '#/work/' + p.id, 'data-key': 'tab' + p.id, 'aria-current': p.id === this.id ? 'page' : undefined, title: `${p.name}${p.freq ? ' ' + p.freq : ''}: ${p.into ? 'combined with ' + this.name(p.into) : p.who} (Alt+${i + 1})` },
+    mount(this.el.tabs, JSON.stringify([tabs.map(p => [p.mine, p.into, p.who, alerts[p.id]]), this.id]), () => tabs.map((p, i) => h('a' + (p.id === this.id ? '.on' : '') + (p.mine ? '.mine' : ''), { href: this.way(p), 'data-key': 'tab' + p.id, 'aria-current': p.id === this.id ? 'page' : undefined, title: `${p.name}${p.freq ? ' ' + p.freq : ''}: ${p.into ? 'combined with ' + this.name(p.into) : p.who} (Alt+${i + 1})` },
       p.kind === 'center' ? p.id.replace(/^[A-Z]+_/, '') : SHORT[p.kind], alerts[p.id] ? h('span.count', { 'aria-label': alerts[p.id] + ' waiting' }, alerts[p.id]) : null)));
+    if (!this.el.which.hidden) mount(this.el.which, '1', () => [['work', 'MAP', 'Map of the airport surface'], ['cab', 'CAB', 'Tower Cab: the airport as it is seen']].map(([to, t, l]) => h('a' + ((to === 'cab') === this.cab ? '.on' : ''), { href: `#/${to}/${this.id}`, 'data-key': 'show' + to, title: l + ' (C)', 'aria-current': (to === 'cab') === this.cab ? 'page' : undefined }, t)));
     mount(this.el.where, JSON.stringify([p.name, p.freq, p.who, p.into, s.role, s.kind, s.mentor]), () => [h('b', p.name), h('span.freq', p.freq || ''), s.role === 'observer' ? h('em.role', 'OBSERVER') : p.mine ? null : h('em.role', p.who === 'Computer' ? 'COMPUTER' : p.who.toUpperCase()),
       s.kind === 'practice' ? h('em.role.calm', 'PRACTICE') : s.kind === 'check' ? h('em.role', 'CHECK') : s.mentor ? h('em.role.calm', { title: 'Your mentor listens' }, 'WITH ' + s.mentor.toUpperCase()) : null]);
-    if (this.kind !== 'approach') { const w = this.brief_(); mount(this.el.ops, JSON.stringify(w), () => [h('span', 'RWY ', h('b', w.use || '–')), h('span', h('b', w.wind)), h('span', h('b', w.qnh))]); }
+    if (this.kind !== 'approach' && !this.cab) { const w = this.brief_(); mount(this.el.ops, JSON.stringify(w), () => [h('span', 'RWY ', h('b', w.use || '–')), h('span', h('b', w.wind)), h('span', h('b', w.qnh))]); }
     const t = zulu(s.now, true) + 'Z';
     if (this.el.clock.textContent !== t) this.el.clock.textContent = t;
     this.el.clock.classList.toggle('stopped', !rate);
@@ -260,17 +275,19 @@ export class Desk {
       h('button', { type: 'button', 'data-key': 'end', title: left > 0 ? `The shift ends in ${left} minutes` : 'The planned time is over', onclick: () => this.end() }, 'End shift'),
     ]);
   }
+  /** Where a tab leads: from the Tower Cab to the cab of another position, if it has one. */
+  way(p) { return (this.cab && ['ground', 'tower'].includes(p.kind) ? '#/cab/' : '#/work/') + p.id; }
   windows(e) {
     const r = e.currentTarget.getBoundingClientRect();
     popup(r.left, r.bottom + 2, 'Windows', [...Object.values(this.wins).filter(w => !w.o.fixed).map(w => [(w.state.open ? '✓ ' : '\u2003') + TITLES[w.id], () => w.show()]),
-      this.dockButton ? [(this.p.strips ? '✓ ' : '\u2003') + 'Strips', () => this.showStrips(!this.p.strips)] : null,
-      null, ...['captions', ...(this.kind === 'approach' ? [] : ['strips']), ...(this.wins.radar ? ['radar'] : [])].map(id => [TITLES[id] + ' in its own window', () => this.pop(id)]), null, ['Reset this workspace', () => this.setBack()]].filter((x, i, a) => x || a[i - 1]));
+      this.dockButton || this.cab ? [(this.p.strips ? '✓ ' : '\u2003') + 'Strips', () => this.showStrips(!this.p.strips)] : null,
+      null, ...['captions', ...(this.kind === 'approach' ? [] : ['strips']), ...(this.wins.radar ? ['radar'] : []), ...(this.el.which.hidden ? [] : ['cab'])].map(id => [(id === 'cab' ? 'Tower Cab' : TITLES[id]) + ' in its own window', () => this.pop(id)]), null, ['Reset this workspace', () => this.setBack()]].filter((x, i, a) => x || a[i - 1]));
   }
   /** Everything on this display as it was at first; what is written on strips stays. */
   async setBack() {
     const keepNotes = { notes: this.p.notes, order: this.p.order };
-    await forget(this.id);
-    Object.assign(prefs(this.id, {}), keepNotes); keep(this.id);
+    await forget(this.key_);
+    if (!this.cab) { Object.assign(prefs(this.id, {}), keepNotes); keep(this.id); }
     setTimeout(() => location.reload(), 750); // once it is kept
   }
   name(id) { return this.s.positions.find(p => p.id === id)?.name || id; }
@@ -445,18 +462,23 @@ export class Desk {
       if (!e.repeat && !this.only) this.press('key');
       return;
     }
-    if (e.altKey && /^[1-4]$/.test(e.key)) { const p = this.s?.positions.filter(p => p.kind !== 'center' || this.enroute)[e.key - 1]; if (p) { e.preventDefault(); location.hash = '#/work/' + p.id; } return; }
+    if (e.altKey && /^[1-4]$/.test(e.key)) { const p = this.s?.positions.filter(p => p.kind !== 'center' || this.enroute)[e.key - 1]; if (p) { e.preventDefault(); location.hash = this.way(p); } return; }
     if (e.key === 'Escape') {
       if (this.scope?.ruling) this.scope.rule(false); else if (this.scope?.rulers.length) { this.scope.rulers = []; this.scope.dirty = true; } else if (this.selected) this.select(null);
       this.controls();
       return;
     }
+    if (this.cab && e.ctrlKey && e.key === 'd') { e.preventDefault(); this.wins.look.show(); return; }
+    // The keys of the view work wherever the focus is, unless something there uses them.
+    if (this.cab && this.map && !typing && !e.defaultPrevented && e.target !== this.map.canvas && !e.target.closest?.('input,.strip,.win') && (e.key.length === 1 && '0123456789/+-='.includes(e.key) || e.key.startsWith('Arrow') || e.ctrlKey && e.key === 'Home')) this.map.key(e);
     if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     if (k === 't') this.wins.captions.show();
-    else if (k === 's') { if (this.dockButton) this.showStrips(!this.p.strips); else if (this.wins.list) { this.wins.list.show(); this.controls(); } }
+    else if (k === 's') { if (this.dockButton || this.cab) this.showStrips(!this.p.strips); else if (this.wins.list) { this.wins.list.show(); this.controls(); } }
+    else if (k === 'c' && !this.el.which.hidden && !this.only) location.hash = `#/${this.cab ? 'work' : 'cab'}/${this.id}`;
+    else if (k === 'd' && this.cab) this.wins.look.show();
     else if (k === 'm' && this.scope && this.kind === 'approach') { this.scope.rule(); this.controls(); }
   }
 }
 
-Object.assign(Desk.prototype, events, panels, strips);
+Object.assign(Desk.prototype, events, panels, strips, cabin);

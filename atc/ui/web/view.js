@@ -20,7 +20,7 @@ export class View {
     this.resizer = new ResizeObserver(() => this.resize());
     this.resizer.observe(this.canvas);
     const c = this.canvas;
-    c.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0015), ...this.at(e)); }, { passive: false });
+    c.addEventListener('wheel', e => this.wheel(e), { passive: false });
     c.addEventListener('pointerdown', e => this.down(e));
     c.addEventListener('pointermove', e => this.move(e));
     c.addEventListener('pointerup', e => this.up(e));
@@ -68,6 +68,7 @@ export class View {
     this.touched = this.dirty = true;
     this.zoomed?.();
   }
+  wheel(e) { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0015), ...this.at(e)); }
   reset() { this.touched = false; this.home(); this.dirty = true; this.zoomed?.(); }
   down(e) {
     this.canvas.focus({ preventScroll: true });

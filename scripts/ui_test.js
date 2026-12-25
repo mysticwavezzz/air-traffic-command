@@ -3,12 +3,12 @@
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
-//        [center] [releases] [windows] [pages] [dense] [frames]
+//        [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
 //
 // All parts run, one after the other, if none is named; "dense" and
 // "frames", which measure drawing, go last. It needs Playwright with Chromium and dist/atc (or
 // ATC_EXE). The parts that talk need a program built with -tags speech and the
-// speech models; "releases", "windows", "pages", "dense" and "frames" do not. Pictures go to the directory in
+// speech models; "releases", "windows", "cab", "pages", "dense" and "frames" do not. Pictures go to the directory in
 // ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
@@ -121,7 +121,7 @@ async function start(name) {
     heard: (who, re) => page.waitForFunction(([who, s]) => [...document.querySelectorAll('.captions li')].some(e => e.querySelector('b')?.textContent === who && new RegExp(s, 'i').test(e.querySelector('span').textContent)), [who, re.source], { timeout: 60000 }),
     // select picks an aircraft by its strip, or at a radar in the list.
     select: async cs => {
-      if (!await page.$(`[data-key="s${cs}"]`)) await page.keyboard.press('s');
+      if (!await page.isVisible(`[data-key="s${cs}"]`)) await page.keyboard.press('s');
       await t.click('s' + cs);
     },
     picture: async n => { if (pictures) { if (!await page.isVisible('.win.captions')) await page.keyboard.press('t'); fs.mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: path.join(pictures, `${name}-${n}.png`) }); } },
@@ -251,6 +251,7 @@ const parts = {
   },
   async landing(t) {
     await begin(t, ['RIC_TWR']);
+    await t.click('showcab'); await t.page.waitForSelector('.desk.cab'); // spoken from the Tower Cab; "tower" is spoken from the map
     await t.click('rate8');
     const f = await t.until('an arrival on the frequency', asks('RIC_TWR', 'landing'), 90);
     await t.click('rate1');
@@ -337,6 +338,117 @@ const parts = {
     must(s.calls.some(c => c.topic === 'release'), 'it ended without a call');
     return 'a go-around stops departures, the tower calls approach, approach releases them';
   },
+  // The Tower Cab: a workspace of its own beside the surface map.
+  async cab(t, mode = 'professional') {
+    const p = t.page;
+    await begin(t, ['RIC_GND', 'RIC_TWR'], mode);
+    await t.click('rate8');
+    await t.until('aircraft', s => s.surface.length > 4 && s.targets.some(x => x.final < 8), 120);
+    await t.click('rate0');
+    const got = []; p.on('response', r => { if (r.url().includes('/imagery/')) got.push([r.url(), r.status()]); });
+    await p.evaluate(async () => { const { Cab } = await import('/cab.js'), was = Cab.prototype.draw; Cab.prototype.draw = function (g) { window.cab = this; return was.call(this, g); }; });
+    // A tower position has both displays; the map is the first.
+    await t.click('tabRIC_TWR');
+    await p.waitForSelector('.desk.tower .tools', { timeout: 5000 });
+    must(await p.evaluate(() => location.hash) === '#/work/RIC_TWR', 'the surface map is not the first display');
+    await t.click('showcab');
+    await p.waitForFunction(() => window.cab?.photo && location.hash === '#/cab/RIC_TWR' && window.cab.still, null, { timeout: 15000 });
+    await sleep(1500);
+    must(got.some(([u]) => u.endsWith('.webp')) && got.every(([, c]) => c === 200), 'the photograph did not come: ' + JSON.stringify(got.slice(0, 3)));
+    const area = await p.evaluate(() => { const r = document.querySelector('.display > canvas').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; });
+    must(area > .95, 'the view has only ' + Math.round(area * 100) + '% of the window');
+    must(await p.$$eval('.win:not([hidden]):not(.events)', l => l.length) === 0, 'a window is open in the cab from the start');
+    // It is a photograph and not a map: thousands of colors.
+    const colors = await p.evaluate(() => { const c = document.querySelector('.display > canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 404) s.add(d[i] >> 2 << 12 | d[i + 1] >> 2 << 6 | d[i + 2] >> 2); return s.size; });
+    must(colors > 800, 'only ' + colors + ' colors');
+    await t.picture('field');
+
+    // Zooming keeps what is under the pointer, turning and moving work, 0 goes back.
+    const cam = () => p.evaluate(() => { const v = window.cab; return { x: v.x, y: v.y, k: v.scale, rot: v.rot, at: v.un(500, 400) }; }), quiet = () => sleep(pictures ? 900 : 200).then(() => p.waitForFunction(() => { const v = window.cab; return !v.goal && v.spin == null && !v.glide && !v.moving; }, null, { timeout: 8000 }));
+    const box = await (await p.$('.display > canvas')).boundingBox(), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const first = await cam();
+    await p.mouse.move(box.x + 500, box.y + 400);
+    for (let i = 0; i < 4; i++) await p.mouse.wheel(0, -200);
+    await quiet(); const near = await cam();
+    must(near.k > first.k * 3 && far(near.at, first.at) < 3, `the wheel zoomed ${(near.k / first.k).toFixed(1)} times and moved the point by ${far(near.at, first.at).toFixed(0)} ft`);
+    await p.keyboard.down('Shift'); await p.mouse.wheel(0, 300); await p.keyboard.up('Shift'); await quiet();
+    const turned = await cam(); must(Math.abs(turned.rot - near.rot) > .2 && turned.k === near.k, 'Shift and the wheel did not turn it');
+    await p.mouse.move(box.x + 900, box.y + 700); await p.mouse.down({ button: 'right' }); await p.mouse.move(box.x + 1000, box.y + 640, { steps: 5 }); await sleep(120); await p.mouse.up({ button: 'right' }); await quiet();
+    const moved = await cam(); must(Math.abs(far([moved.x, moved.y], [turned.x, turned.y]) * moved.k - Math.hypot(100, 60)) < 3, 'dragging did not move it');
+    must(!await p.$('.popup'), 'dragging with the right button opened a menu');
+    // Where it was left is where it is found again.
+    await t.click('showwork'); await p.waitForSelector('.tools'); await p.keyboard.press('c'); await p.waitForFunction(() => location.hash === '#/cab/RIC_TWR'); await sleep(600);
+    const again = await cam(); must(Math.abs(again.k / moved.k - 1) < .01 && Math.abs(again.rot - moved.rot) < .01 && far([again.x, again.y], [moved.x, moved.y]) < 5, 'the view was not kept');
+    await p.keyboard.press('0'); await sleep(400);
+    const home = await cam(); must(home.rot === 0 && Math.abs(home.k / first.k - 1) < .02, '0 did not show the field');
+
+    // Aircraft have the outlines and headings of what they are.
+    const marks = await p.evaluate(async () => { const { shape } = await import('/aircraft.js'), s = (await import('/core.js')).app.state.shift; return { odd: s.surface.filter(m => { const v = window.cab.marks.get(m.cs); return !v || v.hdg !== m.hdg || !(shape(m.type, m.cwt).span > 15); }).map(m => m.cs), c172: shape('C172').span, b738: shape('B738').span, turn: s.targets.filter(x => window.cab.marks.get(x.cs)?.air).map(x => Math.round(x.hdg - window.cab.marks.get(x.cs).hdg)) }; });
+    must(!marks.odd.length && marks.c172 === 36.1 && marks.b738 === 117.4, 'wrong outlines: ' + JSON.stringify(marks));
+    must(marks.turn.length && new Set(marks.turn).size === 1, 'headings in the air are not true: ' + marks.turn);
+
+    // Data blocks: shown by a click, moved by hand, put around the aircraft by the digits.
+    const one = await p.evaluate(() => { const v = window.cab, h = v.hits.find(([x, y, cs]) => x > 60 && y > 80 && x < v.w - 60 && y < v.h - 60 && v.icon(x, y) === cs && !v.block(x, y)); return h && { x: h[0], y: h[1], cs: h[2] }; });
+    must(one, 'no aircraft to click');
+    const blk = () => p.evaluate(cs => window.cab.boxes.find(b => b.cs === cs), one.cs);
+    await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250);
+    must(await blk(), 'no data block for the selected aircraft');
+    await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250); must(!await blk(), 'a second click did not hide the data block');
+    await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250);
+    let b = await blk();
+    await p.mouse.move(box.x + b.x + 8, box.y + b.y + 8); await p.mouse.down(); await p.mouse.move(box.x + b.x + 98, box.y + b.y + 68, { steps: 4 }); await p.mouse.up(); await sleep(250);
+    const put = await blk(); must(Math.abs(put.x - b.x - 90) < 2 && Math.abs(put.y - b.y - 60) < 2, 'the data block did not follow: ' + JSON.stringify([b, put]));
+    must(Math.abs((await cam()).x - home.x) < 1, 'dragging a data block moved the view');
+    await p.keyboard.press('4'); await sleep(250); b = await blk(); must(b.x + b.w < one.x, '4 did not put it on the left');
+    await p.keyboard.press('6'); await sleep(250); b = await blk(); must(b.x > one.x, '6 did not put it on the right');
+    await p.mouse.click(box.x + one.x, box.y + one.y, { button: 'right' }); await p.waitForSelector('.popup'); must(/data block/.test(await p.textContent('.popup')), 'no menu of the aircraft'); await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+
+    // The weather: who is beyond what can be seen, or in the clouds, is not shown.
+    const wx = (w, clear) => p.evaluate(([w, clear]) => { const v = window.cab; v.p.clear = clear; const i = { ...v.info, weather: { ...v.info.weather, ...w } }, m = [...v.marks.values()].map(({ from, t0, dt, spot, ...m }) => m); m.push({ cs: 'TEST1', type: 'B738', air: true, alt: 1500, hdg: 0, x: v.tower[0], y: v.tower[1] }, { cs: 'TEST2', type: 'B738', phase: 'taxi_out', hdg: 0, x: v.tower[0] + 4500, y: v.tower[1] }); v.update(m, i, 200); v.reach = v.want; v.dirty = true; }, [w, clear]).then(() => sleep(300)).then(() => p.evaluate(() => ['TEST1', 'TEST2'].filter(c => window.cab.seen.has(c)).join()));
+    must(await wx({ visibility_sm: 10, ceiling_ft: 0 }) === 'TEST1,TEST2', 'not all are seen on a clear day');
+    must(await wx({ visibility_sm: 10, ceiling_ft: 800 }) === 'TEST2', 'an aircraft above the ceiling is seen');
+    must(await wx({ visibility_sm: .5, ceiling_ft: 3000 }) === 'TEST1', 'an aircraft beyond the visibility is seen');
+    await t.picture('fog');
+    must(await wx({ visibility_sm: .5, ceiling_ft: 200 }, true) === 'TEST1,TEST2', 'unlimited visibility does not work');
+    await p.evaluate(() => { window.cab.p.clear = false; });
+
+    // How it is set up, and that it is kept.
+    await p.keyboard.press('Control+d'); await p.waitForSelector('.win.look:not([hidden]) [data-key=cab-photo]');
+    for (const [w, h] of [[1280, 720], [1600, 1000]]) { await p.setViewportSize({ width: w, height: h }); await sleep(400); const bad = await p.evaluate(inspect); must(!bad.length, `at ${w}: ` + bad.slice(0, 8).join('; ')); }
+    await t.picture('setup');
+    await p.selectOption('[data-key=cab-diagram]', 'off'); await p.click('[data-key=cab-photo]'); await sleep(400);
+    const plain = await p.evaluate(() => [...document.querySelector('.display > canvas').getContext('2d').getImageData(300, 600, 1, 1).data].slice(0, 3).join());
+    must(plain === '38,52,47', 'without photograph and diagram it is not plain: ' + plain);
+    await p.selectOption('[data-key=cab-status]', 'bottom'); must(await p.$('.cab-line.bottom'), 'the status line did not move');
+    await t.click('metar'); must((await p.textContent('.cab-line')).includes('METAR KRIC'), 'no whole report');
+    await sleep(1000); // it is kept a moment later
+    await p.reload(); await p.waitForSelector('.cab-line.bottom', { timeout: 8000 }); must(await p.evaluate(() => location.hash) === '#/cab/RIC_TWR', 'it did not come back to the cab');
+    must(await p.isVisible('.win.look') && !await p.isChecked('[data-key=cab-photo]'), 'the settings were not kept');
+    await t.click('cab-default'); await sleep(300); must(await p.isChecked('[data-key=cab-photo]') && await p.$('.cab-line.top'), 'Set back did not');
+    await p.keyboard.press('d');
+
+    // Strips, radar and map when they are wanted, and notes shared with the map.
+    await p.keyboard.press('s'); await p.waitForSelector('.dock .strip');
+    const note = '.dock .strip .notes button', cs = await p.$eval('.dock .strip', e => e.dataset.cs);
+    await p.click(note); await p.keyboard.type('hs'); await p.keyboard.press('Enter');
+    for (const what of ['Radar', 'Surface map']) { await p.click('.bar button:has-text("View")'); await p.click(`.popup :text("${what}")`); await p.keyboard.press('Escape'); }
+    await sleep(600); must(await p.isVisible('.win.radar canvas') && await p.isVisible('.win.map canvas'), 'no radar or map in the cab');
+    const bad = await p.evaluate(inspect); must(!bad.length, 'with windows: ' + bad.slice(0, 8).join('; '));
+    await t.picture('windows');
+    await t.click('showwork'); must((await p.textContent(`.dock .strip[data-cs="${cs}"] .notes`)).includes('HS'), 'a note made in the cab is not on the strip at the map');
+    // In a window of its own, for another monitor, and from the cab the radar.
+    const [own] = await Promise.all([p.waitForEvent('popup'), p.click('.bar button:has-text("View")').then(() => p.click('.popup :text("Tower Cab in its own window")'))]);
+    await own.waitForSelector('.only.cab .display > canvas', { timeout: 15000 }); await sleep(1200);
+    must(await own.evaluate(() => { const c = document.querySelector('.display > canvas'); return c.width * c.height > 600000; }), 'the cab does not fill its window'); await own.close();
+    await t.click('showcab'); await p.waitForSelector('.win.map');
+    const [apart] = await Promise.all([p.waitForEvent('popup'), p.click('.win.map [aria-label^="Open"]')]); await apart.waitForSelector('.only-map .win.map canvas', { timeout: 15000 }); await sleep(600);
+    must(await apart.evaluate(() => { const r = document.querySelector('.win.map canvas').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; }) > .85, 'the map does not fill its own window'); await apart.close();
+    // From cab to cab.
+    await t.click('tabRIC_GND'); await p.waitForFunction(() => location.hash === '#/cab/RIC_GND');
+    return `${mode}: ${got.length} parts of the photograph, ${colors} colors; camera, outlines, data blocks, weather, settings, strips, windows`;
+  },
+  async cabvirtual(t) { return parts.cab(t, 'virtual'); },
 
   // Every page at five sizes, with nothing cut off; back; the keyboard; names.
   async pages(t) {
@@ -517,9 +629,10 @@ const parts = {
     const said = [], wrong = [];
     for (const [width, height] of [[1280, 720], [2560, 1440]]) {
       await p.setViewportSize({ width, height });
-      for (const id of ['RIC_GND', 'RIC_TWR', 'PCT_RIC']) {
-        await p.evaluate(h => { location.hash = h; }, '#/work/' + id);
-        await p.waitForSelector('.desk canvas');
+      for (const to of ['work/RIC_GND', 'work/RIC_TWR', 'work/PCT_RIC', 'cab/RIC_TWR']) {
+        const id = to.replace('work/', '').replace('/', ' ');
+        await p.evaluate(h => { location.hash = h; }, '#/' + to);
+        await p.waitForSelector('.display > canvas');
         await p.evaluate(() => { window.atcPerf.draw.length = window.atcPerf.frame.length = 0; });
         await sleep(5000);
         for (const b of await p.evaluate(inspect)) wrong.push(`${id} at ${width}: ${b}`);

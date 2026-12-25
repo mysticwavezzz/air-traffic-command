@@ -33,6 +33,7 @@ import (
 
 	"github.com/mmp/vice/atc/game"
 	"github.com/mmp/vice/atc/store"
+	"github.com/mmp/vice/resources/atc/imagery"
 )
 
 //go:embed web
@@ -221,6 +222,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/key", s.key)
 	mux.HandleFunc("POST /api/speak", s.speak)
 	mux.HandleFunc("POST /api/tell", s.tell)
+	photos := http.StripPrefix("/imagery/", http.FileServerFS(imagery.FS))
+	mux.HandleFunc("GET /imagery/{at}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, ".webp") {
+			w.Header().Set("Cache-Control", "private, max-age=86400") // they are part of the program
+		}
+		photos.ServeHTTP(w, r)
+	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 		static.ServeHTTP(w, r)
