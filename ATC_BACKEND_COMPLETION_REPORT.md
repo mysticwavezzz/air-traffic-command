@@ -1,4 +1,4 @@
-# Air Traffic Command: backend completion report
+# Air Traffic Command: backend completion report (superseded by ATC_ALPHA_RELEASE_REPORT.md)
 
 State of 2026-12-25, branch `atc-backend`. What was found at the start is in [ATC_DEVELOPMENT_HANDOFF.md](ATC_DEVELOPMENT_HANDOFF.md); this report replaces it.
 

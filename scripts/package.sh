@@ -30,7 +30,7 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md DATA_MANIFEST.json READM
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
 mkdir -p "$stage/docs"
 cp -r docs/pictures docs/ARCHITECTURE.md docs/API.md docs/api "$stage/docs/"
-cp IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_BACKEND_COMPLETION_REPORT.md "$stage/"
+cp IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_ALPHA_RELEASE_REPORT.md RELEASE_NOTES.md "$stage/"
 find "$stage" -exec touch -h -d "@$stamp" {} +
 pack() {
 	os=$1 exe=atc

@@ -244,12 +244,13 @@ func counted(ws []word) []word {
 func misheard(ws []word, roster []Station) Match {
 	n := 0
 	for n < len(ws) && n <= 2 && !ws[n].digit {
-		if opening[ws[n].text] && (n == 0 || ws[n].text != "speed") { // Goodspeed is an airline
+		and := ws[0].text == "and"                                                               // "and by" is how Envoy may come out
+		if opening[ws[n].text] && !(n == 0 && and) && (n == 0 || and || ws[n].text != "speed") { // Goodspeed is an airline
 			return Match{}
 		}
 		n++
 	}
-	if n == 0 || n > 2 {
+	if n == 0 || n > 2 || n == 1 && ws[0].text == "and" {
 		return Match{}
 	}
 	name := strings.Join(text(ws[:n]), " ")

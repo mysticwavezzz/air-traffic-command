@@ -96,7 +96,7 @@ async function start(name) {
       }
     },
     click: k => page.click(`[data-key="${k}"]`, { timeout: 8000 }),
-    heardBy: [], repeats: 0,
+    heardBy: [], misheard: [], repeats: 0,
     // talk holds the space bar, speaks, lets go and returns what the page
     // then shows. A call that was not understood is said again, as on the air.
     talk: async (words, tries = 3) => {
@@ -113,7 +113,7 @@ async function start(name) {
         const shown = await page.textContent('.heard');
         t.heardBy.push({ words, shown, ms: Date.now() - released });
         if (shown.startsWith('Heard')) return shown;
-        t.repeats++;
+        t.repeats++; t.misheard.push(`"${words}" as ${shown}`);
         must(i < tries, `not understood ${tries} times: ${words}\n  ${JSON.stringify(shown).replace(/[^ -~]/g, c => '\\u' + c.charCodeAt(0).toString(16))}`);
       }
     },
@@ -159,7 +159,7 @@ const flight = (s, f) => s.flights.find(x => x.cs === f.cs) || {};
 
 const report = t => {
   const ms = t.heardBy.map(h => h.ms).sort((a, b) => a - b);
-  return `${ms.length} calls spoken, ${t.repeats} to be repeated; from letting go to understood: median ${(ms[ms.length >> 1] / 1000).toFixed(1)} s, worst ${(ms.at(-1) / 1000).toFixed(1)} s`;
+  return `${ms.length} calls spoken, ${t.repeats} to be repeated; from letting go to understood: median ${(ms[ms.length >> 1] / 1000).toFixed(1)} s, worst ${(ms.at(-1) / 1000).toFixed(1)} s` + t.misheard.map(m => '\n  repeated: ' + m).join('');
 };
 
 const parts = {
@@ -352,6 +352,7 @@ const parts = {
       await go('work/' + id);
       const strip = await p.$('.strip');
       if (strip) await strip.click();
+      for (const k of ['LIST', 'PLAN']) { const b = await p.$(`button:has-text("${k}")[aria-pressed=false]`); if (b) await b.click(); }
       for (const [width, height] of sizes) { await p.setViewportSize({ width, height }); await sleep(150); await look(`${id} at ${width}`); }
     }
     await p.setViewportSize({ width: 1600, height: 1000 });
@@ -520,6 +521,10 @@ const parts = {
 function inspect() {
   const bad = new Set(), name = e => (e.textContent || e.dataset.key || e.tagName).trim().slice(0, 30);
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.add('scrolls sideways');
+  for (const w of document.querySelectorAll('.win:not([hidden])')) {
+    const room = w.offsetParent?.clientWidth - 12, inner = w.querySelector('.flights') || w;
+    if (w.offsetWidth < room && inner.scrollWidth > inner.clientWidth + 1 && getComputedStyle(w).resize === 'none') bad.add('a window narrower than what is in it: ' + w.getAttribute('aria-label'));
+  }
   const light = c => { const v = c.map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
   const rgb = s => { const m = s.match(/[\d.]+/g).map(Number); return m.length > 3 && m[3] < 1 ? null : m.slice(0, 3); };
   for (const e of document.querySelectorAll('button,a,input,select,textarea,canvas,h1,h2,p,span,b,small,label,time,em')) {

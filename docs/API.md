@@ -70,3 +70,7 @@ Raw 16 bit little-endian mono samples at 16 kHz.
 ## Without a frontend
 
 `go test ./atc/ui` drives all of this without a display. `atc play` takes the same instructions as typed commands, for tests.
+
+## Added 2026-12-25
+
+`releases_stopped` in a shift is true while departures may not leave after a go-around (virtual career, Richmond). The tower asks for them with a call to approach on the topic `release`.

@@ -573,6 +573,7 @@
        "who": "string"
       }
      ],
+     "releases_stopped?": "boolean",
      "reliefs": [
       {
        "done?": "time",

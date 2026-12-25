@@ -37,6 +37,11 @@ func TestMangledName(t *testing.T) {
 		{"allegan one five seven zero, contact ground", []Station{aay, {"DAL1571", "delta"}}, "AAY1570"},
 		{"gibberish one five seven zero, contact ground", []Station{aay, {"DAL1571", "delta"}}, ""},
 		{"gibberish one five seven zero, contact ground", []Station{aay, {"DAL22", "delta"}}, "AAY1570"},
+		{"and by one zero eight zero, pushback approved", []Station{{"ENY1080", "envoy"}, {"SKW3418", "skywest"}}, "ENY1080"},
+		{"and by one zero eight zero, pushback approved", []Station{{"ENY1080", "envoy"}, {"ENY1081", "envoy"}}, ""},
+		{"and one zero eight zero", []Station{{"ENY1080", "envoy"}}, ""},
+		{"and speed one seven zero", []Station{{"ENY170", "envoy"}}, ""},
+		{"and maintain one seven zero", []Station{{"ENY170", "envoy"}}, ""},
 		{"allegan one five seven, contact ground", []Station{aay}, ""},
 	} {
 		m := address(words(c.said), c.roster)
