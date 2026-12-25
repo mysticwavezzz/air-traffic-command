@@ -48,6 +48,7 @@ const (
 	rampSpeed    = 8 * knot
 	turnSpeed    = 11 * knot
 	pushSpeed    = 2.5 * knot
+	inTheWay     = 120.0 // of those on a taxiway, when that close to it
 	followGap    = 200.0 // feet between the reference points of taxiing aircraft
 	sideGap      = 90.0  // the same for one that is beside the path
 	conflictTime = 60 * time.Second
@@ -81,6 +82,14 @@ type Aircraft struct {
 	BlockedBy    string    `json:"blocked_by,omitempty"`
 	BlockedSince time.Time `json:"blocked_since,omitzero"`
 	PhaseSince   time.Time `json:"phase_since"`
+
+	// Aside is how far right of the taxi line it is on a ramp, in feet.
+	// Around is the aircraft that it is marshalled around.
+	// Boxes are the junctions on a ramp that it has reserved.
+	Boxes      []string `json:"boxes,omitempty"`
+	Aside      float64  `json:"aside_ft,omitempty"`
+	Around     string   `json:"around,omitempty"`
+	AroundSide float64  `json:"around_side_ft,omitempty"`
 
 	// P is where the aircraft is. While External is set, the airborne
 	// simulation moves it.
@@ -129,6 +138,7 @@ type Surface struct {
 	aircraft map[string]*Aircraft
 	order    []string // callsigns, sorted; every iteration uses it
 	tokens   map[string][]Token
+	dense    bool              // see ramp.go
 	closed   map[string]string // closed runway or taxiway -> reason
 }
 
@@ -137,7 +147,7 @@ func New(f *facility.Facility, now time.Time, notify func(Notice)) *Surface {
 		notify = func(Notice) {}
 	}
 	return &Surface{F: f, Now: now, Notify: notify, aircraft: map[string]*Aircraft{},
-		tokens: map[string][]Token{}, closed: map[string]string{}}
+		tokens: map[string][]Token{}, closed: map[string]string{}, dense: isDense(f)}
 }
 
 func (s *Surface) notify(typ string, a *Aircraft, kv ...string) {
@@ -612,7 +622,7 @@ func (s *Surface) place(a *Aircraft) {
 	p := s.F.Node(a.Node()).P
 	if n := a.next(); n != "" {
 		q := s.F.Node(n).P
-		a.P = p.Lerp(q, a.Along/p.Dist(q))
+		a.P = s.shifted(a, a.Leg).Lerp(s.shifted(a, a.Leg+1), a.Along/p.Dist(q))
 		a.Heading = p.Bearing(q)
 		if a.Phase == Pushing {
 			a.Heading = math.Mod(a.Heading+180, 360)
@@ -647,6 +657,8 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 		return
 	}
 
+	s.steer(a, dt)
+	s.reserve(a)
 	stop, reason, by := s.stopDistance(a)
 	if reason != a.Blocked || by != a.BlockedBy {
 		a.Blocked, a.BlockedBy, a.BlockedSince = reason, by, s.Now
@@ -684,6 +696,9 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	} else if a.Phase == HoldShort && d > 0 {
 		s.setPhase(a, Taxiing)
 	}
+	if a.Phase == AtStand {
+		a.Boxes = nil
+	}
 }
 
 // targetSpeed is how fast the aircraft would go if nothing were in the way.
@@ -715,6 +730,9 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 	v := a.MaxTaxi
 	if e.Kind == facility.EdgeRamp {
 		v = rampSpeed
+		if a.Around != "" && math.Abs(a.AroundSide-a.Aside) > 20 {
+			v = sideways * 0.7 // turning out
+		}
 	}
 	if a.Leg+2 < len(a.Path) {
 		p, q, r := s.F.Node(a.Path[a.Leg]).P, s.F.Node(a.Path[a.Leg+1]).P, s.F.Node(a.Path[a.Leg+2]).P
@@ -749,6 +767,9 @@ func (s *Surface) stopDistance(a *Aircraft) (dist float64, reason, by string) {
 		dist = d
 	}
 	if a.Phase == Pushing {
+		if n := a.next(); a.Along == 0 && s.isBox(n) && !slices.Contains(a.Boxes, n) {
+			return 0, "traffic", s.taken(a, n) // the tug waits
+		}
 		return dist, reason, by
 	}
 	if a.Phase == Landing {
@@ -783,6 +804,31 @@ func (s *Surface) waitsAt(o *Aircraft, node string) bool {
 	return !o.External && o.Phase != AtStand && o.Phase != Landing && o.P.Dist(s.F.Node(node).P) < followGap/2
 }
 
+// minds reports whether an aircraft looks out for another one: everybody for
+// those on taxiways, and those on a ramp for each other.
+func (s *Surface) minds(a, o *Aircraft) bool {
+	if o.Phase == AtStand {
+		return false
+	}
+	if s.inMovementArea(o) {
+		return true
+	}
+	if !s.onRamp(o) || a.Around == o.Callsign || o.Phase == Pushing && o.Along == 0 || s.opposed(a, o) {
+		return false
+	}
+	if s.onRamp(a) {
+		// Whoever turns onto a stand has the junction to itself.
+		return a.next() == "" || s.F.Node(a.next()).Kind != facility.KindParking
+	}
+	// From a taxiway only what is on the way matters, not what waits beside it.
+	i := slices.Index(a.Path, o.Node())
+	if o.next() == "" {
+		return i >= a.Leg
+	}
+	return i >= a.Leg && i+1 < len(a.Path) && a.Path[i+1] == o.next() ||
+		slices.Contains(a.Path[a.Leg:], o.next()) && s.toNode(o, o.Leg+1) < inTheWay
+}
+
 // InMovementArea reports whether an aircraft is on a taxiway or runway rather
 // than on a ramp.
 func (s *Surface) InMovementArea(callsign string) bool {
@@ -790,8 +836,7 @@ func (s *Surface) InMovementArea(callsign string) bool {
 	return a != nil && s.inMovementArea(a)
 }
 
-// inMovementArea reports whether the aircraft is on a taxiway or runway. What
-// aircraft do to stay clear of each other on the ramp is not modeled.
+// inMovementArea reports whether the aircraft is on a taxiway or runway.
 func (s *Surface) inMovementArea(a *Aircraft) bool {
 	if a.External {
 		return true
@@ -810,10 +855,14 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 	best, who := math.Inf(1), ""
 	for _, c := range s.order {
 		o := s.aircraft[c]
-		if o == a || !s.inMovementArea(o) || a.P.Dist(o.P) > look {
+		if o == a || a.P.Dist(o.P) > look || !s.minds(a, o) {
 			continue
 		}
-		d := s.pathDistance(a, o.P, look, followGap)
+		at, gap := o.P, followGap
+		if s.onRamp(o) {
+			at, gap = s.center(o), rampGap
+		}
+		d := s.pathDistance(a, at, look, gap)
 		if d < 0 || d >= best {
 			continue
 		}
@@ -822,7 +871,7 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		// head-on, neither can pass.
 		if m := s.meet(a, o); m >= 0 && !s.headOn(a, o) && !s.yields(a, o, m) {
 			// It goes first, but not if the other is in the way already.
-			if d = s.pathDistance(a, o.P, look, sideGap); d < 0 || d >= best {
+			if d = s.pathDistance(a, at, look, sideGap); d < 0 || d >= best {
 				continue
 			}
 		}
@@ -848,6 +897,12 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		if d := s.oneWay(a, o); d < best {
 			best, who = d, c
 		}
+	}
+	if i := slices.IndexFunc(s.order, func(c string) bool { return s.passed(a, s.aircraft[c]) }); i >= 0 {
+		return 0, s.order[i]
+	}
+	if d, c := s.boxAhead(a); d < best {
+		best, who = d, c
 	}
 	return max(0, best), who
 }
@@ -924,7 +979,7 @@ func (s *Surface) pathDistance(a *Aircraft, p facility.Point, look, most float64
 	if lateral > sideGap/2 {
 		gap = min(gap, sideGap)
 	}
-	dist, start := -1.0, a.P.Dist(p)
+	dist, start := -1.0, s.center(a).Dist(p)
 	walk(func(d float64, q facility.Point) bool {
 		// Only what is ahead matters: the distance has to be closing.
 		if g := q.Dist(p); g < gap && (g < start-1 || d == 0 && s.ahead(a, p)) {
@@ -938,7 +993,7 @@ func (s *Surface) pathDistance(a *Aircraft, p facility.Point, look, most float64
 
 // ahead reports whether p is in front of the aircraft.
 func (s *Surface) ahead(a *Aircraft, p facility.Point) bool {
-	return math.Abs(math.Mod(a.P.Bearing(p)-a.Heading+540, 360)-180) < 60
+	return math.Abs(math.Mod(s.center(a).Bearing(p)-a.Heading+540, 360)-180) < 60
 }
 
 // meet returns the distance to the next junction that both aircraft's paths
@@ -982,7 +1037,7 @@ func (s *Surface) yields(a, o *Aircraft, m float64) bool {
 	if stop, why, _ := s.stopAtRunway(o); why != "" && stop < od {
 		return false // o stops before it gets there
 	}
-	if !s.inMovementArea(a) && s.inMovementArea(o) && (o.Speed > 0 || od < followGap) {
+	if !s.inMovementArea(a) && s.inMovementArea(o) && m > inTheWay && (o.Speed > 0 || od < followGap) {
 		return true // whoever leaves the ramp gives way to who taxies past
 	}
 	if math.Abs(od-m) > 1 {
@@ -1019,6 +1074,7 @@ func (s *Surface) stopped(a *Aircraft, reason, by string) {
 			s.notify("runway.conflict_prevented", a, "occupied_by", by, "node", a.Node())
 		}
 	case "traffic":
+		s.goAround(a)
 		if s.gridlocked(a) && !a.warned {
 			a.warned = true
 			s.notify("surface.gridlock", a, "with", by, "node", a.Node())

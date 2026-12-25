@@ -1,0 +1,108 @@
+package ground
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"testing"
+	"time"
+)
+
+// Aircraft push, taxi out and come in on the same ramps, at random but the
+// same way for a seed. None may come close to another, and none may be stuck.
+func TestRamps(t *testing.T) {
+	entries, out := []string{"A_V", "A_A2"}, "A_A4" // nobody comes head-on on the taxiway; that is for ground control to see to
+	for seed := range uint64(100) {
+		r := newRig(t, "KRIC")
+		rng := rand.New(rand.NewPCG(seed, 1))
+		var stands []string
+		for _, n := range r.F.Nodes {
+			if n.Kind == "parking" && n.ID[0] == 'T' && n.ID != "T_F" {
+				stands = append(stands, n.ID)
+			}
+		}
+		rng.Shuffle(len(stands), func(i, j int) { stands[i], stands[j] = stands[j], stands[i] })
+		type job struct {
+			cs, stand string
+			in        bool
+			at        time.Duration
+		}
+		var jobs []job
+		for i, st := range stands[:12] {
+			jobs = append(jobs, job{cs: "X" + string(rune('A'+i)), stand: st, in: i >= 7, at: time.Duration(rng.IntN(240)) * time.Second})
+		}
+		for _, j := range jobs[:7] {
+			_, err := r.Park(j.cs, "B738", "F", j.stand)
+			r.must(err)
+		}
+		start, done := r.Now, map[string]bool{}
+		begun := map[string]bool{}
+
+		closest, pair := 1e9, ""
+		for r.Now.Sub(start) < 40*time.Minute && len(done) < len(jobs) {
+			for _, j := range jobs {
+				a := r.Get(j.cs)
+				switch {
+				case done[j.cs]:
+				case a == nil && r.Now.Sub(start) >= j.at && !begun[j.cs]:
+					from := entries[rng.IntN(len(entries))]
+					free := true
+					for _, o := range r.All() {
+						free = free && o.P.Dist(r.F.Node(from).P) > 400
+					}
+					if !free {
+						continue
+					}
+					begun[j.cs] = true
+					r.must(r.Restore(Aircraft{Callsign: j.cs, Type: "B738", Phase: Stationary, Path: []string{from}, PhaseSince: r.Now}))
+					_, err := r.Taxi(j.cs, j.stand, Options{})
+					r.must(err)
+				case a == nil:
+				case a.Phase == AtStand && !j.in && !begun[j.cs] && r.Now.Sub(start) >= j.at:
+					begun[j.cs] = true
+					if r.Push(j.cs) != nil {
+						begun[j.cs] = false
+					}
+				case a.Phase == Pushed && r.Now.Sub(a.PhaseSince) > 40*time.Second:
+					_, err := r.Taxi(j.cs, out, Options{})
+					r.must(err)
+				case a.Phase == AtStand && j.in && begun[j.cs]:
+					done[j.cs] = true
+				case !j.in && a.Node() == out:
+					done[j.cs] = true
+					r.Remove(j.cs)
+				}
+			}
+			r.Step(time.Second)
+			all := r.All()
+			for i, a := range all {
+				for _, o := range all[:i] {
+					if a.Path == nil || o.Path == nil || a.Phase == Pushing && a.Along == 0 || o.Phase == Pushing && o.Along == 0 || a.Phase == AtStand || o.Phase == AtStand {
+						continue // how far apart stands are is up to the drawing
+					}
+					d := a.P.Dist(o.P)
+					if d < closest {
+						closest, pair = d, fmt.Sprintf("%s\n%+v\n%+v", r.Now.Sub(start), *a, *o)
+					}
+				}
+			}
+		}
+		if closest < 60 {
+			t.Errorf("seed %d: %.0f ft apart after %s", seed, closest, pair)
+		}
+		around := 0
+		for _, n := range r.log {
+			if n.Type == "surface.marshalled_around" {
+				around++
+			}
+		}
+		if len(done) < len(jobs) {
+			for _, a := range r.All() {
+				t.Logf("%+v", *a)
+			}
+			t.Errorf("seed %d: only %d of %d got where they were going", seed, len(done), len(jobs))
+		}
+		if seed < 5 || t.Failed() {
+			t.Logf("seed %d: all moved in %s, never closer than %.0f ft, %d marshalled around another", seed, r.Now.Sub(start), closest, around)
+		}
+	}
+}
