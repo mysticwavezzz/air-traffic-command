@@ -110,6 +110,9 @@ func words(s string) []word {
 		} else if len(f) == 1 {
 			out = append(out, word{text: f, letter: strings.ToUpper(f)})
 		} else {
+			if f == "maintained" { // what the recognizer writes for "maintain" now and then
+				f = "maintain"
+			}
 			out = append(out, word{text: f})
 		}
 	}

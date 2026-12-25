@@ -190,9 +190,10 @@ func TestMisheardName(t *testing.T) {
 func TestProcedureNames(t *testing.T) {
 	ctx := Context{Stations: []Station{{"RPA3879", "brickyard"}}}
 	for said, want := range map[string]string{
-		"Brickyard 3879, cleared to Chicago O'Hare airport via the kali seven departure, maintain 5000, squawk 1740.":                           "KALI7",
-		"Brickyard 3879, cleared to Chicago O'Hare airport via the lima uniform charlie yankee lima six departure, maintain 5000, squawk 1740.": "LUCYL6",
-		"Brickyard 3879, cleared to Chicago O'Hare airport via the golf romeo alfa charlie oscar departure, maintain 5000, squawk 1740.":        "GRACO",
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the kali seven departure, maintain 5000, squawk 1740.":                                                         "KALI7",
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the lima uniform charlie yankee lima six departure, maintain 5000, squawk 1740.":                               "LUCYL6",
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the lima uniform charlie yankee lima six departure, maintained 5000, departure frequency 126.75, squawk 1740.": "LUCYL6",
+		"Brickyard 3879, cleared to Chicago O'Hare airport via the golf romeo alfa charlie oscar departure, maintain 5000, squawk 1740.":                                      "GRACO",
 	} {
 		r := Parse(said, ctx)
 		if r.Status != OK || len(r.Orders) == 0 || r.Orders[0].Procedure != want {

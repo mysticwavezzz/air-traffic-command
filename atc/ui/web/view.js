@@ -11,6 +11,7 @@ export class View {
     this.canvas.setAttribute('aria-label', label);
     this.x = this.y = 0;
     this.scale = 1;
+    this.rot = 0; // clockwise, in radians; 0 has north at the top
     this.min = 1e-4; this.max = 1e3;
     this.w = this.h = 0;
     this.dirty = true;
@@ -50,8 +51,15 @@ export class View {
     this.dirty = true;
   }
   at(e) { const r = this.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-  px(x, y) { return [this.w / 2 + (x - this.x) * this.scale, this.h / 2 - (y - this.y) * this.scale]; }
-  un(px, py) { return [this.x + (px - this.w / 2) / this.scale, this.y - (py - this.h / 2) / this.scale]; }
+  px(x, y) {
+    const a = (x - this.x) * this.scale, b = (this.y - y) * this.scale;
+    if (!this.rot) return [this.w / 2 + a, this.h / 2 + b];
+    const c = Math.cos(this.rot), s = Math.sin(this.rot);
+    return [this.w / 2 + a * c - b * s, this.h / 2 + a * s + b * c];
+  }
+  un(px, py) { const [a, b] = this.by((px - this.w / 2), (py - this.h / 2)); return [this.x + a, this.y + b]; }
+  /** A way on the screen as one on the ground. */
+  by(dx, dy) { const c = Math.cos(this.rot), s = Math.sin(this.rot); return [(dx * c + dy * s) / this.scale, (dx * s - dy * c) / this.scale]; }
   zoom(by, px = this.w / 2, py = this.h / 2) {
     const [x, y] = this.un(px, py);
     this.scale = Math.min(this.max, Math.max(this.min, this.scale * by));
@@ -84,7 +92,8 @@ export class View {
     const dx = p[0] - g.from[0], dy = p[1] - g.from[1];
     if (!g.far && Math.hypot(dx, dy) < 6) return;
     g.far = true;
-    this.x = g.x - dx / this.scale; this.y = g.y + dy / this.scale;
+    const [mx, my] = this.by(dx, dy);
+    this.x = g.x - mx; this.y = g.y - my;
     this.touched = true;
     this.dirty = true;
   }
@@ -98,8 +107,8 @@ export class View {
   }
   key(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    const step = 60 / this.scale;
-    const act = { ArrowLeft: () => this.x -= step, ArrowRight: () => this.x += step, ArrowUp: () => this.y += step, ArrowDown: () => this.y -= step,
+    const go = (dx, dy) => { const [x, y] = this.by(dx, dy); this.x += x; this.y += y; };
+    const act = { ArrowLeft: () => go(-60, 0), ArrowRight: () => go(60, 0), ArrowUp: () => go(0, -60), ArrowDown: () => go(0, 60),
       '+': () => this.zoom(1.25), '=': () => this.zoom(1.25), '-': () => this.zoom(0.8), '0': () => this.reset() }[e.key];
     if (!act) return;
     e.preventDefault();
@@ -139,11 +148,11 @@ export class Labels {
     const over = ([a, b]) => { let n = 0; for (const [p, q, r, s] of this.taken) n += Math.max(0, Math.min(a + w, p + r) - Math.max(a, p)) * Math.max(0, Math.min(b + h, q + s) - Math.max(b, q)); return n; };
     let best = tag ? [x + tag[0], y + tag[1], side] : null;
     if (!best) {
-      const first = at(side % 8, gap * (side >= 8 ? 2.2 : 1));
+      const first = at(side % 8, gap * [1, 2.2, 3.4][side >> 3]);
       best = [...first, side];
       let least = over(first);
-      if (least > w * h * 0.12) for (let far = 0; far < 2; far++) for (let i = 0; i < 8; i++) {
-        const q = at((side + i) % 8, gap * (far ? 2.2 : 1)), n = over(q) + (i + far * 3) * 2;
+      if (least > w * h * 0.12) for (let far = 0; far < 3; far++) for (let i = 0; i < 8; i++) {
+        const q = at((side + i) % 8, gap * [1, 2.2, 3.4][far]), n = over(q) + (i + far * 3) * 2;
         if (n < least * 0.7) { least = n; best = [...q, (side + i) % 8 + far * 8]; }
       }
     }

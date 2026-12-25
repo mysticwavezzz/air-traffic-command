@@ -76,3 +76,17 @@ Use the interface in [API.md](API.md). From Go, without it:
 To draw: `s.Flights()`, `s.Surf.All()`, `s.Air.Targets()`, `s.Channels`, `s.Board`, `s.Log`, and `env.Facility` for the map. For voice: `voice.NewMic` with
 `native.Recognizer()`, `Press`, `Feed`, `Release`; and `voice.NewSpeaker` with `Follow` after each step. After a shift: `g.Debrief(id)`, which has the
 assessment, a recording and a player that can go to any second. None of these types may be used from two goroutines at once, except for `voice`.
+
+## The pages (`atc/ui/web`)
+
+Plain modules without a build step; what they send and get is in [API.md](API.md).
+
+| File | What it is |
+|---|---|
+| `main.js`, `core.js`, `prefs.js`, `settings.js`, `app.css` | which page is shown, the connection, elements, what is kept, sound, speech and appearance |
+| `work.js`, `duty.css` | a position: bar, windows, keys over the radar, push-to-talk |
+| `events.js`, `panels.js`, `strips.js` | the list of what waits; what the windows show; strips and the flight plan at delivery. They are mixed into `Desk` |
+| `scope.js`, `surface.js`, `view.js`, `windows.js`, `radio.js`, `capture.js` | radar, airport map, what both share, windows, microphone and voices |
+| `office.js`, `parts.js`, `replay.js`, `office.css` | the pages outside of a shift, their pieces, the debriefing |
+
+A layout is kept per position with a version (`LAYOUT` in `work.js`). When it is another one, all but notes and the order of strips is dropped.

@@ -8,9 +8,10 @@ export class Surface extends View {
   constructor(field, options = {}) {
     super('Map of the airport. Arrow keys move it, plus and minus zoom, 0 shows all of it.');
     this.f = field;
-    this.o = options; // select(cs), wide: include the ramps' stands
+    this.o = options; // select(cs), pad, tags, rot, and near: only the stands whose names begin so
+    this.rot = options.rot || 0;
     this.node = new Map(field.nodes.map(n => [n.id, n]));
-    this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed', 'field-building',
+    this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed', 'field-building', 'field-name', 'field-dep', 'field-arr',
       'dep', 'arr', 'ink', 'dim', 'pick', 'warn', 'bad', 'route', 'font-mono');
     this.marks = new Map();
     this.min = 0.01; this.max = 0.9;
@@ -20,12 +21,16 @@ export class Surface extends View {
     for (const e of field.edges) if (e.name) this.byName.set(e.name, [...(this.byName.get(e.name) || []), e]);
   }
   home() {
-    const b = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const n of this.f.nodes) { b[0] = Math.min(b[0], n.x); b[1] = Math.min(b[1], n.y); b[2] = Math.max(b[2], n.x); b[3] = Math.max(b[3], n.y); }
-    const pad = this.o.pad || { left: 24, right: 24, top: 48, bottom: 30 };
-    this.scale = Math.min((this.w - pad.left - pad.right) / (b[2] - b[0]), (this.h - pad.top - pad.bottom) / (b[3] - b[1]));
-    this.x = (b[0] + b[2]) / 2 + (pad.right - pad.left) / 2 / this.scale;
-    this.y = (b[1] + b[3]) / 2 + (pad.top - pad.bottom) / 2 / this.scale;
+    // Everything there is, turned as the map is, and as large as it fits.
+    const c = Math.cos(this.rot), s = Math.sin(this.rot), b = [Infinity, Infinity, -Infinity, -Infinity], pad = (typeof this.o.pad === 'function' ? this.o.pad(this.w, this.h) : this.o.pad) || { left: 24, right: 24, top: 40, bottom: 24 };
+    for (const n of this.f.nodes) if (!this.o.near || n.label?.startsWith(this.o.near)) {
+      const u = n.x * c + n.y * s, v = n.x * s - n.y * c;
+      b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u); b[3] = Math.max(b[3], v);
+    }
+    const w = Math.max(120, this.w - pad.left - pad.right), h = Math.max(120, this.h - pad.top - pad.bottom), more = this.o.near ? 700 : 0;
+    this.scale = Math.min(w / (b[2] - b[0] + more), h / (b[3] - b[1] + more));
+    const u = (b[0] + b[2]) / 2 - (pad.left - pad.right) / 2 / this.scale, v = (b[1] + b[3]) / 2 - (pad.top - pad.bottom) / 2 / this.scale;
+    this.x = u * c + v * s; this.y = u * s - v * c;
   }
   /** Takes a new state: what is on the surface and how long the next one
    *  will take to come. */
@@ -49,7 +54,7 @@ export class Surface extends View {
   }
   width(e) { return e.kind === 'ramp' ? 150 : e.kind === 'runway' ? 0 : 78; }
   base() { // what does not move, drawn once per zoom and place
-    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, (this.info?.closed || []).join(), JSON.stringify(this.info?.runways?.map(r => r.closed))].join();
+    const key = [this.x, this.y, this.scale, this.rot, this.w, this.h, this.dpr, (this.info?.closed || []).join(), JSON.stringify(this.info?.runways?.map(r => [r.closed, r.use]))].join();
     if (this.still?.key === key) return this.still;
     const cv = this.still?.canvas || document.createElement('canvas');
     cv.width = this.canvas.width; cv.height = this.canvas.height;
@@ -68,24 +73,24 @@ export class Surface extends View {
       g.strokeStyle = c.field_taxi;
       for (const e of this.f.edges) if (e.kind === 'taxiway' || e.kind === 'protected') { g.lineWidth = Math.max(3, 95 * k); along(e); }
       g.restore();
-      area(this.f.buildings); g.fillStyle = c.field_building; g.fill('evenodd'); g.strokeStyle = c.field_taxi; g.lineWidth = 1; g.stroke();
+      area(this.f.buildings); g.fillStyle = c.field_building; g.fill('evenodd');
     } else for (const kind of ['ramp', 'taxiway', 'protected']) {
       g.strokeStyle = kind === 'ramp' ? c.field_ramp : c.field_taxi;
       for (const e of this.f.edges) if (e.kind === kind) { g.lineWidth = Math.max(kind === 'ramp' ? 2 : 3, this.width(e) * k); along(e); }
     }
-    for (const e of this.f.edges) if (e.name && this.info?.closed?.includes(e.name)) { g.strokeStyle = c.field_closed; g.lineWidth = Math.max(3, 30 * k); g.setLineDash([6, 6]); along(e); g.setLineDash([]); }
+    for (const e of this.f.edges) if (e.name && this.info?.closed?.includes(e.name)) { g.strokeStyle = c.field_closed; g.lineWidth = Math.max(5, 80 * k); g.setLineDash([2, 5]); along(e); g.setLineDash([]); }
     // Centerlines.
-    g.strokeStyle = c.field_line; g.lineWidth = 1; g.globalAlpha = 0.35;
+    g.strokeStyle = c.field_hold; g.lineWidth = 1; g.globalAlpha = 0.45;
     if (k > 0.05) for (const e of this.f.edges) if (e.kind !== 'runway') along(e);
     g.globalAlpha = 1;
     // Runways.
-    const ends = [];
+    const ends = [], active = new Set((this.info?.runways || []).flatMap(r => r.use || []));
     g.lineCap = 'butt';
     for (const r of this.f.runways) {
       const a = at(r.ends[0].node), b = at(r.ends[1].node), closed = this.info?.runways?.find(x => x.id === r.id)?.closed;
       g.strokeStyle = c.field_line; g.lineWidth = Math.max(7, r.width_ft * k + 2); line(a, b);
       g.strokeStyle = c.field_runway; g.lineWidth = Math.max(5, r.width_ft * k); line(a, b);
-      g.strokeStyle = closed ? c.bad : c.field_line; g.lineWidth = 1; g.setLineDash(closed ? [2, 6] : [Math.max(4, 120 * k), Math.max(3, 80 * k)]); line(a, b); g.setLineDash([]);
+      g.strokeStyle = closed ? c.bad : c.field_line; g.lineWidth = 1; g.setLineDash(closed ? [2, 6] : [Math.max(5, 120 * k), Math.max(4, 80 * k)]); line(a, b); g.setLineDash([]);
       const [ax, ay] = this.px(a.x, a.y), [bx, by] = this.px(b.x, b.y), l = Math.hypot(bx - ax, by - ay) || 1;
       r.ends.forEach((e, i) => {
         const s = i ? 1 : -1;
@@ -93,7 +98,11 @@ export class Surface extends View {
         while (ends.some(([p, q]) => Math.abs(p - x) < 26 && Math.abs(q - y) < 16)) { x += s * (bx - ax) / l * 6; y += s * (by - ay) / l * 6; if (Math.abs((bx - ax) / l) < 0.6) x += 8 * (Math.sign(x - ends[0][0]) || 1); }
         ends.push([x, y]);
         g.font = `700 14px ${c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillStyle = closed ? c.bad : c.ink; g.fillText(e.id, x, y);
+        g.fillStyle = closed ? c.bad : active.has(e.id) ? c.ink : c.dim; g.fillText(e.id, x, y);
+        if (active.has(e.id) && !closed) { // the end in use: an arrow the way the traffic goes
+          const ux = -s * (bx - ax) / l, uy = -s * (by - ay) / l, qx = (i ? bx : ax) + ux * 16, qy = (i ? by : ay) + uy * 16;
+          g.fillStyle = c.field_dep; g.beginPath(); g.moveTo(qx + ux * 9, qy + uy * 9); g.lineTo(qx - uy * 4.5, qy + ux * 4.5); g.lineTo(qx + uy * 4.5, qy - ux * 4.5); g.closePath(); g.fill();
+        }
       });
     }
     // Hold lines.
@@ -117,7 +126,7 @@ export class Surface extends View {
       const [x, y] = this.px(...middle(e.line)), w = g.measureText(name).width + 8;
       if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && y - 8 < q + s && y + 8 > q)) continue;
       lb.block(x - w / 2, y - 8, w, 16);
-      g.fillStyle = c.field_label_bg; g.fillRect(x - w / 2, y - 7.5, w, 15);
+      g.fillStyle = c.field_label_bg; g.fillRect(x - w / 2 + 1, y - 7, w - 2, 14);
       g.fillStyle = c.field_label; g.fillText(name, x, y + 0.5);
     }
     if (k > 0.11) for (const n of this.f.nodes) if (n.kind === 'parking' && n.label) {
@@ -127,6 +136,19 @@ export class Surface extends View {
       if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && y + 8 < q + s && y + 20 > q)) continue;
       lb.block(x - w / 2, y + 8, w, 12);
       g.fillText(t, x, y + 14);
+    }
+    if (k <= 0.11) { // what each ramp is, while its stands are too close together to be named
+      const areas = new Map();
+      for (const n of this.f.nodes) if (n.kind === 'parking' && n.label) { const a = n.label.replace(/(?: stand)? \d+$/, '').toUpperCase(), l = areas.get(a) || []; l.push(n); areas.set(a, l); }
+      g.font = `400 10.5px ${c.font_mono}`; g.fillStyle = c.field_name;
+      for (const [a, all] of this.o.plain ? [] : areas) {
+        const first = this.px(all[0].x, all[0].y), l = all.some(n => Math.hypot(this.px(n.x, n.y)[0] - first[0], this.px(n.x, n.y)[1] - first[1]) > 150) && a !== 'TERMINAL' ? [all[0]] : all;
+        const at = l.map(n => this.px(n.x, n.y)), left = Math.min(...at.map(q => q[0])), w = g.measureText(a).width, y = at.reduce((t, q) => t + q[1], 0) / at.length;
+        for (const [x, yy] of [[left - w / 2 - 14, y], [Math.max(...at.map(q => q[0])) + w / 2 + 14, y], [left + w / 2, Math.min(...at.map(q => q[1])) - 14]]) {
+          if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && yy - 7 < q + s && yy + 7 > q)) continue;
+          lb.block(x - w / 2, yy - 7, w, 14); g.fillText(a, x, yy); break;
+        }
+      }
     }
     return this.still = { key, canvas: cv, labels: lb.taken };
   }
@@ -143,20 +165,21 @@ export class Surface extends View {
     // Runways that are occupied.
     for (const r of info.runways || []) if (r.occupied.length) {
       const d = this.f.runways.find(x => x.id === r.id), a = this.node.get(d.ends[0].node), b = this.node.get(d.ends[1].node);
-      g.strokeStyle = c.warn; g.globalAlpha = 0.5; g.lineWidth = Math.max(5, d.width_ft * this.scale) + 4; g.beginPath(); g.moveTo(...this.px(a.x, a.y)); g.lineTo(...this.px(b.x, b.y)); g.stroke();
+      g.strokeStyle = c.warn; g.globalAlpha = 0.9; g.lineWidth = Math.max(5, d.width_ft * this.scale) + 4; g.beginPath(); g.moveTo(...this.px(a.x, a.y)); g.lineTo(...this.px(b.x, b.y)); g.stroke();
       g.globalAlpha = 1; g.strokeStyle = c.field_runway; g.lineWidth = Math.max(5, d.width_ft * this.scale); g.stroke();
+      g.strokeStyle = c.field_line; g.lineWidth = 1; g.setLineDash([Math.max(5, 120 * this.scale), Math.max(4, 80 * this.scale)]); g.stroke(); g.setLineDash([]);
     }
     const sel = this.marks.get(info.selected);
     if (sel?.path?.length > 1) { const p = this.place(sel, now); g.beginPath(); g.moveTo(...this.px(p[0], p[1])); this.route(g, sel.path, c.route, []); }
     const lb = new Labels();
     lb.taken = [...still.labels];
     const list = [...this.marks.values()].map(m => ({ m, p: this.place(m, now) })).map(o => ({ ...o, s: this.px(o.p[0], o.p[1]) }));
-    const size = Math.max(14, Math.min(26, 90 * this.scale));
+    const size = Math.max(13, Math.min(34, 110 * this.scale));
     this.hits = [];
     for (const { m, p, s } of list) {
       const picked = m.cs === info.selected, idle = m.phase === 'at_stand' && !picked && !info.wants?.has(m.cs);
       g.globalAlpha = idle ? 0.45 : 1;
-      plane(g, s[0], s[1], p[2], idle ? size * 0.8 : size, m.dep ? c.dep : c.arr, picked ? c.pick : null);
+      plane(g, s[0], s[1], p[2] + this.rot * 180 / Math.PI, idle ? size * 0.85 : size, idle ? c.ink : m.dep ? c.field_dep : c.field_arr, picked ? c.pick : null);
       g.globalAlpha = 1;
       lb.block(s[0] - size * 0.6, s[1] - size * 0.6, size * 1.2, size * 1.2);
       this.hits.push([s[0], s[1], m.cs]);
@@ -164,18 +187,19 @@ export class Surface extends View {
     g.textAlign = 'left'; g.textBaseline = 'top';
     for (const { m, s } of list) {
       const picked = m.cs === info.selected, want = info.wants?.get(m.cs);
-      if (!picked && !want && (m.phase === 'at_stand' || this.o.tags === false)) continue;
-      const l1 = m.cs, l2 = [m.type, want ? want.toUpperCase() : m.kt >= 40 ? m.kt + ' kt' : ''].filter(Boolean).join(' ');
+      if (!picked && (m.mute || !want && (m.phase === 'at_stand' && !this.o.near || this.o.tags === false))) continue;
+      const l1 = m.cs, l2 = [m.type, m.goes, m.kt >= 40 ? m.kt + 'KT' : ''].filter(Boolean).join(' '), l3 = want ? '*' + want.toUpperCase() : '', tall = l3 ? 39 : 27, tone = picked ? c.pick : m.dep ? c.field_dep : c.field_arr;
       g.font = `700 12px ${c.font_mono}`; const w1 = g.measureText(l1).width;
-      g.font = `400 10.5px ${c.font_mono}`; const w = Math.max(w1, g.measureText(l2).width) + 9;
-      const [x, y, i] = lb.place(s[0], s[1], w, 28, size * 0.75, m.spot || 0);
+      g.font = `400 10.5px ${c.font_mono}`; const w = Math.max(w1, g.measureText(l2).width, g.measureText(l3).width) + 6;
+      const [x, y, i] = lb.place(s[0], s[1], w, tall, size * 0.75 + 5, m.spot || 0);
       m.spot = i;
-      g.strokeStyle = m.dep ? c.dep : c.arr; g.globalAlpha = 0.7; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(Math.max(x, Math.min(x + w, s[0])), Math.max(y, Math.min(y + 28, s[1]))); g.stroke(); g.globalAlpha = 1;
-      g.fillStyle = c.field_label_bg; g.fillRect(x, y, w, 28);
-      g.strokeStyle = picked ? c.pick : want ? c.warn : m.dep ? c.dep : c.arr; g.lineWidth = picked ? 2 : 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, 27);
-      g.fillStyle = c.ink; g.font = `700 12px ${c.font_mono}`; g.fillText(l1, x + 5, y + 3);
-      g.fillStyle = want ? c.warn : c.dim; g.font = `400 10.5px ${c.font_mono}`; g.fillText(l2, x + 5, y + 16);
-      this.hits.push([x + w / 2, y + 14, m.cs, w / 2, 14]);
+      g.strokeStyle = tone; g.globalAlpha = 0.75; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(Math.max(x, Math.min(x + w, s[0])), Math.max(y, Math.min(y + tall, s[1]))); g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = c.field_label_bg; g.fillRect(x, y, w, tall);
+      if (picked) { g.strokeStyle = c.pick; g.strokeRect(x - .5, y - .5, w + 1, tall + 1); }
+      g.fillStyle = tone; g.font = `700 12px ${c.font_mono}`; g.fillText(l1, x + 3, y + 2);
+      g.font = `400 10.5px ${c.font_mono}`; g.fillText(l2, x + 3, y + 15);
+      if (l3) { g.fillStyle = c.warn; g.font = `700 10.5px ${c.font_mono}`; g.fillText(l3, x + 3, y + 27); }
+      this.hits.push([x + w / 2, y + tall / 2, m.cs, w / 2, tall / 2]);
     }
   }
   click(px, py) {

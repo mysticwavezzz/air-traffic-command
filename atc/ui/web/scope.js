@@ -9,9 +9,9 @@ const FL = ft => String(Math.max(0, Math.round(ft / 100))).padStart(3, '0');
 
 /** How a display is set until somebody changes it. */
 export const SCOPE = {
-  approach: { range: 42, rings: 5, history: 5, ptl: 1, leader: 1, dir: 1, size: 13, low: 0, high: 600, share: true, finals: true, fixes: false, maps: {}, bright: { map: 7, blocks: 10, others: 8, rings: 4, history: 7 } },
-  center: { range: 110, rings: 0, history: 5, ptl: 2, leader: 1, dir: 1, size: 13, low: 0, high: 600, share: false, finals: false, fixes: false, sectors: true, maps: {}, bright: { map: 6, blocks: 10, others: 7, rings: 3, history: 6 } },
-  tower: { range: 11, rings: 5, history: 3, ptl: 1, leader: 1, dir: 1, size: 11, low: 0, high: 100, share: false, finals: true, fixes: false, maps: {}, bright: { map: 6, blocks: 10, others: 8, rings: 5, history: 5 } },
+  approach: { range: 42, rings: 10, history: 5, ptl: 0, leader: 1, dir: 1, size: 13, low: 0, high: 600, share: true, finals: true, fixes: false, rose: true, maps: {}, bright: { map: 6, blocks: 10, others: 8, rings: 3, history: 8 } },
+  center: { range: 90, rings: 0, history: 5, ptl: 1, leader: 1, dir: 1, size: 13, low: 0, high: 600, share: false, finals: false, fixes: false, sectors: true, maps: {}, bright: { map: 6, blocks: 10, others: 7, rings: 3, history: 6 } },
+  tower: { range: 12, rings: 5, history: 3, ptl: 1, leader: 1, dir: 1, size: 11, low: 0, high: 100, share: false, finals: true, fixes: false, maps: {}, bright: { map: 6, blocks: 10, others: 8, rings: 5, history: 5 } },
 };
 
 export class Scope extends View {
@@ -31,7 +31,7 @@ export class Scope extends View {
     this.paths = new Map();   // routes shown on demand
     this.rulers = [];
     const k = look === 'center' ? 'eram' : 'stars';
-    const c = colors(...['bg', 'ring', 'map', 'final', 'fix', 'own', 'other', 'vfr', 'trail', 'sector', 'point'].map(n => k + '-' + n), 'pick', 'warn', 'bad', 'good', 'route', 'font-mono');
+    const c = colors(...['bg', 'ring', 'map', 'final', 'fix', 'own', 'other', 'vfr', 'trail', 'target', 'sector', 'point'].map(n => k + '-' + n), 'pick', 'warn', 'bad', 'good', 'route', 'font-mono');
     this.c = Object.fromEntries(Object.entries(c).map(([n, v]) => [n.replace(k + '_', ''), v]));
     this.still_ = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.canvas.addEventListener('contextmenu', e => {
@@ -41,7 +41,16 @@ export class Scope extends View {
     });
   }
   pointer(e) { const r = this.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-  home() { this.x = this.y = 0; this.scale = Math.min(this.w, this.h) / 2 / this.p.range; }
+  home() {
+    this.x = this.y = 0;
+    const own = (this.chart.sectors || []).filter(s => this.o.here?.includes(s.position)).flatMap(s => s.outline.map(p => this.xy(...p)));
+    if (own.length) { // a center looks at its own sector
+      const [x0, x1, y0, y1] = [0, 1].flatMap(i => [Math.min(...own.map(p => p[i])), Math.max(...own.map(p => p[i]))]);
+      this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2;
+      if (!this.p.fitted) { this.p.fitted = true; this.p.range = Math.max(40, Math.min(200, Math.max(y1 - y0, (x1 - x0) * this.h / this.w) * .6)); }
+    }
+    this.scale = Math.min(this.w, this.h) / 2 / this.p.range;
+  }
   zoomed() { this.p.range = this.miles(); this.o.changed?.(); }
   miles() { return Math.min(this.w, this.h) / 2 / this.scale; }
   setRange(nm) { this.scale = Math.min(this.w, this.h) / 2 / nm; this.dirty = true; this.zoomed(); }
@@ -82,11 +91,13 @@ export class Scope extends View {
     const t = m.dt ? Math.min(1, (now - m.t0) / m.dt) : 1;
     return [m.from[0] + (m.p[0] - m.from[0]) * t, m.from[1] + (m.p[1] - m.from[1]) * t];
   }
-  shown(a) { return a.cs === this.info?.selected || this.info?.own(a) || a.alt >= this.p.low * 100 && a.alt <= this.p.high * 100; }
+  /** Whether it is drawn. What is worked here, offered here or too close to
+   *  another is, whatever the filter says. */
+  shown(a) { return a.alert || a.offered || a.toMe || a.cs === this.info?.selected || this.info?.own(a) || a.alt >= this.p.low * 100 && a.alt <= this.p.high * 100; }
 
   base() {
     const p = this.p, info = this.info || {};
-    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, p.rings, p.finals, p.fixes, p.sectors, p.size, JSON.stringify(p.bright), [...this.maps.keys()].join(), (info.use || []).join(), (info.here || []).join(), JSON.stringify(info.storms || [])].join();
+    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, p.rings, p.finals, p.fixes, p.rose, p.sectors, p.size, JSON.stringify(p.bright), [...this.maps.keys()].join(), (info.use || []).join(), (info.here || []).join(), JSON.stringify(info.storms || [])].join();
     if (this.still?.key === key) return this.still;
     const cv = this.still?.canvas || document.createElement('canvas');
     cv.width = this.canvas.width; cv.height = this.canvas.height;
@@ -120,6 +131,7 @@ export class Scope extends View {
       g.globalAlpha = b.rings / 10; g.strokeStyle = c.ring; g.lineWidth = 1;
       for (let r = p.rings; r * k < Math.hypot(this.w, this.h) + Math.hypot(ox - this.w / 2, oy - this.h / 2) && r <= 250; r += p.rings) { g.beginPath(); g.arc(ox, oy, r * k, 0, 7); g.stroke(); }
     }
+    if (p.rose) this.rose(g, font(false, 2), b.rings / 10 + .15);
     g.globalAlpha = Math.min(1, b.map / 10 + .1);
     if (p.finals) for (const a of this.chart.approaches) {
       if (!a.straight || info.use && !info.use.includes(a.runway)) continue;
@@ -149,13 +161,25 @@ export class Scope extends View {
     return this.still = { key, canvas: cv };
   }
 
+  /** The compass along the edges, as bearings from the middle of the display. */
+  rose(g, font, alpha) {
+    const c = this.c, mag = this.f.magnetic_variation_west || 0, w = this.w / 2, h = this.h / 2;
+    g.globalAlpha = Math.min(1, alpha); g.strokeStyle = g.fillStyle = c.ring; g.lineWidth = 1; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let d = 5; d <= 360; d += 5) {
+      const t = (d - mag) * RAD, sx = Math.sin(t), sy = -Math.cos(t), k = Math.min(w / Math.abs(sx || 1e-9), h / Math.abs(sy || 1e-9)), long = d % 10 ? 4 : 8;
+      g.beginPath(); g.moveTo(w + sx * k, h + sy * k); g.lineTo(w + sx * (k - long), h + sy * (k - long)); g.stroke();
+      if (d % 10 === 0) g.fillText(String(d).padStart(3, '0'), w + sx * k - Math.max(-1, Math.min(1, sx * k / w)) * 22, h + sy * k - Math.max(-1, Math.min(1, sy * k / h)) * 16);
+    }
+    g.globalAlpha = 1;
+  }
+
   /** What a data block says, line by line. The first is the callsign. */
   block(a, own, flip) {
     const trend = ['↓', '', '↑'][(a.trend ?? 0) + 1], to = (a.departure ? a.exit || a.to : a.to || '').replace(/^K(?=...$)/, '');
     if (this.look === 'center') {
       if (!own) return a.vfr ? [FL(a.alt)] : [a.cs, FL(a.alt) + trend];
       const at = a.assigned_ft || 0, level = !at || Math.abs(at - a.alt) < 250 ? FL(at || a.alt) + 'C' : FL(at) + (at > a.alt ? '↑' : '↓') + FL(a.alt);
-      return [a.cs, level, a.offered || a.toMe ? 'H-IN ' + a.kt : a.handing ? 'H-' + a.handing + ' ' + a.kt : (to || '---') + ' ' + a.kt];
+      return [a.cs, level, (a.offered || a.toMe ? 'H-IN' : a.handing ? 'H-' + a.handing : a.type) + ' ' + a.kt, to || '---'];
     }
     if (a.vfr) return [FL(a.alt)];
     if (!own) return this.look === 'tower' ? [a.cs, FL(a.alt) + trend + ' ' + Math.round(a.kt / 10)] : [a.cs, FL(a.alt) + trend];
@@ -197,8 +221,14 @@ export class Scope extends View {
     }
     for (const { a, s, xy, own, tone, alpha } of list) {
       const h = this.trail.get(a.cs) || [];
-      g.fillStyle = c.trail;
-      h.slice(-p.history - 1, -1).forEach((q, i, all) => { g.globalAlpha = b.history / 10 * (0.3 + 0.7 * (i + 1) / all.length); const [x, y] = this.px(...q.p); g.fillRect(x - 1.5, y - 1.5, 3, 3); });
+      g.fillStyle = g.strokeStyle = c.trail; g.lineWidth = 1;
+      h.slice(-p.history - 1, -1).forEach((q, i, all) => {
+        g.globalAlpha = b.history / 10 * (0.3 + 0.7 * (i + 1) / all.length);
+        const [x, y] = this.px(...q.p);
+        g.beginPath();
+        if (this.look === 'center') { const t = (a.hdg - mag) * RAD; g.moveTo(x - 3.5 * Math.cos(t), y - 3.5 * Math.sin(t)); g.lineTo(x + 3.5 * Math.cos(t), y + 3.5 * Math.sin(t)); g.stroke(); } // a bar across the track
+        else { g.arc(x, y, 1.4 + (i + 1) / all.length, 0, 7); g.fill(); }
+      });
       g.globalAlpha = alpha; g.strokeStyle = g.fillStyle = tone;
       if (p.ptl && a.kt > 40 && (own || this.look === 'center')) {
         const d = a.kt / 60 * p.ptl, t = (a.hdg - mag) * RAD;
@@ -230,6 +260,7 @@ export class Scope extends View {
         if (hot && !flash && l !== a.cs) return;
         g.globalAlpha = hot && !flash ? .45 : a.cs === info.selected ? 1 : alpha;
         g.fillStyle = l === 'CA' ? c.bad : bell && hot ? c.point : tone;
+        if (this.look === 'center' && own && i === lines.length - 1) g.globalAlpha *= .62; // where it goes, less bright
         g.font = font(i); g.fillText(l, x, y + i * lh);
       });
       g.globalAlpha = 1;
@@ -249,9 +280,10 @@ export class Scope extends View {
       g.stroke();
       return;
     }
-    // A square for the radar return and the letter of whoever has the track.
+    // The radar return, and on it the letter of whoever has the track.
     const letter = a.vfr ? 'V' : own ? 'R' : a.tower ? 'T' : a.departure || a.tracker ? 'C' : '*';
-    g.globalAlpha *= .55; g.fillStyle = c.trail; g.fillRect(x - 4, y - 4, 8, 8); g.globalAlpha /= .55;
+    const was = g.globalAlpha;
+    g.globalAlpha = 1; g.fillStyle = c.target; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.globalAlpha = was;
     g.fillStyle = a.alert ? c.bad : own ? c.own : a.vfr ? c.vfr : c.other;
     g.font = `700 ${Math.max(10, this.p.size - 1)}px ${c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, x, y + .5);
     g.textAlign = 'left'; g.textBaseline = 'top';
@@ -276,6 +308,15 @@ export class Scope extends View {
   /** Starts a measurement, or takes all of them away. */
   rule(on = !this.ruling) { this.ruling = on ? {} : null; this.canvas.classList.toggle('ruling', !!on); this.dirty = true; this.o.changed?.(); }
   hover(x, y) { if (this.ruling) { this.mouse = [x, y]; this.dirty = true; } }
+
+  /** Shows a target, and moves there if it is not in sight. */
+  locate(cs) {
+    const m = this.at.get(cs);
+    if (!m) return;
+    const [x, y] = this.px(...m.p);
+    if (x < 40 || y < 40 || x > this.w - 40 || y > this.h - 40) { [this.x, this.y] = m.p; this.touched = true; this.o.changed?.(); }
+    this.dirty = true;
+  }
 
   // --- The mouse ---------------------------------------------------------
 
@@ -311,6 +352,7 @@ export class Scope extends View {
     super.up(e);
   }
   click(px, py) {
+    if (this.placing) { [this.x, this.y] = this.un(px, py); this.placing = false; this.touched = this.dirty = true; this.canvas.classList.remove('ruling'); this.o.changed?.(); return; }
     const cs = this.hit(px, py);
     if (this.ruling) {
       const end = cs || this.un(px, py);

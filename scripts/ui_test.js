@@ -141,8 +141,8 @@ async function begin(t, ids, mode = 'sandbox') {
   await p.click('[data-key=control]');
   await p.waitForSelector('.begin');
   await p.check('[data-key=kpractice]');
-  if (!await p.$(`[data-key="p${ids[0]}"]`)) for (const v of await p.$$eval('select[data-key=facility] option', os => os.map(o => o.value))) {
-    await p.selectOption('select[data-key=facility]', v);
+  if (!await p.$(`[data-key="p${ids[0]}"]`)) for (const v of await p.$$eval('.begin input[name=at]', os => os.map(o => o.dataset.key))) {
+    await p.click(`[data-key="${v}"]`);
     if (await p.$(`[data-key="p${ids[0]}"]`)) break;
   }
   for (const id of ids) await p.check(`[data-key="p${id}"]`);
@@ -324,7 +324,7 @@ const parts = {
     await t.click('rate8');
     await t.until('a go-around that stops the releases', s => s.releases_stopped, 120);
     await t.click('rate1');
-    await t.page.waitForSelector('.card:has-text("Releases stopped")');
+    await t.page.waitForSelector('.ev:has-text("Departures stopped")');
     await t.picture('stopped');
     await t.click('rate4');
     for (const end = Date.now() + 120000; (await t.state()).shift.releases_stopped;) {
@@ -332,7 +332,7 @@ const parts = {
       await t.page.click('[data-key=release]', { timeout: 300 }).catch(() => {}); // a no is asked again
       await sleep(200);
     }
-    await t.page.waitForSelector('.card:has-text("Releases stopped")', { state: 'detached' });
+    await t.page.waitForSelector('.ev:has-text("Departures stopped")', { state: 'detached' });
     const s = (await t.state()).shift;
     must(s.calls.some(c => c.topic === 'release'), 'it ended without a call');
     return 'a go-around stops departures, the tower calls approach, approach releases them';
@@ -407,7 +407,7 @@ const parts = {
     await go('RIC_DEL');
     // At work nothing but the display is there at first.
     must(!await p.isVisible('.win.captions'), 'the transcript is open from the start');
-    const area = await p.evaluate(() => { const r = document.querySelector('.display').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; });
+    const area = await p.evaluate(() => { const r = document.querySelector('.desk main').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; });
     must(area > .9, 'the strips have only ' + Math.round(area * 100) + '% of the window');
     // Writing on a strip.
     const ids = () => p.$$eval('.bay:first-child .strip', l => l.map(e => e.dataset.cs)), first = (await ids())[0];
@@ -420,14 +420,16 @@ const parts = {
     must((await ids())[0] === second, 'dragging a strip did not move it');
     await p.focus(`[data-key="s${second}"]`); await p.keyboard.press('Alt+ArrowDown');
     must((await ids())[0] === first, 'Alt and the arrow did not move the strip');
-    // The strip shows its route only while it is asked for.
-    await t.click('s' + first); must(await p.isVisible('.strip .route'), 'no route'); await t.click('s' + first); must(!await p.$('.strip .route'), 'the route stays');
+    // Moving and writing said nothing to anybody. The plan of a flight is
+    // beside the strips once its strip is selected.
+    must(!(await t.state()).shift.transcript?.some(l => /cleared to/i.test(l.text)), 'moving a strip gave a clearance');
+    await t.click('s' + first); must((await p.textContent('.detail')).includes(first) && await p.isVisible('.detail .craft'), 'no flight plan'); await t.click('s' + first); must(!await p.$('.detail .craft'), 'the flight plan stays');
 
     await go('PCT_RIC');
     await p.waitForSelector('.display > canvas');
     const covered = await p.evaluate(() => { const r = document.querySelector('.display canvas').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; });
     must(covered > .85, 'the radar has only ' + Math.round(covered * 100) + '% of the window');
-    must(await p.$$eval('.win:not([hidden]):not(.bare)', l => l.length) === 0, 'a window is open on the radar from the start');
+    must(await p.$$eval('.win:not([hidden]):not(.bare):not(.events)', l => l.length) === 0, 'a window is open on the radar from the start');
     const range = () => p.textContent('[data-key=dcbRANGE] b');
     await p.click('[data-key=dcbRANGE]'); const wide = await range();
     await p.click('[data-key=dcbRANGE]', { button: 'right' }); must(await range() !== wide, 'a right click did not go back');
@@ -465,6 +467,33 @@ const parts = {
     return `strips written on and moved, windows moved, closed, kept and on another monitor; the radar has ${Math.round(covered * 100)}% of the window`;
   },
 
+  // The light and the dark look, a layout from before this one, setting a
+  // position back, and somebody who only watches.
+  async looks(t) {
+    const p = t.page, call = (v, q) => p.evaluate(async ([v, q]) => (await import('/core.js')).api(v, q), [v, q]);
+    // What the first alpha kept: a window far out, and a note on a strip.
+    await begin(t, ['RIC_GND', 'PCT_RIC'], 'virtual');
+    await call('prefer', { key: 'PCT_RIC', value: { win: { captions: { open: true, x: 9, y: 9 } }, rings: 5, notes: { AAL1: ['A'] } } });
+    await p.goto(p.url().replace(/#.*/, '') + '?old=1#/work/PCT_RIC'); await p.waitForSelector('[data-key=dcbRANGE]');
+    must(!await p.isVisible('.win.captions'), 'a layout of the first alpha is still used');
+    await p.keyboard.press('t'); await p.keyboard.press('s'); await sleep(900);
+    await t.click('settings'); await t.click('reset'); await sleep(1500); await p.waitForSelector('[data-key=dcbRANGE]');
+    must(!await p.isVisible('.win.captions') && !await p.isVisible('.win.list'), 'the workspace was not set back');
+    must((await call('prefs', {})).PCT_RIC?.notes?.AAL1?.[0] === 'A', 'setting back lost what was written on a strip');
+    await t.click('end'); await p.click('dialog button.main'); await p.waitForSelector('.replay', { timeout: 60000 });
+    const back = () => p.evaluate(() => getComputedStyle(document.querySelector('.page')).backgroundColor), go = h => p.evaluate(h => { location.hash = h; }, '#/office/' + h);
+    await go('settings/appearance'); await t.click('themelight'); const light = await back(); await t.click('themedark'); must(await back() !== light, 'dark is as light'); await sleep(600);
+    const wrong = [];
+    for (const h of ['home', 'control', 'schedule', 'career', 'training', 'lessons', 'library', 'facility', 'messages', 'news', 'records', 'settings']) { await go(h); await sleep(250); for (const x of await p.evaluate(inspect)) wrong.push(h + ', dark: ' + x); }
+    must(!wrong.length, wrong.slice(0, 12).join('\n  '));
+    // Somebody who only watches cannot do anything.
+    await call('begin', { kind: 'practice', positions: [], minutes: 30, rate: 40, role: 'observer' }); await p.evaluate(() => { location.hash = '#/work/PCT_RIC'; }); await p.waitForSelector('.desk'); await t.click('tabPCT_RIC');
+    must(await p.isDisabled('[data-key=ptt]'), 'an observer can talk'); await t.click('rate8');
+    await t.until('a handoff', s => s.targets.length > 3, 60); must(!await p.$('.acts button:not(:disabled):not([data-key^=see])'), 'an observer can act');
+    must(/OBSERVER/.test(await p.textContent('.where')), 'nothing says that one only watches');
+    return 'an older layout is replaced and its notes kept, setting back, light and dark on 12 pages, an observer cannot act';
+  },
+
   // More traffic than there ever is: what the program sends is multiplied on
   // the way to the page, to 120 aircraft on radar and 60 on the ground.
   async dense(t) {
@@ -496,7 +525,7 @@ const parts = {
         for (const b of await p.evaluate(inspect)) wrong.push(`${id} at ${width}: ${b}`);
         const { draw, frame } = await p.evaluate(() => window.atcPerf), q = (a, x) => [...a].sort((p, q) => p - q)[Math.floor(a.length * x)];
         must(draw.length, 'nothing was drawn at ' + id);
-        said.push(`${id} ${width}: drawing p95 ${q(draw, .95).toFixed(1)}, frames p95 ${q(frame, .95).toFixed(0)}`);
+        said.push(`${id} ${width}: drawing p50 ${q(draw, .5).toFixed(1)} p95 ${q(draw, .95).toFixed(1)}, frames p95 ${q(frame, .95).toFixed(0)}`);
         if (q(draw, .95) > 16) wrong.push(`${id} at ${width}: drawing takes ${q(draw, .95).toFixed(1)} ms`);
         await t.picture(`${id}-${width}`);
       }

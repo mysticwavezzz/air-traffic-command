@@ -1,5 +1,7 @@
 # Test results
 
+The results of alpha 2A, the new interface, are in section 5 of [ALPHA2A_UI_REPORT.md](ALPHA2A_UI_REPORT.md). What follows is from alpha 1.
+
 Two parts. First what was run again on the released program (commit `a397c41`), then the full acceptance run on the commit before it (`1024a59`), with its one failure as it was.
 Between the two a few lines changed in `atc/radio/parse.go` and `atc/radio/tidy.go`, and their tests. The full run was not repeated.
 

@@ -5,6 +5,7 @@ import { api, app, attempt, follow, h } from './core.js';
 import { Desk } from './work.js';
 import { Office, Start } from './office.js';
 import { loadPrefs } from './prefs.js';
+import { theme } from './settings.js';
 
 const root = document.getElementById('app');
 let page = null, at = '';
@@ -34,6 +35,7 @@ function show() {
   if (key === at) return;
   at = key;
   if (location.hash !== '#/' + key) history.replaceState(null, '', '#/' + key);
+  if (want[0] === 'office' && page instanceof Office) return page.go(want[1], want[2]);
   page?.close();
   page = null;
   root.className = want[0] === 'window' ? 'work' : want[0];
@@ -54,5 +56,6 @@ const field = await attempt(() => api('facility'));
 if (field) {
   app.field = field;
   await loadPrefs();
+  theme();
   follow();
 } else root.replaceChildren(h('p.wait', 'The program does not answer. Start it again and open the address it prints.'));

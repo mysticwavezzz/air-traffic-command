@@ -15,7 +15,7 @@ export async function api(verb, body = {}) {
   const text = await r.text();
   let v;
   try { v = JSON.parse(text); } catch { throw new Error(text.trim() || r.statusText); }
-  if (!r.ok) throw new Error(sentence(v.error || r.statusText));
+  if (!r.ok) throw Object.assign(new Error(sentence(v.error || r.statusText)), { code: v.code });
   return v;
 }
 
@@ -47,6 +47,7 @@ export function h(what, attrs, ...children) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === undefined || v === null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') el.style.cssText = v; // set so, it is allowed without inline styles
     else if (k === 'value' || k === 'checked' || k === 'disabled') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -107,6 +108,9 @@ export const confirmed = (title, text, yes) => dialog(title, close => [h('p', te
   h('button.main', { type: 'button', onclick: () => close(true) }, yes))]);
 
 export const sentence = t => t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : '';
+export const bare = id => (id || '').replace(/^K(?=...$)/, ''); // KRIC as RIC
+// A stand, as short as on a strip: T6, NGA 2.
+export const stand = s => { const m = /^(.*?)(?: stand)? (\d+)$/.exec(s || ''); return !m ? s || '' : m[1] === 'Terminal' ? 'T' + m[2] : m[1].split(' ').map(w => w[0].toUpperCase()).join('') + ' ' + m[2]; };
 export const words = t => (t || '').replaceAll('_', ' ');
 export const capital = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 const two = n => String(n).padStart(2, '0');

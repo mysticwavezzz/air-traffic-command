@@ -1,15 +1,24 @@
-# Private alpha 1.1
+# Private alpha 2A
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
 
-## New since alpha 1
+## New in alpha 2A: the whole interface
+
+- **Every position has a workspace of its own.** Delivery: full flight strips in four groups and the clearance to read beside them. Ground: a chart-like surface with a second map of the terminal ramp. Tower: a board of the runways and a radar beside the map. Approach and center: two radars that no longer look alike.
+- **One narrow bar, and nothing over the traffic.** Handoffs, calls and alerts are short lines at the edge. The transcript is closed until you press T.
+- **Outside of a shift** it looks and works like a desktop program: light, dark or as your system, a list of pages on the left that folds away, back, a week calendar, a tree of qualifications, a reading view for lessons, messages with search, a news page, debriefings with a replay.
+- **Settings** has radio and sound, speech, appearance, displays, keyboard. "View, Reset this workspace" at a position puts its windows back.
+- Careers of alpha 1 open, but a shift left unfinished in it cannot be resumed. Windows and radar settings start anew once, because the old ones do not fit; notes and the order of strips stay.
+- What the simulation does, the careers and the speech are unchanged.
+
+## New in alpha 1.1
 
 - **Parking at Richmond.** Every stand was placed again on the FAA's airport diagram: airliners stand nose-in at the concourse, freighters face their buildings. Gate numbers are still our own, because the FAA publishes none.
 - **Taxi lines stay on the pavement.** They follow the middle of the real taxiways, bends included. Before, 57 of 139 ran partly over grass or a building.
 - **The airport map** shows the real outline of the pavement and the buildings.
 - **Who parks where.** In practice shifts, private aircraft and freighters no longer take airline gates while their own ramps have room.
 - **Fixed:** a plane led past another one could leave it waiting for good; Taxiway C's hold line at runway 16/34 was too close to the runway.
-- Saves of alpha 1 open; a plane saved on a taxi line that has moved goes on along the new one.
+- Careers of alpha 1 open.
 
 ## New in alpha 1
 
@@ -31,4 +40,4 @@ Saves of the last build open in this one. Get the speech again: the recognizer i
 
 ## Known limits
 
-See section 5 of [ATC_ALPHA_RELEASE_REPORT.md](ATC_ALPHA_RELEASE_REPORT.md). The first: this has never run on a real Windows computer, and nobody has yet spoken to it with a real voice.
+See [ALPHA2A_UI_REPORT.md](ALPHA2A_UI_REPORT.md) and section 5 of [ATC_ALPHA_RELEASE_REPORT.md](ATC_ALPHA_RELEASE_REPORT.md). The first: this has never run on a real Windows computer, and nobody has yet spoken to it with a real voice.
