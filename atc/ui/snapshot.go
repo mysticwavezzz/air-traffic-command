@@ -13,6 +13,7 @@ import (
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/radio"
 	"github.com/mmp/vice/atc/viceair"
+	"github.com/mmp/vice/atc/voice"
 )
 
 // state is what the windows show. It is rebuilt after every step.
@@ -146,6 +147,8 @@ type target struct {
 	Runway   string  `json:"rwy,omitempty"`
 	Final    float64 `json:"final,omitempty"`
 	Alert    string  `json:"alert,omitempty"` // the aircraft it is too close to
+	// Sector is the radar position that has it, or that it is offered to.
+	Sector string `json:"sector,omitempty"`
 	viceair.Track
 }
 
@@ -170,6 +173,8 @@ type caption struct {
 	To      string    `json:"to"`
 	Text    string    `json:"text"`
 	Speech  string    `json:"speech,omitempty"` // the words, as they are to be spoken
+	Voice   string    `json:"voice,omitempty"`  // whose voice it is, if not that of From
+	Tone    string    `json:"tone,omitempty"`   // busy or urgent
 	At      time.Time `json:"at"`
 	End     time.Time `json:"end"`
 	Now     bool      `json:"now,omitempty"` // still being said
@@ -374,6 +379,9 @@ func (s *Server) targets(v *shift) {
 		x := target{Callsign: t.Callsign, Type: t.Type, CWT: t.CWT, Said: engine.CallName(t.Callsign, t.Telephony), From: t.Origin, To: t.Dest,
 			Lat: round(t.Lat, 5), Lon: round(t.Lon, 5), Altitude: int(t.Altitude), Speed: int(t.Speed), Heading: int(math.Round(t.Heading)),
 			VFR: t.VFR, Ours: t.Ours, Tower: t.OnTower, Runway: t.Runway, Final: round(t.Final, 1), Track: tracks[t.Callsign]}
+		if x.Ours || x.Mine || x.Offered {
+			x.Sector = g.RadarOf(t.Callsign)
+		}
 		v.Targets = append(v.Targets, x)
 	}
 	// Aircraft that are close or about to be.
@@ -394,6 +402,9 @@ func positionName(f *facility.Facility, p *facility.Position) string {
 	if !f.Airspace.Enroute {
 		return p.RadioName
 	}
+	if p.Sector != nil && len(f.Positions) > 1 {
+		return "Sector " + p.Sector.ID + " (" + p.Sector.Name + ")"
+	}
 	words := strings.Fields(strings.ToLower(f.Name))
 	for i, w := range words {
 		if at := strings.IndexFunc(w, func(r rune) bool { return r >= 'a' && r <= 'z' }); at >= 0 && w != "and" {
@@ -404,7 +415,7 @@ func positionName(f *facility.Facility, p *facility.Position) string {
 }
 
 // tooClose reports whether two aircraft are, or on their present tracks will be
-// within half a minute, less than three miles and 900 feet apart.
+// within half a minute, closer than radar separation and 900 feet.
 func tooClose(f *facility.Facility, a, b *target) bool {
 	if math.Abs(float64(a.Altitude-b.Altitude)) >= 900 {
 		return false
@@ -418,7 +429,7 @@ func tooClose(f *facility.Facility, a, b *target) bool {
 		}
 		return move(p, a).Dist(move(q, b)) / 6076.12
 	}
-	return at(0) < 3 || at(30) < 3
+	return at(0) < f.Separation() || at(30) < f.Separation()
 }
 
 // captions puts what is said on the frequencies into words, newest last.
@@ -440,6 +451,11 @@ func (s *Server) captions(v *shift) {
 		}
 		return id
 	}
+	// How often somebody has spoken on each frequency in the last minute.
+	crowded := map[string]int{}
+	for i := len(g.Radio) - 1; i >= 0 && g.Now().Sub(g.Radio[i].Start) < time.Minute; i-- {
+		crowded[g.Radio[i].Channel]++
+	}
 	add := func(t radio.Transmission, now bool) {
 		c := caption{ID: t.ID, Channel: t.Channel, Pilot: t.Speaker != radio.Controller, Who: who(t.From), From: t.From, To: t.To, Text: t.Text, Speech: t.Text,
 			At: t.Start, End: t.End, Now: now, Blocked: t.Blocked}
@@ -451,6 +467,14 @@ func (s *Server) captions(v *shift) {
 			if c.Pilot {
 				c.Channel = t.To
 			}
+		}
+		if !c.Pilot {
+			c.Voice = g.Board.Staff(t.From) // a coworker sounds the same at any position
+		}
+		if l := strings.ToLower(t.Text); strings.Contains(l, "mayday") || strings.Contains(l, "pan-pan") || strings.Contains(l, "minimum fuel") {
+			c.Tone = string(voice.Urgent)
+		} else if crowded[c.Channel] >= 7 {
+			c.Tone = string(voice.Busy)
 		}
 		v.Radio = append(v.Radio, c)
 	}

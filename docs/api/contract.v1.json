@@ -225,6 +225,13 @@
    "body": {}
   },
   {
+   "path": "POST /api/v1/get_speech",
+   "needs": "nothing",
+   "changes": true,
+   "observer": false,
+   "body": {}
+  },
+  {
    "path": "POST /api/v1/inquiry",
    "needs": "save",
    "changes": false,
@@ -284,6 +291,32 @@
    "body": {
     "id": "string"
    }
+  },
+  {
+   "path": "POST /api/v1/path",
+   "needs": "shift",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v1/prefer",
+   "needs": "nothing",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "key": "string",
+    "value": "json"
+   }
+  },
+  {
+   "path": "POST /api/v1/prefs",
+   "needs": "nothing",
+   "changes": false,
+   "observer": false,
+   "body": {}
   },
   {
    "path": "POST /api/v1/quiz",
@@ -365,6 +398,13 @@
    }
   },
   {
+   "path": "POST /api/v1/speech",
+   "needs": "nothing",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
    "path": "POST /api/v1/state",
    "needs": "save",
    "changes": true,
@@ -373,6 +413,13 @@
     "id": "string",
     "text": "string"
    }
+  },
+  {
+   "path": "POST /api/v1/stop_speech",
+   "needs": "nothing",
+   "changes": true,
+   "observer": false,
+   "body": {}
   }
  ],
  "state": "GET /api/v1/state",
@@ -520,6 +567,8 @@
        "speech?": "string",
        "text": "string",
        "to": "string",
+       "tone?": "string",
+       "voice?": "string",
        "waiting?": "boolean",
        "who": "string"
       }
@@ -610,6 +659,7 @@
        "rwy?": "string",
        "said": "string",
        "scratch?": "string",
+       "sector?": "string",
        "squawk?": "string",
        "to?": "string",
        "tower?": "boolean",

@@ -22,6 +22,9 @@ import (
 	"github.com/mmp/vice/atc/voice/native"
 )
 
+// speaks tells whether this program can use the speech models.
+const speaks = true
+
 // speech loads VICE's recognizer and voices for the displays.
 func speech(logs string) func() (ui.Models, error) {
 	return func() (ui.Models, error) {
@@ -41,7 +44,7 @@ func speech(logs string) func() (ui.Models, error) {
 }
 
 func missing(err error) error {
-	return fmt.Errorf("%w. Run get-speech, which is beside the program, then start it again", err)
+	return fmt.Errorf("%w. They can be downloaded in the settings", err)
 }
 
 // speechtest has a synthetic voice say something and the recognizer listen,

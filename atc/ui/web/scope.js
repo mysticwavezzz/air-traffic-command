@@ -1,27 +1,50 @@
-// The radar display.
+// The radar display. It has three looks: a terminal radar for approach, an en
+// route one for a center, and a small repeater for the tower. They share where
+// things are and differ in what is written about them.
 
 import { View, Labels, colors } from './view.js';
 
 const RAD = Math.PI / 180;
+const FL = ft => String(Math.max(0, Math.round(ft / 100))).padStart(3, '0');
+
+/** How a display is set until somebody changes it. */
+export const SCOPE = {
+  approach: { range: 42, rings: 5, history: 5, ptl: 1, leader: 1, dir: 1, size: 13, low: 0, high: 600, share: true, finals: true, fixes: false, maps: {}, bright: { map: 7, blocks: 10, others: 8, rings: 4, history: 7 } },
+  center: { range: 110, rings: 0, history: 5, ptl: 2, leader: 1, dir: 1, size: 13, low: 0, high: 600, share: false, finals: false, fixes: false, sectors: true, maps: {}, bright: { map: 6, blocks: 10, others: 7, rings: 3, history: 6 } },
+  tower: { range: 11, rings: 5, history: 3, ptl: 1, leader: 1, dir: 1, size: 11, low: 0, high: 100, share: false, finals: true, fixes: false, maps: {}, bright: { map: 6, blocks: 10, others: 8, rings: 5, history: 5 } },
+};
 
 export class Scope extends View {
-  /** options: select(cs), range in miles, small. */
-  constructor(field, chart, options = {}) {
-    super('Radar display. Arrow keys move it, plus and minus change the range, 0 goes back to the airport.');
-    this.f = field; this.chart = chart; this.o = options;
-    this.range = options.range || 40;
+  /** look is approach, center or tower. p holds the settings, see SCOPE.
+   *  options: select(cs), menu(cs, x, y), changed(). */
+  constructor(field, chart, look, p, options = {}) {
+    super('Radar display. Arrow keys move it, plus and minus change the range, 0 centers it again.');
+    this.f = field; this.chart = chart; this.look = look; this.p = p; this.o = options;
     this.min = 0.8; this.max = 90;
     this.kx = 60 * Math.cos(chart.lat * RAD);
     this.maps = new Map(); // id -> lines
-    this.show = { rings: true, finals: true, fixes: !options.small, trails: true, lines: 1, ...options.show };
     this.trail = new Map();
+    this.at = new Map();      // where each was drawn last, to move on from
     this.targets = [];
-    this.c = colors('scope', 'scope-ring', 'scope-map', 'scope-final', 'scope-fix', 'scope-own', 'scope-other', 'scope-vfr', 'scope-trail', 'pick', 'warn', 'bad', 'ink', 'dim', 'font-mono');
+    this.tags = new Map();    // where somebody has put a data block
+    this.spots = new Map();   // which side of the target it is on
+    this.paths = new Map();   // routes shown on demand
+    this.rulers = [];
+    const k = look === 'center' ? 'eram' : 'stars';
+    const c = colors(...['bg', 'ring', 'map', 'final', 'fix', 'own', 'other', 'vfr', 'trail', 'sector', 'point'].map(n => k + '-' + n), 'pick', 'warn', 'bad', 'good', 'route', 'font-mono');
+    this.c = Object.fromEntries(Object.entries(c).map(([n, v]) => [n.replace(k + '_', ''), v]));
+    this.still_ = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.canvas.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const cs = this.hit(...this.pointer(e));
+      if (cs) { this.o.select?.(cs); this.o.menu?.(cs, e.clientX, e.clientY); }
+    });
   }
-  home() { this.x = this.y = 0; this.scale = Math.min(this.w, this.h) / 2 / this.range; }
-  zoomed() { this.o.zoomed?.(this.miles()); }
+  pointer(e) { const r = this.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  home() { this.x = this.y = 0; this.scale = Math.min(this.w, this.h) / 2 / this.p.range; }
+  zoomed() { this.p.range = this.miles(); this.o.changed?.(); }
   miles() { return Math.min(this.w, this.h) / 2 / this.scale; }
-  setRange(nm) { this.range = nm; this.scale = Math.min(this.w, this.h) / 2 / nm; this.dirty = true; this.zoomed(); }
+  setRange(nm) { this.scale = Math.min(this.w, this.h) / 2 / nm; this.dirty = true; this.zoomed(); }
   xy(lat, lon) { return [(lon - this.chart.lon) * this.kx, (lat - this.chart.lat) * 60]; }
   setMap(id, lines) {
     if (!lines) this.maps.delete(id);
@@ -32,144 +55,270 @@ export class Scope extends View {
     }
     this.still = null; this.dirty = true;
   }
-  update(targets, info, now) {
-    const t = new Date(now).getTime(), seen = new Set();
+  /** Takes the next radar picture. Between two of them the symbols glide,
+   *  while the history keeps the places that radar has measured. */
+  update(targets, info, now, interval = 0) {
+    const t = new Date(now).getTime(), seen = new Set(), frame = performance.now();
     for (const a of targets) {
       seen.add(a.cs);
+      const p = this.xy(a.lat, a.lon), was = this.at.get(a.cs), from = was && this.place(was, frame);
+      const far = !from || Math.hypot(from[0] - p[0], from[1] - p[1]) > 1.5;
+      this.at.set(a.cs, { p, from: far ? p : from, t0: frame, dt: far ? 0 : interval });
       let h = this.trail.get(a.cs);
       if (!h) this.trail.set(a.cs, h = []);
       const last = h[h.length - 1];
       if (last && t < last.t) h.length = 0;
-      if (!last || t - last.t >= 5000 || !h.length) { h.push({ t, p: this.xy(a.lat, a.lon), alt: a.alt }); if (h.length > 7) h.shift(); }
+      if (!last || t - last.t >= 5000 || !h.length) { h.push({ t, p, alt: a.alt }); if (h.length > 11) h.shift(); }
       const old = h[Math.max(0, h.length - 3)];
       a.trend = a.alt - old.alt > 60 ? 1 : a.alt - old.alt < -60 ? -1 : 0;
     }
-    for (const cs of this.trail.keys()) if (!seen.has(cs)) this.trail.delete(cs);
+    for (const m of [this.trail, this.at, this.tags, this.spots, this.paths]) for (const cs of m.keys()) if (!seen.has(cs)) m.delete(cs);
+    this.rulers = this.rulers.filter(r => r.every(e => typeof e !== 'string' || seen.has(e)));
     this.targets = targets; this.info = info; this.dirty = true;
+    this.simNow = t;
+    this.until = frame + interval;
   }
+  place(m, now) {
+    const t = m.dt ? Math.min(1, (now - m.t0) / m.dt) : 1;
+    return [m.from[0] + (m.p[0] - m.from[0]) * t, m.from[1] + (m.p[1] - m.from[1]) * t];
+  }
+  shown(a) { return a.cs === this.info?.selected || this.info?.own(a) || a.alt >= this.p.low * 100 && a.alt <= this.p.high * 100; }
+
   base() {
-    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, JSON.stringify(this.show), [...this.maps.keys()].join(), (this.info?.use || []).join(), JSON.stringify(this.info?.storms || [])].join();
+    const p = this.p, info = this.info || {};
+    const key = [this.x, this.y, this.scale, this.w, this.h, this.dpr, p.rings, p.finals, p.fixes, p.sectors, p.size, JSON.stringify(p.bright), [...this.maps.keys()].join(), (info.use || []).join(), (info.here || []).join(), JSON.stringify(info.storms || [])].join();
     if (this.still?.key === key) return this.still;
     const cv = this.still?.canvas || document.createElement('canvas');
     cv.width = this.canvas.width; cv.height = this.canvas.height;
-    const g = cv.getContext('2d'), c = this.c, k = this.scale;
+    const g = cv.getContext('2d'), c = this.c, k = this.scale, b = p.bright;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    g.fillStyle = c.scope; g.fillRect(0, 0, this.w, this.h);
+    g.fillStyle = c.bg; g.fillRect(0, 0, this.w, this.h);
     const [ox, oy] = this.px(0, 0);
-    g.save(); g.translate(ox, oy); g.scale(k, k);
-    g.strokeStyle = c.scope_map; g.lineWidth = 1 / k;
-    for (const p of this.maps.values()) g.stroke(p);
-    g.restore();
     // Precipitation lies under everything else.
-    for (const w of this.info?.storms || []) {
+    for (const w of info.storms || []) {
       const [x, y] = this.px(...this.xy(w.lat, w.lon)), r = w.radius_nm * k;
-      g.fillStyle = 'rgba(190,150,40,.16)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      g.fillStyle = 'rgba(200,70,50,.22)'; g.beginPath(); g.arc(x, y, r * .5, 0, 7); g.fill();
+      g.fillStyle = 'rgba(70,95,110,.38)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      g.fillStyle = 'rgba(150,120,60,.45)'; g.beginPath(); g.arc(x, y, r * .5, 0, 7); g.fill();
     }
-    if (this.show.rings) {
-      const step = this.miles() > 45 ? 20 : this.miles() > 18 ? 10 : this.miles() > 9 ? 5 : 2;
-      g.strokeStyle = c.scope_ring; g.fillStyle = c.scope_ring; g.lineWidth = 1; g.font = `400 10px ${c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (let r = step; r <= 100; r += step) {
-        if (r * k > Math.hypot(this.w, this.h)) break;
-        g.beginPath(); g.arc(ox, oy, r * k, 0, 7); g.stroke();
-        g.fillText(r, ox + r * k * Math.sin(0.35), oy - r * k * Math.cos(0.35) - 7);
-      }
+    g.save(); g.translate(ox, oy); g.scale(k, k);
+    g.globalAlpha = b.map / 10; g.strokeStyle = c.map; g.lineWidth = 1 / k;
+    for (const l of this.maps.values()) g.stroke(l);
+    g.restore();
+    const font = (bold, less = 0) => `${bold ? 700 : 400} ${Math.max(10, p.size - less)}px ${c.font_mono}`;
+    if (p.sectors) for (const s of this.chart.sectors || []) {
+      const own = info.here?.includes(s.position);
+      g.globalAlpha = Math.min(1, b.map / 10 + (own ? .3 : 0));
+      g.strokeStyle = own ? c.sector : c.map; g.lineWidth = own ? 2 : 1.2; g.setLineDash(own ? [] : [9, 5]);
+      g.beginPath(); let cx = 0, cy = 0;
+      s.outline.forEach(([lat, lon], i) => { const q = this.px(...this.xy(lat, lon)); g[i ? 'lineTo' : 'moveTo'](...q); cx += q[0]; cy += q[1]; });
+      g.closePath(); g.stroke(); g.setLineDash([]);
+      g.font = font(true, own ? -6 : -3); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = own ? c.sector : c.map;
+      g.globalAlpha = own ? .5 : .6 * b.map / 7;
+      g.fillText(s.id, cx / s.outline.length, cy / s.outline.length);
     }
-    if (this.show.finals) for (const a of this.chart.approaches) {
-      if (!a.straight || this.info?.use && !this.info.use.includes(a.runway)) continue;
-      const [x, y] = this.xy(a.lat, a.lon), dx = -Math.sin(a.course_true * RAD), dy = -Math.cos(a.course_true * RAD);
-      g.strokeStyle = c.scope_final; g.lineWidth = 1; g.beginPath();
-      const far = Math.max(12, a.gate_nm + 2);
-      g.moveTo(...this.px(x, y)); g.lineTo(...this.px(x + dx * far, y + dy * far)); g.stroke();
-      for (let d = 1; d <= far; d++) {
-        const t = (d % 5 ? 0.12 : 0.3) * Math.min(1.4, 12 / k + 0.4), mx = x + dx * d, my = y + dy * d;
-        g.beginPath(); g.moveTo(...this.px(mx - dy * t, my + dx * t)); g.lineTo(...this.px(mx + dy * t, my - dx * t)); g.stroke();
-      }
+    if (p.rings) {
+      g.globalAlpha = b.rings / 10; g.strokeStyle = c.ring; g.lineWidth = 1;
+      for (let r = p.rings; r * k < Math.hypot(this.w, this.h) + Math.hypot(ox - this.w / 2, oy - this.h / 2) && r <= 250; r += p.rings) { g.beginPath(); g.arc(ox, oy, r * k, 0, 7); g.stroke(); }
     }
-    // The airport's runways.
-    g.strokeStyle = c.ink; g.lineWidth = 2;
+    g.globalAlpha = Math.min(1, b.map / 10 + .1);
+    if (p.finals) for (const a of this.chart.approaches) {
+      if (!a.straight || info.use && !info.use.includes(a.runway)) continue;
+      const [x, y] = this.xy(a.lat, a.lon), dx = -Math.sin(a.course_true * RAD), dy = -Math.cos(a.course_true * RAD), far = Math.max(12, a.gate_nm + 2);
+      // Dashes of a mile, so that distance can be read off the final.
+      g.strokeStyle = c.final; g.lineWidth = 1;
+      for (let d = 0; d < far; d += 2) { g.beginPath(); g.moveTo(...this.px(x + dx * d, y + dy * d)); g.lineTo(...this.px(x + dx * (d + 1), y + dy * (d + 1))); g.stroke(); }
+      const gx = x + dx * a.gate_nm, gy = y + dy * a.gate_nm, [sx, sy] = this.px(gx, gy);
+      g.beginPath(); g.moveTo(sx, sy - 4); g.lineTo(sx + 4, sy + 3); g.lineTo(sx - 4, sy + 3); g.closePath(); g.stroke();
+      if (a.gate) { g.font = font(false, 3); g.fillStyle = c.final; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(a.gate, sx + 7, sy); }
+    }
+    g.strokeStyle = c.final; g.lineWidth = 2;
     for (const r of this.f.runways) { g.beginPath(); g.moveTo(...this.px(...this.xy(r.ends[0].lat, r.ends[0].lon))); g.lineTo(...this.px(...this.xy(r.ends[1].lat, r.ends[1].lon))); g.stroke(); }
-    const lb = new Labels();
-    if (this.show.fixes) {
-      g.font = `400 10px ${c.font_mono}`; g.textAlign = 'left'; g.textBaseline = 'middle';
-      const gates = new Set(this.chart.approaches.filter(a => a.straight).map(a => a.gate));
-      for (const f of [...this.chart.fixes].sort((a, b) => gates.has(b.name) - gates.has(a.name))) {
+    if (p.fixes) {
+      const lb = new Labels();
+      g.font = font(false, 3); g.textAlign = 'left'; g.textBaseline = 'middle'; g.strokeStyle = g.fillStyle = c.fix; g.lineWidth = 1;
+      for (const f of this.chart.fixes) {
         const [x, y] = this.px(...this.xy(f.lat, f.lon));
         if (x < 0 || y < 0 || x > this.w || y > this.h) continue;
         const w = f.name.length * 6.2 + 8;
-        if (lb.taken.some(([p, q, r, s]) => x < p + r && x + w > p && y - 7 < q + s && y + 7 > q)) continue;
+        if (lb.taken.some(([q, r, s, t]) => x < q + s && x + w > q && y - 7 < r + t && y + 7 > r)) continue;
         lb.block(x - 4, y - 7, w + 6, 14);
-        g.strokeStyle = g.fillStyle = gates.has(f.name) ? c.scope_final : c.scope_fix; g.lineWidth = 1;
         g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y + 3); g.lineTo(x - 4, y + 3); g.closePath(); g.stroke(); g.fillText(f.name, x + 7, y);
       }
     }
+    g.globalAlpha = 1;
     return this.still = { key, canvas: cv };
   }
+
+  /** What a data block says, line by line. The first is the callsign. */
+  block(a, own, flip) {
+    const trend = ['↓', '', '↑'][(a.trend ?? 0) + 1], to = (a.departure ? a.exit || a.to : a.to || '').replace(/^K(?=...$)/, '');
+    if (this.look === 'center') {
+      if (!own) return a.vfr ? [FL(a.alt)] : [a.cs, FL(a.alt) + trend];
+      const at = a.assigned_ft || 0, level = !at || Math.abs(at - a.alt) < 250 ? FL(at || a.alt) + 'C' : FL(at) + (at > a.alt ? '↑' : '↓') + FL(a.alt);
+      return [a.cs, level, a.offered || a.toMe ? 'H-IN ' + a.kt : a.handing ? 'H-' + a.handing + ' ' + a.kt : (to || '---') + ' ' + a.kt];
+    }
+    if (a.vfr) return [FL(a.alt)];
+    if (!own) return this.look === 'tower' ? [a.cs, FL(a.alt) + trend + ' ' + Math.round(a.kt / 10)] : [a.cs, FL(a.alt) + trend];
+    if (this.look === 'tower') return [a.cs, FL(a.alt) + ' ' + Math.round(a.kt / 10) + ' ' + a.type];
+    // Two readings take turns: how high and fast, and what it is and where to.
+    const speed = String(Math.round(a.kt / 10)).padStart(2, '0');
+    const one = FL(a.alt) + trend + ' ' + speed + (a.cwt || ''), other = (a.cleared ? 'I' + (a.rwy || '') : a.departure ? a.exit || to : a.rwy || to || '').slice(0, 5).padEnd(3) + ' ' + a.type;
+    const lines = [a.cs, this.p.share ? (flip ? other : one) : one];
+    if (!this.p.share) lines.push(other);
+    if (a.cs === this.info?.selected && a.assigned_ft && Math.abs(a.assigned_ft - a.alt) > 150) lines.push('A' + FL(a.assigned_ft));
+    if (a.handing) lines[0] += ' ' + a.handing;
+    return lines;
+  }
+
   draw(g) {
-    const c = this.c, info = this.info || {}, still = this.base(), k = this.scale, small = this.o.small;
+    const c = this.c, p = this.p, info = this.info || { own: () => false }, still = this.base(), k = this.scale, now = performance.now(), b = p.bright, size = p.size;
+    const flash = this.still_ || Math.floor(now / 500) % 2 === 0, flip = Math.floor((this.simNow || 0) / 4000) % 2 === 1;
+    let blinks = false;
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(still.canvas, 0, 0); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const lb = new Labels();
+    const mag = this.f.magnetic_variation_west || 0, lb = new Labels(), list = [];
     this.hits = [];
-    const list = [];
     for (const a of this.targets) {
-      const s = this.px(...this.xy(a.lat, a.lon));
-      if (s[0] < -30 || s[1] < -30 || s[0] > this.w + 30 || s[1] > this.h + 30) continue;
-      list.push({ a, s });
+      const xy = this.place(this.at.get(a.cs), now), s = this.px(...xy);
+      if (s[0] < -60 || s[1] < -60 || s[0] > this.w + 60 || s[1] > this.h + 60 || !this.shown(a)) continue;
+      const own = info.own(a), tone = a.alert ? c.bad : own || a.offered || a.toMe ? c.own : a.vfr ? c.vfr : c.other;
+      list.push({ a, s, xy, own, tone, alpha: (own ? b.blocks : b.others) / 10 });
       lb.block(s[0] - 5, s[1] - 5, 10, 10);
       this.hits.push([s[0], s[1], a.cs]);
     }
-    const mag = this.f.magnetic_variation_west || 0;
-    for (const { a, s } of list) {
-      const own = a.mine || a.ours || small && a.tower;
-      const color = a.alert ? c.bad : own ? c.scope_own : a.vfr ? c.scope_vfr : c.scope_other;
-      if (this.show.trails) {
-        const h = this.trail.get(a.cs) || [];
-        h.forEach((q, i) => { g.globalAlpha = 0.2 + 0.5 * i / h.length; g.fillStyle = c.scope_trail; const [x, y] = this.px(...q.p); g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); });
-        g.globalAlpha = 1;
-      }
-      if (this.show.lines && a.kt > 40) {
-        const d = a.kt / 60 * this.show.lines, t = (a.hdg - mag) * RAD, [x, y] = this.xy(a.lat, a.lon);
-        g.strokeStyle = color; g.globalAlpha = 0.65; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(...this.px(x + d * Math.sin(t), y + d * Math.cos(t))); g.stroke(); g.globalAlpha = 1;
-      }
-      g.fillStyle = color; g.strokeStyle = color;
-      if (own) { g.fillRect(s[0] - 3.5, s[1] - 3.5, 7, 7); } else { g.lineWidth = 1.4; g.strokeRect(s[0] - 3, s[1] - 3, 6, 6); }
-      if (a.cs === info.selected) { g.strokeStyle = c.pick; g.lineWidth = 2; g.beginPath(); g.arc(s[0], s[1], 11, 0, 7); g.stroke(); }
-      if (a.alert) { g.strokeStyle = c.bad; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0], s[1], 3 * k / 2, 0, 7); g.stroke(); }
+    for (const [cs, path] of this.paths) {
+      const o = list.find(o => o.a.cs === cs);
+      if (!o || !path.length) continue;
+      g.strokeStyle = g.fillStyle = c.route; g.globalAlpha = .85; g.lineWidth = 1.5; g.font = `400 ${size - 2}px ${c.font_mono}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.beginPath(); g.moveTo(...o.s);
+      const at = path.map(f => this.px(...this.xy(f.lat, f.lon)));
+      at.forEach(q => g.lineTo(...q)); g.stroke();
+      path.forEach((f, i) => { if (f.name) { g.beginPath(); g.arc(...at[i], 2.5, 0, 7); g.fill(); g.fillText(f.name, at[i][0] + 6, at[i][1] + 8); } });
+      g.globalAlpha = 1;
     }
-    g.textBaseline = 'top'; g.textAlign = 'left';
-    const lh = small ? 12 : 14;
-    for (const { a, s } of list.sort((p, q) => (q.a.mine || q.a.ours ? 1 : 0) - (p.a.mine || p.a.ours ? 1 : 0))) {
-      const own = a.mine || a.ours || small && a.tower, color = a.alert ? c.bad : own ? c.scope_own : a.vfr ? c.scope_vfr : c.scope_other;
-      const alt = String(Math.round(a.alt / 100)).padStart(3, '0'), arrow = ['↓', ' ', '↑'][a.trend + 1];
-      const lines = [];
-      if (a.vfr) { if (small && this.miles() > 14) continue; lines.push(alt + ' ' + Math.round(a.kt / 10)); }
-      else {
-        lines.push(a.cs + (a.offered ? ' H/O' : a.alert ? ' CA' : ''));
-        const to = !small && a.mine && a.assigned_ft && Math.abs(a.assigned_ft - a.alt) > 150 ? String(a.assigned_ft / 100).padStart(3, '0') : '';
-        lines.push((alt + arrow + to + ' ' + a.kt).replace(/ +/g, ' '));
-        if (own && !small) lines.push([a.type, a.departure ? a.exit : a.cleared ? 'APP ' + (a.rwy || '') : a.assigned_heading ? 'H' + String(a.assigned_heading).padStart(3, '0') : a.direct || (a.to || '').replace(/^K/, '')].filter(Boolean).join(' '));
-        else if (small) lines[1] += ' ' + a.type;
+    for (const { a, s, xy, own, tone, alpha } of list) {
+      const h = this.trail.get(a.cs) || [];
+      g.fillStyle = c.trail;
+      h.slice(-p.history - 1, -1).forEach((q, i, all) => { g.globalAlpha = b.history / 10 * (0.3 + 0.7 * (i + 1) / all.length); const [x, y] = this.px(...q.p); g.fillRect(x - 1.5, y - 1.5, 3, 3); });
+      g.globalAlpha = alpha; g.strokeStyle = g.fillStyle = tone;
+      if (p.ptl && a.kt > 40 && (own || this.look === 'center')) {
+        const d = a.kt / 60 * p.ptl, t = (a.hdg - mag) * RAD;
+        g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(...this.px(xy[0] + d * Math.sin(t), xy[1] + d * Math.cos(t))); g.stroke();
       }
-      const font = b => `${b ? 700 : 400} ${small ? 10.5 : 12.5}px ${c.font_mono}`;
-      g.font = font(true);
-      const w = Math.max(...lines.map(l => g.measureText(l).width)), hh = lines.length * lh;
-      const [x, y, i] = lb.place(s[0], s[1], w, hh, small ? 9 : 16, a.spot ?? this.spots?.get(a.cs) ?? 0);
-      (this.spots ||= new Map()).set(a.cs, i);
-      g.strokeStyle = color; g.globalAlpha = 0.6; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(Math.max(x - 2, Math.min(x + w + 2, s[0])), Math.max(y, Math.min(y + hh, s[1]))); g.stroke(); g.globalAlpha = 1;
-      if (a.cs === info.selected || a.offered) { g.fillStyle = c.scope; g.fillRect(x - 4, y - 3, w + 8, hh + 4); g.strokeStyle = a.offered ? c.warn : c.pick; g.lineWidth = 1.5; g.strokeRect(x - 4, y - 3, w + 8, hh + 4); }
-      else { g.globalAlpha = 0.72; g.fillStyle = c.scope; g.fillRect(x - 2, y - 2, w + 4, hh + 2); g.globalAlpha = 1; }
-      g.fillStyle = a.offered ? c.warn : color;
-      lines.forEach((l, j) => { g.font = font(!j); g.fillText(l, x, y + j * lh); });
-      this.hits.push([x + w / 2, y + hh / 2, a.cs, w / 2 + 3, hh / 2 + 2]);
+      this.symbol(g, s, a, own);
+      if (a.cs === info.selected) { g.globalAlpha = 1; g.strokeStyle = c.pick; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0], s[1], 10, 0, 7); g.stroke(); }
+      if (a.alert) { g.globalAlpha = 1; g.strokeStyle = c.bad; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0], s[1], (this.look === 'center' ? 5 : 3) * k / 2, 0, 7); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    // Data blocks: those that are worked here choose their place first.
+    g.textBaseline = 'top'; g.textAlign = 'left';
+    const lh = Math.round(size * 1.15), pull = 14 + 12 * p.leader;
+    for (const { a, s, own, tone, alpha } of list.sort((q, r) => (r.own ? 1 : 0) - (q.own ? 1 : 0) || (q.a.cs < r.a.cs ? -1 : 1))) {
+      const lines = this.block(a, own, flip), tag = this.tags.get(a.cs), bell = a.offered || a.toMe;
+      if (a.alert) lines.unshift('CA');
+      const font = i => `${own && lines[i] === a.cs ? 700 : 400} ${own ? size : size - 1}px ${c.font_mono}`;
+      let w = 0;
+      lines.forEach((l, i) => { g.font = font(i); w = Math.max(w, g.measureText(l).width); });
+      const hh = lines.length * lh;
+      const [x, y, spot] = lb.settle(s[0], s[1], w, hh, own ? pull : 14, this.spots.get(a.cs) ?? p.dir, tag);
+      if (!tag) this.spots.set(a.cs, spot);
+      g.globalAlpha = alpha; g.strokeStyle = g.fillStyle = tone;
+      if (own || tag || bell) { g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(Math.max(x - 2, Math.min(x + w + 2, s[0])), Math.max(y, Math.min(y + hh, s[1]))); g.globalAlpha *= .7; g.stroke(); g.globalAlpha = alpha; }
+      if (a.cs === info.selected) { g.globalAlpha = .85; g.fillStyle = c.bg; g.fillRect(x - 3, y - 2, w + 6, hh + 2); g.globalAlpha = 1; g.strokeStyle = c.pick; g.strokeRect(x - 3.5, y - 2.5, w + 7, hh + 3); }
+      lines.forEach((l, i) => {
+        const hot = l === 'CA' || bell && l.startsWith(a.cs) || this.look === 'center' && l.startsWith('H-');
+        if (hot) blinks = true;
+        if (hot && !flash && l !== a.cs) return;
+        g.globalAlpha = hot && !flash ? .45 : a.cs === info.selected ? 1 : alpha;
+        g.fillStyle = l === 'CA' ? c.bad : bell && hot ? c.point : tone;
+        g.font = font(i); g.fillText(l, x, y + i * lh);
+      });
+      g.globalAlpha = 1;
+      this.hits.push([x + w / 2, y + hh / 2, a.cs, w / 2 + 3, hh / 2 + 2, x, y]);
+    }
+    this.measure(g, now);
+    this.moving = now < (this.until || 0) || blinks && !this.still_;
+  }
+
+  symbol(g, [x, y], a, own) {
+    const c = this.c;
+    if (this.look === 'center') { // a diamond for a track that is worked here, a slash for others
+      g.lineWidth = 1.4; g.beginPath();
+      if (own) { g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.closePath(); }
+      else if (a.vfr) { g.moveTo(x - 3, y - 4); g.lineTo(x, y + 3); g.lineTo(x + 3, y - 4); }
+      else { g.moveTo(x - 3.5, y + 3.5); g.lineTo(x + 3.5, y - 3.5); }
+      g.stroke();
+      return;
+    }
+    // A square for the radar return and the letter of whoever has the track.
+    const letter = a.vfr ? 'V' : own ? 'R' : a.tower ? 'T' : a.departure || a.tracker ? 'C' : '*';
+    g.globalAlpha *= .55; g.fillStyle = c.trail; g.fillRect(x - 4, y - 4, 8, 8); g.globalAlpha /= .55;
+    g.fillStyle = a.alert ? c.bad : own ? c.own : a.vfr ? c.vfr : c.other;
+    g.font = `700 ${Math.max(10, this.p.size - 1)}px ${c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, x, y + .5);
+    g.textAlign = 'left'; g.textBaseline = 'top';
+  }
+
+  // --- The ruler: bearing, distance and time between two places ----------
+
+  end(e, now) { if (typeof e !== 'string') return e; const m = this.at.get(e); return m ? this.place(m, now) : null; }
+  measure(g, now) {
+    const c = this.c, list = [...this.rulers];
+    if (this.ruling?.from && this.mouse) list.push([this.ruling.from, this.un(...this.mouse)]);
+    for (const [p, q] of list) {
+      const a = this.end(p, now), b = this.end(q, now);
+      if (!a || !b) continue;
+      const nm = Math.hypot(b[0] - a[0], b[1] - a[1]), brg = (Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD + (this.f.magnetic_variation_west || 0) + 360) % 360;
+      const t = this.targets.find(t => t.cs === p) || this.targets.find(t => t.cs === q), s = this.px(...a), e = this.px(...b);
+      g.strokeStyle = g.fillStyle = c.point; g.lineWidth = 1; g.beginPath(); g.moveTo(...s); g.lineTo(...e); g.stroke();
+      g.font = `400 ${this.p.size}px ${c.font_mono}`; g.textBaseline = 'middle';
+      g.fillText(`${String(Math.round(brg) || 360).padStart(3, '0')}/${nm.toFixed(1)}${t?.kt > 40 ? ' ' + Math.round(nm / t.kt * 60) + 'm' : ''}`, e[0] + 9, e[1]);
     }
   }
-  hit(px, py) {
+  /** Starts a measurement, or takes all of them away. */
+  rule(on = !this.ruling) { this.ruling = on ? {} : null; this.canvas.classList.toggle('ruling', !!on); this.dirty = true; this.o.changed?.(); }
+  hover(x, y) { if (this.ruling) { this.mouse = [x, y]; this.dirty = true; } }
+
+  // --- The mouse ---------------------------------------------------------
+
+  hit(px, py, label) {
     let best = null, d = 14;
     for (const [x, y, cs, w, hh] of this.hits || []) {
+      if (label && !w) continue;
       const e = w ? (Math.abs(px - x) <= w && Math.abs(py - y) <= hh ? 1 : 99) : Math.hypot(px - x, py - y) / 1.3;
       if (e < d) { d = e; best = cs; }
     }
     return best;
   }
-  click(px, py) { this.o.select?.(this.hit(px, py)); }
+  down(e) {
+    const at = this.pointer(e), cs = !e.button && !this.ruling && this.hit(...at, true);
+    super.down(e);
+    if (!cs || this.pointers.size > 1) return;
+    const h = this.hits.find(h => h[2] === cs && h[3]);
+    this.carry = { cs, dx: h[5] - at[0], dy: h[6] - at[1], from: at };
+  }
+  move(e) {
+    const m = this.carry, at = this.pointer(e);
+    if (!m || !this.pointers.has(e.pointerId)) return super.move(e);
+    if (!m.far && Math.hypot(at[0] - m.from[0], at[1] - m.from[1]) < 5) return;
+    m.far = true;
+    const s = this.px(...this.place(this.at.get(m.cs) || { from: [0, 0], p: [0, 0] }, performance.now()));
+    this.tags.set(m.cs, [at[0] + m.dx - s[0], at[1] + m.dy - s[1]]);
+    this.dirty = true;
+  }
+  up(e) {
+    const m = this.carry;
+    this.carry = null;
+    if (m?.far) { this.pointers.delete(e.pointerId); this.drag = null; return; }
+    super.up(e);
+  }
+  click(px, py) {
+    const cs = this.hit(px, py);
+    if (this.ruling) {
+      const end = cs || this.un(px, py);
+      if (!this.ruling.from) this.ruling.from = end;
+      else { this.rulers.push([this.ruling.from, end]); this.rule(false); }
+      this.dirty = true;
+      return;
+    }
+    this.o.select?.(cs, true);
+  }
 }

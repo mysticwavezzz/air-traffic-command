@@ -3,11 +3,19 @@
 // this computer and nowhere else, and is forgotten once it is recognized.
 
 import { app } from './core.js';
+import { keep, prefs } from './prefs.js';
 
 const RATE = 16000;            // what the recognizer wants
 const LONGEST = 29;            // seconds in one transmission
 const TAIL = 0.2;              // people let go a little early
 const WAITING = 3;             // voices that may queue; older ones are read only
+
+/** What is set about sound, for every display. */
+export const sound = {
+  get all() { return prefs('sound', { voices: true, effect: true, volume: 1, mic: '', out: '' }); },
+  get(k) { return this.all[k]; },
+  set(k, v) { const a = this.all; a[k] = v; keep('sound'); window.dispatchEvent(new CustomEvent('sound', { detail: k })); },
+};
 
 export class Radio {
   /** changed is called when what there is to show has changed. */
@@ -16,16 +24,21 @@ export class Radio {
     this.down = false;
     this.state = '';           // 'listening', 'working' or ''
     this.result = null;        // {heard, ok, why} of the last transmission
-    this.queue = [];
+    this.air = { clips: [] }; this.line = { clips: [] };
     this.played = new Set();
-    this.voices = localStorage.getItem('voices') !== 'off';
+    this.heard = e => { // the settings were changed
+      if (e.detail === 'mic') { this.opening?.then(({ stream, ctx }) => { stream.getTracks().forEach(t => t.stop()); ctx.close(); }).catch(() => {}); this.opening = null; this.open().catch(() => {}); }
+      if (e.detail === 'volume' && this.gain) this.gain.gain.value = sound.get('volume');
+      if (e.detail === 'out') this.route();
+    };
+    window.addEventListener('sound', this.heard);
     this.spoken = 0;           // clips played, for tests
   }
 
   /** Opens the microphone, so that the first word is not lost later. */
   open() {
     this.opening ||= (async () => {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, ...(sound.get('mic') ? { deviceId: { ideal: sound.get('mic') } } : {}) } });
       const ctx = new AudioContext();
       await ctx.audioWorklet.addModule('capture.js');
       const node = new AudioWorkletNode(ctx, 'capture');
@@ -90,44 +103,56 @@ export class Radio {
   /** Plays what has just begun to be said by others. captions are those of
    *  the frequencies shown; mine tells which of them this player speaks on. */
   hear(captions, mine) {
-    if (!app.state.voice?.speaks || !this.voices) return;
     for (const c of captions) {
       if (!c.now || c.blocked || !c.speech || !c.pilot && mine(c.ch)) continue;
-      const key = c.ch + '|' + c.from + '|' + c.at;
-      if (this.played.has(key)) continue;
-      this.played.add(key);
-      if (this.played.size > 400) this.played.delete(this.played.values().next().value);
-      if (this.down) continue; // one cannot listen while transmitting
-      this.queue.push(fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who: c.from, text: c.speech }) })
-        .then(r => r.ok ? { rate: +r.headers.get('X-Rate'), body: r.body.getReader() } : null).catch(() => null));
-      while (this.queue.length > WAITING) this.queue.shift();
-      this.play();
+      this.say(this.air, c.ch + '|' + c.from + '|' + c.at, { who: c.voice || c.from, text: c.speech, tone: c.tone || '', clear: !sound.get('effect') });
     }
   }
+  /** Plays what others say on the telephone, in the other ear as it were: it
+   *  has a queue of its own, and the radio is turned down for it. */
+  phone(call, line, who) { this.say(this.line, 'call|' + call + '|' + line.at + line.text, { who, text: line.text, tone: '', clear: true }); }
 
-  async play() {
-    if (this.playing) return;
-    this.playing = true;
-    while (this.queue.length && !this.closed) {
-      const clip = await this.queue.shift();
+  say(q, key, what) {
+    if (!app.state.voice?.speaks || !sound.get('voices') || this.played.has(key)) return;
+    this.played.add(key);
+    if (this.played.size > 400) this.played.delete(this.played.values().next().value);
+    if (this.down) return; // one cannot listen while transmitting
+    q.clips.push(fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(what) })
+      .then(r => r.ok ? { rate: +r.headers.get('X-Rate'), body: r.body.getReader() } : null).catch(() => null));
+    while (q.clips.length > WAITING) q.clips.shift();
+    this.play(q);
+  }
+
+  async play(q) {
+    if (q.playing) return;
+    q.playing = true;
+    while (q.clips.length && !this.closed) {
+      const clip = await q.clips.shift();
       if (!clip || this.down) continue;
-      this.out ||= new AudioContext();
+      if (!this.out) {
+        this.out = new AudioContext();
+        this.gain = this.out.createGain(); this.gain.gain.value = sound.get('volume'); this.gain.connect(this.out.destination);
+        for (const x of [this.air, this.line]) { x.gain = this.out.createGain(); x.gain.connect(this.gain); }
+        this.route();
+      }
       if (this.out.state === 'suspended') await this.out.resume();
       this.spoken++;
       window.atcSpoken = (window.atcSpoken || 0) + 1;
-      await this.stream(clip);
+      if (q === this.line) this.air.gain.gain.value = 0.3;
+      await this.stream(clip, q);
+      if (q === this.line) this.air.gain.gain.value = 1;
     }
-    this.playing = false;
+    q.playing = false;
   }
 
   /** Plays a transmission while it is still being made: each piece begins
    *  where the one before it ends. */
-  async stream({ rate, body }) {
-    const sources = this.sources = new Set();
+  async stream({ rate, body }, q) {
+    const sources = q.sources = new Set();
     let at = 0, odd = null, last = Promise.resolve();
     for (;;) {
       const { done, value } = await body.read().catch(() => ({ done: true }));
-      if (done || this.sources !== sources) break;
+      if (done || q.sources !== sources) break;
       let bytes = value;
       if (odd) { bytes = new Uint8Array(odd.length + value.length); bytes.set(odd); bytes.set(value, odd.length); }
       odd = bytes.length % 2 ? bytes.slice(-1) : null;
@@ -137,32 +162,33 @@ export class Radio {
       for (let i = 0; i < data.length; i++) data[i] = pcm[i] / 32768;
       const source = this.out.createBufferSource();
       source.buffer = buffer;
-      source.connect(this.out.destination);
+      source.connect(q.gain);
       sources.add(source);
       last = new Promise(r => { source.onended = r; });
       at = Math.max(at, this.out.currentTime + 0.02);
       source.start(at);
       at += buffer.duration;
     }
-    if (this.sources !== sources) body.cancel().catch(() => {});
+    if (q.sources !== sources) body.cancel().catch(() => {});
     else await last;
   }
 
+  /** Stops the voices at once. */
   hush() {
-    this.queue.length = 0;
-    const playing = this.sources;
-    this.sources = null;
-    playing?.forEach(s => { try { s.stop(); } catch { /* it had ended */ } });
+    for (const q of [this.air, this.line]) {
+      q.clips.length = 0;
+      const playing = q.sources;
+      q.sources = null;
+      playing?.forEach(s => { try { s.stop(); } catch { /* it had ended */ } });
+    }
   }
 
-  setVoices(on) {
-    this.voices = on;
-    localStorage.setItem('voices', on ? 'on' : 'off');
-    if (!on) this.hush();
-  }
+  /** Sends the voices to the headset that was chosen, if there is one. */
+  route() { this.out?.setSinkId?.(sound.get('out') || '').catch(() => {}); }
 
   close() {
     this.closed = true;
+    window.removeEventListener('sound', this.heard);
     this.down = false;
     this.hush();
     this.out?.close();

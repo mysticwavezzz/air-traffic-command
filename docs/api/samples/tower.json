@@ -433,6 +433,7 @@
     "speech": "Brickyard 3879, runway 2, taxi via A, U4",
     "text": "Brickyard 3879, runway 2, taxi via A, U4",
     "to": "RPA3879",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -457,6 +458,7 @@
     "speech": "United 3433, readback correct, contact ground 121.9",
     "text": "United 3433, readback correct, contact ground 121.9",
     "to": "UAL3433",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -505,6 +507,7 @@
     "speech": "United 3433, pushback approved",
     "text": "United 3433, pushback approved",
     "to": "UAL3433",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -529,6 +532,7 @@
     "speech": "Piedmont 768, pushback approved",
     "text": "Piedmont 768, pushback approved",
     "to": "PDT768",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -553,6 +557,7 @@
     "speech": "Jetblue 4231, pushback approved",
     "text": "Jetblue 4231, pushback approved",
     "to": "JBU4231",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -625,6 +630,7 @@
     "speech": "Piedmont 768, runway 2, taxi via A, U4",
     "text": "Piedmont 768, runway 2, taxi via A, U4",
     "to": "PDT768",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -637,6 +643,7 @@
     "speech": "Moxy 3469, possible pilot deviation, advise you contact Potomac Approach at 804-555-0142",
     "text": "Moxy 3469, possible pilot deviation, advise you contact Potomac Approach at 804-555-0142",
     "to": "MXY3469",
+    "voice": "ai:PCT_RIC",
     "who": "Potomac Approach"
    },
    {
@@ -685,6 +692,7 @@
     "speech": "Brickyard 3879, contact tower 121.1",
     "text": "Brickyard 3879, contact tower 121.1",
     "to": "RPA3879",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -733,6 +741,7 @@
     "speech": "Jetblue 4231, pushback approved",
     "text": "Jetblue 4231, pushback approved",
     "to": "JBU4231",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -757,6 +766,7 @@
     "speech": "United 3433, runway 2, taxi via A, U4",
     "text": "United 3433, runway 2, taxi via A, U4",
     "to": "UAL3433",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -805,6 +815,7 @@
     "speech": "Jetblue 4231, runway 2, taxi via A, U4",
     "text": "Jetblue 4231, runway 2, taxi via A, U4",
     "to": "JBU4231",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -829,6 +840,7 @@
     "speech": "Piedmont 768, contact tower 121.1",
     "text": "Piedmont 768, contact tower 121.1",
     "to": "PDT768",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -889,6 +901,7 @@
     "speech": "Skywest 2103, cleared to Detroit Metropolitan Wayne County airport, KALLI7 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 1554",
     "text": "Skywest 2103, cleared to Detroit Metropolitan Wayne County airport, KALLI7 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 1554",
     "to": "SKW2103",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -913,6 +926,7 @@
     "speech": "Skywest 2103, readback correct, contact ground 121.9",
     "text": "Skywest 2103, readback correct, contact ground 121.9",
     "to": "SKW2103",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -937,6 +951,7 @@
     "speech": "Jetblue 4231, contact tower 121.1",
     "text": "Jetblue 4231, contact tower 121.1",
     "to": "JBU4231",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -973,6 +988,7 @@
     "speech": "United 3433, contact tower 121.1",
     "text": "United 3433, contact tower 121.1",
     "to": "UAL3433",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -1009,6 +1025,7 @@
     "speech": "Skywest 2103, pushback approved",
     "text": "Skywest 2103, pushback approved",
     "to": "SKW2103",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -1057,6 +1074,7 @@
     "speech": "American 3998, cleared to Charlotte Douglas International airport, KALLI7 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 4001",
     "text": "American 3998, cleared to Charlotte Douglas International airport, KALLI7 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 4001",
     "to": "AAL3998",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -1105,6 +1123,7 @@
     "speech": "Skywest 2103, runway 2, taxi via A, U4",
     "text": "Skywest 2103, runway 2, taxi via A, U4",
     "to": "SKW2103",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -1117,6 +1136,7 @@
     "speech": "American 3998, readback correct, contact ground 121.9",
     "text": "American 3998, readback correct, contact ground 121.9",
     "to": "AAL3998",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -1177,6 +1197,7 @@
     "speech": "American 3998, pushback approved",
     "text": "American 3998, pushback approved",
     "to": "AAL3998",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -1249,6 +1270,7 @@
     "speech": "American 3998, runway 2, taxi via A, U4",
     "text": "American 3998, runway 2, taxi via A, U4",
     "to": "AAL3998",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -1369,6 +1391,7 @@
     "speech": "Skywest 2103, contact tower 121.1",
     "text": "Skywest 2103, contact tower 121.1",
     "to": "SKW2103",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -1597,6 +1620,7 @@
     "speech": "American 3998, contact tower 121.1",
     "text": "American 3998, contact tower 121.1",
     "to": "AAL3998",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -2173,6 +2197,7 @@
     "speech": "Southwest 377, cleared to Nashville International airport, KALLI7 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 6523",
     "text": "Southwest 377, cleared to Nashville International airport, KALLI7 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 6523",
     "to": "SWA377",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -2293,6 +2318,7 @@
     "speech": "Southwest 377, readback correct, contact ground 121.9",
     "text": "Southwest 377, readback correct, contact ground 121.9",
     "to": "SWA377",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -2425,6 +2451,7 @@
     "speech": "Southwest 377, pushback approved",
     "text": "Southwest 377, pushback approved",
     "to": "SWA377",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -2461,6 +2488,7 @@
     "speech": "Brickyard 3215, cleared to LaGuardia airport, LUCYL6 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 2003",
     "text": "Brickyard 3215, cleared to LaGuardia airport, LUCYL6 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 2003",
     "to": "RPA3215",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -2533,6 +2561,7 @@
     "speech": "Brickyard 3215, readback correct, contact ground 121.9",
     "text": "Brickyard 3215, readback correct, contact ground 121.9",
     "to": "RPA3215",
+    "voice": "ai:RIC_DEL",
     "who": "Richmond Clearance"
    },
    {
@@ -2653,6 +2682,7 @@
     "speech": "Southwest 377, runway 2, taxi via A, U4",
     "text": "Southwest 377, runway 2, taxi via A, U4",
     "to": "SWA377",
+    "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
    },
    {
@@ -2992,6 +3022,7 @@
     "mine": true,
     "ours": true,
     "said": "Delta 1384",
+    "sector": "PCT_RIC",
     "squawk": "7066",
     "to": "KRIC",
     "tracker": "2L",
@@ -3033,6 +3064,7 @@
     "mine": true,
     "ours": true,
     "said": "Execjet 2367",
+    "sector": "PCT_RIC",
     "squawk": "1360",
     "to": "KRIC",
     "tracker": "2L",
@@ -3055,6 +3087,7 @@
     "mine": true,
     "ours": true,
     "said": "Execjet 2374",
+    "sector": "PCT_RIC",
     "squawk": "3030",
     "to": "KRIC",
     "tracker": "2L",
@@ -3078,6 +3111,7 @@
     "mine": true,
     "ours": true,
     "said": "Frontier Flight 796",
+    "sector": "PCT_RIC",
     "squawk": "1627",
     "to": "KRIC",
     "tracker": "2L",
@@ -3100,6 +3134,7 @@
     "mine": true,
     "ours": true,
     "said": "Lindbergh 1100",
+    "sector": "PCT_RIC",
     "squawk": "7433",
     "to": "KRIC",
     "tracker": "2P",
@@ -3159,6 +3194,7 @@
     "mine": true,
     "ours": true,
     "said": "Moxy 3469",
+    "sector": "PCT_RIC",
     "squawk": "6215",
     "to": "KRIC",
     "tracker": "2P",
@@ -3252,6 +3288,7 @@
     "mine": true,
     "ours": true,
     "said": "November 4497",
+    "sector": "PCT_RIC",
     "squawk": "7445",
     "to": "KRIC",
     "tracker": "2L",
@@ -3455,6 +3492,7 @@
     "mine": true,
     "rwy": "2",
     "said": "Brickyard 1303",
+    "sector": "PCT_RIC",
     "squawk": "2632",
     "to": "KRIC",
     "tower": true,
@@ -3479,6 +3517,7 @@
     "mine": true,
     "ours": true,
     "said": "Brickyard 1395",
+    "sector": "PCT_RIC",
     "squawk": "2662",
     "to": "KRIC",
     "tracker": "2L",
@@ -3502,6 +3541,7 @@
     "mine": true,
     "ours": true,
     "said": "Brickyard 2509",
+    "sector": "PCT_RIC",
     "squawk": "6650",
     "to": "KRIC",
     "tracker": "2L",
@@ -3523,6 +3563,7 @@
     "ours": true,
     "said": "United 8",
     "scratch": "ORF",
+    "sector": "PCT_RIC",
     "squawk": "3465",
     "to": "KORF",
     "tracker": "2L",

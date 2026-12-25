@@ -239,8 +239,8 @@ func outcome(d *review.Decision) string {
 	cause := map[review.Cause]string{review.Controller: "The reason was the instruction given.", review.Pilot: "The reason was on the flight deck, not with you.",
 		review.System: "The reason was technical, not your work.", review.Undetermined: "The reason cannot be put down to one person."}[d.Cause]
 	what := map[review.Remedy]string{review.NoAction: "Nothing follows from it.", review.Coaching: "Please read the notes on it; nothing else follows.",
-		review.Refresher: "Please take the lesson \"" + d.Lesson + "\" again. You can go on working.",
-		review.Retrain:   "Please take the lesson \"" + d.Lesson + "\" again and do the practical check before you work the position again."}[d.Remedy]
+		review.Refresher: "Please take the lesson \"" + lessonTitle(d.Lesson) + "\" again. You can go on working.",
+		review.Retrain:   "Please take the lesson \"" + lessonTitle(d.Lesson) + "\" again and do the practical check before you work the position again."}[d.Remedy]
 	why := ""
 	for i, r := range d.Reasons {
 		if i > 0 {
@@ -263,4 +263,12 @@ func (g *Game) apply(c *review.Case, d *review.Decision) {
 		}
 		g.Profile.Require(career.Training{Case: c.ID, Kind: c.Kind, Lessons: []string{d.Lesson}, Check: check, Set: d.At, Suspends: true})
 	}
+}
+
+// lessonTitle is a lesson as people call it.
+func lessonTitle(id string) string {
+	if l := career.FindLesson(id); l != nil {
+		return l.Title
+	}
+	return id
 }

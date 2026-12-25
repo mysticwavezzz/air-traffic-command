@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -48,9 +49,17 @@ type speech struct {
 func (s *Server) Speech(load func() (Models, error)) {
 	s.mu.Lock()
 	s.voice.voiced = voiced{Loading: true}
+	s.load = load
 	s.mu.Unlock()
 	go func() {
-		m, err := load()
+		m, err := func() (m Models, err error) {
+			defer func() {
+				if r := recover(); r != nil {
+					m, err = Models{}, fmt.Errorf("the speech models could not be used: %v", r)
+				}
+			}()
+			return load()
+		}()
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		v := speech{voiced: voiced{Listens: m.Recognizer != nil, Speaks: m.Synthesizer != nil}, rate: m.Rate, queued: map[string]bool{}}
@@ -354,6 +363,9 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Who  string `json:"who"`
 		Text string `json:"text"`
+		// Tone is calm, busy or urgent; Clear leaves out the radio's sound.
+		Tone  voice.Tone `json:"tone"`
+		Clear bool       `json:"clear"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil || q.Text == "" || len(q.Text) > 600 {
 		reply(w, http.StatusBadRequest, problem{"nothing to say", "invalid"})
@@ -366,7 +378,7 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, problem{voice.ErrNoVoices.Error(), "no_speech"})
 		return
 	}
-	a, err := speaker.Stream(q.Who, q.Text)
+	a, err := speaker.StreamAs(q.Who, q.Text, q.Tone, q.Clear)
 	var pcm []int16
 	if err == nil {
 		pcm, err = a.Next(0)

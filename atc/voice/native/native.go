@@ -139,5 +139,5 @@ func (s *synthesizer) Speak(text, voice string, seed uint32) ([]int16, error) {
 
 // Stream speaks a transmission part by part.
 func (s *synthesizer) Stream(parts []string, st voice.Style, emit func([]int16) error) error {
-	return tts.SynthesizeStream(parts, tts.Style{Voice: st.Voice, Speed: st.Speed, Pitch: st.Pitch, Seed: st.Seed, Plain: s.plain, Low: st.Low}, emit)
+	return tts.SynthesizeStream(parts, tts.Style{Voice: st.Voice, Speed: st.Speed, Pitch: st.Pitch, Seed: st.Seed, Plain: s.plain || st.Plain, Low: st.Low}, emit)
 }

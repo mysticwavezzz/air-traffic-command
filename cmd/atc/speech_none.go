@@ -11,6 +11,8 @@ import (
 
 var errNoSpeech = errors.New("this program was built without speech (build with -tags speech)")
 
+const speaks = false
+
 func speech(string) func() (ui.Models, error) {
 	return func() (ui.Models, error) { return ui.Models{}, errNoSpeech }
 }

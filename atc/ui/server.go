@@ -59,10 +59,17 @@ type Server struct {
 	saved   time.Time
 	trouble string // the last thing that went wrong by itself
 	chart   *chart
+	liked   map[string]json.RawMessage // see prefs.go
 	subs    map[chan []byte]bool
 	last    []byte
 
 	voice speech
+	load  func() (Models, error)
+	setup setup
+
+	// ModelDir is where the speech models are, or "" if this program cannot
+	// use them.
+	ModelDir string
 }
 
 // New returns a server that is not yet listening.

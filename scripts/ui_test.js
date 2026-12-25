@@ -118,7 +118,12 @@ async function start(name) {
     },
     // heard waits for a caption on the page, from a pilot or the controller.
     heard: (who, re) => page.waitForFunction(([who, s]) => [...document.querySelectorAll('.captions li')].some(e => e.querySelector('b')?.textContent === who && new RegExp(s, 'i').test(e.querySelector('span').textContent)), [who, re.source], { timeout: 60000 }),
-    picture: async n => { if (pictures) { fs.mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: path.join(pictures, `${name}-${n}.png`) }); } },
+    // select picks an aircraft by its strip, or at a radar in the list.
+    select: async cs => {
+      if (!await page.$(`[data-key="s${cs}"]`)) await page.keyboard.press('s');
+      await t.click('s' + cs);
+    },
+    picture: async n => { if (pictures) { if (!await page.isVisible('.win.captions')) await page.keyboard.press('t'); fs.mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: path.join(pictures, `${name}-${n}.png`) }); } },
     stop: async () => { await browser.close(); program.kill('SIGINT'); await gone; fs.rmSync(dir, { recursive: true, force: true }); },
   };
   return t;
@@ -132,10 +137,16 @@ async function begin(t, ids) {
   await p.fill('.start input[type=text]', 'Test');
   await p.check('input[value=sandbox]');
   await p.click('.start button[type=submit]');
+  await p.click('[data-key=control]');
   await p.waitForSelector('.begin');
+  if (!await p.$(`[data-key="p${ids[0]}"]`)) for (const v of await p.$$eval('[data-key=facility] option', os => os.map(o => o.value))) {
+    await p.selectOption('[data-key=facility]', v);
+    if (await p.$(`[data-key="p${ids[0]}"]`)) break;
+  }
   for (const id of ids) await p.check(`[data-key="p${id}"]`);
-  for (const id of ['RIC_DEL', 'RIC_GND', 'RIC_TWR', 'PCT_RIC']) if (!ids.includes(id)) await p.uncheck(`[data-key="p${id}"]`);
+  for (const id of ['RIC_DEL', 'RIC_GND', 'RIC_TWR', 'PCT_RIC']) if (!ids.includes(id) && await p.$(`[data-key="p${id}"]`)) await p.uncheck(`[data-key="p${id}"]`);
   await p.selectOption('.begin label:has-text("Flights an hour") select', '30');
+  await p.click('.begin input[value=practice], [data-key=kpractice]').catch(() => {});
   await p.click('.begin button[type=submit]');
   await p.waitForSelector('.desk', { timeout: 30000 });
   // What the earlier screens had for giving instructions is not there.
@@ -156,7 +167,7 @@ const parts = {
     await t.click('rate8');
     const f = await t.until('a request for a clearance', asks('RIC_DEL', 'clearance'));
     await t.click('rate1');
-    await t.click('s' + f.cs);
+    await t.select(f.cs);
     const s = (await t.state()).shift, freq = k => s.positions.find(p => p.kind === k).freq;
     await t.talk(`${f.said}, cleared to ${f.to_name} airport via the ${f.sid} departure, maintain ${f.alt}, departure frequency ${freq('approach')}, squawk ${f.sq}.`);
     await t.heard('Richmond Clearance', /cleared to/);
@@ -169,7 +180,7 @@ const parts = {
     await second.goto(new URL('/#/work/RIC_GND', t.page.url()).href);
     await second.waitForSelector('.desk');
     await second.click('[data-key=tabRIC_DEL]');
-    await second.waitForSelector(`.captions li:has-text("squawk")`);
+    await second.waitForSelector(`.captions li:has-text("squawk")`, { state: 'attached' });
     must(new URL(t.page.url()).hash === '#/work/RIC_DEL', 'the windows are not independent');
     await second.close();
     await t.talk(`${f.said}, readback correct, contact ground ${freq('ground')}.`);
@@ -184,7 +195,7 @@ const parts = {
     await t.click('rate8');
     const f = await t.until('a request to push', asks('RIC_GND', 'push'), 90);
     await t.click('rate1');
-    await t.click('s' + f.cs);
+    await t.select(f.cs);
     await t.talk(`${f.said}, pushback approved.`);
     await t.heard(f.said, /push/);
     await t.click('rate4');
@@ -221,7 +232,7 @@ const parts = {
       await sleep(100);
     }
     await t.click('rate1');
-    await t.click('s' + f.cs);
+    await t.select(f.cs);
     await t.talk(`${f.said}, runway ${f.rwy}, cleared for takeoff.`);
     await t.heard(f.said, /cleared for takeoff/);
     await t.until('the takeoff roll', s => flight(s, f).ground === 'takeoff_roll');
@@ -242,7 +253,7 @@ const parts = {
     await t.click('rate8');
     const f = await t.until('an arrival on the frequency', asks('RIC_TWR', 'landing'), 90);
     await t.click('rate1');
-    await t.click('s' + f.cs);
+    await t.select(f.cs);
     await t.talk(`${f.said}, runway ${f.rwy}, cleared to land.`);
     await t.heard(f.said, /cleared to land/);
     await t.picture('readback');
@@ -267,7 +278,7 @@ const parts = {
       await sleep(150);
     }
     await t.click('rate1');
-    await t.click('s' + a.cs);
+    await t.select(a.cs);
     await t.talk(`${a.said}, turn left heading two seven zero.`);
     await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 270);
     await t.talk(`${a.said}, descend and maintain four thousand.`);
@@ -294,7 +305,7 @@ const parts = {
       await sleep(150);
     }
     await t.click('rate1');
-    await t.click('s' + a.cs);
+    await t.select(a.cs);
     await t.talk(`${a.said}, turn left heading one two zero.`);
     await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 120);
     await t.talk(`${a.said}, descend and maintain flight level two five zero.`);
@@ -336,7 +347,7 @@ const parts = {
       seen.add(at.key);
       if (!at.ring) wrong.push('no focus ring on ' + at.key);
     }
-    for (const k of ['tabRIC_TWR', 'rate1', 'menu', 'end', 'CANVAS', 'voices']) must(seen.has(k), 'Tab never reached ' + k);
+    for (const k of ['tabRIC_TWR', 'rate1', 'windows', 'menu', 'settings', 'end', 'CANVAS', 'strips']) must(seen.has(k), 'Tab never reached ' + k);
     await t.click('menu'); await p.waitForSelector('dialog[open]'); await look('facility');
     await p.keyboard.press('Escape'); await sleep(150);
     must(!await p.$('dialog[open]'), 'Escape did not close the dialog');
@@ -344,12 +355,82 @@ const parts = {
 
     await t.click('end'); await p.click('dialog button.main');
     await p.waitForSelector('.replay', { timeout: 60000 }); await look('debriefing');
-    for (const id of ['work', 'career', 'lessons', 'lessons/tower', 'library', 'news', 'messages', 'airport', 'sessions', 'reviews']) {
+    for (const id of ['home', 'control', 'schedule', 'career', 'training', 'lessons', 'lessons/tower', 'library', 'facility', 'messages', 'news', 'records', 'reviews', 'inquiries', 'settings']) {
       await go('office/' + id); await sleep(200);
       for (const [width, height] of [[1600, 1000], [390, 844]]) { await p.setViewportSize({ width, height }); await sleep(100); await look(`${id} at ${width}`); }
     }
     must(!wrong.length, wrong.slice(0, 12).join('\n  '));
-    return '4 positions at 5 sizes, 11 pages at 2; back, keys, focus, names and contrast';
+    return '4 positions at 5 sizes, 15 pages at 2; back, keys, focus, names and contrast';
+  },
+
+  // Windows, strips and settings: what is put somewhere stays there, on
+  // another visit too, and nothing of it takes the push-to-talk key away.
+  async windows(t) {
+    const p = t.page;
+    await begin(t, ['RIC_DEL', 'RIC_GND', 'RIC_TWR', 'PCT_RIC']);
+    await t.click('rate8');
+    await t.until('strips at delivery', s => s.flights.filter(f => f.owner === 'RIC_DEL' && f.wants).length > 2, 90);
+    await t.click('rate0');
+    const go = async id => { await t.click('tab' + id); await p.waitForFunction(id => location.hash === '#/work/' + id, id); };
+    await go('RIC_DEL');
+    // At work nothing but the display is there at first.
+    must(!await p.isVisible('.win.captions'), 'the transcript is open from the start');
+    const area = await p.evaluate(() => { const r = document.querySelector('.display').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; });
+    must(area > .9, 'the strips have only ' + Math.round(area * 100) + '% of the window');
+    // Writing on a strip.
+    const ids = () => p.$$eval('.bay:first-child .strip', l => l.map(e => e.dataset.cs)), first = (await ids())[0];
+    const box = `.strip[data-cs="${first}"] .notes button`;
+    await p.click(box); await p.keyboard.type('w1 x'); await p.keyboard.press('Enter');
+    must(await p.textContent(box) === 'W1 X', 'the note is not on the strip');
+    // The order of strips, by dragging and with the keyboard.
+    const second = (await ids())[1];
+    await p.dragAndDrop(`.strip[data-cs="${second}"] .id`, `.strip[data-cs="${first}"] .id`, { targetPosition: { x: 20, y: 2 } });
+    must((await ids())[0] === second, 'dragging a strip did not move it');
+    await p.focus(`[data-key="s${second}"]`); await p.keyboard.press('Alt+ArrowDown');
+    must((await ids())[0] === first, 'Alt and the arrow did not move the strip');
+    // The strip shows its route only while it is asked for.
+    await t.click('s' + first); must(await p.isVisible('.strip .route'), 'no route'); await t.click('s' + first); must(!await p.$('.strip .route'), 'the route stays');
+
+    await go('PCT_RIC');
+    await p.waitForSelector('.display > canvas');
+    const covered = await p.evaluate(() => { const r = document.querySelector('.display canvas').getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; });
+    must(covered > .85, 'the radar has only ' + Math.round(covered * 100) + '% of the window');
+    must(await p.$$eval('.win:not([hidden]):not(.bare)', l => l.length) === 0, 'a window is open on the radar from the start');
+    const range = () => p.textContent('[data-key=dcbRANGE] b');
+    await p.click('[data-key=dcbRANGE]'); const wide = await range();
+    await p.click('[data-key=dcbRANGE]', { button: 'right' }); must(await range() !== wide, 'a right click did not go back');
+    await p.click('[data-key=dcbRANGE]');
+    await p.keyboard.press('s'); await p.waitForSelector('.win.list:not([hidden])');
+    const head = await (await p.$('.win.list header')).boundingBox();
+    await p.mouse.move(head.x + 30, head.y + 8); await p.mouse.down(); await p.mouse.move(400, 400, { steps: 5 }); await p.mouse.up();
+    const put = await (await p.$('.win.list')).boundingBox();
+    must(Math.abs(put.x + 30 - 400) < 4 && Math.abs(put.y + 8 - 400) < 6, 'the window did not follow the mouse');
+    // A handoff is taken and a data block moved with nothing but the radar.
+    await p.keyboard.press('s'); must(!await p.isVisible('.win.list'), 'the list did not close');
+    await p.keyboard.press('t'); await p.waitForSelector('.win.captions:not([hidden])');
+
+    // All of it is as it was after the page is opened again.
+    await sleep(900);
+    await p.goto(p.url().replace(/#.*/, '') + '?again=1#/work/PCT_RIC'); await p.waitForSelector('[data-key=dcbRANGE]');
+    await p.waitForFunction(w => document.querySelector('[data-key=dcbRANGE] b').textContent === w, wide, { timeout: 5000 });
+    must(await p.isVisible('.win.captions') && !await p.isVisible('.win.list'), 'the windows are not as they were left');
+    await p.keyboard.press('s'); const again = await (await p.$('.win.list')).boundingBox();
+    must(Math.abs(again.x - put.x) < 4 && Math.abs(again.y - put.y) < 4, 'the window is somewhere else');
+    await go('RIC_DEL'); must(await p.textContent(box) === 'W1 X', 'the note is gone');
+
+    // A window of its own for another monitor.
+    await go('RIC_TWR');
+    const [other] = await Promise.all([p.context().waitForEvent('page'), p.click('.win.radar button[title*="own window"]')]);
+    await other.waitForSelector('.win.radar canvas'); must(await other.evaluate(() => document.querySelector('.win.radar').getBoundingClientRect().width > innerWidth * .9), 'the radar does not fill its window');
+    must(!await p.isVisible('.win.radar'), 'the radar is still on the map as well'); await other.close();
+    await p.keyboard.press('Alt+2'); must(await p.isVisible('.dock'), 'no strips'); await p.keyboard.press('s'); must(!await p.isVisible('.dock'), 'the strips stay');
+
+    // The simulation goes on where it was when it is stopped and run.
+    const at = (await t.state()).shift.elapsed_s; await sleep(1200); must((await t.state()).shift.elapsed_s === at, 'the clock goes on while it is stopped');
+    await t.click('rate1'); await t.until('the clock', s => s.elapsed_s > at, 5);
+    // Ending asks first.
+    await t.click('end'); await p.waitForSelector('dialog[open]'); await p.keyboard.press('Escape'); must((await t.state()).shift, 'the shift ended without being asked');
+    return `strips written on and moved, windows moved, closed, kept and on another monitor; the radar has ${Math.round(covered * 100)}% of the window`;
   },
 
   // How long drawing takes with every position worked at eight times the speed.

@@ -59,14 +59,20 @@ func init() {
 		"abandon": on(needGame, true, (*Server).abandon),
 		"end":     on(needGame, true, (*Server).end),
 		// During it.
-		"rate":     on(needShift, true, (*Server).setRate),
-		"act":      on(needShift, true, (*Server).act),
-		"facility": on(needNothing, false, (*Server).facility),
-		"chart":    on(needShift, false, (*Server).charts),
-		"map":      on(needShift, false, (*Server).videoMap),
-		"cockpits": on(needShift, false, (*Server).cockpits),
-		"metrics":  on(needShift, false, (*Server).metrics),
-		"sources":  on(needNothing, false, (*Server).sources),
+		"rate":        on(needShift, true, (*Server).setRate),
+		"act":         on(needShift, true, (*Server).act),
+		"facility":    on(needNothing, false, (*Server).facility),
+		"chart":       on(needShift, false, (*Server).charts),
+		"map":         on(needShift, false, (*Server).videoMap),
+		"path":        on(needShift, false, (*Server).path),
+		"prefs":       on(needNothing, false, (*Server).prefs),
+		"prefer":      on(needNothing, true, (*Server).prefer),
+		"speech":      on(needNothing, false, (*Server).speechModels),
+		"get_speech":  on(needNothing, true, (*Server).getSpeech),
+		"stop_speech": on(needNothing, true, (*Server).stopSpeech),
+		"cockpits":    on(needShift, false, (*Server).cockpits),
+		"metrics":     on(needShift, false, (*Server).metrics),
+		"sources":     on(needNothing, false, (*Server).sources),
 	}
 }
 
@@ -175,6 +181,9 @@ func (s *Server) officePage(none) (any, error) {
 		ID   string `json:"id"`
 		Kind string `json:"kind"`
 		Name string `json:"name"`
+		// Facility is where the position is; only those of one can be worked
+		// together.
+		Facility string `json:"facility"`
 		career.Access
 	}
 	type lesson struct {
@@ -268,7 +277,7 @@ func (s *Server) officePage(none) (any, error) {
 	v.Coach = g.Coach()
 	for _, p := range s.env.Facility.Positions {
 		if p.Kind != "center" {
-			v.Access = append(v.Access, access{p.ID, p.Kind, p.RadioName, g.Profile.May(p.Kind, w.Now)})
+			v.Access = append(v.Access, access{p.ID, p.Kind, p.RadioName, s.env.Facility.Name, g.Profile.May(p.Kind, w.Now)})
 		}
 	}
 	for _, f := range slices.Concat(s.env.Sectors, s.env.Airports) {
@@ -276,7 +285,7 @@ func (s *Server) officePage(none) (any, error) {
 			if p.Kind == "center" && !f.Airspace.Enroute {
 				continue
 			}
-			v.Access = append(v.Access, access{p.ID, p.Kind, positionName(f, &p), g.Profile.May(p.Kind, w.Now)})
+			v.Access = append(v.Access, access{p.ID, p.Kind, positionName(f, &p), f.Name, g.Profile.May(p.Kind, w.Now)})
 		}
 	}
 	if g.Shift == nil && v.Pending == nil {
@@ -681,9 +690,26 @@ func (s *Server) charts(none) (any, error) {
 			return nil, errors.New("there is no radar")
 		}
 		c := a.Chart()
+		for _, p := range s.g.Shift.F.Positions {
+			if p.Sector != nil {
+				c.Sectors = append(c.Sectors, viceair.Outline{Sector: *p.Sector, Position: p.ID})
+			}
+		}
+		for _, n := range s.g.Shift.F.Airspace.Neighbors {
+			c.Sectors = append(c.Sectors, viceair.Outline{Sector: n})
+		}
 		s.chart = &c
 	}
 	return s.chart, nil
+}
+
+// path is the way an aircraft in flight is going to take.
+func (s *Server) path(q byID) (any, error) {
+	a, ok := s.g.Shift.Air.(*viceair.Air)
+	if !ok {
+		return nil, errors.New("there is no radar")
+	}
+	return a.Path(q.ID), nil
 }
 
 func (s *Server) videoMap(q byID) (any, error) {

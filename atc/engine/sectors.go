@@ -58,6 +58,9 @@ func (s *Session) radarOf(callsign string) string {
 	return s.radarPosition()
 }
 
+// RadarOf is radarOf for the displays.
+func (s *Session) RadarOf(callsign string) string { return s.radarOf(callsign) }
+
 // sectorAt returns the position whose sector an aircraft is in, or "".
 func (s *Session) sectorAt(lat, lon, altitude float64) string {
 	for _, id := range s.radars {

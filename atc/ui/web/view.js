@@ -128,6 +128,28 @@ export class Labels {
     this.block(best[0] - 2, best[1] - 2, w + 4, h + 4);
     return best;
   }
+  /** Puts a data block on one of eight sides, clockwise from north. It stays
+   *  on the side it is on unless something is in its way there, so that it
+   *  does not jump about; tag is where somebody has put it by hand. */
+  settle(x, y, w, h, gap, side, tag) {
+    const at = (i, far) => {
+      const a = i * Math.PI / 4, dx = Math.sin(a) * far, dy = -Math.cos(a) * far, e = far * 0.3;
+      return [x + (dx > e ? dx : dx < -e ? dx - w : -w / 2), y + (dy < -e ? dy - h : dy > e ? dy : -h / 2)];
+    };
+    const over = ([a, b]) => { let n = 0; for (const [p, q, r, s] of this.taken) n += Math.max(0, Math.min(a + w, p + r) - Math.max(a, p)) * Math.max(0, Math.min(b + h, q + s) - Math.max(b, q)); return n; };
+    let best = tag ? [x + tag[0], y + tag[1], side] : null;
+    if (!best) {
+      const first = at(side % 8, gap * (side >= 8 ? 2.2 : 1));
+      best = [...first, side];
+      let least = over(first);
+      if (least > w * h * 0.12) for (let far = 0; far < 2; far++) for (let i = 0; i < 8; i++) {
+        const q = at((side + i) % 8, gap * (far ? 2.2 : 1)), n = over(q) + (i + far * 3) * 2;
+        if (n < least * 0.7) { least = n; best = [...q, (side + i) % 8 + far * 8]; }
+      }
+    }
+    this.block(best[0] - 2, best[1] - 1, w + 4, h + 2);
+    return best;
+  }
 }
 
 /** Colors come from the style sheet, so that the look is set in one place. */

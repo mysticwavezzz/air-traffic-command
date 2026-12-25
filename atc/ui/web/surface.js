@@ -109,8 +109,12 @@ export class Surface extends View {
       g.fillStyle = c.field_label; g.fillText(name, x, y + 0.5);
     }
     if (k > 0.11) for (const n of this.f.nodes) if (n.kind === 'parking' && n.label) {
-      const [x, y] = this.px(n.x, n.y);
-      g.fillStyle = c.dim; g.font = `400 10px ${c.font_mono}`; g.fillText(n.label, x, y + 15);
+      const [x, y] = this.px(n.x, n.y), t = short(n.label);
+      g.fillStyle = c.dim; g.font = `400 10px ${c.font_mono}`;
+      const w = g.measureText(t).width + 4;
+      if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && y + 8 < q + s && y + 20 > q)) continue;
+      lb.block(x - w / 2, y + 8, w, 12);
+      g.fillText(t, x, y + 14);
     }
     return this.still = { key, canvas: cv, labels: lb.taken };
   }
@@ -148,7 +152,7 @@ export class Surface extends View {
     g.textAlign = 'left'; g.textBaseline = 'top';
     for (const { m, s } of list) {
       const picked = m.cs === info.selected, want = info.wants?.get(m.cs);
-      if (m.phase === 'at_stand' && !picked && !want) continue;
+      if (!picked && !want && (m.phase === 'at_stand' || this.o.tags === false)) continue;
       const l1 = m.cs, l2 = [m.type, want ? want.toUpperCase() : m.kt >= 40 ? m.kt + ' kt' : ''].filter(Boolean).join(' ');
       g.font = `700 12px ${c.font_mono}`; const w1 = g.measureText(l1).width;
       g.font = `400 10.5px ${c.font_mono}`; const w = Math.max(w1, g.measureText(l2).width) + 9;
@@ -174,6 +178,9 @@ export class Surface extends View {
 }
 
 const len = (s, e) => { const a = s.node.get(e.from), b = s.node.get(e.to); return Math.hypot(a.x - b.x, a.y - b.y); };
+
+/** A stand's name as it fits on the map: Terminal stand 6 as T6. */
+const short = l => { const m = /^(.*?)(?: stand)? (\d+)$/.exec(l); return m ? m[1].split(' ').map(w => w[0].toUpperCase()).join('') + m[2] : l; };
 
 /** Draws an aircraft seen from above. */
 export function plane(g, x, y, heading, size, color, ring) {

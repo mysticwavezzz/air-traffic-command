@@ -51,7 +51,7 @@ const (
 )
 
 // ErrNoModel means that there is no speech recognition; text still works.
-var ErrNoModel = errors.New("speech recognition is not available; type instead")
+var ErrNoModel = errors.New("speech recognition is not available")
 
 // Heard is what the recognizer made of a transmission.
 type Heard struct {
@@ -263,6 +263,29 @@ type Style struct {
 	Pitch float32 // 1 is the voice's own
 	Seed  uint32  // of the radio
 	Low   bool    // may wait for others
+	Plain bool    // without the sound of a radio: a telephone, or as somebody likes it
+}
+
+// Tone is how things stand for whoever speaks.
+type Tone string
+
+const (
+	Calm   Tone = ""
+	Busy   Tone = "busy"   // the frequency is crowded, so people are brief
+	Urgent Tone = "urgent" // something is wrong
+)
+
+// With is the style of somebody in another state of mind. The voice stays the
+// same, so that the station can still be told by it.
+func (st Style) With(t Tone) Style {
+	switch t {
+	case Busy:
+		st.Speed *= 1.07
+	case Urgent:
+		st.Speed *= 1.1
+		st.Pitch *= 1.03
+	}
+	return st
 }
 
 // Streamer is a Synthesizer that hands over audio while it is still working
@@ -457,13 +480,25 @@ func (s *Speaker) Speak(who, words string) ([]int16, error) {
 // it is being made.
 func (s *Speaker) Stream(who, words string) (*Audio, error) { return s.start(who, words, false) }
 
+// StreamAs is Stream in a tone, and plain if it does not come by radio.
+func (s *Speaker) StreamAs(who, words string, t Tone, plain bool) (*Audio, error) {
+	st := StyleFor(who).With(t)
+	st.Plain = plain
+	return s.make(who, words, st)
+}
+
 func (s *Speaker) start(who, words string, low bool) (*Audio, error) {
+	st := StyleFor(who)
+	st.Low = low
+	return s.make(who, words, st)
+}
+
+func (s *Speaker) make(who, words string, st Style) (*Audio, error) {
 	if s.syn == nil {
 		return nil, ErrNoVoices
 	}
-	text, st := Pronounced(who, Speakable(words)), StyleFor(who)
-	st.Low = low
-	key := who + "|" + text
+	text := Pronounced(who, Speakable(words))
+	key := fmt.Sprint(who, "|", text, "|", st.Speed, st.Pitch, st.Plain)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if a := s.cache[key]; a != nil {

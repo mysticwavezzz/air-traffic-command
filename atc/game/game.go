@@ -257,7 +257,7 @@ func Create(e *Env, st *store.Store, o Options) (*Game, error) {
 		Settings: Settings{Cap: world.DefaultCap, ErrorRate: 1, Seed: o.Seed}, Profile: p, World: w}
 	if ms := w.Mentors("ground"); len(ms) > 0 && o.Mode != policy.Sandbox {
 		p.Mentor = ms[0].ID
-		p.Tell(w.Now, ms[0].Name, "Welcome. I will be with you while you learn. Start with the lesson \"orientation\"; the simulation keeps going when you are away, so take the time you need.", "")
+		p.Tell(w.Now, ms[0].Name, "Welcome. I will be with you while you learn. Start with the lesson \""+lessonTitle("orientation")+"\". The simulation keeps going when you are away, so take the time you need.", "")
 	}
 	if err := st.Create(g.Save); err != nil {
 		return nil, err

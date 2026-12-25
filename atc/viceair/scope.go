@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmp/vice/atc/facility"
 	av "github.com/mmp/vice/aviation"
 	vmath "github.com/mmp/vice/math"
 	"github.com/mmp/vice/util"
@@ -88,6 +89,32 @@ type Chart struct {
 	Approaches []Approach `json:"approaches"`
 	Maps       []MapName  `json:"maps"`
 	Fixes      []Fix      `json:"fixes"`
+	// Sectors are the ones of a center and those next to them.
+	Sectors []Outline `json:"sectors,omitempty"`
+}
+
+// Outline is a sector as it is drawn. Position is who works it, if it is one
+// of this facility.
+type Outline struct {
+	facility.Sector
+	Position string `json:"position,omitempty"`
+}
+
+// Path lists the fixes that are left on an aircraft's way.
+func (a *Air) Path(callsign string) []Fix {
+	out := []Fix{}
+	ac := a.Sim.Aircraft[av.ADSBCallsign(callsign)]
+	if ac == nil {
+		return out
+	}
+	for _, wp := range ac.Nav.AssignedWaypoints() {
+		name := ""
+		if named(wp.Fix) {
+			name = wp.Fix
+		}
+		out = append(out, Fix{name, float64(wp.Location[1]), float64(wp.Location[0])})
+	}
+	return out
 }
 
 // Approach is one to the facility's airport. Straight holds the ones the
