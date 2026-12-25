@@ -11,7 +11,7 @@ It is built on [VICE](https://github.com/mmp/vice), which flies the aircraft, an
 
 ![The tower: a departure rolling on runway 2, an arrival eight miles out, and what was said on the radio](docs/pictures/tower.png)
 
-The other positions: [clearance delivery](docs/pictures/delivery.png), [ground](docs/pictures/ground.png), [approach](docs/pictures/approach.png).
+The other positions: [clearance delivery](docs/pictures/delivery.png), [ground](docs/pictures/ground.png), [approach](docs/pictures/approach.png), [center](docs/pictures/center.png).
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is done and what is not, and [TEST_RESULTS.md](TEST_RESULTS.md) for the evidence.
 
 ## Run a package

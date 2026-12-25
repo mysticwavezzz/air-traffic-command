@@ -13,10 +13,10 @@ Windows computer.
 - The seven failed acceptance checks were one fault, and it is fixed at its cause. Section 3 has the results of the matrix, which now covers more of the specification.
 - The whole game runs as one: a test creates a career, trains, passes checks, works shifts with a relief briefing, a runway that closes and a restart in the middle,
   debriefs, replays exactly, stays away for a week and goes on (`TestJourney`).
-- From letting go of the key to the first sound of the pilot's answer: 1.4 s in the middle, 2.1 s at worst, on this machine without a graphics card. 28 of 30 synthetic calls were
+- From letting go of the key to the first sound of the pilot's answer: about 1.5 s in the middle, 2.1 s at worst, on this machine without a graphics card. 28 of 30 synthetic calls were
   understood, 2 had to be repeated, none was misunderstood.
 - Memory in use fell from 947 MB to about 125 MB.
-- The AI controllers no longer have serious losses of separation in the stress runs (before: 8 in 40 shifts). Section 3 has the numbers with heavier traffic.
+- The AI controllers had no serious loss of separation in 24 stress shifts (before: 8 in 40 shifts) at the usual traffic; at twice what the airport can take there was one in 8 shifts.
 - **Biggest unknowns:** your voice and microphone, and real Windows. Both take you, and section 8 says how.
 
 ## 1. Every feature of the original plan
@@ -60,7 +60,7 @@ Windows computer.
 
 ## 2. What changed in this session
 
-Fourteen or so commits after the tag `handoff-2026-12-25`, which marks the state that was reviewed. The larger ones:
+The commits after the tag `handoff-2026-12-25`, which marks the state that was reviewed. The larger ones:
 
 - **The regression.** A callsign is now four things: the identity (`UPS4305`), what is shown, what is said, and what may be heard for it. Airlines are called by their radio names, and only
   the ones without a name are spelled. The deleted measuring programs are back as `atc measure-names`, `TestSpokenShift` and `TestLatency`.
@@ -76,7 +76,60 @@ a real call of its own.
 
 ## 3. Test results
 
-@@RESULTS@@
+**Acceptance matrix, at commit `4212d9e`: 83 checks passed, none failed, 6 could not be run here** (52 of 59 passed when the session began). Every check with its command and output is in
+[TEST_RESULTS.md](TEST_RESULTS.md). A run shortly before had one failure, in the browser test: it had been started with the program without speech, and with the right one the recognizer
+wrote "Envoy 2900" as "convoy two thousand niner hundred", which was not understood. Both are fixed, and the whole matrix was run again.
+
+| Area | Result |
+|---|---|
+| Existing VICE | passed in part |
+| World launch | passed |
+| Roles | passed |
+| Pilot | passed |
+| Ground | passed |
+| Airborne | passed |
+| Voice | passed in part |
+| Coordination | passed |
+| Virtual pilots | passed |
+| World | passed |
+| Clock | passed |
+| Training | passed |
+| Deviations | passed |
+| Replay | passed |
+| Procedure library | passed in part |
+| Observer | passed |
+| UI | passed in part |
+| Interface for a frontend | passed |
+| Resilience | passed |
+| Performance | passed in part |
+| Licensing | passed |
+| Distribution | passed in part |
+
+
+The six that were not run: two people in VICE's graphical program, a person's voice with a microphone, the vZDC procedures, a screen reader and other browsers, a graphics card, real Windows.
+
+**Traffic without a player**, two hours a shift, each on another day with its recorded weather (`docs/measurements/stress-rate-*.log`):
+
+| Asked for, an hour each way | Shifts | Departed | Landed | Go-arounds | Serious losses of separation | Lesser |
+|---|---|---|---|---|---|---|
+| 14, the usual | 24 | 594 | 634 | 1 | 0 | 1 |
+| 20 | 8 | 273 | 256 | 4 | 0 | 1 |
+| 28, about twice what one landing runway takes here | 8 | 305 | 253 | 3 | 1 | 3 |
+
+Before this session 40 such shifts at the usual rate had 8 serious and 48 lesser losses and 25 go-arounds. A jam that this found was also fixed: an aircraft that the center let out of its
+holding circled a fix for an hour and kept everybody behind it waiting. At the highest rate many crews run low on fuel in the holding: nobody stops the traffic at its origin in this test, and
+crews do not divert by themselves while in the air. In a career the world's dispatchers do that before departure.
+
+Other checks:
+
+| Check | Result |
+|---|---|
+| Data races: `go test -race` on world, store, llm, voice, replay, radio, ui | none found |
+| VICE's data against its hashes | 494 of 494 files |
+| `strace` of a whole self-test on Linux | no socket opened |
+| Windows program under Wine 9: `selftest`, `bench` | passed |
+| Windows program under Wine 9: speaking at ground and approach, through the browser | 5 calls, all understood, 1.2 to 1.4 s until they were |
+
 
 ### Not tested
 
@@ -91,15 +144,29 @@ a real call of its own.
 Measured on a virtual machine with 4 cores of an Intel Xeon at 2.30 GHz, 15 GB of memory and no graphics card. **None of these is a measurement of your Ryzen 7 5800X3D.** Your
 processor is faster, so the times should be shorter, but only `atc.exe bench` on it can tell.
 
-@@PERFORMANCE@@
+```
+aircraft    tick p50   tick p95   tick p99   tick max  x real time       text p50       text p95      heap
+50           0.41 ms    0.87 ms    3.28 ms   26.85 ms         1823        0.07 ms        0.13 ms    119 MB
+66           0.46 ms    1.09 ms    4.02 ms   20.67 ms         1537        0.07 ms        0.09 ms    120 MB
+146          2.12 ms    5.39 ms    8.62 ms   25.03 ms          399        0.12 ms        0.20 ms    126 MB
+
+A tick is one simulated second; in real time there is one a second. The text time is from the typed line to the issued clearance.
+
+The world of 34 airports for 30 days: 46 ms a day; a quarter of an hour of it: p95 0.85 ms, max 8.14 ms; heap 138 MB, 8 MB more than before
+Garbage collection: 41 runs, 11.6 ms of pauses in all, the longest of the last 256 1.15 ms
+On 4 processors, linux/amd64
+```
+
+About 0.1% of the time of one processor at Richmond's usual traffic, and no more than 0.5% at the heaviest. Memory was 947 MB before. The speech models come on top of that; their files are about 1 GB, and how much memory they take was not measured. The displays draw a frame in
+0.2 ms and keep 60 a second without a graphics card.
 
 Speech, from letting go of the key (`docs/measurements/speech-latency.log`, 7 calls; `spoken-shift.log`, 30 calls):
 
 | | Middle | Worst |
 |---|---|---|
-| until the call is understood | 0.65 s | 1.37 s |
+| until the call is understood | 0.66 s | 1.4 s |
 | from there to the first sound | 0.75 s | 0.85 s |
-| **from the key to the first sound** | **1.43 s** | **2.12 s** |
+| **from the key to the first sound** | **1.5 s** | **2.1 s** |
 
 The aim of 2 s is met for all but the longest clearances. The recognizer and the voices use the processor only. In the browser, with everything on this one machine, the part until it is
 understood took longer; see `scripts/ui_test.js` above. Crews who are busy take a moment more on purpose.
@@ -151,7 +218,15 @@ To build it from source, see `README.md`. The Windows programs are built on Linu
 
 ## 9. Repository and files
 
-@@FILES@@
+| | |
+|---|---|
+| Branch | `atc-backend`; the state before is the tag `handoff-2026-12-25` |
+| VICE | `d78d4afa62cde136267d63c13e0e3a148ce888d4`, imported in commit `3032c5a` |
+| Tested program | commit `4212d9e`; what follows it changes documents, pictures and logs only |
+| `dist/air-traffic-command-windows-amd64.zip` | 187 MB, Windows with voice |
+| `dist/air-traffic-command-linux-amd64.tar.gz` | 189 MB, Linux with voice |
+| `dist/atc-backend.bundle` | the whole source with its history |
+| `dist/*.sha256` | their hashes; the same source gives the same packages |
 
 To restore the project anywhere:
 
@@ -177,4 +252,8 @@ Nothing was pushed anywhere.
 
 ## 11. Is it ready for a frontend?
 
-@@READY@@
+**Yes for a start, with two conditions.** For it: the contract is versioned, generated from the program and tested; sample states exist; the present displays already use nothing else, and a
+browser test works every position through them by voice; an observer cannot change anything; the simulation runs without a display.
+
+The conditions: first use it on your computer with your own voice, because that may still change how the talking part has to look, for example how a misheard call is shown. And expect
+additions, not changes, to the interface: splitting center sectors during a shift will add to it.

@@ -1,0 +1,10 @@
+aircraft    tick p50   tick p95   tick p99   tick max  x real time       text p50       text p95      heap
+40           0.00 ms    9.08 ms   10.83 ms   13.94 ms         1605        0.00 ms        0.00 ms    116 MB
+48           0.00 ms    7.36 ms   10.52 ms   19.96 ms         1340        0.00 ms        9.09 ms    116 MB
+110          0.00 ms   10.44 ms   13.64 ms   14.86 ms          560        0.00 ms        0.00 ms    117 MB
+
+A tick is one simulated second; in real time there is one a second. The text time is from the typed line to the issued clearance.
+
+The world of 34 airports for 30 days: 70 ms a day; a quarter of an hour of it: p95 10.11 ms, max 23.39 ms; heap 136 MB, 15 MB more than before
+Garbage collection: 23 runs, 169.1 ms of pauses in all, the longest of the last 256 25.97 ms
+On 4 processors, windows/amd64
