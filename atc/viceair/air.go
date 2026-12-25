@@ -5,6 +5,7 @@
 package viceair
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,6 +29,7 @@ import (
 
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/voice"
 )
 
 // Config selects the airspace and when a session in it starts.
@@ -95,6 +97,8 @@ func tables(logDir string) (*scenario.Tables, *log.Logger, error) {
 			return nil, nil, errors.New("the scenarios have errors: " + e.String())
 		}
 		load.tables, load.lg = t, lg
+		say := db.DB.Say
+		voice.SayName = func(name string) string { return cmp.Or(say.SIDs[name], say.STARs[name], say.Fixes[name]) }
 	}
 	return load.tables, load.lg, nil
 }

@@ -2,6 +2,11 @@
 // airport diagram.
 //
 //	atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -chart kric_taxi_chart.json -o kric.json
+//
+// Without a digitized diagram it lays out a plain field around the published
+// runway: a parallel taxiway, connectors and stands, all marked approximate.
+//
+//	atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -sketch korf_sketch.json -o korf.json
 package main
 
 import (
@@ -49,28 +54,35 @@ func main() {
 	apt := flag.String("apt", "", "NASR APT_CSV.zip")
 	frq := flag.String("frq", "", "NASR FRQ_CSV.zip")
 	chartFile := flag.String("chart", "", "digitized airport diagram")
+	sketchFile := flag.String("sketch", "", "what to call things at an airport without a digitized diagram")
 	out := flag.String("o", "", "facility bundle to write")
 	flag.Parse()
-	if *apt == "" || *frq == "" || *chartFile == "" || *out == "" {
+	if *apt == "" || *frq == "" || (*chartFile == "") == (*sketchFile == "") || *out == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*apt, *frq, *chartFile, *out); err != nil {
+	if err := run(*apt, *frq, *chartFile, *sketchFile, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "atcimport:", err)
 		os.Exit(1)
 	}
 }
 
-func run(apt, frq, chartFile, out string) error {
-	raw, err := os.ReadFile(chartFile)
-	if err != nil {
-		return err
+func run(apt, frq, chartFile, sketchFile, out string) error {
+	var f *facility.Facility
+	var err error
+	if chartFile != "" {
+		var c chart
+		if err := read(chartFile, &c); err != nil {
+			return err
+		}
+		f, err = build(c, apt, frq)
+	} else {
+		var k sketch
+		if err := read(sketchFile, &k); err != nil {
+			return err
+		}
+		f, err = k.build(apt, frq)
 	}
-	var c chart
-	if err := json.Unmarshal(raw, &c); err != nil {
-		return fmt.Errorf("%s: %w", chartFile, err)
-	}
-	f, err := build(c, apt, frq)
 	if err != nil {
 		return err
 	}
@@ -86,6 +98,17 @@ func run(apt, frq, chartFile, out string) error {
 	fmt.Printf("%s: %d nodes, %d edges, %d runways, %d stands, taxiways %s\n", loaded.ID, len(loaded.Nodes),
 		len(loaded.Edges), len(loaded.Runways), len(loaded.Parking()), strings.Join(loaded.Taxiways(), " "))
 	return os.WriteFile(out, append(b, '\n'), 0o644)
+}
+
+func read(file string, v any) error {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		return fmt.Errorf("%s: %w", file, err)
+	}
+	return nil
 }
 
 // rows returns the records of a CSV in a NASR archive whose column has the
@@ -140,8 +163,15 @@ func rows(file, name, column, value string) ([]map[string]string, string, string
 	return found, hex.EncodeToString(sum[:]), effective, nil
 }
 
-func build(c chart, apt, frq string) (*facility.Facility, error) {
-	lid := strings.TrimPrefix(c.Facility, "K")
+// field is what the FAA publishes as data about an airport: its place, its
+// runways and its frequencies.
+type field struct {
+	*facility.Facility
+	pick func(use string) string // a civil VHF frequency by its use
+}
+
+func published(id, apt, frq string) (*field, error) {
+	lid := strings.TrimPrefix(id, "K")
 	base, aptHash, eff, err := rows(apt, "APT_BASE.csv", "ARPT_ID", lid)
 	if err != nil {
 		return nil, err
@@ -170,21 +200,15 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 
 	const nasrURL = "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/"
 	const usGov = "US Government work, public domain (17 USC 105)"
-	f := &facility.Facility{Airspace: c.Airspace,
-		Schema: 1, ID: c.Facility, Name: base[0]["ARPT_NAME"],
-		Notice: "SIMULATION ONLY. NOT FOR NAVIGATION. " + c.Method,
+	f := &facility.Facility{
+		Schema: 1, ID: id, Name: base[0]["ARPT_NAME"],
 		Sources: []facility.Source{
 			{ID: "nasr-apt", Title: "FAA NASR APT", URL: nasrURL, Effective: eff, SHA256: aptHash, License: usGov,
 				Covers: "airport reference point, runway ends, lengths, headings, elevations", Verification: facility.Official},
 			{ID: "nasr-frq", Title: "FAA NASR FRQ", URL: nasrURL, Effective: eff, SHA256: frqHash, License: usGov,
 				Covers: "tower, ground and clearance delivery frequencies", Verification: facility.Official},
-			{ID: c.Chart.ID, Title: c.Chart.Title, URL: c.Chart.URL, Effective: c.Chart.Effective, SHA256: c.Chart.SHA256,
-				License: usGov, Covers: "taxiway names, topology, positions, hold lines, hot spot", Verification: facility.ChartDerived},
-			{ID: "stands", Title: "Stand placement", License: "project", Covers: "parking stands and ramp paths",
-				Verification: facility.Approximate},
 		},
 		RefLat: num(base[0], "LAT_DECIMAL"), RefLon: num(base[0], "LONG_DECIMAL"), ElevationFt: num(base[0], "ELEV"),
-		Edges: c.Edges, Dependencies: c.Dependencies, Flows: c.Flows, HotSpots: c.HotSpots,
 	}
 	f.MagVarWest = num(base[0], "MAG_VARN")
 	if base[0]["MAG_HEMIS"] == "E" {
@@ -192,7 +216,6 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 	}
 
 	trim := func(s string) string { return strings.TrimLeft(s, "0") }
-	byPair := map[string]*facility.Runway{}
 	for _, r := range rwys {
 		a, b, _ := strings.Cut(r["RWY_ID"], "/")
 		rw := facility.Runway{ID: trim(a) + "/" + trim(b), LengthFt: num(r, "RWY_LEN"), WidthFt: num(r, "RWY_WIDTH")}
@@ -211,6 +234,32 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 		}
 		f.Runways = append(f.Runways, rw)
 	}
+	// Civil VHF primary frequencies.
+	pick := func(use string) string {
+		for _, r := range freqs {
+			if v, _ := strconv.ParseFloat(r["FREQ"], 64); r["FACILITY"] == lid && r["FREQ_USE"] == use && v >= 118 && v < 137 {
+				return r["FREQ"]
+			}
+		}
+		return ""
+	}
+	return &field{f, pick}, numErr
+}
+
+func build(c chart, apt, frq string) (*facility.Facility, error) {
+	f, err := published(c.Facility, apt, frq)
+	if err != nil {
+		return nil, err
+	}
+	const usGov = "US Government work, public domain (17 USC 105)"
+	f.Notice = "SIMULATION ONLY. NOT FOR NAVIGATION. " + c.Method
+	f.Sources = append(f.Sources,
+		facility.Source{ID: c.Chart.ID, Title: c.Chart.Title, URL: c.Chart.URL, Effective: c.Chart.Effective, SHA256: c.Chart.SHA256,
+			License: usGov, Covers: "taxiway names, topology, positions, hold lines, hot spot", Verification: facility.ChartDerived},
+		facility.Source{ID: "stands", Title: "Stand placement", License: "project", Covers: "parking stands and ramp paths",
+			Verification: facility.Approximate})
+	f.Airspace, f.Edges, f.Dependencies, f.Flows, f.HotSpots = c.Airspace, c.Edges, c.Dependencies, c.Flows, c.HotSpots
+	byPair := map[string]*facility.Runway{}
 	for i := range f.Runways {
 		byPair[f.Runways[i].ID] = &f.Runways[i]
 	}
@@ -247,21 +296,12 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 		f.Nodes = append(f.Nodes, node)
 	}
 
-	// Civil VHF primary frequencies.
-	pick := func(use string) string {
-		for _, r := range freqs {
-			if v, _ := strconv.ParseFloat(r["FREQ"], 64); r["FACILITY"] == lid && r["FREQ_USE"] == use && v >= 118 && v < 137 {
-				return r["FREQ"]
-			}
-		}
-		return ""
-	}
 	for _, p := range []struct{ id, kind, name, use string }{
 		{"RIC_DEL", "delivery", "Richmond Clearance", "CD PRE TAXI CLNC"},
 		{"RIC_GND", "ground", "Richmond Ground", "GND/P"},
 		{"RIC_TWR", "tower", "Richmond Tower", "LCL/P"},
 	} {
-		fr := pick(p.use)
+		fr := f.pick(p.use)
 		if fr == "" {
 			return nil, fmt.Errorf("no published frequency for %s", p.use)
 		}
@@ -271,5 +311,5 @@ func build(c chart, apt, frq string) (*facility.Facility, error) {
 	f.Positions = append(f.Positions,
 		facility.Position{ID: "PCT_RIC", Kind: "approach", RadioName: "Potomac Approach", Frequency: "126.75", Verified: true},
 		facility.Position{ID: "ZDC", Kind: "center", RadioName: "Washington Center"})
-	return f, numErr
+	return f.Facility, nil
 }

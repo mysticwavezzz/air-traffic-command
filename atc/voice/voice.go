@@ -533,11 +533,19 @@ func Speakable(text string) string {
 // hearing them back. KALLI is left as it is, because the voice says kalli as kali.
 var respelled = map[string]string{"KALLI": "kalli", "WATSN": "watson"}
 
+// SayName knows how names of fixes and procedures are said: DUCXS as ducks. It
+// returns "" for one that it does not know. The game sets it from VICE's
+// tables.
+var SayName = func(name string) string { return "" }
+
 // spokenName says a name that is not a word. A name the voice says well is
 // respelled; any other is spelled in the phonetic alphabet, as a pilot spells
 // a name nobody knows.
 func spokenName(name string) string {
 	if r, ok := respelled[name]; ok {
+		return r
+	}
+	if r := SayName(name); r != "" {
 		return r
 	}
 	return order.Spell(name)
@@ -558,6 +566,12 @@ func speak(w, prev string) string {
 	}
 	if letters == len(w)-1 && letters >= 4 && digits == 1 && w[letters] >= '0' && w[letters] <= '9' { // a procedure, like KALLI7
 		return spokenName(w[:letters]) + " " + order.Spell(w[letters:])
+	}
+	if upper && digits == 0 && letters == len(w) && (letters == 2 || letters == 3) { // an abbreviation, like IFR
+		return strings.Join(strings.Split(w, ""), " ")
+	}
+	if n, ok := strings.CutPrefix(w, "FL"); ok && letters == 2 && digits == 3 {
+		return "flight level " + order.Spell(n)
 	}
 	if upper && digits == 0 && letters == len(w) && letters >= 4 && letters <= 6 { // a fix, like GRACO
 		return spokenName(w)

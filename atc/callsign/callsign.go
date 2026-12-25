@@ -15,6 +15,7 @@ package callsign
 import (
 	_ "embed"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -33,6 +34,13 @@ type Name struct {
 	// this airline.
 	Aliases []string `json:"aliases,omitempty"`
 }
+
+// Lexicon says how to pronounce names that the synthesizer's dictionary does
+// not have: airlines, places and procedures. One word to a line, followed by
+// its sounds in the notation of that dictionary.
+//
+//go:embed lexicon.txt
+var Lexicon string
 
 //go:embed names.json
 var data []byte
@@ -56,6 +64,16 @@ var codes = func() map[string]*Name {
 	}
 	return m
 }()
+
+// All returns every airline that was measured, by code.
+func All() []Name {
+	ns := make([]Name, 0, len(names))
+	for _, n := range names {
+		ns = append(ns, *n)
+	}
+	slices.SortFunc(ns, func(a, b Name) int { return strings.Compare(a.ICAO, b.ICAO) })
+	return ns
+}
 
 // Lookup returns what was measured about a telephony name, or nil.
 func Lookup(telephony string) *Name { return names[strings.ToLower(telephony)] }

@@ -41,6 +41,7 @@ const App = "atc 0.1"
 type Env struct {
 	Facility *facility.Facility   // the airport that a career is built around
 	Sectors  []*facility.Facility // of the center next door, each worked by itself
+	Airports []*facility.Facility // others, for practice; the world with its airlines goes on at Facility
 	LogDir   string
 	LLM      *llm.Client      // nil for none
 	Clock    func() time.Time // the wall clock
@@ -50,13 +51,13 @@ type Env struct {
 	err  error
 }
 
-// NewEnv sets up the only facility there is so far.
+// NewEnv sets up every facility that there is a file for.
 func NewEnv(logDir string) (*Env, error) {
 	f, err := facility.Builtin("KRIC")
 	if err != nil {
 		return nil, err
 	}
-	var sectors []*facility.Facility
+	var sectors, airports []*facility.Facility
 	for _, id := range facility.Builtins() {
 		x, err := facility.Builtin(id)
 		if err != nil {
@@ -64,10 +65,15 @@ func NewEnv(logDir string) (*Env, error) {
 		}
 		if x.Airspace.Enroute {
 			sectors = append(sectors, x)
+		} else if x.ID != f.ID {
+			airports = append(airports, x)
 		}
 	}
-	return &Env{Facility: f, Sectors: sectors, LogDir: logDir, Clock: time.Now, once: &sync.Once{}}, nil
+	return &Env{Facility: f, Sectors: sectors, Airports: airports, LogDir: logDir, Clock: time.Now, once: &sync.Once{}}, nil
 }
+
+// away are the facilities other than the home airport.
+func (e *Env) away() []*facility.Facility { return slices.Concat(e.Sectors, e.Airports) }
 
 // facility returns one by its ID; "" is the home airport. It is nil if there
 // is none.
@@ -75,7 +81,7 @@ func (e *Env) facility(id string) *facility.Facility {
 	if id == "" || id == e.Facility.ID {
 		return e.Facility
 	}
-	for _, f := range e.Sectors {
+	for _, f := range e.away() {
 		if f.ID == id {
 			return f
 		}
@@ -88,7 +94,7 @@ func (e *Env) Position(id string) (*facility.Position, *facility.Facility) {
 	if p := e.Facility.Position(id); p != nil && p.Kind != "center" {
 		return p, e.Facility
 	}
-	for _, f := range e.Sectors {
+	for _, f := range e.away() {
 		if p := f.Position(id); p != nil {
 			return p, f
 		}
@@ -132,7 +138,7 @@ func (e *Env) kinds() map[string]string {
 	for _, p := range e.Facility.Positions {
 		m[p.ID] = p.Kind
 	}
-	for _, f := range e.Sectors {
+	for _, f := range e.away() {
 		for _, p := range f.Positions {
 			m[p.ID] = p.Kind
 		}
@@ -625,8 +631,11 @@ func (g *Game) staff(u *Setup, o ShiftOptions) error {
 			return fmt.Errorf("%q is not a position that can be worked", id)
 		}
 		home := at == g.Env.Facility
-		if u.Facility != "" && (home || u.Facility != at.ID) || home && len(u.Positions) > 0 && u.Facility != "" || !home && u.Facility == "" && len(u.Positions) > 0 {
-			return errors.New("a center sector is worked by itself")
+		if u.Facility != "" && (home || u.Facility != at.ID) || !home && u.Facility == "" && len(u.Positions) > 0 {
+			return errors.New("positions of two facilities cannot be worked together")
+		}
+		if !home && !at.Airspace.Enroute && o.Kind != Practice {
+			return fmt.Errorf("%s is there for practice; the career is at %s", at.ID, g.Env.Facility.ID)
 		}
 		if !home {
 			u.Facility = at.ID
@@ -634,7 +643,7 @@ func (g *Game) staff(u *Setup, o ShiftOptions) error {
 		ids := []string{id}
 		if o.TopDown {
 			for _, k := range below[p.Kind] {
-				if q := g.Env.Facility.PositionOf(k); q != nil {
+				if q := at.PositionOf(k); q != nil {
 					ids = append(ids, q.ID)
 				}
 			}

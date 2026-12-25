@@ -271,8 +271,11 @@ func (s *Server) officePage(none) (any, error) {
 			v.Access = append(v.Access, access{p.ID, p.Kind, p.RadioName, g.Profile.May(p.Kind, w.Now)})
 		}
 	}
-	for _, f := range s.env.Sectors {
+	for _, f := range slices.Concat(s.env.Sectors, s.env.Airports) {
 		for _, p := range f.Positions {
+			if p.Kind == "center" && !f.Airspace.Enroute {
+				continue
+			}
 			v.Access = append(v.Access, access{p.ID, p.Kind, positionName(f, &p), g.Profile.May(p.Kind, w.Now)})
 		}
 	}

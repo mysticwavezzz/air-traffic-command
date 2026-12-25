@@ -163,7 +163,7 @@ func (t *localTTS) load() {
 			TokensPath:   modelDir + "/tokens.txt",
 			DataDir:      modelDir + "/espeak-ng-data",
 			DictDir:      modelDir + "/dict",
-			LexiconPath:  modelDir + "/lexicon-us-en.txt",
+			LexiconPath:  lexicons(modelDir),
 			Lang:         "en-us",
 			NumThreads:   runtime.NumCPU(),
 			LowPriority:  lowPriority,

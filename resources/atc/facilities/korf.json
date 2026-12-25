@@ -1,0 +1,1007 @@
+{
+ "airspace": {
+  "tracon": "ORF",
+  "scenarios": [
+   "KORF East",
+   "KORF West"
+  ],
+  "airport": "KORF",
+  "tower": "Norfolk Tower 120.8",
+  "center": "Washington Center",
+  "next": {
+   "": "C09"
+  },
+  "vfr": 1
+ },
+ "schema_version": 1,
+ "id": "KORF",
+ "name": "NORFOLK INTL",
+ "fictional": false,
+ "notice": "SIMULATION ONLY. NOT FOR NAVIGATION. The runway and the frequencies are published. The taxiways and stands are made up.",
+ "sources": [
+  {
+   "id": "nasr-apt",
+   "title": "FAA NASR APT",
+   "url": "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+   "effective": "2026/12/24",
+   "sha256": "986971fd334d2233df13be9879c1882584d2c7b18317ded4b8777b75897b3031",
+   "license": "US Government work, public domain (17 USC 105)",
+   "covers": "airport reference point, runway ends, lengths, headings, elevations",
+   "verification": "official"
+  },
+  {
+   "id": "nasr-frq",
+   "title": "FAA NASR FRQ",
+   "url": "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+   "effective": "2026/12/24",
+   "sha256": "f77ee1233cc043c4d535f6d71d873e8b13b2f0dcd625df5be240b31a80762d13",
+   "license": "US Government work, public domain (17 USC 105)",
+   "covers": "tower, ground and clearance delivery frequencies",
+   "verification": "official"
+  },
+  {
+   "id": "sketch",
+   "title": "Layout by rule",
+   "license": "project",
+   "covers": "every taxiway, hold line, stand and taxiway name",
+   "verification": "approximate"
+  }
+ ],
+ "ref_lat": 36.89563055,
+ "ref_lon": -76.19886527,
+ "elevation_ft": 26.2,
+ "magnetic_variation_west": 9,
+ "nodes": [
+  {
+   "id": "R_A1",
+   "kind": "runway",
+   "lat": 36.88586197,
+   "lon": -76.20829486
+  },
+  {
+   "id": "H_A1",
+   "kind": "hold",
+   "lat": 36.88633138614413,
+   "lon": -76.20905487662971
+  },
+  {
+   "id": "A_A1",
+   "kind": "junction",
+   "lat": 36.88653256449162,
+   "lon": -76.20938059804243
+  },
+  {
+   "id": "R_A2",
+   "kind": "runway",
+   "lat": 36.889769248,
+   "lon": -76.20452252
+  },
+  {
+   "id": "H_A2",
+   "kind": "hold",
+   "lat": 36.89023866414413,
+   "lon": -76.20528253662971
+  },
+  {
+   "id": "A_A2",
+   "kind": "junction",
+   "lat": 36.89043984249162,
+   "lon": -76.20560825804243
+  },
+  {
+   "id": "R_A3",
+   "kind": "runway",
+   "lat": 36.893676526,
+   "lon": -76.20075018
+  },
+  {
+   "id": "H_A3",
+   "kind": "hold",
+   "lat": 36.89414594214413,
+   "lon": -76.2015101966297
+  },
+  {
+   "id": "A_A3",
+   "kind": "junction",
+   "lat": 36.89434712049162,
+   "lon": -76.20183591804243
+  },
+  {
+   "id": "R_A4",
+   "kind": "runway",
+   "lat": 36.897583804,
+   "lon": -76.19697783999999
+  },
+  {
+   "id": "H_A4",
+   "kind": "hold",
+   "lat": 36.89805322014413,
+   "lon": -76.1977378566297
+  },
+  {
+   "id": "A_A4",
+   "kind": "junction",
+   "lat": 36.898254398491616,
+   "lon": -76.19806357804244
+  },
+  {
+   "id": "R_A5",
+   "kind": "runway",
+   "lat": 36.901491082,
+   "lon": -76.19320549999999
+  },
+  {
+   "id": "H_A5",
+   "kind": "hold",
+   "lat": 36.90196049814413,
+   "lon": -76.1939655166297
+  },
+  {
+   "id": "A_A5",
+   "kind": "junction",
+   "lat": 36.902161676491616,
+   "lon": -76.19429123804244
+  },
+  {
+   "id": "R_A6",
+   "kind": "runway",
+   "lat": 36.90539836,
+   "lon": -76.18943316
+  },
+  {
+   "id": "H_A6",
+   "kind": "hold",
+   "lat": 36.90586777614413,
+   "lon": -76.1901931766297
+  },
+  {
+   "id": "A_A6",
+   "kind": "junction",
+   "lat": 36.906068954491616,
+   "lon": -76.19051889804243
+  },
+  {
+   "id": "L1",
+   "kind": "junction",
+   "lat": 36.89188730441925,
+   "lon": -76.20559732309107
+  },
+  {
+   "id": "T1",
+   "kind": "parking",
+   "lat": 36.89223936652735,
+   "lon": -76.20616733556335,
+   "label": "Terminal stand 1",
+   "area": "terminal"
+  },
+  {
+   "id": "L2",
+   "kind": "junction",
+   "lat": 36.89229979864139,
+   "lon": -76.20519907437317
+  },
+  {
+   "id": "T2",
+   "kind": "parking",
+   "lat": 36.89265186074949,
+   "lon": -76.20576908684545,
+   "label": "Terminal stand 2",
+   "area": "terminal"
+  },
+  {
+   "id": "L3",
+   "kind": "junction",
+   "lat": 36.89271229286353,
+   "lon": -76.20480082565528
+  },
+  {
+   "id": "T3",
+   "kind": "parking",
+   "lat": 36.89306435497163,
+   "lon": -76.20537083812756,
+   "label": "Terminal stand 3",
+   "area": "terminal"
+  },
+  {
+   "id": "L4",
+   "kind": "junction",
+   "lat": 36.89312478708567,
+   "lon": -76.2044025769374
+  },
+  {
+   "id": "T4",
+   "kind": "parking",
+   "lat": 36.89347684919376,
+   "lon": -76.20497258940968,
+   "label": "Terminal stand 4",
+   "area": "terminal"
+  },
+  {
+   "id": "L5",
+   "kind": "junction",
+   "lat": 36.8935372813078,
+   "lon": -76.20400432821951
+  },
+  {
+   "id": "T5",
+   "kind": "parking",
+   "lat": 36.8938893434159,
+   "lon": -76.20457434069179,
+   "label": "Terminal stand 5",
+   "area": "terminal"
+  },
+  {
+   "id": "L6",
+   "kind": "junction",
+   "lat": 36.89394977552994,
+   "lon": -76.20360607950161
+  },
+  {
+   "id": "T6",
+   "kind": "parking",
+   "lat": 36.89430183763804,
+   "lon": -76.20417609197389,
+   "label": "Terminal stand 6",
+   "area": "terminal"
+  },
+  {
+   "id": "L7",
+   "kind": "junction",
+   "lat": 36.89436226975208,
+   "lon": -76.20320783078373
+  },
+  {
+   "id": "T7",
+   "kind": "parking",
+   "lat": 36.89471433186018,
+   "lon": -76.203777843256,
+   "label": "Terminal stand 7",
+   "area": "terminal"
+  },
+  {
+   "id": "L8",
+   "kind": "junction",
+   "lat": 36.89477476397422,
+   "lon": -76.20280958206584
+  },
+  {
+   "id": "T8",
+   "kind": "parking",
+   "lat": 36.89512682608231,
+   "lon": -76.20337959453812,
+   "label": "Terminal stand 8",
+   "area": "terminal"
+  },
+  {
+   "id": "L9",
+   "kind": "junction",
+   "lat": 36.89518725819635,
+   "lon": -76.20241133334794
+  },
+  {
+   "id": "T9",
+   "kind": "parking",
+   "lat": 36.89553932030445,
+   "lon": -76.20298134582023,
+   "label": "Terminal stand 9",
+   "area": "terminal"
+  },
+  {
+   "id": "L10",
+   "kind": "junction",
+   "lat": 36.89559975241849,
+   "lon": -76.20201308463005
+  },
+  {
+   "id": "T10",
+   "kind": "parking",
+   "lat": 36.89595181452659,
+   "lon": -76.20258309710233,
+   "label": "Terminal stand 10",
+   "area": "terminal"
+  },
+  {
+   "id": "L11",
+   "kind": "junction",
+   "lat": 36.89601224664063,
+   "lon": -76.20161483591217
+  },
+  {
+   "id": "T11",
+   "kind": "parking",
+   "lat": 36.89636430874873,
+   "lon": -76.20218484838445,
+   "label": "Terminal stand 11",
+   "area": "terminal"
+  },
+  {
+   "id": "L12",
+   "kind": "junction",
+   "lat": 36.89642474086277,
+   "lon": -76.20121658719428
+  },
+  {
+   "id": "T12",
+   "kind": "parking",
+   "lat": 36.89677680297086,
+   "lon": -76.20178659966656,
+   "label": "Terminal stand 12",
+   "area": "terminal"
+  },
+  {
+   "id": "L13",
+   "kind": "junction",
+   "lat": 36.89683723508491,
+   "lon": -76.20081833847638
+  },
+  {
+   "id": "T13",
+   "kind": "parking",
+   "lat": 36.897189297193,
+   "lon": -76.20138835094866,
+   "label": "Terminal stand 13",
+   "area": "terminal"
+  },
+  {
+   "id": "L14",
+   "kind": "junction",
+   "lat": 36.89724972930704,
+   "lon": -76.2004200897585
+  },
+  {
+   "id": "T14",
+   "kind": "parking",
+   "lat": 36.89760179141514,
+   "lon": -76.20099010223078,
+   "label": "Terminal stand 14",
+   "area": "terminal"
+  },
+  {
+   "id": "L15",
+   "kind": "junction",
+   "lat": 36.89766222352918,
+   "lon": -76.20002184104061
+  },
+  {
+   "id": "C1",
+   "kind": "parking",
+   "lat": 36.89801428563728,
+   "lon": -76.20059185351289,
+   "label": "Cargo stand 1",
+   "area": "cargo"
+  },
+  {
+   "id": "L16",
+   "kind": "junction",
+   "lat": 36.89807471775132,
+   "lon": -76.19962359232272
+  },
+  {
+   "id": "C2",
+   "kind": "parking",
+   "lat": 36.89842677985942,
+   "lon": -76.200193604795,
+   "label": "Cargo stand 2",
+   "area": "cargo"
+  },
+  {
+   "id": "L17",
+   "kind": "junction",
+   "lat": 36.89848721197346,
+   "lon": -76.19922534360482
+  },
+  {
+   "id": "C3",
+   "kind": "parking",
+   "lat": 36.89883927408155,
+   "lon": -76.1997953560771,
+   "label": "Cargo stand 3",
+   "area": "cargo"
+  },
+  {
+   "id": "L18",
+   "kind": "junction",
+   "lat": 36.89889970619559,
+   "lon": -76.19882709488694
+  },
+  {
+   "id": "C4",
+   "kind": "parking",
+   "lat": 36.89925176830369,
+   "lon": -76.19939710735922,
+   "label": "Cargo stand 4",
+   "area": "cargo"
+  },
+  {
+   "id": "L19",
+   "kind": "junction",
+   "lat": 36.89931220041773,
+   "lon": -76.19842884616905
+  },
+  {
+   "id": "G1",
+   "kind": "parking",
+   "lat": 36.89966426252583,
+   "lon": -76.19899885864133,
+   "label": "General aviation stand 1",
+   "area": "ga"
+  },
+  {
+   "id": "L20",
+   "kind": "junction",
+   "lat": 36.89972469463987,
+   "lon": -76.19803059745115
+  },
+  {
+   "id": "G2",
+   "kind": "parking",
+   "lat": 36.90007675674797,
+   "lon": -76.19860060992343,
+   "label": "General aviation stand 2",
+   "area": "ga"
+  },
+  {
+   "id": "L21",
+   "kind": "junction",
+   "lat": 36.90013718886201,
+   "lon": -76.19763234873326
+  },
+  {
+   "id": "G3",
+   "kind": "parking",
+   "lat": 36.900489250970104,
+   "lon": -76.19820236120555,
+   "label": "General aviation stand 3",
+   "area": "ga"
+  },
+  {
+   "id": "L22",
+   "kind": "junction",
+   "lat": 36.900549683084144,
+   "lon": -76.19723410001538
+  },
+  {
+   "id": "G4",
+   "kind": "parking",
+   "lat": 36.90090174519224,
+   "lon": -76.19780411248766,
+   "label": "General aviation stand 4",
+   "area": "ga"
+  },
+  {
+   "id": "L23",
+   "kind": "junction",
+   "lat": 36.90096217730628,
+   "lon": -76.1968358512975
+  },
+  {
+   "id": "G5",
+   "kind": "parking",
+   "lat": 36.90131423941438,
+   "lon": -76.19740586376977,
+   "label": "General aviation stand 5",
+   "area": "ga"
+  },
+  {
+   "id": "L24",
+   "kind": "junction",
+   "lat": 36.90137467152842,
+   "lon": -76.19643760257959
+  },
+  {
+   "id": "G6",
+   "kind": "parking",
+   "lat": 36.90172673363652,
+   "lon": -76.19700761505187,
+   "label": "General aviation stand 6",
+   "area": "ga"
+  }
+ ],
+ "edges": [
+  {
+   "from": "R_A1",
+   "to": "H_A1",
+   "kind": "protected",
+   "name": "A1",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "H_A1",
+   "to": "A_A1",
+   "kind": "taxiway",
+   "name": "A1"
+  },
+  {
+   "from": "R_A2",
+   "to": "H_A2",
+   "kind": "protected",
+   "name": "A2",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "H_A2",
+   "to": "A_A2",
+   "kind": "taxiway",
+   "name": "A2"
+  },
+  {
+   "from": "R_A1",
+   "to": "R_A2",
+   "kind": "runway",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "A_A1",
+   "to": "A_A2",
+   "kind": "taxiway",
+   "name": "A"
+  },
+  {
+   "from": "R_A3",
+   "to": "H_A3",
+   "kind": "protected",
+   "name": "A3",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "H_A3",
+   "to": "A_A3",
+   "kind": "taxiway",
+   "name": "A3"
+  },
+  {
+   "from": "R_A2",
+   "to": "R_A3",
+   "kind": "runway",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "A_A2",
+   "to": "A_A3",
+   "kind": "taxiway",
+   "name": "A"
+  },
+  {
+   "from": "R_A4",
+   "to": "H_A4",
+   "kind": "protected",
+   "name": "A4",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "H_A4",
+   "to": "A_A4",
+   "kind": "taxiway",
+   "name": "A4"
+  },
+  {
+   "from": "R_A3",
+   "to": "R_A4",
+   "kind": "runway",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "A_A3",
+   "to": "A_A4",
+   "kind": "taxiway",
+   "name": "A"
+  },
+  {
+   "from": "R_A5",
+   "to": "H_A5",
+   "kind": "protected",
+   "name": "A5",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "H_A5",
+   "to": "A_A5",
+   "kind": "taxiway",
+   "name": "A5"
+  },
+  {
+   "from": "R_A4",
+   "to": "R_A5",
+   "kind": "runway",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "A_A4",
+   "to": "A_A5",
+   "kind": "taxiway",
+   "name": "A"
+  },
+  {
+   "from": "R_A6",
+   "to": "H_A6",
+   "kind": "protected",
+   "name": "A6",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "H_A6",
+   "to": "A_A6",
+   "kind": "taxiway",
+   "name": "A6"
+  },
+  {
+   "from": "R_A5",
+   "to": "R_A6",
+   "kind": "runway",
+   "protects": [
+    "5/23"
+   ]
+  },
+  {
+   "from": "A_A5",
+   "to": "A_A6",
+   "kind": "taxiway",
+   "name": "A"
+  },
+  {
+   "from": "T1",
+   "to": "L1",
+   "kind": "ramp"
+  },
+  {
+   "from": "T2",
+   "to": "L2",
+   "kind": "ramp"
+  },
+  {
+   "from": "L1",
+   "to": "L2",
+   "kind": "ramp"
+  },
+  {
+   "from": "T3",
+   "to": "L3",
+   "kind": "ramp"
+  },
+  {
+   "from": "L2",
+   "to": "L3",
+   "kind": "ramp"
+  },
+  {
+   "from": "L3",
+   "to": "A_A2",
+   "kind": "ramp"
+  },
+  {
+   "from": "T4",
+   "to": "L4",
+   "kind": "ramp"
+  },
+  {
+   "from": "L3",
+   "to": "L4",
+   "kind": "ramp"
+  },
+  {
+   "from": "T5",
+   "to": "L5",
+   "kind": "ramp"
+  },
+  {
+   "from": "L4",
+   "to": "L5",
+   "kind": "ramp"
+  },
+  {
+   "from": "T6",
+   "to": "L6",
+   "kind": "ramp"
+  },
+  {
+   "from": "L5",
+   "to": "L6",
+   "kind": "ramp"
+  },
+  {
+   "from": "T7",
+   "to": "L7",
+   "kind": "ramp"
+  },
+  {
+   "from": "L6",
+   "to": "L7",
+   "kind": "ramp"
+  },
+  {
+   "from": "T8",
+   "to": "L8",
+   "kind": "ramp"
+  },
+  {
+   "from": "L7",
+   "to": "L8",
+   "kind": "ramp"
+  },
+  {
+   "from": "T9",
+   "to": "L9",
+   "kind": "ramp"
+  },
+  {
+   "from": "L8",
+   "to": "L9",
+   "kind": "ramp"
+  },
+  {
+   "from": "L9",
+   "to": "A_A3",
+   "kind": "ramp"
+  },
+  {
+   "from": "T10",
+   "to": "L10",
+   "kind": "ramp"
+  },
+  {
+   "from": "L9",
+   "to": "L10",
+   "kind": "ramp"
+  },
+  {
+   "from": "T11",
+   "to": "L11",
+   "kind": "ramp"
+  },
+  {
+   "from": "L10",
+   "to": "L11",
+   "kind": "ramp"
+  },
+  {
+   "from": "T12",
+   "to": "L12",
+   "kind": "ramp"
+  },
+  {
+   "from": "L11",
+   "to": "L12",
+   "kind": "ramp"
+  },
+  {
+   "from": "T13",
+   "to": "L13",
+   "kind": "ramp"
+  },
+  {
+   "from": "L12",
+   "to": "L13",
+   "kind": "ramp"
+  },
+  {
+   "from": "T14",
+   "to": "L14",
+   "kind": "ramp"
+  },
+  {
+   "from": "L13",
+   "to": "L14",
+   "kind": "ramp"
+  },
+  {
+   "from": "C1",
+   "to": "L15",
+   "kind": "ramp"
+  },
+  {
+   "from": "L14",
+   "to": "L15",
+   "kind": "ramp"
+  },
+  {
+   "from": "L15",
+   "to": "A_A4",
+   "kind": "ramp"
+  },
+  {
+   "from": "C2",
+   "to": "L16",
+   "kind": "ramp"
+  },
+  {
+   "from": "L15",
+   "to": "L16",
+   "kind": "ramp"
+  },
+  {
+   "from": "C3",
+   "to": "L17",
+   "kind": "ramp"
+  },
+  {
+   "from": "L16",
+   "to": "L17",
+   "kind": "ramp"
+  },
+  {
+   "from": "C4",
+   "to": "L18",
+   "kind": "ramp"
+  },
+  {
+   "from": "L17",
+   "to": "L18",
+   "kind": "ramp"
+  },
+  {
+   "from": "G1",
+   "to": "L19",
+   "kind": "ramp"
+  },
+  {
+   "from": "L18",
+   "to": "L19",
+   "kind": "ramp"
+  },
+  {
+   "from": "G2",
+   "to": "L20",
+   "kind": "ramp"
+  },
+  {
+   "from": "L19",
+   "to": "L20",
+   "kind": "ramp"
+  },
+  {
+   "from": "G3",
+   "to": "L21",
+   "kind": "ramp"
+  },
+  {
+   "from": "L20",
+   "to": "L21",
+   "kind": "ramp"
+  },
+  {
+   "from": "L21",
+   "to": "A_A4",
+   "kind": "ramp"
+  },
+  {
+   "from": "G4",
+   "to": "L22",
+   "kind": "ramp"
+  },
+  {
+   "from": "L21",
+   "to": "L22",
+   "kind": "ramp"
+  },
+  {
+   "from": "G5",
+   "to": "L23",
+   "kind": "ramp"
+  },
+  {
+   "from": "L22",
+   "to": "L23",
+   "kind": "ramp"
+  },
+  {
+   "from": "G6",
+   "to": "L24",
+   "kind": "ramp"
+  },
+  {
+   "from": "L23",
+   "to": "L24",
+   "kind": "ramp"
+  }
+ ],
+ "runways": [
+  {
+   "id": "5/23",
+   "length_ft": 9001,
+   "width_ft": 150,
+   "ends": [
+    {
+     "id": "5",
+     "node": "R_A1",
+     "true_heading": 38,
+     "lat": 36.88586197,
+     "lon": -76.20829486,
+     "elevation_ft": 18.6
+    },
+    {
+     "id": "23",
+     "node": "R_A6",
+     "true_heading": 218,
+     "lat": 36.90539836,
+     "lon": -76.18943316,
+     "elevation_ft": 15.1
+    }
+   ],
+   "nodes": [
+    "R_A1",
+    "R_A2",
+    "R_A3",
+    "R_A4",
+    "R_A5",
+    "R_A6"
+   ]
+  }
+ ],
+ "positions": [
+  {
+   "id": "ORF_DEL",
+   "kind": "delivery",
+   "radio_name": "Norfolk Clearance",
+   "frequency": "118.5",
+   "frequency_verified": true
+  },
+  {
+   "id": "ORF_GND",
+   "kind": "ground",
+   "radio_name": "Norfolk Ground",
+   "frequency": "121.9",
+   "frequency_verified": true
+  },
+  {
+   "id": "ORF_TWR",
+   "kind": "tower",
+   "radio_name": "Norfolk Tower",
+   "frequency": "120.8",
+   "frequency_verified": true
+  },
+  {
+   "id": "ORF_APP",
+   "kind": "approach",
+   "radio_name": "Norfolk Approach",
+   "frequency": "125.2",
+   "frequency_verified": true
+  },
+  {
+   "id": "CTR",
+   "kind": "center",
+   "radio_name": "Washington Center",
+   "frequency": "",
+   "frequency_verified": false
+  }
+ ],
+ "flows": [
+  {
+   "id": "low",
+   "departures": [
+    "5"
+   ],
+   "arrivals": [
+    "5"
+   ]
+  },
+  {
+   "id": "high",
+   "departures": [
+    "23"
+   ],
+   "arrivals": [
+    "23"
+   ]
+  }
+ ]
+}

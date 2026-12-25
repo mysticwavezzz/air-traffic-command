@@ -190,6 +190,7 @@ func TestSpeakable(t *testing.T) {
 		"runway 16, taxi via A, M10, hold short of runway 2":                                        "runway one six, taxi via alfa, mike one zero, hold short of runway two",
 		"KALLI7 departure, squawk 4600":                                                             "kalli seven departure, squawk four six zero zero",
 		"LUCYL6 departure":                                                                          "lima uniform charlie yankee lima six departure",
+		"IFR clearance, leaving FL194":                                                              "I F R clearance, leaving flight level one niner four",
 		"GRACO":                                                                                     "golf romeo alfa charlie oscar",
 		"climb to 12500":                                                                            "climb to one two thousand five hundred",
 		"Sim 1, a B738 on a 5 mile final":                                                           "Sim one, a bravo seven three eight on a five mile final",

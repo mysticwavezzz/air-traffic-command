@@ -1,0 +1,7 @@
+{
+ "facility": "KORF", "call": "Norfolk", "prefix": "ORF", "side": "left",
+ "approach": {"id": "ORF_APP", "name": "Norfolk Approach", "use": "DEP/P"},
+ "center": "Washington Center",
+ "stands": {"terminal": 14, "cargo": 4, "ga": 6},
+ "airspace": {"tracon": "ORF", "scenarios": ["KORF East", "KORF West"], "airport": "KORF", "tower": "Norfolk Tower 120.8", "center": "Washington Center", "overflights": false, "next": {"": "C09"}, "vfr": 1}
+}
