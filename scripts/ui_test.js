@@ -179,7 +179,7 @@ const parts = {
   // talks to the instructor on a key of its own.
   async handover(t) {
     const p = t.page, S = () => t.state(), wait = waits(S);
-    const aside = async words => { const audio = await synthesize(words), n = (await S()).lesson.lines.at(-1)?.n || 0; await p.waitForSelector('[data-key=itt]:not([disabled])', { timeout: 90000 }); await p.keyboard.down('i'); await p.waitForSelector('.itt.down'); await p.evaluate(a => window.atcSay(a), audio); const at = Date.now(); await p.keyboard.up('i'); await wait('an answer to: ' + words, l => l.lines.some(x => x.n > n && x.who === 'instructor')); return Date.now() - at; };
+    const aside = async words => { const audio = await synthesize(words), n = (await S()).lesson.lines.at(-1)?.n || 0; await p.waitForSelector('[data-key=itt]:not([disabled])', { timeout: 90000 }); await p.keyboard.down('i'); await p.waitForSelector('.itt.down'); must(!await p.$('.ptt.down') && !/Transmitting/.test(await p.textContent('.heard')), 'it looks as if one were on the radio'); await p.evaluate(a => window.atcSay(a), audio); const at = Date.now(); await p.keyboard.up('i'); await wait('an answer to: ' + words, l => l.lines.some(x => x.n > n && x.who === 'instructor')); return Date.now() - at; };
     await enter(t);
     await p.evaluate(() => { location.hash = '#/office/courses/del-plan'; });
     await t.click('go-demonstration');
@@ -254,7 +254,7 @@ const parts = {
     const p = t.page, S = () => t.state();
     await enter(t);
     const seen = [];
-    for (const [id, layer] of [['gnd-taxi', 'map'], ['dep-basics', 'screen'], ['app-final', 'chart']]) {
+    for (const [id, layer] of [['gnd-taxi', 'map'], ['twr-departures', 'map'], ['dep-basics', 'screen'], ['app-final', 'chart'], ['ctr-sector', 'screen']]) {
       await p.evaluate(id => { location.hash = '#/office/courses/' + id; }, id);
       await t.click('go-classroom');
       await p.waitForSelector('.desk .teacher', { timeout: 30000 });

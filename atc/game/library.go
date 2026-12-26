@@ -198,3 +198,13 @@ func taught(query, module string) (ps []passage, best float64) {
 	}
 	return ps, best
 }
+
+// apart is a passage of a lesson without a first sentence that points at
+// something on the screen, which makes no sense away from there.
+func apart(text string) string {
+	first, rest, ok := strings.Cut(text, ". ")
+	if ok && len(rest) > 40 && slices.Contains([]string{"This", "Here", "Up", "And", "Now", "There", "Look"}, strings.Fields(first)[0]) {
+		return rest
+	}
+	return text
+}

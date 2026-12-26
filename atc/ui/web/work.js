@@ -395,22 +395,23 @@ export class Desk {
   }
   talking() {
     if (this.gone || !this.s) return;
-    const E = this.el, r = this.radio, voice = app.state.voice || {}, may = this.mine && voice.listens;
+    if (this.teacher?.l) this.teacher.draw(this.teacher.l); // with the clock stopped nothing else would
+    const E = this.el, r = this.radio, state = r.on?.session ? '' : r.state, voice = app.state.voice || {}, may = this.mine && voice.listens;
     E.key.disabled = !may;
-    E.key.classList.toggle('down', r.state === 'listening');
-    E.key.dataset.state = !may ? 'off' : r.state || (r.result && !r.result.ok ? 'again' : 'idle');
-    E.key.setAttribute('aria-pressed', String(r.state === 'listening'));
+    E.key.classList.toggle('down', state === 'listening');
+    E.key.dataset.state = !may ? 'off' : state || (r.result && !r.result.ok ? 'again' : 'idle');
+    E.key.setAttribute('aria-pressed', String(state === 'listening'));
     const call = this.s.calls.find(c => c.id === this.line);
     const ended = call && call.state !== 'talking' ? (call.state === 'hold' ? ' (on hold)' : ' (ended)') : '';
     E.line.textContent = call ? 'Telephone: ' + this.name(call.from === this.id ? call.to : call.from) + ended : '';
     E.line.hidden = !call;
     const x = r.result;
-    const text = r.state === 'listening' ? 'Transmitting' : r.state === 'working' ? 'Recognizing…'
+    const text = state === 'listening' ? 'Transmitting' : state === 'working' ? 'Recognizing…'
       : x ? (x.ok ? `Heard: “${x.heard}”` : `Say again: ${x.why}.${x.heard ? ` Heard: “${x.heard}”` : ''}`)
         : !this.mine ? (this.s.role === 'observer' ? 'Listening only' : 'Not your position')
           : voice.loading ? 'Speech is loading…' : voice.speaks ? 'Ready: hold Space' : voice.listens ? 'Ready: hold Space. Pilots answer in the transcript' : 'No speech: see Settings';
     if (E.heard.textContent !== text) { E.heard.textContent = text; E.heard.title = text; }
-    E.heard.classList.toggle('bad', !r.state && (x ? !x.ok : this.mine && !voice.loading && !voice.listens));
+    E.heard.classList.toggle('bad', !state && (x ? !x.ok : this.mine && !voice.loading && !voice.listens));
   }
   press(how) {
     if (!this.mine || !app.state.voice?.listens || this.radio.down) return;

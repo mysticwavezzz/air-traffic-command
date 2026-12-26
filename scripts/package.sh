@@ -5,7 +5,7 @@
 #   scripts/package.sh [linux] [windows]     both if nothing is named
 #
 # Only the data of the area that can be played is included: Potomac approach,
-# to which Richmond belongs, Norfolk and Washington Center. VICE's recorded traffic is left out, and so are
+# to which Richmond belongs, Norfolk, Raleigh-Durham and Washington Center. VICE's recorded traffic is left out, and so are
 # the speech models: get-speech in the package downloads them.
 #
 # The program that hears and speaks is built by scripts/build_speech.sh: for
@@ -23,15 +23,15 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md THIRD_PARTY_NOTICES_VOIC
 	find resources -maxdepth 1 -type f
 	find resources/audio resources/configurations resources/openscope* resources/traffic/timetables resources/wx/metar resources/wx/precip -type f
 	find resources/wx -maxdepth 1 -type f
-	for a in PCT ORF ZDC; do ls resources/wx/atmos/$a.msgpack.zst 2>/dev/null || true; done
+	for a in PCT ORF ZDC RDU; do ls resources/wx/atmos/$a.msgpack.zst 2>/dev/null || true; done
 	echo resources/traffic/flights/metadata.json
 	ls resources/videomaps/ZDC*
 	# every scenario file of the VICE facilities that ours are in
-	grep -lE '"(tracon|artcc)": *"(PCT|ORF|ZDC)"' resources/scenarios/*.json
+	grep -lE '"(tracon|artcc)": *"(PCT|ORF|ZDC|RDU)"' resources/scenarios/*.json
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
 mkdir -p "$stage/docs"
-cp -r docs/pictures docs/ARCHITECTURE.md docs/API.md docs/api docs/VOICES.md docs/VALIDATION.md docs/SOURCES_AND_ASSUMPTIONS.md "$stage/docs/"
-cp ALPHA2C_REPORT.md ALPHA2B_REPORT.md ALPHA2A_UI_REPORT.md TOWER_CAB_REPORT.md IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_ALPHA_RELEASE_REPORT.md RELEASE_NOTES.md "$stage/"
+cp -r docs/pictures docs/ARCHITECTURE.md docs/API.md docs/api docs/VOICES.md docs/VALIDATION.md docs/SOURCES_AND_ASSUMPTIONS.md docs/ACADEMY_COVERAGE.md docs/LANGUAGE_MODEL.md "$stage/docs/"
+cp ALPHA3_REPORT.md ALPHA2C_REPORT.md ALPHA2B_REPORT.md ALPHA2A_UI_REPORT.md TOWER_CAB_REPORT.md IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_ALPHA_RELEASE_REPORT.md RELEASE_NOTES.md "$stage/"
 find "$stage" -exec touch -h -d "@$stamp" {} +
 pack() {
 	os=$1 exe=atc

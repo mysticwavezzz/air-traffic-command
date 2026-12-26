@@ -1,6 +1,6 @@
 # Implementation status
 
-State of 2026-12-26, private alpha 2C. Based on VICE `d78d4afa62cde136267d63c13e0e3a148ce888d4` (https://github.com/mmp/vice). It can be played on
+State of 2026-12-26, private alpha 3. Based on VICE `d78d4afa62cde136267d63c13e0e3a148ce888d4` (https://github.com/mmp/vice). It can be played on
 a screen at clearance delivery, ground, tower, approach and five sectors of Washington Center. Evidence for each line is in
 [TEST_RESULTS.md](TEST_RESULTS.md).
 
@@ -39,6 +39,21 @@ a screen at clearance delivery, ground, tower, approach and five sectors of Wash
 | Linux package | done | `scripts/package.sh` | reproducible |
 | Windows package | partial | `scripts/package.sh`, `.github/workflows/atc.yml` | built here and run under Wine; never yet run on Windows |
 | VICE's graphical program on Linux | done | `build.sh` | its voices crash if it is built with a recent GCC, unless `scripts/fix-onnxruntime-symbols.sh` is run first |
+
+## Alpha 3, by the sections of its assignment
+
+| Section | State | Where | Limits |
+|---|---|---|---|
+| Courses from observer to C1, specialists, appointments | done; specialists partial | `atc/academy`, `scripts/curriculum`, `atc/game/academy.go` | controller-in-charge, mentor and traffic management are classroom only; Tier 1 and other Potomac areas are shown as not available |
+| Raleigh-Durham | partial | `resources/atc/facilities/krdu.json`, `atc/viceair` | taxiways and stands read off the FAA diagram; one controller for the approach control; practice only, no career there |
+| Lessons, demonstrations, guided and independent work, checkpoints | done | `atc/academy`, `atc/game/academy.go` | |
+| Marks, charts, actions of the instructor on the screen | done | `atc/ui/web/teach.js`, `charts.js`, `resources/atc/charts` | 27 FAA pages of Raleigh; no import of your own |
+| Flight plan editor, data link | partial | `atc/engine/plan.go`, `atc/fpl` | VICE does not fly an aircraft differently for an amended procedure or first altitude |
+| Conversation, sources, memory | done | `atc/game/talk.go`, `library.go`, `atc/policy` | without a model the sentences are on file |
+| Language model with tools | partial | `atc/llm` | too slow without a graphics card; never tried on one |
+| Judging, examinations, endorsements, consolidation | done | `atc/academy/evidence.go`, `atc/game/academy.go` | nobody at VATUSA or vZDC has looked at it |
+| Text pilots, beginners, events, letters | done | `atc/engine`, `atc/game` | the shares are guesses |
+| Second seat at a center sector | not done | | |
 
 ## Alpha 2C, by the sections of its assignment
 

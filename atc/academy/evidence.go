@@ -175,9 +175,9 @@ func Judge(x *Exercise, events []event.Event, who string, spans []Span, over boo
 		case alone >= w.Least:
 			i.Status, i.Text = Passed, fmt.Sprintf("%s: %d times", w.What, alone)
 		case alone+withHelp >= w.Least:
-			i.Status, i.Text = Assisted, fmt.Sprintf("%s: %d times, %d of them with help", w.What, alone+withHelp, withHelp)
+			i.Status, i.Text = Assisted, fmt.Sprintf("%s: %s, %d of them with help", w.What, times(alone+withHelp), withHelp)
 		default:
-			i.Status, i.Text = Missing, fmt.Sprintf("%s: %d times, and %d are needed", w.What, alone+withHelp, w.Least)
+			i.Status, i.Text = Missing, fmt.Sprintf("%s: %s, %d needed", w.What, times(alone+withHelp), w.Least)
 		}
 		note(i)
 	}
@@ -262,4 +262,16 @@ func priorities(items []Item, errs map[string]int, missing map[string]bool) []Pr
 	}
 	slices.SortStableFunc(ps, func(a, b Priority) int { return weight[b.Competency] - weight[a.Competency] })
 	return ps[:min(3, len(ps))]
+}
+
+func times(n int) string {
+	switch n {
+	case 0:
+		return "not once"
+	case 1:
+		return "once"
+	case 2:
+		return "twice"
+	}
+	return fmt.Sprintf("%d times", n)
 }

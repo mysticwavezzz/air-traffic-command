@@ -39,3 +39,5 @@ main:has(> .chart-view) { position: relative; } .chart-view header { display: fl
 @media (max-width: 1000px) { .room > main, .room > main.charted { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; overflow-y: auto; } .room .chart-view { height: 60vh; } .teacher { width: 250px; } .room .teacher { width: auto; } }
 @media (prefers-reduced-motion: no-preference) { .teach-frames div { animation: teach .35s ease-out; } @keyframes teach { from { outline: 14px solid rgba(255,122,209,.35); } } }
 .types { font: 700 10.5px var(--font-mono); font-style: normal; color: var(--warn); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin: 0 4px; white-space: nowrap; }
+
+@media (min-width: 1900px) and (max-width: 2400px) { .delivery:has(.chart-view:not([hidden])) .rack { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); } }

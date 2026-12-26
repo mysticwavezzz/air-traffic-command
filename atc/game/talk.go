@@ -201,7 +201,7 @@ func (g *Game) Talk(words string) (*Wondering, *Done, error) {
 		o.Fallback, o.Cite = r.Summary+" That is from "+source(r)+".", []string{r.ID}
 	case best >= answers:
 		p := told[0]
-		o.Fallback = p.Text
+		o.Fallback = apart(p.Text)
 		if len(p.Rules) > 0 {
 			o.Cite = p.Rules[:1]
 		}

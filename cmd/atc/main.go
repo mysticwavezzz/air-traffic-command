@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mmp/vice/atc/academy"
 	"github.com/mmp/vice/atc/console"
 	"github.com/mmp/vice/atc/engine"
 	"github.com/mmp/vice/atc/game"
@@ -310,6 +311,21 @@ func selftest(env *game.Env, dir string) error {
 				return err
 			}
 			return d.Player.Verify(r.Digest)
+		}},
+		{"watch an instructor correct a plan at Raleigh", func() error {
+			l, err := g.Teach("del-chart", academy.Demonstration)
+			if err != nil {
+				return err
+			}
+			for range 300 {
+				g.Shift.Step()
+				l.Tick()
+			}
+			if !slices.ContainsFunc(g.Shift.Flights(), func(f *engine.Flight) bool { return len(f.Amended) > 0 }) {
+				return errors.New("no plan was corrected")
+			}
+			_, err = g.Conclude("")
+			return err
 		}},
 		{"work a few minutes at every other facility", func() error {
 			for _, f := range slices.Concat(env.Sectors, env.Airports) {

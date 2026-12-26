@@ -673,6 +673,15 @@ func (s *Server) planOf(f *engine.Flight) *planOf {
 	}
 	p := g.Plan(f)
 	v := &planOf{Rules: p.Rules, Equip: p.Equip, SID: p.SID, Route: p.Route, Remarks: p.Remarks, Pattern: p.Pattern, Freqs: g.DepartureFrequencies(f), Given: f.Given, Stale: append([]fpl.Change{}, g.Stale(f)...), Amended: append([]engine.Amendment{}, f.Amended...)}
+	if l := s.g.Lesson; l != nil {
+		for i, a := range v.Amended { // what the instructor did at the student's position
+			if a.By == g.Player && slices.ContainsFunc(l.Spans, func(x academy.Span) bool {
+				return x.What == "demonstration" && !a.At.Before(x.From) && !a.At.After(x.To)
+			}) {
+				v.Amended[i].By = l.With
+			}
+		}
+	}
 	if g.F.Local().PDC && p.Rules == "IFR" {
 		v.Digital = g.PDCText(f)
 	}

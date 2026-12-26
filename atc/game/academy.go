@@ -121,7 +121,7 @@ func recipe(x *academy.Exercise) (*Scenario, error) {
 
 // ready is for how long a lesson lets the traffic build up unseen before it
 // begins to talk about it.
-const ready = 6 * time.Minute
+const ready = 8 * time.Minute
 
 func (g *Game) meet(m *academy.Module, x *academy.Exercise, mode academy.Mode, with, parent string, s *Shift) (*Lesson, error) {
 	attempt := fmt.Sprintf("T%04d", g.Academy.Next)
@@ -145,6 +145,15 @@ func (g *Game) meet(m *academy.Module, x *academy.Exercise, mode academy.Mode, w
 				if s.Elapsed() > 90*time.Second && (&place{g: g, l: &Lesson{}}).Flight("$next") != "" && (len(x.Plans) == 0 || s.F.Local() == nil || (&place{g: g, l: &Lesson{}}).Flight("$bad") != "") {
 					break
 				}
+			}
+		} else {
+			// Nobody has to look at an empty screen until the first
+			// aircraft gets here from the gate.
+			for range int(ready / time.Second) {
+				if (&place{g: g, l: &Lesson{}}).Flight("$next") != "" {
+					break
+				}
+				s.Step()
 			}
 		}
 	}

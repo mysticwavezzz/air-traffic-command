@@ -1,6 +1,6 @@
 # What comes next
 
-[ALPHA2C_REPORT.md](ALPHA2C_REPORT.md) has the state and the measurements. To check a copy of this project:
+[ALPHA3_REPORT.md](ALPHA3_REPORT.md) has the state and the measurements. To check a copy of this project:
 
     python3 scripts/fetch_upstream_data.py          # VICE's data, once
     CGO_ENABLED=0 go build -o dist/ ./cmd/atc ./cmd/viceserver ./cmd/atcaccept
@@ -17,3 +17,4 @@ In this order:
 5. **The world.** Cancellations are rarer than in the records.
 6. **Voices.** Pocket TTS speaks since alpha 2B.1. More voices with a clear license could be made from the recordings that Kyutai collected (CC0).
 7. **Left from alpha 2C.** Pilots who talk to each other, crews that refuse a speed, colleagues who remember you, vehicles that cross runways, a full stop from the pattern. None is begun.
+8. **Left from alpha 3.** A language model on a graphics card, with the ten questions of [docs/VALIDATION.md](docs/VALIDATION.md). Someone who trains controllers has to read the lessons. Then the second seat at the center, exercises for controller-in-charge, charts of other airports, an aircraft that flies the procedure it was amended to, and low visibility at Raleigh.

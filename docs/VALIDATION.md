@@ -53,4 +53,18 @@ send the list back with the output of `atc.exe bench`.
 | 11.9 | Career, take over a shift | the briefing agrees with what you then see |
 | 11.10 | *Settings, About, Save a diagnostic file* | a `.zip`; send it with your notes |
 
+| **12. New in alpha 3: the academy (45 min)** | | |
+| 12.1 | *Academy, Begin*. Listen to the first lesson | the instructor is easy to understand, and is not on the radio |
+| 12.2 | S1, *Finding the right departure procedure*, Classroom. Zoom and move the chart while they talk | the rings stay on the words; nothing is hidden behind a window |
+| 12.3 | Hold **I** and ask: "What is the first altitude for a jet?" Use a stopwatch, ten questions | the answer begins within 1 s; write down every one that is wrong or beside the point |
+| 12.4 | Ask something else while they answer | they stop at once and answer the new question |
+| 12.5 | *Demonstration*. After the first change press *Take the controls back* | your buttons work at once |
+| 12.6 | Hold **Space** while the instructor talks | they stop, and only the radio hears you |
+| 12.7 | *Guided practice*, correct a plan, send it, then *Rewind* | you are back before it; the first attempt is in *Progress* |
+| 12.8 | One lesson each at ground, tower, departure, approach and center | what they point at is what they talk about |
+| 12.9 | The practical examination of S1 | nobody helps; the debriefing gives times and reasons that you agree with. Write down every one that is unfair |
+| 12.10 | Close the program, open it, *Academy* | the next session fits what went wrong; your notes are there |
+| 12.11 | With a language model on your graphics card ([LANGUAGE_MODEL.md](LANGUAGE_MODEL.md)): the ten questions again. Task Manager: memory of the graphics card | under 2 s mostly, under 5 s nearly always; a grey "AI-worded" beside each; write down every wrong one |
+| 12.12 | Close the language model in the middle of a lesson | the lesson goes on with written answers |
+
 If something breaks, save the diagnostic file first (*Settings, About*), and note the time on the clock in the bar, and send `%AppData%\AirTrafficCommand` along with a description.
