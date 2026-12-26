@@ -38,7 +38,7 @@ var (
 	headed    = regexp.MustCompile(`(?i)\brunway head(?:s|ed)?\b`)
 	returned  = regexp.MustCompile(`(?i)\breturned to (the )?(gate|ramp|parking)\b`)
 	apart     = regexp.MustCompile(`(?i)\b(that'?s?|that is|is|not|say) in correct\b`)
-	push2     = regexp.MustCompile(`(?i)\bcleared? (?:the|to|for|a|for the|to the) push(?:back)?\b`)
+	push2     = regexp.MustCompile(`(?i)(\bnot |\bn't |)\bcleared? (?:the|to|for|a|for the|to the) push(?:back)?\b`)
 	crosses   = regexp.MustCompile(`(?i)\bcleared? (?:to cross|across|a ?cross|to across|cross)\b`)
 	// A heading has three digits and a speed at most three, so that one more
 	// after a nine is the end of niner: 1900 is 190.
@@ -81,7 +81,12 @@ func Tidy(s string) string {
 	s = headed.ReplaceAllString(s, "runway heading")
 	s = returned.ReplaceAllString(s, "return to $1$2")
 	s = apart.ReplaceAllString(s, "$1 incorrect")
-	s = push2.ReplaceAllString(s, "push approved")
+	s = push2.ReplaceAllStringFunc(s, func(x string) string {
+		if strings.HasPrefix(strings.ToLower(x), "n") {
+			return x // that it is not cleared
+		}
+		return "push approved"
+	})
 	s = crosses.ReplaceAllString(s, "cross")
 	s = garble.ReplaceAllString(s, "readback correct")
 	s = squawks.ReplaceAllString(s, "squawk $1")

@@ -647,8 +647,9 @@ func (p *parser) run() {
 				p.fail("taxi without a destination")
 			}
 			p.add(o)
+		case p.denies():
 		case p.take("hold position", "stop"):
-			p.add(order.Order{Kind: order.HoldPosition})
+			p.holds()
 		case p.take("hold short of runway", "hold short runway", "hold short of", "hold short", "short of runway", "short of"):
 			p.shortOf()
 		case p.take("cross runway", "cross"):

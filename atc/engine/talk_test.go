@@ -267,7 +267,7 @@ func TestSmallTalk(t *testing.T) {
 		{"are you ready to copy", "ready to copy"}, {"how long until you're ready", "ready|minutes"}, {"say aircraft type", "A320"}, {"say your destination", "zebra"}, {"say intentions", "waiting for our clearance"},
 		{"good morning", "SIM 101"}, {"caution wake turbulence", "roger"}, {"advise when ready to push", "wilco|ready now"}, {"say your request", "clearance"},
 		{"can you take runway two", "affirmative|unable"}, {"stand by", "standing by|roger"}, {"do you require assistance", "negative"}, {"disregard", "disregard"}, {"altimeter two niner niner two", "29.92"},
-		{"expedite", "expedit|no delay"}, {"traffic is a tug on the ramp", "traffic"}, {"squawk ident", "ident"},
+		{"expedite", "still parked"}, {"traffic is a tug on the ramp", "traffic"}, {"squawk ident", "ident"},
 		{"possible pilot deviation, advise you contact richmond tower at eight zero four, five five five, zero one four two", "804-555-0142"},
 	} {
 		got := answered(t, s, "SIM101", "sim 101, "+c[0])

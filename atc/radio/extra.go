@@ -711,3 +711,46 @@ func Plain(s string, roster []Station) string {
 	}
 	return fmt.Sprintf("%s %s", name, said(ws[i+n:]))
 }
+
+// holds has the aircraft stay where it is. Saying it twice is saying it once.
+func (p *parser) holds() {
+	for _, o := range p.orders {
+		if o.Kind == order.HoldPosition || o.Kind == order.HoldShort {
+			return
+		}
+	}
+	p.add(order.Order{Kind: order.HoldPosition})
+}
+
+// denies reads what an aircraft must not do. It is never taken for leave to do
+// it: what follows is turned into the order to stay clear, or it is not
+// understood at all.
+func (p *parser) denies() bool {
+	from := p.i
+	if !p.take("you are not cleared", "you're not cleared", "youre not cleared", "not cleared", "i have not cleared you", "have not cleared you", "i did not clear you", "did not clear you",
+		"you are not authorized", "not authorized", "you do not have clearance", "do not have clearance", "no clearance", "do not", "don't", "dont", "you are not", "are not", "not") {
+		return false
+	}
+	p.take("to")
+	p.take("for")
+	switch {
+	case p.take("cross runway", "cross", "enter runway", "enter", "go onto runway", "line up and wait runway", "line up on runway", "line up runway", "line up and wait", "line up"):
+		r, ok := p.runwayID()
+		if !ok && p.runway != "" {
+			r, ok = p.runway, true
+		}
+		if ok {
+			p.add(order.Order{Kind: order.HoldShort, Runway: r})
+		} else {
+			p.holds()
+		}
+		p.take("yet")
+	case p.take("takeoff", "take off", "push back", "pushback", "push", "taxi", "move", "start", "go"):
+		p.take("yet", "clearance")
+		p.holds()
+	default:
+		p.i = from
+		p.fail("not understood: %s", strings.Join(text(p.ws[from:]), " "))
+	}
+	return true
+}

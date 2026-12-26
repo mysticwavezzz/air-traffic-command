@@ -576,6 +576,7 @@ const parts = {
     await t.picture('roll');
     // The telephone: ring ground and talk on the line.
     await t.click('menu');
+    await t.page.selectOption('dialog [data-key=ring-to]', 'RIC_GND');
     await t.page.click('dialog button:has-text("Ring")');
     await t.page.waitForSelector('[data-key^=line]', { timeout: 60000 });
     await t.page.click('[data-key^=line]');

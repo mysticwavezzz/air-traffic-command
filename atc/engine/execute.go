@@ -56,6 +56,12 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		phase = a.Phase
 	}
 	is := func(ps ...ground.Phase) bool { return slices.Contains(ps, phase) }
+	if is(ground.AtStand) {
+		switch o.Kind {
+		case order.LineUp, order.Takeoff, order.Land, order.ContinueApch, order.GoAround, order.Exit, order.Cross:
+			return "we're still parked"
+		}
+	}
 	switch o.Kind {
 	case order.ClearIFR:
 		if !f.Departure || !is(ground.AtStand, ground.Pushing, ground.Pushed, ground.Taxiing, ground.HoldShort) {
@@ -122,14 +128,21 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 			return "we can't get to our gate that way"
 		}
 	case order.HoldPosition:
-		if !is(ground.Taxiing, ground.HoldShort, ground.Pushing, ground.Pushed, ground.LinedUp) && (f.Approved.IsZero() || !is(ground.AtStand)) {
+		if !is(ground.Taxiing, ground.HoldShort, ground.Pushing, ground.Pushed, ground.LinedUp, ground.AtStand) {
 			return "we can't do that right now"
 		}
 	case order.Continue:
 		if !is(ground.Taxiing, ground.HoldShort, ground.Pushing) {
 			return "we have no taxi clearance"
 		}
+	case order.Expedite:
+		if a == nil && f.Phase != Final || is(ground.AtStand) && f.Approved.IsZero() {
+			return "we're still parked"
+		}
 	case order.GiveWay:
+		if is(ground.AtStand) && strings.HasPrefix(o.Text, "follow") {
+			return "we're still parked"
+		}
 		if a != nil && s.trafficNamed(f, o.Traffic) == nil {
 			return "we don't see that traffic"
 		}

@@ -176,7 +176,7 @@ func GetFixTelephony(fix string) string {
 	fix, _, _ = strings.Cut(fix, ".")
 
 	if say, ok := db.DB.Say.Fixes[fix]; ok {
-		return say
+		return util.StopShouting(say)
 	}
 
 	// For 3-char fixes or 4-char ICAO codes (VORs, airports), use the full name

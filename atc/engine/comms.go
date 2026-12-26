@@ -66,6 +66,10 @@ func (s *Session) withTower(callsign string) bool {
 	return s.flights[callsign] != nil && o != "" && o != s.radarPosition()
 }
 
+// sureOfIt is how certain a recognizer has to be of "readback correct", which
+// is one syllable away from the opposite.
+const sureOfIt = .7
+
 // Interpret says what a transmission by somebody would be taken to mean. It
 // changes nothing.
 func (s *Session) Interpret(who, text string, heard float64) radio.Result {
@@ -81,6 +85,10 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
 	if r.Status == radio.OK {
 		s.sense(&r)
+	}
+	if o := r.Orders; r.Status == radio.OK && o[0].Kind == order.ReadbackCorrect && o[0].Text == "" && heard > 0 && heard < sureOfIt {
+		// Half a syllable makes it the opposite.
+		r.Status, r.Orders, r.Reason, r.Ask = radio.Clarify, nil, "correct or incorrect?", "confirm our readback was correct, "
 	}
 	if r.Status == radio.OK || !s.worksRadar(who) {
 		return r
@@ -111,6 +119,12 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		t, _ := s.Air.Target(cs)
 		unsure = !radio.Spoken(text, cs, t.Telephony, cmds)
 	}
+	if t, ok := s.Air.Target(cs); ok && !unsure && clearsApproach(cmds) && !t.Arriving && s.flights[cs] == nil && t.Dest != s.F.ID {
+		// An approach for one that only passes through. None of it can have been
+		// meant for it, a descent least of all.
+		r.Callsign, r.Status, r.Orders, r.Reason = cs, radio.Clarify, nil, "it only passes through: cleared approach"
+		return r
+	}
 	if unsure || cs == "" || cmds == "" {
 		// It was to one of ours, and it is not a radar instruction.
 		q := radio.Parse(text, radio.Context{Stations: ours, Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
@@ -134,10 +148,13 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 			return r
 		}
 		if q.Callsign != "" && r.Callsign == "" {
-			r.Callsign, r.Reason = q.Callsign, "not understood"
+			r.Callsign, r.Rest, r.Reason = q.Callsign, q.Rest, "not understood"
 			if len(q.Skipped) > 0 {
 				r.Reason += ": " + strings.Join(q.Skipped, " ")
 			}
+		}
+		if q.Callsign == r.Callsign {
+			r.Rest = q.Rest
 		}
 		if r.Reason == "" {
 			r.Reason = "not understood"
@@ -151,6 +168,14 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		}
 	}
 	return radio.Result{Status: radio.OK, Callsign: cs, Confidence: 1, Orders: []order.Order{{Kind: order.Radar, Text: cmds}}}
+}
+
+// clearsApproach reports whether commands of the airborne simulation have an
+// approach clearance.
+func clearsApproach(cmds string) bool {
+	return slices.ContainsFunc(strings.Fields(cmds), func(c string) bool {
+		return len(c) > 1 && c[0] == 'C' && strings.ContainsRune("IRLVS", rune(c[1])) && len(c) < 6 && !strings.Contains(c, "/")
+	})
 }
 
 // sense settles what "continue" means to the aircraft that was called: to go on
@@ -241,6 +266,9 @@ func (s *Session) Say(who string, role policy.Role, text string, heard float64) 
 	s.sure = 0
 	if err != nil {
 		r.Status, r.Reason = radio.Clarify, err.Error()
+		if s.spoken > 0 {
+			s.query(who, r) // it was said, and the crew heard it
+		}
 	}
 	return r, cl, err
 }
@@ -391,15 +419,17 @@ func (s *Session) key(who string, down bool) {
 // understood. If it is not clear who was meant, one of those it could have
 // been asks; if nobody was, nobody answers, as on a real frequency.
 func (s *Session) query(who string, r radio.Result) {
-	cs, ask := r.Callsign, "say again for "
+	cs, ask, tail := r.Callsign, "say again for ", ""
 	if len(r.Candidates) > 0 {
-		cs, ask = r.Candidates[0], "was that for "
+		cs, ask, tail = r.Candidates[0], "was that for ", "?"
 	} else if r.Ask != "" {
 		ask = r.Ask
+	} else if w := s.wonders(r); w != "" {
+		ask, tail = w+", ", "?"
 	}
 	f := s.flights[cs]
 	if t, ok := s.Air.Target(cs); ok && f == nil && s.Board.Staff(s.radarOf(cs)) == who {
-		s.Channels[s.radarOf(cs)].Add(radio.Transmission{Speaker: radio.PilotReadback, From: cs, To: s.radarOf(cs), Text: ask + CallName(cs, t.Telephony),
+		s.Channels[s.radarOf(cs)].Add(radio.Transmission{Speaker: radio.PilotReadback, From: cs, To: s.radarOf(cs), Text: ask + CallName(cs, t.Telephony) + tail,
 			NotUntil: s.Now().Add(2*time.Second - s.ago)})
 		return
 	}
@@ -407,10 +437,6 @@ func (s *Session) query(who string, r radio.Result) {
 		return
 	}
 	pos := s.Board.Owners[cs]
-	tail := ""
-	if len(r.Candidates) > 0 {
-		tail = "?"
-	}
 	s.Channels[pos].Add(radio.Transmission{Speaker: radio.PilotReadback, From: cs, To: pos, Text: ask + f.said() + tail,
 		NotUntil: s.Now().Add(f.Crew.Reply(0.3, s.rng) - s.ago)})
 }
@@ -702,6 +728,8 @@ func (s *Session) toCrew(t radio.Transmission) {
 		if a.Unable == whichWay {
 			reply.Text = f.said() + ", " + whichWay
 			f.Request = was // it still waits to taxi
+		} else if !slices.ContainsFunc(cl.Orders, func(o order.Order) bool { return !o.Aside() }) {
+			f.Request = was // it was only a remark
 		}
 		s.log("clearance.refused", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "reason": a.Unable})
 	default:

@@ -123,6 +123,7 @@ func tables(logDir string) (*scenario.Tables, *log.Logger, error) {
 
 // Air is VICE's airspace as the engine sees it.
 type Air struct {
+	named map[string][]place // the fixes around by name
 	Sim *sim.Sim
 
 	cfg     Config
@@ -420,6 +421,15 @@ func (a *Air) Interpret(text string) (callsign, commands string, unsure bool) {
 	}
 	up := a.Sim.GetStateUpdate(a.tcw)
 	st := sim.UserState{CommonState: *a.Sim.State, DerivedState: up.DerivedState}
+	for _, ac := range st.OnFrequency { // made for this call
+		if x := a.Sim.Aircraft[ac.ADSBCallsign]; x != nil {
+			for _, id := range a.namedNear(text, x.Position()) {
+				if !slices.Contains(ac.Fixes, id) {
+					ac.Fixes = append(slices.Clip(ac.Fixes), id)
+				}
+			}
+		}
+	}
 	out, err := a.stt.DecodeFromState(&st, a.tcw, text)
 	if err != nil || stt.Inconclusive(out) {
 		return "", "", true

@@ -70,6 +70,14 @@ func (b *Board) Ring(from, to string, topic Topic, subject, text string, now tim
 	if b.Positions[to] == nil {
 		return nil, fmt.Errorf("%w: %s", ErrNoPosition, to)
 	}
+	if b.Working(from) == b.Working(to) {
+		return nil, fmt.Errorf("%w: %s and %s are one position now", ErrInvalid, from, to)
+	}
+	for _, c := range b.Calls {
+		if c.From == from && c.To == to && c.Topic == topic && c.Subject == subject && c.State != Ended && c.State != Missed {
+			return nil, fmt.Errorf("%w: that call is on the line already", ErrState)
+		}
+	}
 	c := &Call{ID: b.id(), From: from, To: to, Topic: topic, Subject: subject, State: Ringing, Since: now}
 	if text != "" {
 		c.Lines = []Line{{now, from, text}}

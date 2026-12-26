@@ -985,16 +985,26 @@ func (s *Session) desk(who string) {
 			_ = s.Board.Accept(who, h.Callsign)
 		}
 	}
+	talks := slices.ContainsFunc(s.Board.Calls, func(c *coord.Call) bool {
+		return c.State == coord.Talking && (s.Board.Staff(c.To) == who || s.Board.Staff(c.From) == who)
+	})
 	for _, c := range s.Board.Calls {
 		if s.Board.Staff(c.To) != who {
 			continue
 		}
 		wait := s.Now().Sub(c.Since)
 		switch {
-		case c.State == coord.Ringing && wait > 4*time.Second:
-			_ = s.Board.Answer(c.ID, who, s.Now())
+		case c.State == coord.Ringing && wait > 4*time.Second && !talks: // one line at a time
+			talks = s.Board.Answer(c.ID, who, s.Now()) == nil
 		case c.State == coord.Talking && s.Now().Sub(c.LastHeard()) > s.patience(c):
 			out, text := "noted", "roger"
+			if other := s.wanted(c); other != "" {
+				text = "you have " + s.name(s.Board.Working(c.To)) + ", " + other + " is on another line"
+				if s.Board.Resolve(c.ID, who, out, text, s.Now()) == nil {
+					s.resolved(c.ID)
+				}
+				continue
+			}
 			switch c.Topic {
 			case coord.TopicRunway:
 				out, text = s.crossingAnswer(c)
@@ -1005,11 +1015,42 @@ func (s *Session) desk(who string) {
 			case coord.TopicRelease:
 				out, text = s.releaseAnswer(c)
 			}
-			if s.Board.Resolve(c.ID, who, out, text+", "+s.Board.Working(c.To), s.Now()) == nil {
+			if s.Board.Resolve(c.ID, who, out, text+", "+s.name(s.Board.Working(c.To)), s.Now()) == nil {
 				s.resolved(c.ID)
 			}
 		}
 	}
+}
+
+// kindsCalled are the words that say which position is wanted on the phone.
+var kindsCalled = map[string]string{"clearance": "delivery", "delivery": "delivery", "ground": "ground", "tower": "tower", "local": "tower", "approach": "approach", "departure": "approach", "center": "center"}
+
+// wanted returns the name of the position that a caller asked for, if it is not
+// the one that has answered: "ground, tower" on the line to clearance.
+func (s *Session) wanted(c *coord.Call) string {
+	for _, l := range slices.Backward(c.Lines) {
+		if l.Who != c.From || IsAI(s.Board.Staff(c.From)) || l.At.Before(c.Since) {
+			continue
+		}
+		for i, w := range strings.FieldsFunc(strings.ToLower(l.Text), func(r rune) bool { return r < 'a' || r > 'z' }) {
+			kind := kindsCalled[w]
+			if i > 2 {
+				break
+			} else if kind == "" {
+				continue
+			}
+			for _, p := range s.F.Positions {
+				if p.Kind == kind && s.Board.Working(p.ID) != s.Board.Working(c.To) && !slices.ContainsFunc(s.F.Positions, func(q facility.Position) bool {
+					return q.Kind == kind && s.Board.Working(q.ID) == s.Board.Working(c.To)
+				}) {
+					return p.RadioName
+				}
+			}
+			return ""
+		}
+		return ""
+	}
+	return ""
 }
 
 // patience is how long an AI controller lets the line be silent before it

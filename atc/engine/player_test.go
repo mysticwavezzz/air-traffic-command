@@ -113,6 +113,7 @@ func TestPlayerLandsAnArrival(t *testing.T) {
 	say(t, s, "sim one zero two runway two zero cleared to land")
 	until(t, s, "landing", 5*time.Minute, func() bool { return s.Metrics().Arrivals == 1 })
 	until(t, s, "off the runway", 3*time.Minute, phase(s, "SIM102", ground.OffRunway))
+	until(t, s, "quiet", time.Minute, func() bool { return s.quiet("RIC_TWR") })
 	say(t, s, "sim one zero two contact ground")
 	until(t, s, "taxi request", 2*time.Minute, asked(s, "SIM102", "parking"))
 	// It left the runway at U3, so this is not a way to the gate.

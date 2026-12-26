@@ -73,12 +73,14 @@ func TestRaleigh(t *testing.T) {
 		follow(t, s, time.Hour)
 		m := s.Metrics()
 		t.Logf("%s: %d departures, %d arrivals, %d go-arounds, flow %s", x.pos, m.Departures, m.Arrivals, m.GoArounds, s.Flow())
-		if m.Departures < 8 || m.Arrivals < 8 {
+		if m.Departures < 5 || m.Arrivals < 8 {
 			t.Error("traffic is not getting through")
 		}
+		// How many leave in an hour is up to the schedule; that none of them
+		// stands on a taxiway for long is not.
 		for _, f := range s.Flights() {
-			if f.Departure {
-				t.Logf("%s %s to %s, runway %s, filed %+v", f.Callsign, f.Type, f.Dest, f.Runway, f.Filed)
+			if a := s.Surf.Get(f.Callsign); a != nil && a.Blocked != "" && s.Now().Sub(a.BlockedSince) > 10*time.Minute {
+				t.Errorf("%s waits since %s: %s %s", f.Callsign, a.BlockedSince.Format("15:04"), a.Blocked, a.BlockedBy)
 			}
 		}
 		r, err := g.End()

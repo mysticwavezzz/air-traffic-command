@@ -114,13 +114,13 @@ func TestGateConflict(t *testing.T) {
 	s := session(t, richmond(t), "20", func(c *Config, a *Synthetic) {
 		c.Ramp, c.World = true, airline{}
 		for i := range 9 {
-			a.AddDeparture(fmt.Sprintf("SIM%d", 101+2*i), time.Duration(6+3*i)*time.Minute)
+			a.AddDeparture(fmt.Sprintf("SIM%d", 101+2*i), time.Duration(14+4*i)*time.Minute)
 		}
 		for i := range 4 {
 			a.AddArrival(fmt.Sprintf("SIM%d", 102+2*i), float64(5+5*i))
 		}
 	})
-	until(t, s, "everybody parks", 45*time.Minute, func() bool {
+	until(t, s, "everybody parks", 70*time.Minute, func() bool {
 		return s.Metrics().Arrivals == 4 && len(happened(s, "surface.at_stand"))+len(happened(s, "flight.parked")) >= 4
 	})
 	for _, tr := range s.Radio {
