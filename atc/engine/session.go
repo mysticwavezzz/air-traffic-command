@@ -13,6 +13,7 @@ import (
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/fpl"
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/pilot"
@@ -53,10 +54,24 @@ type Flight struct {
 	Leg  string `json:"leg,omitempty"`
 	Area string `json:"area,omitempty"`
 
-	Filed  Filed      `json:"filed,omitzero"`
-	Runway string     `json:"runway,omitempty"`
-	Stand  string     `json:"stand,omitempty"`
-	Crew   pilot.Crew `json:"crew"`
+	Filed Filed `json:"filed,omitzero"`
+	// Amended is what was changed in its plan, Given the plan it was cleared
+	// with, and Case what an exercise put into it.
+	Amended   []Amendment `json:"amended,omitempty"`
+	Given     *fpl.Plan   `json:"given,omitempty"`
+	Case      string      `json:"case,omitempty"`
+	right     *fpl.Plan   // as it was before that
+	want      fpl.Plan    // what a VFR pilot asks for
+	wants     string      // in words
+	pdcAt     time.Time   // when it reads its digital clearance
+	asked     bool        // about it
+	way       string      // how it got its clearance: pdc or voice
+	rerouted  bool
+	rerouteAt time.Time
+	gone      time.Time  // when a VFR departure is no longer ours
+	Runway    string     `json:"runway,omitempty"`
+	Stand     string     `json:"stand,omitempty"`
+	Crew      pilot.Crew `json:"crew"`
 
 	// Version counts the clearances the crew has accepted. Nothing else
 	// changes what the flight does.
@@ -169,6 +184,9 @@ type Config struct {
 	Online []Login
 	// InCharge has the player supervise the shift besides working in it.
 	InCharge bool
+	// Plans are the flight plans that an exercise has, by the names in
+	// PlanCases, for one departure after the other.
+	Plans []string
 }
 
 // Session is a shift in progress. It is not safe for concurrent use.
@@ -194,6 +212,7 @@ type Session struct {
 	flights map[string]*Flight // by callsign
 	order   []string           // callsigns, sorted
 	nextID  int
+	filed   int // how many of Cfg.Plans have been used
 	rng     *rand.Rand
 	last    map[string]*lastDeparture // by runway pair
 	flow    string
@@ -467,6 +486,7 @@ func (s *Session) Step() {
 		}
 	}
 	s.rampWork()
+	s.paperwork()
 	s.field()
 	s.pattern()
 	s.crews()
@@ -636,6 +656,7 @@ func (s *Session) takeDepartures() {
 			continue // no stand is free yet; it is tried again next second
 		}
 		s.addFlight(f)
+		s.files(f)
 		s.log("flight.filed", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "dest": f.Dest, "type": f.Type,
 			"stand": f.Stand, "tail": f.Tail, "leg": f.Leg})
 		must(s.Board.Assume(f.Callsign, s.first("delivery", "ground")))

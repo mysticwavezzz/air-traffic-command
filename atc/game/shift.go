@@ -64,6 +64,9 @@ type Setup struct {
 	Short    []coord.Change    `json:"short,omitempty"` // positions that nobody is there for
 	Scenario string            `json:"scenario,omitempty"`
 	Events   []Happens         `json:"events,omitempty"`
+	Plans    []string          `json:"plans,omitempty"`   // flight plans with something wrong; see engine.PlanCases
+	Only     string            `json:"only,omitempty"`    // departures or arrivals
+	Academy  string            `json:"academy,omitempty"` // the attempt at a lesson of the academy that it is for
 }
 
 // configure builds a session's airspace. w is changed by the session.
@@ -76,7 +79,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	cfg := viceair.ConfigFor(f, from, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
 	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge,
-		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Field: u.Kind != Exam && u.Scenario == "",
+		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Field: u.Kind != Exam && u.Scenario == "", Plans: u.Plans,
 		Area: func(callsign string) string { return area(airlineOf(callsign)) }}
 	if !u.Relief && u.Warm == 0 {
 		ec.Positions = u.Positions
@@ -89,7 +92,14 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	var b *bridge
 	air, err := viceair.Open(cfg, func(c *viceair.Catalog) viceair.Traffic {
 		if u.Kind != Work {
-			return steady(c, from, u.Warm+u.Length+10*time.Minute, u.Rate, u.Seed, u.Quiet, u.Kind == Exam || u.Scenario != "")
+			t := steady(c, from, u.Warm+u.Length+10*time.Minute, u.Rate, u.Seed, u.Quiet, u.Kind == Exam || u.Scenario != "")
+			switch u.Only {
+			case "departures":
+				t.Arrivals = nil
+			case "arrivals":
+				t.Departures = nil
+			}
+			return t
 		}
 		b = &bridge{w: w, cat: c, legs: map[string]string{}, entry: map[string]time.Time{}, skipped: map[string]bool{}, flights: map[string]*engine.Flight{}}
 		return b.traffic(from, from.Add(-viceair.Warmup+time.Second))

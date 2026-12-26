@@ -61,6 +61,7 @@ type View struct {
 	Workload float64
 	Gusts    bool // near what the aircraft can take
 	Parking  string
+	Wants    string // what a VFR pilot asks for before taxiing
 	Approved bool   // the pushback is approved and waits for the ramp
 	Slot     string // the time it was given to take off, 1534
 	GateBusy string // the gate it is to have, if somebody is still there
@@ -424,6 +425,9 @@ func (c *Crew) phrase(n Need, v View, first bool, h Heard) string {
 	}
 	switch n {
 	case NeedClearance:
+		if v.Wants != "" {
+			return "at " + v.Parking + ", " + v.Wants + atis
+		}
 		return "at " + v.Parking + ", IFR clearance" + atis
 	case NeedPush:
 		if v.Onto != "" {
@@ -552,7 +556,7 @@ func (c *Crew) follow(o order.Order, now time.Time) {
 	}
 	c.Settle()
 	switch o.Kind {
-	case order.ClearIFR:
+	case order.ClearIFR, order.ClearVFR:
 		c.Cleared, c.Squawk = true, o.Squawk
 	case order.ReadbackCorrect:
 		c.Confirmed = true
@@ -585,7 +589,7 @@ func mishear(o *order.Order, r *rand.Rand) string {
 		return string(b)
 	}
 	switch o.Kind {
-	case order.ClearIFR:
+	case order.ClearIFR, order.ClearVFR:
 		if n := swap(o.Squawk); n != o.Squawk {
 			old := o.Squawk
 			o.Squawk = n

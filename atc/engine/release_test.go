@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mmp/vice/atc/coord"
+	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/policy"
 )
@@ -113,4 +114,30 @@ func TestReleases(t *testing.T) {
 		t.Error("AI controllers do not keep to it")
 	}
 	until(t, s, "the end of it", 5*time.Minute, func() bool { return !s.Stopped() })
+}
+
+// TestReleasesAtRaleigh: the same goes for Raleigh-Durham, by its own rule and
+// since its procedures took effect.
+func TestReleasesAtRaleigh(t *testing.T) {
+	f, err := facility.Builtin("KRDU")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		at   time.Time
+		want bool
+	}{{time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC), true}, {time.Date(2025, 12, 22, 15, 0, 0, 0, time.UTC), false}} {
+		air := NewSynthetic(c.at, 1, "23L")
+		s, err := New(Config{Facility: f, Air: air, Mode: policy.Virtual, Seed: 1, Player: me, Role: policy.RoleController, Positions: []string{"RDU_TWR"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.stopReleases(&Flight{Callsign: "SIM1", Type: "B738"})
+		if s.Stopped() != c.want {
+			t.Errorf("%s: stopped %v", c.at.Format(time.DateOnly), s.Stopped())
+		}
+		if c.want && s.releaseRule() != "vzdc-rdu-release" {
+			t.Error(s.releaseRule())
+		}
+	}
 }

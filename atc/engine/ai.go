@@ -208,6 +208,25 @@ func (s *Session) delivers(who, pos string) bool {
 		switch {
 		case !f.Departure:
 		case f.Request == pilot.NeedClearance:
+			if f.right != nil && len(s.PlanIssues(f)) > 0 {
+				s.amend(f, *f.right, who, "corrected")
+			}
+			if f.Filed.Rules == "VFR" {
+				p := f.want
+				if p.Squawk = f.Filed.Squawk; p.Squawk == "" {
+					p.Squawk = s.Code()
+				}
+				o := order.Order{Kind: order.ClearVFR, Squawk: p.Squawk}
+				if !p.Pattern {
+					o.Altitude, o.Frequency = 2000, s.DepartureFrequencies(f)[0]
+					if l := s.F.Local(); l != nil {
+						o.Altitude = l.Initial[s.PlanFacts(f).Class]
+					}
+					p.Initial = o.Altitude
+				}
+				s.amend(f, p, who, "as asked for")
+				return s.tell(who, f, o)
+			}
 			dep := ""
 			if p := s.F.PositionOf("approach"); p != nil {
 				dep = p.Frequency

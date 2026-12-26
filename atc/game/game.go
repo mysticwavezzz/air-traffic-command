@@ -483,13 +483,15 @@ type ShiftOptions struct {
 	Length    time.Duration // an hour if 0
 	At        time.Time     // now if zero; the world goes on until then
 	Relief    bool
-	Rate      int    // for practice
-	Exercise  string // for a check
-	Override  bool   // work a position without the qualification; it does not count
-	Calm      bool   // for practice
-	Quiet     bool   // begin with an empty airport, for practice
-	InCharge  bool   // also be the controller-in-charge
-	Scenario  string // for practice; it decides the rest
+	Rate      int       // for practice
+	Exercise  string    // for a check
+	Override  bool      // work a position without the qualification; it does not count
+	Calm      bool      // for practice
+	Quiet     bool      // begin with an empty airport, for practice
+	InCharge  bool      // also be the controller-in-charge
+	Scenario  string    // for practice; it decides the rest
+	Recipe    *Scenario // a scenario that is not among those here, from the academy
+	Academy   string    // see Setup
 }
 
 var below = map[string][]string{"approach": {"tower", "ground", "delivery"}, "tower": {"ground", "delivery"}, "ground": {"delivery"}}
@@ -515,10 +517,14 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 		return nil, errors.New("a shift is at most 12 hours long")
 	}
 	u := Setup{Behavior: engine.Behavior, Kind: o.Kind, Mode: g.Profile.Mode, Rules: policy.RuleSet, Player: player, Role: o.Role, Length: o.Length, Relief: o.Relief, Rate: o.Rate, ErrorRate: g.Settings.ErrorRate, Calm: o.Calm && o.Kind != Work}
-	if o.Kind == Exam {
+	if o.Kind == Exam && o.Recipe == nil {
 		if err := g.exam(&u, &o); err != nil {
 			return nil, err
 		}
+	}
+	u.Academy = o.Academy
+	if o.Recipe != nil {
+		o.Scenario = o.Recipe.ID
 	}
 	if o.Scenario != "" {
 		if err := g.scenario(&u, &o); err != nil {
@@ -845,6 +851,7 @@ func (g *Game) End() (*Record, error) {
 		} else {
 			g.Profile.Retrained(c)
 		}
+	case s.Academy != "": // the academy judges it by itself
 	case s.Scenario != "":
 		ok, notes := ScenarioFor(s.Scenario).Judge(r.Report)
 		if l := ScenarioFor(s.Scenario).Lacks(events, s.Player); len(l) > 0 {

@@ -34,12 +34,20 @@ type Scenario struct {
 	Errors   float64   `json:"errors"` // how often crews mishear, 1 is normal
 	Events   []Happens `json:"events,omitempty"`
 	Goals    Goals     `json:"goals"`
+	// Facility is where it is, if not at home; it takes place under the rules
+	// of the virtual career there.
+	Facility string   `json:"facility,omitempty"`
+	Plans    []string `json:"plans,omitempty"`
+	Only     string   `json:"only,omitempty"`
+	Quiet    bool     `json:"quiet,omitempty"`
+	Calm     bool     `json:"calm,omitempty"`
+	Flow     string   `json:"flow,omitempty"` // the runway configuration to begin with
 }
 
 // Happens is something the facility does during a session.
 type Happens struct {
 	After int    `json:"after_s"`
-	Kind  string `json:"kind"` // close, reopen, fault, push_control or runways
+	Kind  string `json:"kind"` // close, reopen, fault, push_control, runways or reroute
 	What  string `json:"what"` // a runway, a taxiway, or "taxiway" or "other-runway" for a suitable one; what fails; on or off
 	Text  string `json:"text,omitempty"`
 }
@@ -114,14 +122,25 @@ func (x Scenario) Judge(r review.Report) (bool, []string) {
 // scenario fills in a session from a scenario.
 func (g *Game) scenario(u *Setup, o *ShiftOptions) error {
 	x := ScenarioFor(o.Scenario)
+	if o.Recipe != nil {
+		x = o.Recipe
+	}
 	switch {
 	case x == nil:
 		return fmt.Errorf("no scenario %q", o.Scenario)
-	case o.Kind != Practice:
+	case o.Kind != Practice && o.Recipe == nil:
 		return errors.New("scenarios are for practice")
 	}
 	at := g.Env.Facility
-	if x.Kind == "center" {
+	if x.Facility != "" {
+		if at = g.Env.facility(x.Facility); at == nil {
+			return fmt.Errorf("there is no facility %q", x.Facility)
+		}
+		u.Mode = policy.Virtual
+		if at != g.Env.Facility {
+			u.Facility = at.ID
+		}
+	} else if x.Kind == "center" {
 		if len(g.Env.Sectors) == 0 {
 			return errors.New("there is no center sector")
 		}
@@ -131,7 +150,11 @@ func (g *Game) scenario(u *Setup, o *ShiftOptions) error {
 	for _, k := range append([]string{x.Kind}, x.Also...) {
 		o.Positions = append(o.Positions, at.PositionOf(k).ID)
 	}
-	u.Scenario, u.Start, u.Length, u.Rate, u.ErrorRate, u.Calm = x.ID, x.Start, time.Duration(x.Minutes)*time.Minute, x.Rate, x.Errors, false
+	u.Scenario, u.Start, u.Length, u.Rate, u.ErrorRate, u.Calm = x.ID, x.Start, time.Duration(x.Minutes)*time.Minute, x.Rate, x.Errors, x.Calm
+	u.Plans, u.Only, u.Quiet = x.Plans, x.Only, x.Quiet
+	if x.Flow != "" {
+		u.Events = append(u.Events, Happens{After: 1, Kind: "runways", What: x.Flow})
+	}
 	u.Role, u.Relief = policy.RoleController, false
 	for _, h := range x.Events {
 		var err error
@@ -180,6 +203,8 @@ func (s *Shift) happens() {
 			in.Kind, in.Outcome, in.To = engine.DoPushControl, h.What, ""
 		case "runways":
 			in.Kind = engine.DoRunways
+		case "reroute":
+			in.Kind, in.Callsign = engine.DoReroute, ""
 		case "fault":
 			// It waits for an aircraft that it can happen to.
 			if s.Metrics().Ticks < h.After || slices.ContainsFunc(s.Inputs, func(o engine.Input) bool { return o.Kind == engine.DoFault && o.Text == h.id() }) {

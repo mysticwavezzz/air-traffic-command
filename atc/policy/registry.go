@@ -9,7 +9,7 @@ import (
 // RuleSet is the version of the rules and of how they are checked. It goes
 // into every shift, so that a review can say what somebody was held to. It
 // changes when a rule, its source or a check does.
-const RuleSet = "2026-12-26.1"
+const RuleSet = "2026-12-26.2"
 
 // Observability is how much of a rule the simulation can see.
 type Observability string
@@ -45,6 +45,12 @@ var checks = map[string]check{
 	"comm-transfer":       {"whom the crew was told to call; without it the crew asks", ""},
 	"relief":              {"the items of the briefing", "TestReliefNeedsTheWholeBriefing"},
 	"ifr-clearance":       {"the items of the clearance against the flight plan", ""},
+	"flight-direction":    {"the cruising altitude in the flight plan against the course to the destination; near north and south either is taken", "TestCheck"},
+	"rvsm":                {"the equipment suffix against the cruising altitude", "TestCheck"},
+	"vfr-altitude":        {"the altitude in a VFR flight plan against the course to its destination", "TestCheck"},
+	"vzdc-rdu-clearance":  {"the procedure, its transition, who may fly it and the first altitude, in the flight plan and the clearance", "TestPlanCases"},
+	"vzdc-rdu-vfr":        {"the code, altitude and frequency a VFR departure is given, and its flight plan", "TestPlanCases"},
+	"vzdc-rdu-release":    {"takeoff clearances between a go-around and the next release", "TestReleasesAtRaleigh"},
 	"radar-separation":    {"the distance and height between aircraft on radar, and their courses", "TestSuccessiveDepartures"},
 	"combining":           {"who works which position, and how many aircraft there are", ""},
 	"rest":                {"the schedule, which is made to keep to it", "TestPeople"},

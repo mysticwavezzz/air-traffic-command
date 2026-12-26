@@ -19,7 +19,7 @@ import (
 
 // scope lists the orders each kind of position gives.
 var scope = map[string][]order.Kind{
-	"delivery": {order.ClearIFR, order.ReadbackCorrect},
+	"delivery": {order.ClearIFR, order.ClearVFR, order.ReadbackCorrect},
 	"ground": {order.Push, order.Taxi, order.TaxiPark, order.HoldPosition, order.Continue, order.HoldShort, order.Cross,
 		order.ReadbackCorrect},
 	"tower": {order.LineUp, order.Takeoff, order.CancelTakeoff, order.Land, order.ContinueApch, order.GoAround, order.Exit,
@@ -31,7 +31,7 @@ var scope = map[string][]order.Kind{
 // inScope reports whether a kind of position gives an order. Ground does
 // clearance delivery's work at a field that has none.
 func (s *Session) inScope(kind string, k order.Kind) bool {
-	if kind == "ground" && s.position("delivery") == "" && k == order.ClearIFR {
+	if kind == "ground" && s.position("delivery") == "" && (k == order.ClearIFR || k == order.ClearVFR) {
 		return true
 	}
 	switch k {
@@ -278,6 +278,12 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 			for _, fd := range s.review(f, o) {
 				s.find(fd, who, pos, callsign, ev.Seq)
 			}
+			switch o.Kind {
+			case order.ClearIFR:
+				s.delivered(f, who, pos, "voice", text, s.voiced(f, o), ev.Seq)
+			case order.ClearVFR:
+				s.delivered(f, who, pos, "voice", text, s.Plan(f), ev.Seq)
+			}
 		}
 	}
 	if f != nil && f.wrong != nil {
@@ -367,6 +373,9 @@ func (s *Session) complete(f *Flight, orders []order.Order) {
 		if (o.Kind == order.Taxi) && len(o.Via) == 0 && o.At == "" {
 			o.Text = "no route given"
 		}
+		if o.Kind == order.Transponder && o.Squawk != "" && f.want.Pattern && !f.Crew.Cleared {
+			*o = order.Order{Kind: order.ClearVFR, Squawk: o.Squawk} // all that one in the pattern needs
+		}
 		if o.Kind == order.ClearIFR {
 			said := o.Dest
 			// The pilot reads back the airport's name, not what was heard.
@@ -376,7 +385,9 @@ func (s *Session) complete(f *Flight, orders []order.Order) {
 					o.Dest = n[0]
 				}
 			}
-			if sameProcedure(o.Procedure, f.Filed.Procedure) || s.garbledProcedure(o.Procedure, f.Filed.Procedure) {
+			if p := s.published(o.Procedure); p != "" {
+				o.Procedure = p
+			} else if sameProcedure(o.Procedure, f.Filed.Procedure) || s.garbledProcedure(o.Procedure, f.Filed.Procedure) {
 				o.Procedure = f.Filed.Procedure
 			}
 		}
@@ -410,6 +421,22 @@ func (s *Session) garbledProcedure(said, filed string) bool {
 		}
 	}
 	return true
+}
+
+// published finds the procedure that was named, if the facility's are known.
+func (s *Session) published(said string) string {
+	l := s.F.Local()
+	if l == nil || said == "" {
+		return ""
+	}
+	digits := map[string]string{"ONE": "1", "TWO": "2", "THREE": "3", "FOUR": "4", "FIVE": "5", "SIX": "6", "SEVEN": "7", "EIGHT": "8", "NINE": "9"}
+	for _, sid := range l.SIDs {
+		name, n, _ := strings.Cut(sid.Name, " ")
+		if said == sid.ID || sameProcedure(said, sid.ID) || sameProcedure(said, name+digits[n]) {
+			return sid.ID
+		}
+	}
+	return ""
 }
 
 // consonants is how a name sounds, roughly: a recognizer is surer of its
@@ -635,6 +662,9 @@ func souls(typ string, r uint32) int {
 // toCrew has a crew take in what a controller said to it.
 func (s *Session) toCrew(t radio.Transmission) {
 	f := s.flights[t.To]
+	if f != nil && f.asked && !t.Blocked && slices.ContainsFunc(t.Orders, func(o order.Order) bool { return o.Squawk == f.Filed.Squawk && o.Squawk != "" }) {
+		f.Crew.Confirmed = true // that was all it wanted to know about its digital clearance
+	}
 	if s.asked(t) || s.transpond(t) || s.notified(t) || s.airAnswer(t) || f == nil && s.changes(t) {
 		return
 	}
@@ -812,7 +842,7 @@ func (s *Session) followUp() {
 // view is what a flight's crew knows right now.
 func (s *Session) view(f *Flight) pilot.View {
 	v := pilot.View{Now: s.Now(), Position: s.kindOf(s.Board.Owners[f.Callsign]), Runway: f.Runway, Distance: f.Miles,
-		Ready: !s.Now().Before(f.Filed.Ready), Copies: !f.Filed.Clear.IsZero() && !s.Now().Before(f.Filed.Clear), Back: f.Back}
+		Wants: f.wants, Ready: !s.Now().Before(f.Filed.Ready), Copies: !f.Filed.Clear.IsZero() && !s.Now().Before(f.Filed.Clear), Back: f.Back}
 	if f.Phase == Final {
 		v.Phase, v.Workload = "final", 0.7
 		if w := s.Air.Weather(); w.Gust > 0 {

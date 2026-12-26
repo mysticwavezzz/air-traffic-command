@@ -45,6 +45,14 @@ var Sources = []Source{
 	{ID: "vzdc-ric", Publisher: "vZDC (virtual)", Title: "Richmond ATCT standard operating procedures, 7110.65B", Edition: "B", Effective: date(2024, 7, 5), Read: date(2026, 12, 25),
 		URL: "https://vzdc.org/publications/cm0vt1br204d6orsjkx3h38gx", Modes: []Mode{Virtual}, Facilities: []string{"KRIC"}, Status: Verified,
 		Limits: "All of it was read. The two pictures of the tower's airspace were not measured."},
+	{ID: "vzdc-rdu", Publisher: "vZDC (virtual)", Title: "Raleigh-Durham ATCT and TRACON standard operating procedures, P-01F", Edition: "P-01F", Effective: date(2026, 1, 21), Read: date(2026, 12, 26),
+		URL: "https://vzdc.org/publications/downloads", Modes: []Mode{Virtual}, Facilities: []string{"KRDU"}, Status: Verified,
+		Limits: "All of it was read. The pictures of the airspace were not measured. Here one controller works the whole approach control, where the procedures have up to six."},
+	{ID: "rdu-chart", Publisher: "FAA", Title: "Raleigh-Durham International airport diagram and instrument procedures, AL-516", Edition: "cycle 2613", Effective: date(2026, 12, 24), Until: date(2027, 1, 21), Read: date(2026, 12, 26),
+		URL: "https://aeronav.faa.gov/d-tpp/2613/", Facilities: []string{"KRDU"}, Status: Verified,
+		Limits: "The charts are included as pictures for training. They hold for one cycle of 28 days and are not for real flight. Taxiways, hold lines and stands of the airport here were read off the diagram and are approximate."},
+	{ID: "aim", Publisher: "FAA", Title: "Aeronautical Information Manual", Edition: "as published on December 26, 2026", Effective: date(2025, 1, 1), Read: date(2026, 12, 26),
+		URL: "https://www.faa.gov/air_traffic/publications/atpubs/aim_html/", Status: Verified, Limits: "Only the table of VFR cruising altitudes was read. It has been the same for decades; the date here is only how far back this game uses it."},
 	{ID: "vzdc-pct", Publisher: "vZDC (virtual)", Title: "Potomac TRACON standard operating procedures, P-01G", Edition: "P-01G", Effective: date(2025, 12, 18), Read: date(2026, 12, 25),
 		URL: "https://vzdc.org/publications/cmcmd6vsw0000mo019zfvwd8c", Modes: []Mode{Virtual}, Facilities: []string{"KRIC"}, Status: Verified,
 		Limits: "Read: chapter 2 sections 1, 3 and 6, the James River area (chapter 3 section 2) and its sectors 2L, 2F and 2P. Here one controller works the whole area."},
@@ -62,7 +70,7 @@ var Sources = []Source{
 
 // SourceOf returns the publication of a rule.
 func SourceOf(r Rule) *Source {
-	id := map[string]string{order65: "7110.65CC", order7210: "7210.3FF", vzdcRIC: "vzdc-ric", vzdcPCT: "vzdc-pct", vzdcZDC: "vzdc-zdc",
+	id := map[string]string{order65: "7110.65CC", order7210: "7210.3FF", vzdcRIC: "vzdc-ric", vzdcRDU: "vzdc-rdu", aim: "aim", vzdcPCT: "vzdc-pct", vzdcZDC: "vzdc-zdc",
 		vzdcTraining: "vzdc-training", gcap: "gcap", "Air Traffic Command": "game"}[r.Source]
 	if i := slices.IndexFunc(Sources, func(s Source) bool { return s.ID == id }); i >= 0 {
 		return &Sources[i]

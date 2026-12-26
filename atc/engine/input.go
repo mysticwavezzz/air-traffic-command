@@ -72,6 +72,9 @@ const (
 	DoCombine      = "combine"       // From into To, after a briefing
 	DoSplit        = "split"         // From is opened again, for To or an AI controller, after a briefing
 	DoDropRelief   = "drop_relief"   // relief ID: it does not take place
+	DoAmend        = "amend"         // the flight plan of Callsign: To is the field, Text what it is to be, Outcome why
+	DoDigital      = "digital"       // sends Callsign its clearance as text
+	DoReroute      = "reroute"       // an exercise has the center change a plan
 	DoClose        = "close"         // To, a runway pair or a taxiway, because of Text
 	DoReopen       = "reopen"
 	DoIdentify     = "identify"     // track ID is Callsign
@@ -214,6 +217,15 @@ func (s *Session) do2(in Input) (out Output, err error) {
 			return out, fmt.Errorf("%w: whoever is in charge or works ground decides on pushbacks", coord.ErrNotOwner)
 		}
 		s.controlPushes(in.Who, in.Outcome == "on")
+	case DoAmend:
+		err = s.amends(in)
+	case DoDigital:
+		err = s.digital(in)
+	case DoReroute:
+		if !manager {
+			return out, fmt.Errorf("%w: only an exercise does that", coord.ErrNotOwner)
+		}
+		err = s.rerouted(in.Callsign)
 	case DoFault:
 		if !manager {
 			return out, fmt.Errorf("%w: only an exercise does that", coord.ErrNotOwner)

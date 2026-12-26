@@ -13,6 +13,14 @@ import (
 // until somebody goes around.
 const releaseRule = "vzdc-ric-release"
 
+// releaseRule is the rule of this facility about them.
+func (s *Session) releaseRule() string {
+	if s.F.ID == "KRDU" {
+		return "vzdc-rdu-release"
+	}
+	return releaseRule
+}
+
 // releases is why the automatic releases of departures are suspended.
 type releases struct {
 	callsign string // who went around; empty while departures need no release
@@ -30,7 +38,7 @@ func (s *Session) stopReleases(f *Flight) {
 	if tw == "" || ap == "" || s.Board.Staff(tw) == s.Board.Staff(ap) {
 		return
 	}
-	if ok, _ := policy.Graded(releaseRule, s.Now(), s.Cfg.Mode, s.F.ID); !ok {
+	if ok, _ := policy.Graded(s.releaseRule(), s.Now(), s.Cfg.Mode, s.F.ID); !ok {
 		return
 	}
 	s.stopped = releases{callsign: f.Callsign, since: s.Now()}

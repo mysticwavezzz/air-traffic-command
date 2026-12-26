@@ -23,5 +23,9 @@ func Builtin(id string) (*Facility, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Load(bytes.NewReader(b))
+	f, err := Load(bytes.NewReader(b))
+	if err == nil {
+		f.local = local(id)
+	}
+	return f, err
 }

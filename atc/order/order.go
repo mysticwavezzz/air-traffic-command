@@ -15,6 +15,7 @@ type Kind string
 
 const (
 	ClearIFR        Kind = "clear_ifr"
+	ClearVFR        Kind = "clear_vfr" // departs by visual rules, at or below Altitude
 	ReadbackCorrect Kind = "readback_correct"
 	Push            Kind = "push"
 	Taxi            Kind = "taxi"      // to a runway
@@ -76,7 +77,7 @@ var Asks = map[string]string{"fuel": "fuel remaining", "souls": "souls on board"
 // runway, and the items of a clearance.
 func (o Order) Safety() bool {
 	switch o.Kind {
-	case ClearIFR, HoldShort, Cross, LineUp, Takeoff, Land, Taxi, HoldPosition, GoAround, CancelTakeoff:
+	case ClearIFR, ClearVFR, HoldShort, Cross, LineUp, Takeoff, Land, Taxi, HoldPosition, GoAround, CancelTakeoff:
 		return true
 	case TaxiPark:
 		return len(o.HoldShort) > 0 || len(o.Cross) > 0
@@ -229,6 +230,20 @@ func (st Style) Phrase(o Order) string {
 		add("then as filed")
 		if o.Altitude > 0 {
 			add("maintain %s", st.altitude(o.Altitude))
+		}
+		if o.Frequency != "" {
+			add("departure frequency %s", st.spell(o.Frequency))
+		}
+		if o.Squawk != "" {
+			add("squawk %s", st.spell(o.Squawk))
+		}
+	case ClearVFR:
+		if o.Text == "only" { // the altitude by itself
+			add("%s", st.altitude(o.Altitude))
+			break
+		}
+		if o.Altitude > 0 {
+			add("maintain VFR at or below %s", st.altitude(o.Altitude))
 		}
 		if o.Frequency != "" {
 			add("departure frequency %s", st.spell(o.Frequency))

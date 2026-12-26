@@ -126,6 +126,10 @@ type Filed struct {
 	SRS                                                                          int
 	Ready                                                                        time.Time
 	Clear                                                                        time.Time // the crew asks for its clearance, or zero for when it is ready
+
+	// These are empty for what is usual: IFR, and fully equipped.
+	Rules, Equip, Remarks string
+	Pattern               bool
 }
 
 // Target is an aircraft in flight.

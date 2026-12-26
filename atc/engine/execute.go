@@ -60,8 +60,15 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		if !f.Departure || !is(ground.AtStand, ground.Pushing, ground.Pushed, ground.Taxiing, ground.HoldShort) {
 			return "we don't need a clearance"
 		}
+		if f.Filed.Rules == "VFR" {
+			return "we're going VFR"
+		}
 		if o.Dest != "" && !s.isDest(f, o.Dest) {
 			return "we're filed to " + f.Dest
+		}
+	case order.ClearVFR:
+		if !f.Departure || f.Filed.Rules != "VFR" {
+			return "we're IFR, we need our clearance"
 		}
 	case order.ReadbackCorrect:
 	case order.Push:
@@ -533,6 +540,9 @@ func (s *Session) surfaceNotice(n ground.Notice) {
 			l := s.last[s.pair(f.Runway)]
 			l.airborne, l.crossed = true, true
 		}
+		if f.Filed.Rules == "VFR" {
+			f.gone = s.Now().Add(40 * time.Second)
+		}
 	case "runway.conflict_prevented":
 		// The crew saw the runway was not clear and stayed off it. That is
 		// evidence about the clearance they had.
@@ -560,6 +570,13 @@ func (s *Session) pair(end string) string {
 func (s *Session) takeoff(f *Flight) {
 	a := s.Surf.Get(f.Callsign)
 	lat, lon := s.F.Unproject(a.P)
+	if f.Filed.Rules == "VFR" {
+		s.leavesVFR(f)
+		return
+	}
+	if ch := s.Stale(f); s.F.Local() != nil && len(ch) > 0 {
+		s.find(policy.Finding{Rule: "ifr-clearance", Severity: policy.Minor, Text: "took off without having been told of a change to its flight plan: " + ch[0].Field + " " + ch[0].To}, s.lastIssuer(f), s.first("delivery", "ground"), f.Callsign, 0)
+	}
 	flown, err := s.Air.Launch(f.Callsign, lat, lon)
 	if err != nil {
 		s.log("error", event.SourceSystem, "", f.Callsign, map[string]string{"what": "takeoff", "error": err.Error()})
@@ -771,6 +788,8 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 		}
 		if o.Frequency == "" {
 			miss = append(miss, "departure frequency")
+		} else if s.F.Local() != nil && !slices.Contains(s.DepartureFrequencies(f), o.Frequency) {
+			miss = append(miss, "departure frequency "+o.Frequency+", which nobody has for this departure")
 		}
 		if o.Procedure != "" && f.Filed.Procedure != "" && o.Procedure != f.Filed.Procedure {
 			miss = append(miss, "departure "+o.Procedure+" instead of "+f.Filed.Procedure)
@@ -778,6 +797,8 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 		if len(miss) > 0 {
 			return []policy.Finding{{Rule: "ifr-clearance", Severity: policy.Minor, Text: "clearance items missing or wrong: " + strings.Join(miss, ", ")}}
 		}
+	case order.ClearVFR:
+		return s.reviewVFR(f, o)
 	case order.Taxi:
 		if len(o.Via) == 0 {
 			return []policy.Finding{{Rule: "taxi-route", Severity: policy.Minor, Text: "taxi clearance without a route"}}
@@ -785,7 +806,7 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 	case order.Takeoff:
 		fs := policy.CheckTakeoff(s.runwayState(o.Runway, f.Callsign), f.CWT, policy.SRS(f.SRS))
 		if s.Stopped() {
-			fs = append(fs, policy.Finding{Rule: releaseRule, Severity: policy.Minor, Text: "takeoff without a release after " + s.stopped.callsign + " went around"})
+			fs = append(fs, policy.Finding{Rule: s.releaseRule(), Severity: policy.Minor, Text: "takeoff without a release after " + s.stopped.callsign + " went around"})
 		}
 		if !f.Slot.IsZero() && (s.waitsForSlot(f) || s.Now().After(f.Slot.Add(window))) {
 			fs = append(fs, policy.Finding{Rule: "flow-time", Severity: policy.Minor, Text: "takeoff outside its departure time of " + slotText(f.Slot)})

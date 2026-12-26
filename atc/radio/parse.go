@@ -511,6 +511,8 @@ func (p *parser) run() {
 			r, _ := p.useRunway("landing clearance")
 			p.add(order.Order{Kind: order.Land, Runway: r, Wind: p.wind, Sequence: p.seq})
 			p.wind = ""
+		case p.take("maintain vfr", "maintain v f r", "remain vfr", "maintain victor foxtrot romeo", "proceed vfr", "vfr departure approved", "vfr"):
+			p.visual()
 		case p.take("cleared to", "clear to", "cleared"):
 			p.clearance()
 		case p.take("go around"):
@@ -721,6 +723,31 @@ func (p *parser) contact() {
 	if o.Frequency != "" && !channelled(o.Frequency) {
 		p.fail("no such frequency as %s", o.Frequency)
 		return
+	}
+	p.add(o)
+}
+
+// visual reads what a VFR departure is told: "maintain VFR at or below two
+// thousand, departure frequency ..., squawk ...".
+func (p *parser) visual() {
+	o := order.Order{Kind: order.ClearVFR}
+	for p.i < len(p.ws) && p.err == "" {
+		switch {
+		case p.take("at or below", "at and below", "at or under", "not above", "maintain"):
+			if a := p.altitude(); a > 0 {
+				o.Altitude = a
+			}
+		case p.take("departure frequency", "departure on", "departure"):
+			o.Frequency = p.frequency()
+			p.wholeFrequency(o.Frequency)
+		case p.take("squawk"):
+			o.Squawk = p.code()
+		case p.has(p.i, "contact"), p.has(p.i, "readback"):
+			p.add(o)
+			return
+		default:
+			p.i++
+		}
 	}
 	p.add(o)
 }

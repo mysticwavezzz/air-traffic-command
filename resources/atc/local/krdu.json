@@ -1,0 +1,272 @@
+{
+ "facility": "KRDU",
+ "cycle": "2613",
+ "effective": "2026-12-24",
+ "until": "2027-01-21",
+ "source": "vzdc-rdu",
+ "procedures": "faa-dtpp",
+ "pdc": true,
+ "expect_minutes": 10,
+ "initial": {
+  "jet": 6000,
+  "turboprop": 3000,
+  "other": 2000
+ },
+ "frequencies": {
+  "north": "132.35",
+  "south": "125.3",
+  "combined": "124.95"
+ },
+ "sids": [
+  {
+   "id": "BEXGO5",
+   "name": "BEXGO FIVE",
+   "rnav": true,
+   "exits": [
+    "BEXGO",
+    "BOUSY"
+   ],
+   "side": "north",
+   "chart": "BEXGO5"
+  },
+  {
+   "id": "HOOKZ5",
+   "name": "HOOKZ FIVE",
+   "rnav": true,
+   "exits": [
+    "HOOKZ",
+    "DAWTS"
+   ],
+   "side": "south",
+   "chart": "HOOKZ5"
+  },
+  {
+   "id": "HURIC4",
+   "name": "HURIC FOUR",
+   "rnav": true,
+   "exits": [
+    "HURIC",
+    "FEBEL"
+   ],
+   "side": "south",
+   "chart": "HURIC4"
+  },
+  {
+   "id": "LWOOD5",
+   "name": "LWOOD FIVE",
+   "rnav": true,
+   "exits": [
+    "LWOOD",
+    "DANCO",
+    "DBRAH"
+   ],
+   "side": "north",
+   "chart": "LWOOD5",
+   "classes": [
+    "jet"
+   ]
+  },
+  {
+   "id": "OXFRD5",
+   "name": "OXFRD FIVE",
+   "rnav": true,
+   "exits": [
+    "OXFRD",
+    "CARML"
+   ],
+   "side": "north",
+   "chart": "OXFRD5"
+  },
+  {
+   "id": "PACK9",
+   "name": "PACKK NINE",
+   "rnav": false,
+   "exits": [
+    "FAY",
+    "EVIGY",
+    "ROZBO",
+    "SHPRD",
+    "LIB"
+   ],
+   "side": "course",
+   "chart": "PACKK9",
+   "classes": [
+    "jet"
+   ],
+   "vectors": true,
+   "note": "Radar vectors to the assigned or filed transition, fix, navaid or airway."
+  },
+  {
+   "id": "RDU1",
+   "name": "RALEIGH ONE",
+   "rnav": false,
+   "exits": [
+    "FAY",
+    "EVIGY",
+    "GSO",
+    "JAYRR",
+    "ROZBO"
+   ],
+   "side": "course",
+   "chart": "RALEIGH1",
+   "classes": [
+    "turboprop",
+    "other"
+   ],
+   "vectors": true,
+   "note": "Radar vectors to the filed or assigned transition, fix, navaid or airway."
+  },
+  {
+   "id": "ROZBO5",
+   "name": "ROZBO FIVE",
+   "rnav": true,
+   "exits": [
+    "ROZBO"
+   ],
+   "side": "south",
+   "chart": "ROZBO5"
+  },
+  {
+   "id": "SHPRD4",
+   "name": "SHPRD FOUR",
+   "rnav": true,
+   "exits": [
+    "SHPRD"
+   ],
+   "side": "north",
+   "chart": "SHPRD4",
+   "classes": [
+    "jet"
+   ]
+  }
+ ],
+ "stars": [
+  "ALDAN4",
+  "BLOGS3",
+  "BRADE6",
+  "BUZZY1",
+  "DMSTR2",
+  "TAQLE3"
+ ],
+ "gates": [
+  {
+   "fix": "AIMHI",
+   "area": "LVL",
+   "side": "north"
+  },
+  {
+   "fix": "CATAR",
+   "area": "LIB",
+   "side": "north"
+  },
+  {
+   "fix": "EAGER",
+   "area": "FAY",
+   "side": "south"
+  },
+  {
+   "fix": "EPOCH",
+   "area": "LIB",
+   "side": "north"
+  },
+  {
+   "fix": "EVIGY",
+   "area": "FAY",
+   "side": "south"
+  },
+  {
+   "fix": "FITON",
+   "area": "FAY",
+   "side": "south"
+  },
+  {
+   "fix": "JAYRR",
+   "area": "LIB",
+   "side": "north"
+  },
+  {
+   "fix": "LIB",
+   "area": "LIB",
+   "side": "north"
+  },
+  {
+   "fix": "OXFRD",
+   "area": "LVL",
+   "side": "north"
+  },
+  {
+   "fix": "STRMY",
+   "area": "TYI",
+   "side": "south"
+  }
+ ],
+ "headings": {
+  "southwest": {
+   "jet": {
+    "north": [
+     0
+    ],
+    "south": [
+     210
+    ]
+   },
+   "turboprop": {
+    "north": [
+     0,
+     270
+    ],
+    "south": [
+     210,
+     180
+    ]
+   },
+   "other": {
+    "north": [
+     0,
+     270,
+     290,
+     310
+    ],
+    "south": [
+     210,
+     180,
+     160
+    ]
+   }
+  },
+  "northeast": {
+   "jet": {
+    "north": [
+     35
+    ],
+    "south": [
+     0
+    ]
+   },
+   "turboprop": {
+    "north": [
+     35,
+     360
+    ],
+    "south": [
+     0,
+     70,
+     90
+    ]
+   },
+   "other": {
+    "north": [
+     35,
+     360,
+     320
+    ],
+    "south": [
+     0,
+     70,
+     90,
+     110
+    ]
+   }
+  }
+ }
+}

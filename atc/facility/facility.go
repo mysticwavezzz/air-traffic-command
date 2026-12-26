@@ -183,8 +183,9 @@ type Facility struct {
 	Pavement  [][]LatLon `json:"pavement,omitempty"`
 	Buildings [][]LatLon `json:"buildings,omitempty"`
 
-	node map[string]*Node
-	adj  map[string][]Arc
+	local *Local
+	node  map[string]*Node
+	adj   map[string][]Arc
 }
 
 type HotSpot struct {

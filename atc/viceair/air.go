@@ -549,3 +549,31 @@ func (a *Air) Divert(callsign, airport string) error {
 }
 
 func round(x, to float64) float64 { return math.Round(x/to) * to }
+
+// TypeFacts, Course and KnownFix are for checking flight plans.
+func (a *Air) TypeFacts(typ string) (class string, ceiling int) {
+	p, ok := db.DB.AircraftPerformance[typ]
+	if !ok {
+		return "", 0
+	}
+	class = map[string]string{"J": "jet", "T": "turboprop", "P": "other"}[p.Engine.AircraftType]
+	return class, int(p.Ceiling)
+}
+
+func (a *Air) Course(dest string) int {
+	from, ok := db.DB.Airports[a.airport]
+	to, ok2 := db.DB.Airports[av.ICAOAirportCode(dest)]
+	if !ok || !ok2 {
+		return 0
+	}
+	west := 0.0
+	if f, err := facility.Builtin(string(a.airport)); err == nil {
+		west = f.MagVarWest
+	}
+	return engine.MagCourse(float64(from.Location[1]), float64(from.Location[0]), float64(to.Location[1]), float64(to.Location[0]), west)
+}
+
+func (a *Air) KnownFix(fix string) bool {
+	_, ok := db.DB.LookupWaypoint(fix)
+	return ok
+}

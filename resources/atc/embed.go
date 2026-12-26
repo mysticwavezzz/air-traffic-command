@@ -3,5 +3,5 @@ package atcres
 
 import "embed"
 
-//go:embed facilities traffic
+//go:embed facilities traffic local
 var FS embed.FS
