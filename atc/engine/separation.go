@@ -71,7 +71,7 @@ func (s *Session) successive(a, b Target, p, q facility.Point) bool {
 	}
 	r, end := s.F.Runway(g.Runway)
 	return r != nil && end >= 0 && math.Abs(math.Mod(a.Heading-b.Heading+540, 360)-180) >= 15 &&
-		q.Dist(s.F.Node(r.Ends[1-end].Node).P) <= 2*feetPerMile &&
+		q.Dist(r.Ends[1-end].P) <= 2*feetPerMile &&
 		policy.WakeIntervalAt(s.Now(), f.CWT, g.CWT) == 0
 }
 

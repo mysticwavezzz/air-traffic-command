@@ -37,7 +37,11 @@ func TestKRICMatchesPublishedData(t *testing.T) {
 		t.Error("runway 02 does not resolve")
 	}
 	for _, s := range f.Sources {
-		if s.Verification != Approximate && len(s.SHA256) != 64 {
+		if s.Verification == Surveyed {
+			if s.Effective == "" || s.URL == "" {
+				t.Errorf("source %s has no date or address", s.ID)
+			}
+		} else if s.Verification != Approximate && len(s.SHA256) != 64 {
 			t.Errorf("source %s has no hash", s.ID)
 		}
 	}

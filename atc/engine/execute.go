@@ -704,7 +704,7 @@ func (s *Session) climbOut(f *Flight, t Target) {
 	p := s.F.Project(t.Lat, t.Lon)
 	s.Surf.Track(f.Callsign, p, t.Speed*1.68781)
 	l := s.last[r.ID]
-	start, stop := s.F.Node(r.Ends[end].Node).P, s.F.Node(r.Ends[1-end].Node).P
+	start, stop := r.Ends[end].P, r.Ends[1-end].P
 	past := along(start, stop, p) > start.Dist(stop) || across(start, stop, p) > 1500
 	if l != nil && l.callsign == f.Callsign {
 		l.airborne, l.crossed = t.Airborne, past
@@ -799,7 +799,7 @@ func (s *Session) runwayState(end, callsign string) policy.Runway {
 		d := policy.Departed{Callsign: l.callsign, CWT: l.cwt, SRS: l.srs, RollStart: l.roll, Airborne: l.airborne, CrossedEnd: l.crossed}
 		if a := s.Surf.Get(l.callsign); a != nil {
 			r, e := s.F.Runway(l.end)
-			d.Distance = along(s.F.Node(r.Ends[e].Node).P, s.F.Node(r.Ends[1-e].Node).P, a.P)
+			d.Distance = along(r.Ends[e].P, r.Ends[1-e].P, a.P)
 		}
 		st.Last = &d
 	}

@@ -1,0 +1,172 @@
+# Norfolk. Read off the USDA NAIP photograph of 2023-10-09 (0.6 m), with the
+# FAA diagram for what is called what. See scripts/survey/trace.py. Taxiways C
+# and H were being resurfaced on the day; there the lines are the middle of the
+# new pavement.
+runway R_5 5/23 -3530
+runway R_C2 5/23 -3110
+runway R_A 5/23 -2331
+runway R_B 5/23 -511
+runway R_G 5/23 106
+runway R_E 5/23 1587
+runway R_H 5/23 2365
+runway R_23 5/23 3545
+
+# taxiway C, from the south
+fixed H_C1 -2935,-3385
+node C_C2 -2900,-3082
+line C_C2 H_C1 -2960,-3165 -2990,-3245 -2978,-3315
+line H_C1 R_5 -2870,-3432 -2820,-3468
+fixed H_C2 -2778,-3178
+straight C_C2 H_C2
+line H_C2 R_C2 -2690,-3252 -2615,-3295 -2545,-3275 -2480,-3205
+node C_A -2118,-2092
+line C_C2 C_A -2442,-2497 -2200,-2206
+fixed H_A_W -2008,-2180
+straight C_A H_A_W
+straight H_A_W R_A
+new C_CG junction
+node C_CG -1864,-1648
+drop C_A C_K
+add C_A C_CG taxiway C
+add C_CG C_K taxiway C
+line C_A C_CG -2075,-2020 -1980,-1840
+fixed C_K -1647,-1314
+fixed C_B -957,-414
+straight C_K C_B
+straight C_B C_S
+fixed C_S -832,-252
+new C_B7 junction
+new C_B6 junction
+fixed C_B7 -748,-146
+fixed C_B6 -643,-10
+fixed C_X -495,182
+fixed C_M -183,586
+new C_G junction
+fixed C_G 88,944
+fixed C_N 325,1258
+fixed C_E 788,1868
+node C_H 1350,2688
+drop C_S C_X
+drop C_M C_N
+add C_S C_B7 taxiway C
+add C_B7 C_B6 taxiway C
+add C_B6 C_X taxiway C
+add C_M C_G taxiway C
+add C_G C_N taxiway C
+straight C_S C_B7
+straight C_B7 C_B6
+straight C_B6 C_X
+straight C_X C_M
+straight C_M C_G
+straight C_G C_N
+straight C_N C_E
+line C_E C_H 911,2030 1178,2511
+fixed H_C_N 2480,3735
+line C_H H_C_N 1555,2978 1755,3266 2133,3733 2215,3825 2290,3850 2360,3818
+straight H_C_N R_23
+
+# between C and the runway
+fixed H_B -722,-460
+line C_B H_B -840,-432
+line H_B R_B -560,-483
+new H_GW hold
+fixed H_GW 88,560
+add C_G H_GW taxiway G
+add H_GW R_G protected G 5/23
+fixed H_E 1002,1730
+line C_E H_E 850,1862
+line H_E R_E 1133,1612
+fixed H_H 1597,2513
+straight C_H H_H
+straight H_H R_H
+
+# east of it
+fixed H_F 1250,1180
+line R_E H_F 1250,1500
+fixed H_G 76,-347
+node A_F 58,-2463
+line H_G A_F 65,-2290
+line H_F A_F 1240,0 1235,-600 1222,-770 1180,-880 1000,-1290 760,-1810 700,-1930 640,-2030 530,-2260 478,-2370 430,-2415 260,-2470 200,-2480
+fixed H_A_E -1573,-2447
+line R_A H_A_E -1700,-2405
+node A_J -1395,-2502
+node A_R -640,-2738
+line A_J A_R -1210,-2565 -860,-2680 -720,-2728
+lane A_R A_F -590,-2715 -400,-2632 -300,-2590 -190,-2520 -80,-2468
+fixed H_J -2530,-3685
+line A_J H_J -1470,-2622 -1591,-2783 -1776,-3021 -2021,-3339 -2266,-3658 -2312,-3718 -2394,-3762 -2470,-3735
+straight H_J R_5
+
+# the airline ramps
+drop RAMP_M C_X
+drop RAMP_S C_B
+fixed RAMP_N -400,1637
+line RAMP_N C_N -150,1590 -20,1550 100,1450
+fixed A1 -970,1460
+fixed A2 -830,1440
+fixed A3 -700,1400
+lane A1 RAMP_N -958,1530 -925,1598 -850,1632 -650,1625
+lane A2 RAMP_N -818,1515 -785,1588 -710,1625 -600,1632
+lane A3 RAMP_N -690,1480 -662,1570 -580,1622
+fixed RAMP_M -440,695
+line RAMP_M C_M -300,637
+fixed B1 -1128,712
+fixed B2 -980,640
+fixed B3 -850,600
+fixed B4 -680,535
+lane B1 RAMP_M -1065,808 -1010,880 -930,898 -790,840 -640,780
+lane B2 RAMP_M -915,745 -860,815 -785,834 -640,780
+lane B3 RAMP_M -765,692 -690,745 -600,758
+lane B4 RAMP_M -615,628 -560,690 -500,712
+fixed A4 -700,1085
+fixed A5 -838,1110
+fixed A6 -970,1130
+lane A4 RAMP_M -722,985 -740,890 -730,830 -670,793 -560,745
+lane A5 RAMP_M -858,1030 -873,950 -862,888 -800,846 -640,780
+lane A6 RAMP_M -990,1070 -1006,1000 -996,940 -930,898 -790,840 -640,780
+fixed RAMP_S -1110,-65
+line RAMP_S C_S -1000,-150 -905,-210
+drop B5 RAMP_S
+drop B6 RAMP_S
+drop B7 RAMP_S
+fixed B5 -655,370
+fixed B6 -770,285
+fixed B7 -862,105
+fixed B8 -1172,408
+fixed B9 -1308,485
+add B5 C_X ramp
+add B6 C_B6 ramp
+add B7 C_B7 ramp
+lane B5 C_X -590,290
+lane B6 C_B6 -732,190
+lane B7 C_B7 -829,20
+lane B8 RAMP_S -1215,350 -1250,285 -1263,200 -1235,105 -1175,5
+lane B9 RAMP_S -1330,435 -1335,370 -1310,280 -1255,140 -1180,10
+
+# cargo
+drop RAMP_C C_K
+add RAMP_C C_CG ramp
+fixed RAMP_C -2100,-1463
+line RAMP_C C_CG -1990,-1550
+fixed CG1 -2850,-1145
+fixed CG2 -2690,-1270
+fixed CG3 -2530,-1400
+fixed CG4 -2337,-1540
+lane CG1 RAMP_C -2850,-1040 -2830,-965 -2770,-940 -2700,-990 -2200,-1384
+lane CG2 RAMP_C -2690,-1165 -2670,-1090 -2610,-1066 -2540,-1116 -2200,-1384
+lane CG3 RAMP_C -2530,-1290 -2510,-1215 -2450,-1192 -2380,-1242 -2200,-1384
+lane CG4 RAMP_C -2337,-1435 -2315,-1365 -2260,-1343 -2200,-1384
+
+# general aviation
+fixed RAMP_G -590,-2865
+line RAMP_G A_R -612,-2795
+fixed GA1 -690,-3030
+fixed GA2 -600,-3110
+fixed GA3 -510,-3190
+fixed GA4 -480,-2990
+fixed GA5 -380,-3070
+lane GA1 RAMP_G -625,-2950
+lane GA2 RAMP_G -597,-2990
+lane GA3 RAMP_G -530,-3100 -572,-2980
+lane GA4 RAMP_G -548,-2925
+lane GA5 RAMP_G -460,-2985 -540,-2915

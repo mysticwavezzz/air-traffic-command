@@ -146,7 +146,7 @@ func (s *Session) sends(id, name, job, runway string, wait time.Duration) {
 // behind the hold line.
 func (s *Session) beside(v *Vehicle) facility.Point {
 	r, _ := s.F.Runway(v.Runway)
-	a, b := s.F.Node(r.Ends[0].Node).P, s.F.Node(r.Ends[1].Node).P
+	a, b := r.Ends[0].P, r.Ends[1].P
 	d := a.Dist(b)
 	ux, uy := (b.X-a.X)/d, (b.Y-a.Y)/d
 	return facility.Point{X: a.X - uy*330 + ux*200, Y: a.Y + ux*330 + uy*200}
@@ -155,7 +155,7 @@ func (s *Session) beside(v *Vehicle) facility.Point {
 // works has one vehicle do what comes next.
 func (s *Session) works(v *Vehicle) {
 	r, _ := s.F.Runway(v.Runway)
-	a, b := s.F.Node(r.Ends[0].Node).P, s.F.Node(r.Ends[1].Node).P
+	a, b := r.Ends[0].P, r.Ends[1].P
 	length := a.Dist(b)
 	at := func(along float64) facility.Point {
 		return facility.Point{X: a.X + (b.X-a.X)*along/length, Y: a.Y + (b.Y-a.Y)*along/length}
@@ -284,7 +284,7 @@ func (s *Session) needs(v *Vehicle) time.Duration {
 	if v.Job == sweeping {
 		speed = 26
 	}
-	return seconds(s.F.Node(r.Ends[0].Node).P.Dist(s.F.Node(r.Ends[1].Node).P)/speed) + 40*time.Second
+	return seconds(r.Ends[0].P.Dist(r.Ends[1].P)/speed) + 40*time.Second
 }
 
 func (s *Session) says(v *Vehicle, who radio.Speaker, text string) {

@@ -17,7 +17,7 @@ func TestSuccessiveDepartures(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, end := s.F.Runway("2")
-	last := s.F.Node(r.Ends[1-end].Node).P
+	last := r.Ends[1-end].P
 	sin, cos := math.Sincos(r.Ends[end].TrueHdg * math.Pi / 180)
 	along := func(miles float64) facility.Point {
 		return facility.Point{X: last.X + miles*feetPerMile*sin, Y: last.Y + miles*feetPerMile*cos}

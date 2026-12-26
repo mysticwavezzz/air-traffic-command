@@ -64,7 +64,7 @@ func (s *Session) local(callsign string) *Local {
 // axis gives a runway end, the direction of landing and its length, in feet.
 func (s *Session) axis(end string) (t facility.Point, ux, uy, length float64) {
 	r, i := s.F.Runway(end)
-	a, b := s.F.Node(r.Ends[i].Node).P, s.F.Node(r.Ends[1-i].Node).P
+	a, b := r.Ends[i].P, r.Ends[1-i].P
 	length = a.Dist(b)
 	return a, (b.X - a.X) / length, (b.Y - a.Y) / length, length
 }

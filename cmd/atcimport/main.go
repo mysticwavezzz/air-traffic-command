@@ -3,6 +3,9 @@
 //
 //	atcimport -apt APT_CSV.zip -frq FRQ_CSV.zip -chart kric_taxi_chart.json -o kric.json
 //
+// If there is a kric_survey.json next to the diagram, the lines are taken
+// from there; see scripts/survey.
+//
 // Without a digitized diagram it lays out a plain field around the published
 // runway: a parallel taxiway, connectors and stands, all marked approximate.
 //
@@ -59,6 +62,71 @@ type chart struct {
 	Airspace     facility.Airspace                                 `json:"airspace"`
 }
 
+// survey is what scripts/survey found on an aerial photograph: where the
+// painted lines are. Where there is one it takes the place of the lines read
+// from the diagram.
+type survey struct {
+	Photograph facility.Source `json:"photograph"`
+	Nodes      []struct {
+		ID, Kind string
+		X, Y     float64
+	} `json:"nodes"`
+	Labels  map[string]string   `json:"labels"`
+	Runways map[string][]string `json:"runways"`
+	Edges   []struct {
+		facility.Edge
+		Course [][2]float64 `json:"course"`
+	} `json:"edges"`
+	Pavement  [][][2]float64 `json:"pavement"`
+	Buildings [][][2]float64 `json:"buildings"`
+}
+
+// apply puts the lines of a survey in place of those of the diagram.
+func (v *survey) apply(f *facility.Facility, c *chart) error {
+	at := func(p [2]float64) facility.LatLon {
+		lat, lon := f.Unproject(facility.Point{X: p[0], Y: p[1]})
+		return facility.LatLon{tenth(lat), tenth(lon)}
+	}
+	places := func(ps [][2]float64) (l []facility.LatLon) {
+		for _, p := range ps {
+			l = append(l, at(p))
+		}
+		return l
+	}
+	v.Photograph.Covers = "where taxiways, lines, hold bars, stands, pavement and buildings are"
+	v.Photograph.Verification = facility.Surveyed
+	f.Sources = slices.Insert(f.Sources, len(f.Sources)-1, v.Photograph)
+	f.Nodes, f.Edges, f.Pavement, f.Buildings = nil, nil, nil, nil
+	for _, n := range v.Nodes {
+		p := at([2]float64{n.X, n.Y})
+		node := facility.Node{ID: n.ID, Kind: n.Kind, Lat: p[0], Lon: p[1], Label: v.Labels[n.ID]}
+		for _, o := range c.Nodes {
+			if o.ID == n.ID {
+				node.Label, node.Area = o.Label, o.Area
+			}
+		}
+		f.Nodes = append(f.Nodes, node)
+	}
+	for i := range f.Runways {
+		r := &f.Runways[i]
+		if r.Nodes = v.Runways[r.ID]; len(r.Nodes) < 2 {
+			return fmt.Errorf("the survey does not have runway %s", r.ID)
+		}
+		r.Ends[0].Node, r.Ends[1].Node = r.Nodes[0], r.Nodes[len(r.Nodes)-1]
+	}
+	for _, e := range v.Edges {
+		e.Edge.Via = places(e.Course)
+		f.Edges = append(f.Edges, e.Edge)
+	}
+	for _, r := range v.Pavement {
+		f.Pavement = append(f.Pavement, places(r))
+	}
+	for _, r := range v.Buildings {
+		f.Buildings = append(f.Buildings, places(r))
+	}
+	return nil
+}
+
 func main() {
 	apt := flag.String("apt", "", "NASR APT_CSV.zip")
 	frq := flag.String("frq", "", "NASR FRQ_CSV.zip")
@@ -84,7 +152,20 @@ func run(apt, frq, chartFile, sketchFile, out string) error {
 		if err := read(chartFile, &c); err != nil {
 			return err
 		}
-		f, err = build(c, apt, frq)
+		if f, err = build(c, apt, frq); err != nil {
+			return err
+		}
+		if s := strings.Replace(chartFile, "_taxi_chart", "_survey", 1); s != chartFile {
+			var v survey
+			if err := read(s, &v); err == nil {
+				err = v.apply(f, &c)
+				if err != nil {
+					return err
+				}
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
 	} else {
 		var k sketch
 		if err := read(sketchFile, &k); err != nil {

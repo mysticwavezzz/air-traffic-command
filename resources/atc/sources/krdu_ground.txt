@@ -1,0 +1,452 @@
+# Raleigh-Durham. Read off the USDA NAIP photograph of 2022-09-02 (0.6 m), with
+# the FAA diagram for what is called what. See scripts/survey/trace.py.
+#
+# The painted ways off a runway leave it on a curve to one side. An exit with
+# curves to both sides has two places on the runway, one for each.
+
+# runway 5L/23R
+runway RL_5L 5L/23R -1120
+runway RL_B2 5L/23R -690
+runway RL_B3 5L/23R 500
+runway RL_B4 5L/23R 1208
+new RL_CW runway
+runway RL_CW 5L/23R 1560
+runway RL_C 5L/23R 2480
+new RL_B5W runway
+runway RL_B5W 5L/23R 2600
+new RL_B6W runway
+runway RL_B6W 5L/23R 3400
+runway RL_B5 5L/23R 3420
+runway RL_B7 5L/23R 4120
+runway RL_B6 5L/23R 4150
+runway RL_B8 5L/23R 5300
+runway RL_23R 5L/23R 5850
+fixed H_B1 -4040,-1323
+fixed H_B2 -3835,-1107
+line H_B2 RL_B2 -3900,-1040 -3945,-985 -3967,-930 -3950,-860 -3905,-790
+fixed H_B3 -2813,-85
+line H_B3 RL_B3 -2850,-30 -2875,40 -2870,130 -2830,250 -2760,360 -2690,435
+fixed H_B4 -2112,630
+line H_B4 RL_B4 -2150,690 -2167,750 -2162,838 -2122,958 -2052,1068
+fixed H_C -903,1812
+add H_C RL_CW protected C 5L/23R
+line H_C RL_CW -950,1850 -1010,1880 -1100,1892 -1200,1862 -1300,1800 -1400,1705
+line H_C RL_C -950,1890 -968,1980 -948,2090 -890,2205 -800,2310 -705,2410
+fixed H_B5 157,2883
+add H_B5 RL_B5W protected B5 5L/23R
+line H_B5 RL_B5W 100,2930 20,2945 -100,2925 -200,2880 -310,2795 -420,2690
+line H_B5 RL_B5 100,2935 52,2992 31,3055 45,3118 100,3200 200,3310
+fixed H_B6 860,3582
+add H_B6 RL_B6W protected B6 5L/23R
+line H_B6 RL_B6W 790,3635 700,3652 600,3640 500,3590 410,3520
+line H_B6 RL_B6 790,3650 750,3715 733,3790 750,3860 800,3920
+fixed H_B7 1572,4290
+line H_B7 RL_B7 1500,4337 1430,4355 1350,4350 1270,4327 1210,4297
+fixed H_B8 2740,5457
+line H_B8 RL_B8 2660,5535 2590,5580 2530,5590 2470,5575 2420,5540 2300,5415
+fixed H_B9 2950,5672
+line H_B9 RL_23R 2870,5750 2800,5795
+
+# runway 5R/23L
+runway RR_5R 5R/23L -4710
+new RR_A3W runway
+runway RR_A3W 5R/23L -3056
+runway RR_A2 5R/23L -3320
+runway RR_A3 5R/23L -2476
+new RR_A4W runway
+runway RR_A4W 5R/23L -1640
+runway RR_A4 5R/23L -1060
+new RR_A5W runway
+runway RR_A5W 5R/23L -1000
+runway RR_C 5R/23L -468
+runway RR_A5 5R/23L -430
+new RR_A6W runway
+runway RR_A6W 5R/23L -270
+runway RR_A6 5R/23L 330
+runway RR_23L 5R/23L 530
+fixed H_A1 -3078,-4518
+straight H_A1 RR_5R
+fixed H_A2 -2120,-3625
+line H_A2 RR_A2 -2050,-3608 -1950,-3580 -1800,-3510 -1620,-3412
+fixed H_A3 -1122,-2588
+add H_A3 RR_A3W protected A3 5R/23L
+line H_A3 RR_A3W -1022,-2691 -990,-2746 -997,-2800 -1032,-2850 -1130,-2945
+line H_A3 RR_A3 -1032,-2678 -972,-2713 -912,-2715 -862,-2683 -802,-2621
+fixed H_A4 300,-1172
+add H_A4 RR_A4W protected A4 5R/23L
+line H_A4 RR_A4W 400,-1275 432,-1330 425,-1380 390,-1430 260,-1560
+line H_A4 RR_A4 390,-1262 450,-1297 510,-1302 560,-1270 620,-1205
+fixed H_A5 972,-498
+add H_A5 RR_A5W protected A5 5R/23L
+line H_A5 RR_A5W 1010,-535 1060,-600 1082,-680 1060,-760 1000,-830 905,-920
+line H_A5 RR_A5 1030,-555 1100,-603 1180,-600 1240,-560 1300,-505
+fixed H_C1W 1190,-295
+fixed H_A6 1690,200
+add H_A6 RR_A6W protected A6 5R/23L
+line H_A6 RR_A6W 1788,108 1808,50 1800,-20 1750,-90 1690,-150
+line H_A6 RR_A6 1780,110 1850,73 1910,80 1960,120 2060,240
+fixed H_A7 2190,700
+
+# runway 14/32. It is entered at its ends.
+gone RX_C1
+gone RX_Z
+drop H_C1 RX_C1
+drop H_Z RX_Z
+runway RX_14 14/32 -959
+runway RX_32 14/32 -3110
+fixed H_CE 1560,-660
+node C_C1 1641,-741
+fixed H_C1 1567,-816
+line C_C1 H_C1 1612,-775
+add H_C1 RX_14 protected C1 14/32
+straight H_C1 RX_14
+fixed H_Z 3560,-3422
+add H_Z RX_32 protected Z 14/32
+line H_Z RX_32 3640,-3340 3685,-3285 3682,-3225 3640,-3180
+
+# taxiway B
+node B_B1 -3950,-1415
+node B_B2 -3752,-1195
+line B_B1 B_B2 -3935,-1365 -3895,-1325 -3820,-1265
+node B_T1 -3415,-857
+new B_T2 junction
+node B_T2 -3273,-713
+node B_B3 -2722,-168
+node B_T3 -2645,-92
+node B_B4 -2010,535
+new B_T4 junction
+node B_T4 -1855,695
+node B_T5 -1657,892
+node B_T6 -1285,1270
+new B_T7 junction
+node B_T7 -1128,1428
+node B_C -825,1730
+node B_B5 240,2796
+node B_B6 941,3501
+node B_B7 1651,4211
+node B_B8 2823,5374
+node B_B9 3030,5592
+drop B_T1 B_T3
+drop B_T3 B_B3
+drop B_B3 B_B4
+drop B_B4 B_T5
+drop B_T6 B_C
+add B_T1 B_T2 taxiway B
+add B_T2 B_B3 taxiway B
+add B_B3 B_T3 taxiway B
+add B_T3 B_B4 taxiway B
+add B_B4 B_T4 taxiway B
+add B_T4 B_T5 taxiway B
+add B_T6 B_T7 taxiway B
+add B_T7 B_C taxiway B
+straight B_B1 H_B1
+straight B_B2 H_B2
+straight B_B3 H_B3
+straight B_B4 H_B4
+straight B_C H_C
+straight B_B5 H_B5
+straight B_B6 H_B6
+straight B_B7 H_B7
+straight B_B8 H_B8
+straight B_B9 H_B9
+
+# taxiway F, and the stands of Terminal 2 that open onto it
+node F_T1 -3258,-1015
+node F_SW -3117,-872
+new F_C1 junction
+new F_C2 junction
+new F_C3 junction
+new F_C4 junction
+new F_C5 junction
+new F_C6 junction
+new F_C7 junction
+new F_C8 junction
+new F_C9 junction
+node F_C1 -2850,-605
+node F_T3 -2800,-553
+node F_C2 -2748,-503
+node F_C3 -2540,-296
+node F_C4 -2437,-192
+node F_C5 -2314,-69
+node F_C6 -2217,28
+node F_C7 -2020,225
+node F_C8 -1795,450
+node F_T4 -1700,545
+node F_C9 -1590,655
+node F_T5 -1495,750
+node F_T6 -1128,1113
+new F_T7 junction
+node F_T7 -970,1272
+node F_D -823,1418
+node F_C -670,1572
+node F_B5 397,2640
+node F_F3 622,2868
+node F_F4 885,3130
+node F_B6 1098,3344
+node F_J5 1362,3608
+node F_B7 1808,4054
+node F_K 3307,5312
+gone F_R0
+gone F_R1
+gone F_R2
+gone F_R3
+gone F_R4
+gone F_R5
+drop F_SW F_R0
+drop F_R0 F_T3
+drop F_T3 F_R1
+drop F_R1 F_R2
+drop F_R2 F_R3
+drop F_R3 F_T4
+drop F_T4 F_R4
+drop F_R4 F_T5
+drop F_T5 F_R5
+drop F_R5 F_T6
+drop F_T6 F_D
+add F_SW F_C1 taxiway F
+add F_C1 F_T3 taxiway F
+add F_T3 F_C2 taxiway F
+add F_C2 F_C3 taxiway F
+add F_C3 F_C4 taxiway F
+add F_C4 F_C5 taxiway F
+add F_C5 F_C6 taxiway F
+add F_C6 F_C7 taxiway F
+add F_C7 F_C8 taxiway F
+add F_C8 F_T4 taxiway F
+add F_T4 F_C9 taxiway F
+add F_C9 F_T5 taxiway F
+add F_T5 F_T6 taxiway F
+add F_T6 F_T7 taxiway F
+add F_T7 F_D taxiway F
+line F_B7 F_K 1950,4190 2100,4330 2200,4405 2260,4430 2400,4465 2480,4510 2560,4580 2700,4710 3000,5005
+
+# between B and F
+straight B_T1 F_T1
+add B_T2 F_SW taxiway T2
+straight B_T2 F_SW
+line B_T3 F_T3 -2680,-160 -2703,-230 -2722,-310 -2748,-400 -2775,-480
+drop B_B4 F_T4
+add B_T4 F_T4 taxiway T4
+straight B_T4 F_T4
+straight B_T5 F_T5
+straight B_T6 F_T6
+add B_T7 F_T7 taxiway T7
+straight B_T7 F_T7
+straight B_C F_C
+straight B_B5 F_B5
+straight B_B6 F_B6
+straight B_B7 F_B7
+straight B_B9 F_K
+
+# taxiway E and the south cargo ramp
+node E_CG -3870,-1700
+line B_B1 E_CG -3942,-1485 -3905,-1600
+new F_S1 junction
+new F_S2 junction
+node F_S1 -3745,-1498
+node F_S2 -3640,-1395
+add B_B1 F_S1 taxiway B1
+line B_B1 F_S1 -3885,-1480 -3830,-1518 -3785,-1522
+add E_CG F_S1 taxiway F
+line E_CG F_S1 -3865,-1640 -3840,-1590
+add F_S1 F_S2 taxiway F
+add F_S2 F_T1 taxiway F
+gone RAMP_CS
+drop RAMP_CS E_CG
+drop S1 RAMP_CS
+drop S2 RAMP_CS
+fixed S1 -3615,-1695
+fixed S2 -3522,-1598
+straight F_S1 F_S2
+straight F_S2 F_T1
+add S1 F_S1 ramp
+add S2 F_S2 ramp
+lane S1 F_S1 -3650,-1630 -3690,-1560
+lane S2 F_S2 -3555,-1535 -3590,-1465
+line E_CG A_E -3843,-1790 -3790,-1900 -3735,-2005 -3660,-2120 -3560,-2280 -3480,-2370 -2950,-2905
+
+# taxiways C, D, G, H
+node C_G 283,621
+node C_H 450,455
+node C_J 925,-28
+node C_A 1080,-185
+straight C_A H_C1W
+node D_G -12,330
+node D_H 124,129
+node D_J 604,-353
+node D_A 757,-508
+line F_D D_G -600,1190 -400,985 -300,895 -200,790 -115,670 -62,530
+line D_G D_H 40,240
+straight D_J D_A
+straight C_G D_G
+straight C_H D_H
+straight C_J C_A
+
+# taxiway J
+new J_A6 junction
+new A_J2 junction
+node J_J1 1168,211
+node J_A6 1421,464
+node J_J2 1650,692
+node J_J3 1918,962
+node J_J4 2560,1603
+fixed J_N 2750,2060
+node J_J5 1585,3387
+drop J_J1 J_J2
+add J_J1 J_A6 taxiway J
+add J_A6 J_J2 taxiway J
+line J_J4 J_N 2620,1690 2690,1860
+line J_N J_J5 2766,2150 2745,2220 2690,2290 2500,2480 2050,2922
+straight J_J5 F_J5
+add J_A6 A_A6 taxiway A6
+straight J_A6 A_A6
+add J_J2 A_J2 taxiway J2
+straight J_J2 A_J2
+straight D_J C_J
+
+# taxiway A
+node A_A1 -3170,-4420
+node A_E -2325,-3560
+node A_A3 -1222,-2488
+node A_M1 -719,-1981
+node A_M2 -4,-1267
+node A_A4 196,-1068
+node A_A5 870,-395
+node A_A6 1575,310
+node A_J2 1802,538
+node A_A7 2075,810
+drop A_A6 A_A7
+add A_A6 A_J2 taxiway A
+add A_J2 A_A7 taxiway A
+line A_A1 A_E -3000,-4240
+straight A_A1 H_A1
+line A_E H_A2 -2250,-3625 -2190,-3648
+straight A_A3 H_A3
+straight A_A4 H_A4
+straight A_A5 H_A5
+straight A_A6 H_A6
+straight A_A7 H_A7
+straight A_A7 J_J3
+straight H_A7 RR_23L
+
+# Terminal 2, north side: straight in from taxiway F
+gone RAMP_T2A
+gone RAMP_T2B
+gone RAMP_T2C
+gone RAMP_T2D
+gone RAMP_T2E
+drop RAMP_T2A F_R0
+drop RAMP_T2A F_R1
+drop RAMP_T2B F_R1
+drop RAMP_T2B F_R2
+drop RAMP_T2C F_R2
+drop RAMP_T2C F_R3
+drop RAMP_T2D F_R3
+drop RAMP_T2D F_R4
+drop RAMP_T2E F_R4
+drop RAMP_T2E F_R5
+drop C1 RAMP_T2A
+drop C2 RAMP_T2A
+drop C3 RAMP_T2B
+drop C4 RAMP_T2B
+drop C5 RAMP_T2C
+drop C6 RAMP_T2C
+drop C7 RAMP_T2D
+drop C8 RAMP_T2D
+drop C9 RAMP_T2E
+drop C10 RAMP_T2E
+fixed C1 -2700,-755
+fixed C2 -2612,-638
+fixed C3 -2395,-441
+fixed C4 -2292,-337
+fixed C5 -2170,-213
+fixed C6 -2075,-115
+fixed C7 -1883,88
+fixed C8 -1655,310
+fixed C9 -1447,512
+fixed C10 -1337,613
+add C1 F_C1 ramp
+add C2 F_C2 ramp
+add C3 F_C3 ramp
+add C4 F_C4 ramp
+add C5 F_C5 ramp
+add C6 F_C6 ramp
+add C7 F_C7 ramp
+add C8 F_C8 ramp
+add C9 F_C9 ramp
+add C10 F_T5 ramp
+
+# Terminal 2, south side
+fixed RAMP_NE -780,835
+lane RAMP_NE F_T6 -880,935 -1000,1048
+fixed RAMP_T2F -900,405
+lane RAMP_T2F RAMP_NE -785,520 -725,590 -685,660 -690,735
+fixed D1 -1230,295
+fixed D2 -1312,202
+lane D1 RAMP_T2F -1184,250 -1145,222 -1100,225 -1050,260
+lane D2 RAMP_T2F -1262,152 -1225,128 -1185,132 -1140,173 -1050,260
+fixed RAMP_SW -2850,-1140
+lane RAMP_SW F_SW -2985,-1005
+fixed RAMP_T2H -2660,-1290
+lane RAMP_T2H RAMP_SW -2730,-1258 -2790,-1200
+fixed D3 -2380,-850
+fixed D4 -2625,-1050
+lane D3 RAMP_T2H -2335,-898 -2305,-955 -2325,-1020 -2420,-1130 -2520,-1235 -2590,-1283
+lane D4 RAMP_T2H -2617,-1130 -2607,-1200 -2620,-1260
+
+# Terminal 1
+fixed RAMP_T1A -842,-1857
+fixed RAMP_T1B -127,-1142
+fixed A1 -670,-1440
+fixed A2 -580,-1350
+fixed A3 -478,-1235
+fixed A4 -355,-1185
+lane A1 RAMP_T1A -611,-1499 -583,-1540 -583,-1590 -611,-1627
+lane A2 RAMP_T1A -521,-1409 -493,-1450 -493,-1500 -521,-1537
+lane A3 RAMP_T1B -413,-1300 -372,-1328 -326,-1328 -285,-1300
+lane A4 RAMP_T1B -315,-1225 -285,-1246 -250,-1246 -210,-1225
+
+# the north cargo ramp, along the line that the diagram calls K
+fixed RAMP_CN 3330,5022
+lane RAMP_CN F_K 3400,5100 3423,5150 3405,5210
+fixed RAMP_CM 2660,4358
+lane RAMP_CM RAMP_CN 2833,4533 2950,4645 3085,4780 3230,4922
+fixed N1 3345,4805
+fixed N2 3215,4650
+fixed N3 3090,4510
+fixed N4 2640,4045
+lane N1 RAMP_CN 3285,4868 3255,4910 3260,4952
+lane N2 RAMP_CN 3150,4715 3110,4765 3115,4812 3150,4848 3230,4922
+lane N3 RAMP_CN 3018,4578 2975,4625 2978,4672 3015,4710 3085,4780 3230,4922
+lane N4 RAMP_CM 2555,4128 2502,4178 2495,4222 2530,4272 2595,4307
+add RAMP_CM J_J5 ramp
+line RAMP_CM J_J5 2590,4304 2500,4267 2400,4240 2300,4207 2207,4147 2100,4040 1900,3828 1600,3530 1573,3485 1568,3430
+
+# general aviation
+fixed RAMP_GN 1000,2985
+lane RAMP_GN F_F4 970,3045
+fixed GW1 985,2880
+fixed RAMP_GA 970,410
+fixed RAMP_GB 1450,890
+lane RAMP_GA RAMP_GB
+fixed GE1 800,730
+fixed GE2 945,875
+fixed GE3 1090,1020
+fixed GE4 1250,1115
+fixed GE5 1400,1230
+fixed GE6 1590,1370
+lane GE1 RAMP_GA 865,570
+lane GE2 RAMP_GA 958,720 960,560
+lane GE3 RAMP_GA 1065,800 1005,580
+lane GE4 RAMP_GB 1360,985
+lane GE5 RAMP_GB 1433,1060
+lane GE6 RAMP_GB 1550,1210 1485,1060
+fixed RAMP_NG 3390,-3590
+fixed NG1 3370,-3812
+lane NG1 RAMP_NG 3315,-3760 3295,-3715 3310,-3670
+
+# buildings whose outline on the diagram's list is off: both terminals and the cargo buildings
+building -2625,-812 -1935,-122 -1555,258 -1085,710 -1000,628 -1555,65 -1305,-125 -1510,-470 -1715,-570 -1935,-315 -2530,-895
+building -650,-965 -590,-1010 -440,-1010 -430,-1040 -540,-1120 -930,-1510 -1050,-1580 -1100,-1540 -1100,-1440
+building 3475,4665 3555,4590 3160,4205 3075,4280
+building 2885,4110 2960,4040 2680,3770 2610,3840

@@ -1110,7 +1110,7 @@ func (p *place) Where(a academy.Act) (academy.Mark, error) {
 		if r == nil {
 			return m, fmt.Errorf("no runway %q", g["runway"])
 		}
-		line([]facility.Point{f.Node(r.Ends[0].Node).P, f.Node(r.Ends[1].Node).P})
+		line([]facility.Point{r.Ends[0].P, r.Ends[1].P})
 	case g["taxiway"] != "":
 		// Its edges, each as a line of its own.
 		var ps []facility.Point

@@ -100,7 +100,7 @@ func (f *Facility) Paved(p Point, within float64) bool {
 	}
 	for i := range f.Runways {
 		r := &f.Runways[i]
-		if near(p, []Point{f.Node(r.Ends[0].Node).P, f.Node(r.Ends[1].Node).P}) <= r.WidthFt/2+within {
+		if near(p, []Point{r.Ends[0].P, r.Ends[1].P}) <= r.WidthFt/2+within {
 			return true
 		}
 	}

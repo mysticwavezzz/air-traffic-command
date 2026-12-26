@@ -555,7 +555,7 @@ func (s *Server) toThreshold(k *surveil.Track, end string) float64 {
 	if r == nil {
 		return 0
 	}
-	return f.Project(k.Lat, k.Lon).Dist(f.Node(r.Ends[i].Node).P) / 6076.12
+	return f.Project(k.Lat, k.Lon).Dist(r.Ends[i].P) / 6076.12
 }
 
 // positionName is what a position is called on the screens. All sectors of a

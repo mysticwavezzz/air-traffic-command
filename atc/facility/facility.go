@@ -44,6 +44,7 @@ type Verification string
 const (
 	Official     Verification = "official"      // taken directly from a published dataset
 	ChartDerived Verification = "chart-derived" // measured from a published chart; approximate
+	Surveyed     Verification = "surveyed"      // measured on an aerial photograph of known date and scale
 	Approximate  Verification = "approximate"   // plausible placement, not published
 	Fictional    Verification = "fictional"
 )
@@ -97,6 +98,10 @@ type RunwayEnd struct {
 	Lat     float64 `json:"lat,omitempty"`
 	Lon     float64 `json:"lon,omitempty"`
 	ElevFt  float64 `json:"elevation_ft"`
+
+	// P is where the runway ends. Its node is where aircraft get onto it,
+	// which is a little further on at most ends.
+	P Point `json:"-"`
 }
 
 type Runway struct {
@@ -376,6 +381,16 @@ func (f *Facility) index() {
 	for i := range f.Nodes {
 		f.node[f.Nodes[i].ID] = &f.Nodes[i]
 	}
+	for i := range f.Runways {
+		for j := range f.Runways[i].Ends {
+			e := &f.Runways[i].Ends[j]
+			if e.Lat != 0 || e.Lon != 0 {
+				e.P = f.Project(e.Lat, e.Lon)
+			} else if n := f.node[e.Node]; n != nil {
+				e.P = n.P
+			}
+		}
+	}
 	for i := range f.Edges {
 		e := &f.Edges[i]
 		a, b := f.node[e.From], f.node[e.To]
@@ -496,23 +511,21 @@ func (f *Facility) Lint() []string {
 			add("runway %s nodes do not run from end to end", r.ID)
 			continue
 		}
-		var length float64
 		ok := true
 		for i := 1; i < len(r.Nodes); i++ {
 			if e := f.EdgeBetween(r.Nodes[i-1], r.Nodes[i]); e == nil || e.Kind != EdgeRunway {
 				add("runway %s is broken between %s and %s", r.ID, r.Nodes[i-1], r.Nodes[i])
 				ok = false
-			} else {
-				length += e.Length
 			}
 		}
 		if !ok {
 			continue
 		}
+		length := r.Ends[0].P.Dist(r.Ends[1].P)
 		if r.LengthFt > 0 && math.Abs(length-r.LengthFt) > 0.01*r.LengthFt {
 			add("runway %s measures %.0f ft but is published as %.0f ft", r.ID, length, r.LengthFt)
 		}
-		got := f.node[r.Ends[0].Node].P.Bearing(f.node[r.Ends[1].Node].P)
+		got := r.Ends[0].P.Bearing(r.Ends[1].P)
 		if d := math.Abs(math.Mod(got-r.Ends[0].TrueHdg+540, 360) - 180); d > 2 {
 			add("runway %s bears %.1f true but is published as %.1f", r.Ends[0].ID, got, r.Ends[0].TrueHdg)
 		}

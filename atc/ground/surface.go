@@ -895,7 +895,7 @@ func (s *Surface) otherExit(a *Aircraft, by string) bool {
 		return false // it was told to, or it is too late
 	}
 	r, i := s.F.Runway(a.Runway)
-	gone := s.F.Node(r.Ends[i].Node).P.Dist(a.P)
+	gone := r.Ends[i].P.Dist(a.P)
 	need := gone + (a.Speed*a.Speed-exitSpeed*exitSpeed)/(2*0.8*landingBrake)
 	var best Exit
 	cost := math.Inf(1)
@@ -1312,7 +1312,7 @@ func (s *Surface) roll(a *Aircraft, dt float64) {
 	hdg := r.Ends[end].TrueHdg * math.Pi / 180
 	a.P.X += math.Sin(hdg) * a.Speed * dt
 	a.P.Y += math.Cos(hdg) * a.Speed * dt
-	if a.Speed >= 140*knot || a.P.Dist(s.F.Node(r.Ends[1-end].Node).P) < a.Speed*dt {
+	if a.Speed >= 140*knot || a.P.Dist(r.Ends[1-end].P) < a.Speed*dt {
 		s.Airborne(a.Callsign)
 	}
 }
@@ -1405,7 +1405,7 @@ func (s *Surface) Touchdown(callsign, typ, cwt, end, toward string, speed float6
 // to its parking soonest.
 func (s *Surface) planExit(a *Aircraft, toward string) {
 	r, end := s.F.Runway(a.Runway)
-	gone := s.F.Node(r.Ends[end].Node).P.Dist(a.P)
+	gone := r.Ends[end].P.Dist(a.P)
 	if a.P == (facility.Point{}) {
 		gone = 0
 	}
