@@ -180,6 +180,10 @@ export class Surface extends View {
     const size = Math.max(13, Math.min(34, 110 * this.scale));
     this.hits = [];
     for (const { m, p, s } of list) {
+      if (m.phase === 'vehicle') { // a square, and no strip
+        g.fillStyle = c.warn; g.save(); g.translate(s[0], s[1]); g.rotate((p[2] + this.rot * 180 / Math.PI) * Math.PI / 180); g.fillRect(-4, -5, 8, 10); g.restore();
+        g.font = `700 11px ${c.font_mono}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(m.cs, s[0] + 9, s[1]); lb.block(s[0] - 6, s[1] - 7, 52, 14); continue;
+      }
       const picked = m.cs === info.selected, idle = m.phase === 'at_stand' && !picked && !info.wants?.has(m.cs);
       g.globalAlpha = idle ? 0.45 : 1;
       plane(g, s[0], s[1], p[2] + this.rot * 180 / Math.PI, idle ? size * 0.85 : size, idle ? c.ink : m.dep ? c.field_dep : c.field_arr, picked ? c.pick : null, m.eyes && !idle);
@@ -193,7 +197,7 @@ export class Surface extends View {
     // who moves. Within each the order never changes, so that nothing jumps.
     const mode = this.o.tags === false ? 'off' : this.o.tags === true || !this.o.tags ? 'auto' : this.o.tags;
     const rank = m => m.cs === info.selected ? 0 : this.put.has(m.cs) ? 1 : info.wants?.has(m.cs) ? 2 : m.phase === 'at_stand' ? 4 : 3;
-    const shown = list.filter(({ m }) => rank(m) < 2 || !m.mute && mode !== 'off' && (m.phase !== 'at_stand' || info.wants?.has(m.cs) || mode === 'all' || this.o.near)).map(o => ({ ...o, rank: rank(o.m) })).sort((a, b) => a.rank - b.rank || (a.m.cs < b.m.cs ? -1 : 1));
+    const shown = list.filter(({ m }) => m.phase !== 'vehicle' && (rank(m) < 2 || !m.mute && mode !== 'off' && (m.phase !== 'at_stand' || info.wants?.has(m.cs) || mode === 'all' || this.o.near))).map(o => ({ ...o, rank: rank(o.m) })).sort((a, b) => a.rank - b.rank || (a.m.cs < b.m.cs ? -1 : 1));
     const inside = shown.filter(({ s }) => s[0] > 0 && s[1] > 0 && s[0] < this.w && s[1] < this.h).length, full = this.w * this.h / 21000;
     const crowded = mode === 'auto' && inside > full;
     for (const { m, s, rank } of shown) {

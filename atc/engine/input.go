@@ -410,12 +410,13 @@ func (s *Session) restrictions() []string {
 	var held []string
 	for _, f := range s.Flights() {
 		if a := s.Surf.Get(f.Callsign); f.Managed && f.Departure && a != nil && a.Phase == ground.AtStand {
-			held = append(held, f.Callsign+" to "+f.Dest+" at "+f.Filed.Ready.UTC().Format("1504"))
+			held = append(held, f.Callsign+" to "+f.Dest+" off at "+slotText(f.Slot))
 		}
 	}
 	if len(held) > 0 {
 		rs = append(rs, "under a flow program: "+strings.Join(held, ", "))
 	}
+	rs = append(rs, s.flows()...)
 	if s.shortTugs > 0 {
 		rs = append(rs, fmt.Sprintf("%d tug out of service", s.shortTugs))
 	}

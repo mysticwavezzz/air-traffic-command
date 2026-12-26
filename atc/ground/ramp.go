@@ -237,14 +237,24 @@ func (s *Surface) goAround(a *Aircraft) {
 	if o != nil && o.Around == a.Callsign {
 		return // it is being led past this one, which stays where it is
 	}
-	if a.Around == "" && o != nil && s.Now.Sub(a.BlockedSince) >= tangled && s.circle(a, 0) && s.first(a) {
+	if knot := s.knotted(a); knot && a.Around == "" && o != nil && s.first(a) {
 		// Several wait for each other all the way round, and none of them has
 		// moved for minutes. The ramp's people sort that out by hand: they
 		// walk one of them past the one in its way, on the side with more
 		// room, while that one stays where it is.
-		a.Around, a.AroundSide = o.Callsign, passing
-		if left := s.clearance(a, -passing); left > s.clearance(a, passing) {
-			a.AroundSide = -passing
+		right, left := s.clearance(a, o.Aside+aroundGap), 0.0
+		if !slices.ContainsFunc(s.order, func(c string) bool {
+			b := s.aircraft[c]
+			return b != a && b != o && b.Speed > 0 && s.onRamp(b) && s.opposed(a, b)
+		}) { // nobody comes that way
+			left = s.clearance(a, o.Aside-aroundGap)
+		}
+		if max(left, right) < 0.9*roomSide {
+			return // not until there is more room
+		}
+		a.Around, a.AroundSide = o.Callsign, o.Aside+aroundGap
+		if left > right {
+			a.AroundSide = o.Aside - aroundGap
 		}
 		s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node(), "knot", "true")
 		return
@@ -259,7 +269,9 @@ func (s *Surface) goAround(a *Aircraft) {
 		if i := slices.Index(a.Path, o.Node()); i > 0 && i-1 <= a.Leg && i >= a.Leg && i+1 < len(a.Path) && (s.F.Node(a.Path[i+1]).Kind == facility.KindParking || s.circle(a, stuck)) {
 			// Or several wait for each other all the way round.
 			a.Around, a.AroundSide = o.Callsign, passing
-			if s.F.Node(a.Path[i+1]).Kind != facility.KindParking && s.clearance(a, aroundGap) >= roomSide {
+			if o.Aside > 10 {
+				a.AroundSide = -passing
+			} else if s.F.Node(a.Path[i+1]).Kind != facility.KindParking && s.clearance(a, aroundGap) >= roomSide {
 				a.AroundSide = aroundGap
 			}
 			s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node())
@@ -282,6 +294,20 @@ func (s *Surface) goAround(a *Aircraft) {
 	}
 	a.Around, a.AroundSide = o.Callsign, side
 	s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node())
+}
+
+// knotted reports whether an aircraft has been in a circle of ones that wait for
+// each other for long. How long each has waited says little: a line that moves
+// up is a long wait as well, and sorts itself out.
+func (s *Surface) knotted(a *Aircraft) bool {
+	if !s.circle(a, 0) {
+		a.Tangled = time.Time{}
+		return false
+	}
+	if a.Tangled.IsZero() {
+		a.Tangled = s.Now
+	}
+	return s.Now.Sub(a.Tangled) >= tangled
 }
 
 // first reports whether an aircraft is the one of its circle that is led out:
@@ -415,7 +441,7 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		if s.leads(o, a) && slices.Contains(o.Path[o.Leg:], n) {
 			return c // it is ahead
 		}
-		if slices.Contains(o.Boxes, n) && !(s.through(a, n) && s.through(o, n) && s.opposed(a, o) && s.clearOf(a, o, n)) {
+		if slices.Contains(o.Boxes, n) && !(s.through(a, n) && s.through(o, n) && a.AroundSide > -10 && o.AroundSide > -10 && s.opposed(a, o) && s.clearOf(a, o, n)) {
 			return c
 		}
 		if !s.isBox(n) && s.onRamp(o) && o.Node() == n && o.next() != "" && o.Along < boxStop && !slices.Contains(a.Path, o.next()) {

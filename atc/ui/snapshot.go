@@ -119,6 +119,8 @@ type flight struct {
 	Wants     string    `json:"wants,omitempty"`
 	WantsAt   time.Time `json:"wants_at,omitzero"`
 	Ready     time.Time `json:"ready,omitzero"`
+	Slot      time.Time `json:"slot,omitzero"` // when it may take off, under a flow program
+	NoGate    bool      `json:"no_gate,omitempty"`
 	Lost      bool      `json:"lost,omitempty"` // no radio contact
 	Miles     float64   `json:"miles"`
 	Seconds   float64   `json:"seconds,omitempty"`
@@ -357,7 +359,7 @@ func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 	v := flight{Callsign: f.Callsign, ATIS: f.HasATIS, ToName: shortest(f.Filed.DestNames), Said: f.Said(), Type: f.Type, CWT: f.CWT, From: f.Origin, To: f.Dest, Departure: f.Departure, Phase: string(f.Phase),
 		Runway: f.Runway, StandID: f.Stand, Squawk: f.Filed.Squawk, Altitude: f.Filed.Altitude, Cruise: f.Filed.Cruise, SID: f.Filed.Procedure,
 		Exit: f.Filed.Exit, Route: f.Filed.Route, Owner: g.Board.Owners[f.Callsign], Cleared: f.Crew.Cleared, Confirmed: f.Crew.Confirmed,
-		Landing: f.Crew.Landing, Wants: string(f.Request), Ready: f.Filed.Ready, Lost: g.Silent(f)}
+		Landing: f.Crew.Landing, Wants: string(f.Request), Ready: f.Filed.Ready, Slot: f.Slot, NoGate: f.GateBusy != "", Lost: g.Silent(f)}
 	if k := g.Seen(f.Callsign); k != nil && f.Phase == engine.Final {
 		v.Miles = round(s.toThreshold(k, f.Runway), 1)
 		v.Seconds = round(v.Miles/max(60, k.Speed)*3600, 0)
@@ -446,6 +448,9 @@ func (s *Server) surface(v *shift) {
 			}
 		}
 		v.Surface = append(v.Surface, x)
+	}
+	for _, c := range g.Vehicles() { // the tower sees them
+		v.Surface = append(v.Surface, mark{Callsign: c.ID, X: round(c.P.X, 1), Y: round(c.P.Y, 1), Heading: round(c.Heading, 0), Phase: "vehicle", Type: c.Name, Seen: true})
 	}
 	slices.SortFunc(v.Surface, func(a, b mark) int { return strings.Compare(a.Callsign, b.Callsign) })
 }

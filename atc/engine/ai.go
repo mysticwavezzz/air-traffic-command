@@ -56,9 +56,9 @@ func (s *Session) controllers() {
 			case "delivery":
 				acted = s.delivers(who, pos)
 			case "ground":
-				acted = s.position("delivery") == "" && s.delivers(who, pos) || s.grounds(who, pos)
+				acted = s.answersVehicles(who, pos) || s.position("delivery") == "" && s.delivers(who, pos) || s.grounds(who, pos)
 			case "tower":
-				acted = s.towers(who, pos)
+				acted = s.answersVehicles(who, pos) || s.towers(who, pos)
 			case "approach":
 				acted = s.answersAir(who, pos) || s.passes(who, pos)
 			}
@@ -307,6 +307,12 @@ func (s *Session) grounds(who, pos string) bool {
 				return s.tell(who, f, o)
 			}
 		case pilot.NeedParking, pilot.NeedReturn:
+			if f.GateBusy != "" && !s.pressed(f) {
+				if f.unanswered() {
+					return s.tell(who, f, order.Order{Kind: order.StandBy})
+				}
+				continue
+			}
 			if s.standFor(f) != nil {
 				continue
 			}
@@ -663,7 +669,7 @@ func (s *Session) towers(who, pos string) bool {
 		if s.gap(st) < s.toRoll(a) || s.inTheWay() != "" {
 			continue
 		}
-		if !s.Stopped() && !s.elsewhere(f) && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
+		if !s.Stopped() && !s.elsewhere(f) && !s.waitsForSlot(f) && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
 			return s.tell(who, f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind})
 		}
 	}
@@ -698,7 +704,7 @@ func (s *Session) towers(who, pos string) bool {
 			}
 			continue
 		}
-		if s.Stopped() || s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
+		if s.Stopped() || s.waitsForSlot(f) || s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
 			continue
 		}
 		at := ""

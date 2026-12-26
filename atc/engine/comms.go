@@ -63,6 +63,9 @@ func (s *Session) runwayEnds() []string {
 // Interpret says what a transmission by somebody would be taken to mean. It
 // changes nothing.
 func (s *Session) Interpret(who, text string, heard float64) radio.Result {
+	if r := s.forVehicle(who, text); r != nil {
+		return *r
+	}
 	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
 	if r.Status == radio.OK {
 		s.sense(&r)
@@ -203,6 +206,9 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	if len(orders) == 0 {
 		return nil, fmt.Errorf("no instruction")
 	}
+	if v := s.vehicle(callsign); v != nil && orders[0].Kind == order.Vehicle {
+		return s.instructVehicle(who, v, orders[0], text)
+	}
 	f := s.flights[callsign]
 	pos := s.radarOf(callsign)
 	if f != nil {
@@ -276,7 +282,12 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 		// Whatever it was about to do can wait until it has heard this.
 		f.dueAt = s.Now().Add(radio.Duration(text) + 2*time.Second)
 	}
-	t := radio.Transmission{ID: int(ev.Seq), Speaker: radio.Controller, From: pos, To: callsign, Text: text, Orders: orders, Ref: cl.ID}
+	s.transmits(who, pos, radio.Transmission{ID: int(ev.Seq), Speaker: radio.Controller, From: pos, To: callsign, Text: text, Orders: orders, Ref: cl.ID})
+	return cl, nil
+}
+
+// transmits puts what a controller says on the air.
+func (s *Session) transmits(who, pos string, t radio.Transmission) {
 	if s.spoken > 0 {
 		// It has been said already, in real time.
 		for _, x := range s.Channels[pos].Said(t, s.spoken, s.Now()) {
@@ -287,7 +298,6 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	} else if k := c.Key(t, s.Now()); k.Blocked {
 		s.heard(*k) // by nobody
 	}
-	return cl, nil
 }
 
 func seconds(x float64) time.Duration { return time.Duration(x * float64(time.Second)) }
@@ -455,6 +465,16 @@ func (s *Session) heard(t radio.Transmission) {
 	s.log(typ, src, t.From, t.To, map[string]string{"channel": t.Channel, "text": t.Text, "ref": t.Ref,
 		"seconds": strconv.FormatFloat(t.End.Sub(t.Start).Seconds(), 'f', 1, 64)})
 
+	if v := s.vehicle(t.To); v != nil && t.Speaker == radio.Controller {
+		s.toDriver(v, t)
+		return
+	}
+	if v := s.vehicle(t.From); v != nil {
+		if t.Blocked && v.State == "waiting" {
+			v.Asked, v.Asks = s.Now().Add(-80*time.Second), max(0, v.Asks-1) // again soon
+		}
+		return
+	}
 	if t.Speaker == radio.Controller {
 		s.toCrew(t)
 		return
@@ -462,7 +482,7 @@ func (s *Session) heard(t radio.Transmission) {
 	f := s.flights[t.From]
 	if c := s.cockpits[t.From]; c != nil && t.Speaker == radio.PilotRequest {
 		switch n := pilot.Need(t.Ref); n {
-		case pilot.NeedDeviation, pilot.NeedFuel, pilot.NeedPriority, pilot.NeedDivert, pilot.NeedHigher, pilot.NeedOnCourse:
+		case pilot.NeedDeviation, pilot.NeedFuel, pilot.NeedPriority, pilot.NeedDivert, pilot.NeedHigher, pilot.NeedOnCourse, pilot.NeedRide, pilot.NeedTime:
 			if t.Blocked {
 				c.AskedAt = s.Now().Add(-35 * time.Second) // again soon
 			} else {
@@ -693,6 +713,10 @@ func (s *Session) radar(t radio.Transmission) {
 		c.wrong, c.wrongAt, c.lapse, c.watched = "", time.Time{}, "", false // this may be the correction
 		switch {
 		case c.Request == pilot.NeedHigher && !strings.Contains(said, "C"):
+		case c.Request == pilot.NeedTime && strings.ContainsAny(said, "HLR"):
+			c.Request, c.Rushed = "", false // it gets its time
+		case c.Request == pilot.NeedRide && strings.ContainsAny(said, "CD"):
+			c.Request = ""
 		case c.Request == pilot.NeedOnCourse || c.Request == pilot.NeedHigher || strings.ContainsAny(said, "HLR"):
 			c.Request = ""
 		}
@@ -789,6 +813,12 @@ func (s *Session) view(f *Flight) pilot.View {
 	v.Alone = a.Phase == ground.AtStand && s.alone(f)
 	v.Approved = !f.Approved.IsZero()
 	v.Onto = ""
+	if !f.Slot.IsZero() {
+		v.Slot = slotText(f.Slot)
+	}
+	if n := s.F.Node(f.GateBusy); n != nil {
+		v.GateBusy, v.GateIn = strings.ToLower(n.Label), max(2, int(f.GateTill.Sub(s.Now()).Minutes()))
+	}
 	if a.Phase == ground.AtStand {
 		v.Onto = ground.PushOnto(s.F, f.Stand)
 	}

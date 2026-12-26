@@ -56,6 +56,12 @@ type Cockpit struct {
 	level       time.Time // since when it has been level below where it wants to be
 	turned      time.Time // since when it has been on a heading
 	watched     bool
+
+	Lower    int       `json:"lower,omitempty"` // the altitude it would like for a better ride
+	Bumps    int       `json:"bumps,omitempty"` // how often it has asked for one
+	bumpy    time.Time // since when it has been rough
+	Rushed   bool      `json:"rushed,omitempty"` // it has not had the time to prepare the approach
+	Prepared time.Time `json:"prepared,omitzero"`
 }
 
 // Deviation is an aircraft that does something other than it was cleared to.
@@ -144,6 +150,9 @@ func (s *Session) flightDecks() {
 			s.weather(c, t, storms)
 			if !arriving && t.Ours {
 				s.wishes(c, t)
+			}
+			if t.Ours {
+				s.comfort(c, t, arriving)
 			}
 		}
 	}
@@ -236,6 +245,53 @@ func (s *Session) wishes(c *Cockpit, t Target) {
 		s.airAsk(c, t, pilot.NeedHigher, "level at "+altitude(d.Altitude)+", any chance of higher?")
 	case now.Sub(c.turned) > patience+time.Minute:
 		s.airAsk(c, t, pilot.NeedOnCourse, "when able we'd like on course")
+	}
+}
+
+// rough says whether the air is rough at an altitude, by the wind near the
+// ground, the storms around and the hour: in layers of some thousand feet that
+// come and go. The weather data has no turbulence, so this is an assumption.
+func (s *Session) rough(t Target) bool {
+	w := s.Air.Weather()
+	p := 0.03 + math.Max(0, float64(max(w.Gust, w.WindKnots)-14))*0.012
+	for _, st := range s.Air.Storms() {
+		a, b := s.F.Project(st.Lat, st.Lon), s.F.Project(t.Lat, t.Lon)
+		if a.Dist(b)/feetPerMile < st.Radius+25 {
+			p += 0.15
+			break
+		}
+	}
+	layer := fmt.Sprint("rough ", int(t.Altitude/4000), s.Now().Unix()/2400)
+	return float64(s.stable("air", layer)%1000)/1000 < min(p, 0.4)
+}
+
+// comfort has crews ask for smoother air, and for time when the runway was
+// changed on them late.
+func (s *Session) comfort(c *Cockpit, t Target, arriving bool) {
+	now := s.Now()
+	if c.Request != "" || c.Avoiding || c.Trouble != "" || c.Declared != "" || !c.AskedAt.IsZero() && now.Sub(c.AskedAt) < 6*time.Minute {
+		return
+	}
+	d := c.Deck
+	if arriving && !s.turned.IsZero() && s.turned.After(now.Add(-4*time.Minute)) && c.Prepared.Before(s.turned) && t.Final < 30 && t.Final > 8 {
+		c.Prepared = now
+		if c.Traits.Experience < 0.55 || d.Workload > 0.7 {
+			c.Rushed = true
+			s.airAsk(c, t, pilot.NeedTime, "we need a few more minutes to set up for the new runway")
+		}
+		return
+	}
+	if d.Vertical == "ALT" && d.Altitude > 9000 && c.Bumps < 2 && s.rough(t) {
+		if c.bumpy.IsZero() {
+			c.bumpy = now
+		}
+		if now.Sub(c.bumpy) > time.Duration(60+240*c.Traits.Patience)*time.Second {
+			c.bumpy, c.Bumps = time.Time{}, c.Bumps+1
+			c.Lower = (d.Altitude - 4000) / 1000 * 1000
+			s.airAsk(c, t, pilot.NeedRide, "we're getting "+[]string{"light chop", "moderate chop", "a rough ride"}[int(s.stable(c.Callsign, "ride"))%3]+" at "+altitude(d.Altitude)+", any chance of lower?")
+		}
+	} else {
+		c.bumpy = time.Time{}
 	}
 }
 
@@ -409,7 +465,13 @@ func (s *Session) airAnswer(t radio.Transmission) bool {
 		text = "roger, we have a few more minutes, then we have to go"
 	case need == pilot.NeedDeviation && k == order.Unable:
 		text = "roger, we'll need a turn soon"
-	case need == pilot.NeedHigher || need == pilot.NeedOnCourse:
+	case need == pilot.NeedTime:
+		c.Rushed = k != order.Approve
+		text = "thanks, we'll be ready"
+		if c.Rushed {
+			text = "roger, we'll do our best"
+		}
+	case need == pilot.NeedHigher || need == pilot.NeedOnCourse || need == pilot.NeedRide:
 		text = "roger, thanks"
 		if k == order.StandBy {
 			text = "standing by"
@@ -465,8 +527,14 @@ func (s *Session) answersAir(who, pos string) bool {
 				o.Kind, o.Text = order.Unable, "traffic"
 			}
 		}
-		if c.Request == pilot.NeedDivert {
+		if c.Request == pilot.NeedDivert || c.Request == pilot.NeedTime {
 			o.Kind = order.Approve
+		}
+		if c.Request == pilot.NeedRide {
+			o.Kind, o.Text = order.Unable, "traffic"
+			if cmd := "D" + strconv.Itoa(c.Lower/100); c.Lower > 0 && s.Air.Check(c.Callsign, cmd) {
+				o = order.Order{Kind: order.Radar, Text: cmd}
+			}
 		}
 		if s.advise != nil {
 			s.advise.Kind, s.advise.Callsign, s.advise.Orders = DoInstruct, c.Callsign, []order.Order{o}
@@ -640,6 +708,10 @@ func (s *Session) unstable(f *Flight) string {
 	c := s.cockpits[f.Callsign]
 	if c == nil || f.Miles > 2.6 || f.Miles < 1.2 {
 		return ""
+	}
+	if c.Rushed && s.of(f.Callsign, "rushed") < 0.35 {
+		c.Rushed = false
+		return "unstable, not configured in time"
 	}
 	l := s.Air.Limits(f.Type)
 	if c.Deck.Speed > l.Approach+35 && c.Deck.Speed > 100 {

@@ -84,6 +84,12 @@ func adm(id, title, section, summary string, st Status, sev Severity, enforced b
 
 // Rules is the registry.
 var Rules = []Rule{
+	faa("vehicle-runway", "Vehicles on runways", "3-1-3, 3-7-1",
+		"A vehicle goes onto a runway only when the controller says so, with the tower's agreement, and nobody lands or departs until it has reported clear.",
+		Simplified, Major, true, "ground", "tower", "runway"),
+	faa("flow-time", "Departure times of traffic management", "4-3-4",
+		"A flight with an expect departure clearance time takes off no more than five minutes before and five minutes after it.",
+		Simplified, Minor, true, "tower", "ground", "coordination"),
 	faa("taxi-route", "Taxi clearances name the runway and route", "3-7-2",
 		"A taxi clearance gives the departure runway, or the point to taxi to, and the route. It does not authorize crossing or entering any runway on the way.",
 		Verified, Minor, true, "ground", "taxi"),

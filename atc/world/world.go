@@ -179,6 +179,7 @@ type World struct {
 	People    []*Person  `json:"people,omitempty"`
 	Projects  []*Project `json:"projects,omitempty"`
 	Yesterday float64    `json:"yesterday,omitempty"` // share that was on time in the last daily summary
+	Told      []told     `json:"told,omitempty"`      // what has been in the bulletin of late
 	Bulletin  []*Item    `json:"bulletin,omitempty"`
 	Days      []Day      `json:"days,omitempty"`
 	Next      int        `json:"next"` // number of the next leg
@@ -268,6 +269,7 @@ func (w *World) step() {
 	w.settle()
 	if w.Now.Minute() == 0 {
 		w.hourly()
+		w.airlines()
 	}
 }
 

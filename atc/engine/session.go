@@ -82,8 +82,10 @@ type Flight struct {
 	Approved  time.Time `json:"push_approved,omitzero"`
 	tuned     time.Time // since when it has been on its frequency
 	tail      string    // where it was told to point it
-	Managed   bool      `json:"managed,omitempty"` // under a traffic management program
-	Slot      time.Time `json:"slot,omitzero"`     // when it may take off, within some minutes
+	Managed   bool      `json:"managed,omitempty"`   // under a traffic management program
+	Slot      time.Time `json:"slot,omitzero"`       // when it may take off, within some minutes
+	GateBusy  string    `json:"gate_busy,omitempty"` // the gate that it is to have, and somebody is still at
+	GateTill  time.Time `json:"gate_till,omitzero"`
 	GoArounds int       `json:"go_arounds,omitempty"`
 
 	// Miles is the distance to the runway on final, and Seconds the time.
@@ -161,6 +163,8 @@ type Config struct {
 	Player    string
 	Role      policy.Role
 	Positions []string
+	// Field has vehicles that need the runways now and then.
+	Field bool
 	// Online is who works on a simulated network, and when.
 	Online []Login
 	// InCharge has the player supervise the shift besides working in it.
@@ -205,13 +209,20 @@ type Session struct {
 	aiBusy               map[string]time.Time
 	// promised holds the routes that AI ground has given out lately.
 	promised map[string]promise
-	rang     map[string]time.Time // when the player was called about a position
-	metrics  Metrics
-	advise   *Input               // set while a suggestion is worked out
-	waits    bool                 // set while somebody transmits who listens first
-	spoken   time.Duration        // set while something said into a microphone is dealt with
-	ago      time.Duration        // since the key was let go
-	keyed    map[string]time.Time // who holds the key down, and since when
+
+	vehicles   []*Vehicle
+	newsOf     map[string]bool
+	turned     time.Time            // when the runways in use were last changed
+	fieldAfter time.Time            // no vehicle comes before that
+	swept      time.Time            // when the snow was last removed
+	troubled   string               // the runway that somebody landed on in an emergency
+	rang       map[string]time.Time // when the player was called about a position
+	metrics    Metrics
+	advise     *Input               // set while a suggestion is worked out
+	waits      bool                 // set while somebody transmits who listens first
+	spoken     time.Duration        // set while something said into a microphone is dealt with
+	ago        time.Duration        // since the key was let go
+	keyed      map[string]time.Time // who holds the key down, and since when
 	// Broadcasts are the versions of the ATIS so far, oldest first.
 	Broadcasts []ATIS
 	// Eyes is what the sensors make of the traffic. told holds the crews that
@@ -455,6 +466,7 @@ func (s *Session) Step() {
 		}
 	}
 	s.rampWork()
+	s.field()
 	s.crews()
 	s.Board.ExpireAfter(90*time.Second, s.Now())
 	s.Board.ExpireCalls(s.Now())
@@ -473,6 +485,10 @@ func (s *Session) Step() {
 	}
 	if s.metrics.Ticks%20 == 0 {
 		s.network()
+		s.gateWork()
+	}
+	if s.metrics.Ticks%60 == 30 {
+		s.flowNews()
 	}
 	if s.metrics.Ticks%300 == 0 {
 		s.chooseFlow()
@@ -544,6 +560,9 @@ func (s *Session) chooseFlow() {
 	}
 	if best == was {
 		return
+	}
+	if was != "" {
+		s.turned = s.Now()
 	}
 	// Whoever has not been told a runway yet gets a new one.
 	for _, f := range s.Flights() {
@@ -669,7 +688,7 @@ func (s *Session) park(f *Flight) bool {
 			}
 		}
 	}
-	f.Stand = s.freeStand(f.Area)
+	f.Stand = s.gateFor(f)
 	if f.Stand == "" {
 		return false
 	}

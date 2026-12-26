@@ -391,3 +391,14 @@ func ICAO(iata string) string {
 	}
 	return ""
 }
+
+// Flows lists the traffic management programs that are in force.
+func (b *bridge) Flows() []engine.Flow {
+	var fs []engine.Flow
+	for _, p := range b.w.Programs {
+		if !p.Over && p.Airport != b.w.Net.Home {
+			fs = append(fs, engine.Flow{ID: p.ID, Airport: p.Airport, Text: p.Advisory()})
+		}
+	}
+	return fs
+}

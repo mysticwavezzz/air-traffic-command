@@ -61,7 +61,10 @@ type View struct {
 	Workload float64
 	Gusts    bool // near what the aircraft can take
 	Parking  string
-	Approved bool // the pushback is approved and waits for the ramp
+	Approved bool   // the pushback is approved and waits for the ramp
+	Slot     string // the time it was given to take off, 1534
+	GateBusy string // the gate it is to have, if somebody is still there
+	GateIn   int    // minutes until it expects to have one
 	// Listen tells what they have heard on the frequency lately. It may be
 	// nil, for a crew that has heard nothing.
 	Listen func(Need, time.Time) Heard
@@ -106,6 +109,8 @@ const (
 	NeedDivert    Need = "diversion"
 	NeedHigher    Need = "higher"    // it has been level below its cruising altitude for long
 	NeedOnCourse  Need = "on_course" // it has been on a heading for long
+	NeedRide      Need = "ride"      // out of rough air
+	NeedTime      Need = "time"      // to prepare for another runway
 )
 
 // Crew is the state of one flight deck.
@@ -137,6 +142,8 @@ type Crew struct {
 	Stood     time.Time `json:"stood_by,omitzero"`
 	Number    int       `json:"number,omitempty"`
 	Expect    time.Time `json:"expect,omitzero"`
+	GateNews  string    `json:"gate_news,omitempty"` // what its operator has just told it about its gate
+	SaidSlot  bool      `json:"said_slot,omitempty"`
 	Reminded  int       `json:"reminded,omitempty"` // since then
 	mentioned string    // the information letter in the call that is on its way
 	History   []string  `json:"history,omitempty"`
@@ -408,18 +415,22 @@ func (c *Crew) phrase(n Need, v View, first bool, h Heard) string {
 		}
 		return "just checking on our " + what[n]
 	}
+	slot := ""
+	if v.Slot != "" && !c.SaidSlot && (n == NeedPush || n == NeedTaxi) {
+		slot, c.SaidSlot = ", our wheels up time is "+v.Slot, true
+	}
 	switch n {
 	case NeedClearance:
 		return "at " + v.Parking + ", IFR clearance" + atis
 	case NeedPush:
 		if v.Onto != "" {
-			return "at " + v.Parking + ", ready to push onto taxiway " + v.Onto + atis
+			return "at " + v.Parking + ", ready to push onto taxiway " + v.Onto + slot + atis
 		}
-		return "at " + v.Parking + ", ready to push" + atis
+		return "at " + v.Parking + ", ready to push" + slot + atis
 	case NeedReturn:
 		return "we need to go back to the gate, we have " + v.Back
 	case NeedTaxi:
-		return "ready to taxi" + atis
+		return "ready to taxi" + slot + atis
 	case NeedTakeoff:
 		return "holding short of runway " + v.Runway + ", ready"
 	case NeedEstimate:
@@ -431,6 +442,14 @@ func (c *Crew) phrase(n Need, v View, first bool, h Heard) string {
 	case NeedWind:
 		return "wind check"
 	case NeedParking:
+		if v.GateBusy != "" {
+			return "clear of runway " + v.Runway + ", " + v.GateBusy + " is still occupied, can we hold here for about " + digit(v.GateIn) + " minutes?"
+		}
+		if c.GateNews != "" {
+			news := c.GateNews
+			c.GateNews = ""
+			return news + "taxi to " + v.Parking
+		}
 		return "clear of runway " + v.Runway + ", taxi to parking"
 	case NeedProgress:
 		return "stopped for traffic"

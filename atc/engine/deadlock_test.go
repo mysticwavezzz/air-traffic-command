@@ -25,7 +25,7 @@ func TestRampsKeepMoving(t *testing.T) {
 		rwy := []string{"2", "20", "16", "34"}[i%4]
 		t.Run(fmt.Sprintf("%s-%d", rwy, i), func(t *testing.T) {
 			t.Parallel()
-			led := 0
+			led, since := 0, map[string]time.Time{}
 			air := NewSynthetic(start, uint64(5000+i), rwy)
 			air.Interval, air.Max = time.Duration(70+5*(i%6))*time.Second, 70
 			s, err := New(Config{Facility: f, Air: air, Ramp: true, PushControl: i%3 == 0, Seed: uint64(i), Mode: policy.Sandbox, ErrorRate: float64(i % 3)})
@@ -35,7 +35,11 @@ func TestRampsKeepMoving(t *testing.T) {
 			for range 100 * 60 {
 				s.Step()
 				for _, a := range s.Surf.All() {
-					if a.Blocked == "traffic" && s.Now().Sub(a.BlockedSince) > 12*time.Minute && inCircle(s, a) {
+					if a.Blocked != "traffic" || !inCircle(s, a) {
+						delete(since, a.Callsign)
+					} else if since[a.Callsign].IsZero() {
+						since[a.Callsign] = s.Now()
+					} else if s.Now().Sub(since[a.Callsign]) > 8*time.Minute {
 						for _, a := range s.Surf.All() {
 							if a.Phase != ground.AtStand {
 								t.Logf("%s %s at %s+%.0f aside %.0f around %q blocked %q by %s since %s boxes %v path %v", a.Callsign, a.Phase, a.Node(), a.Along, a.Aside, a.Around, a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Boxes, a.Path[a.Leg:])

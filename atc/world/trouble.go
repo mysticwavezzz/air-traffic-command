@@ -114,12 +114,12 @@ func (w *World) trouble() {
 		}
 		if t.Event == 0 && !t.From.After(w.Now) {
 			t.Event = w.log("trouble.began", t.ID, data()).Seq
-			if t.Major || t.Airport == w.Net.Home || t.Severity >= 2 && w.tally(t, w.Now, t.To).legs > 0 {
+			if (t.Major || t.Airport == w.Net.Home || t.Severity >= 2 && w.tally(t, w.Now, t.To).legs > 0) && w.worth(t) {
 				w.post(headline(t), w.begins(t), w.scope(t), t.Event)
 			}
 		}
 		// A trouble that takes most of a day is reported on once more.
-		if t.Event != 0 && !t.Over && t.Severity >= 2 && t.To.Sub(t.From) >= 8*time.Hour && w.Now.Equal(t.From.Add(t.To.Sub(t.From)/2).Truncate(Tick)) && w.tally(t, t.From, w.Now).legs > 0 {
+		if t.Event != 0 && !t.Over && t.Severity >= 2 && t.To.Sub(t.From) >= 8*time.Hour && w.Now.Equal(t.From.Add(t.To.Sub(t.From)/2).Truncate(Tick)) && w.followed(t) && w.tally(t, t.From, w.Now).legs > 0 {
 			w.post("Update: "+t.Text, w.goesOn(t), w.scope(t), t.Event)
 		}
 		if t.Event != 0 && !t.Over && !t.To.After(w.Now) {

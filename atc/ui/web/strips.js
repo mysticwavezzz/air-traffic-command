@@ -9,7 +9,7 @@ export const strips = {
   rack() {
     if (this.kind === 'approach') return;
     const notes = this.p.notes ||= {}, bays = this.bays().map(b => ({ ...b, list: this.sorted(b) }));
-    const key = f => [f.cs, f.rwy, f.route, f.sq, f.alt, f.stand, f.wants, f.wants_at, f.landing, f.phase, f.ground, f.miles && Math.round(f.miles * 2), f.taxi, f.grants, f.awaits, f.holds, f.confirmed, f.cleared, f.pending, f.lost, f.readback, notes[f.cs]];
+    const key = f => [f.cs, f.rwy, f.route, f.sq, f.alt, f.stand, f.slot, f.no_gate, f.wants, f.wants_at, f.landing, f.phase, f.ground, f.miles && Math.round(f.miles * 2), f.taxi, f.grants, f.awaits, f.holds, f.confirmed, f.cleared, f.pending, f.lost, f.readback, notes[f.cs]];
     if (this.editing) return; // somebody writes on a strip
     if (this.kind === 'delivery') this.detail();
     mount(this.el.rack, JSON.stringify([bays.map(b => [b.name, b.list.map(key)]), this.selected]), () => bays.map(b => h('section.bay' + (b.list.length ? '' : '.none'), { 'aria-label': b.name, ondragover: e => { if (this.carried) e.preventDefault(); }, ondrop: e => this.dropped(e, b) },
@@ -79,12 +79,12 @@ export const strips = {
     const frame = { 'data-cs': f.cs, draggable: 'true', ondragstart: e => { this.carried = f.cs; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f.cs); }, ondragend: () => { this.carried = null; } };
     const kind = 'div.strip.' + (f.dep ? 'dep' : 'arr') + (on ? '.on' : '') + (need ? '.asks' : '');
     if (del) return h(kind, frame, id,
-      h('span.col', h('b', f.sq || '----'), h('small', f.ready ? 'P' + zulu(f.ready).replace(':', '') : 'P----'), h('small', alts[1])),
+      h('span.col', h('b', f.sq || '----'), h('small' + (f.slot ? '.edct' : ''), f.slot ? 'E' + zulu(f.slot).replace(':', '') : f.ready ? 'P' + zulu(f.ready).replace(':', '') : 'P----'), h('small', alts[1])),
       h('span.col', h('b', bare(f.from) || bare(app.field.id)), h('small', 'RWY'), h('small', f.rwy || '--')),
       h('span.way', h('b', f.route?.startsWith(f.sid || ' ') ? f.route : [f.sid, f.route].filter(Boolean).join(' ') || 'DIRECT'), h('b.to', bare(f.to))), boxes(6), state);
     return h(kind, frame, id,
       h('span', h('b', f.dep ? f.sq || '----' : bare(f.from)), h('small', f.dep ? alts.join('/') : 'from')),
-      h('span', h('b', f.dep ? bare(f.to) : stand(f.stand) || '–'), h('small', f.dep ? f.sid || f.exit || 'direct' : 'stand')),
+      h('span', h('b', f.dep ? bare(f.to) : stand(f.stand) || '–'), f.slot && f.dep ? h('small.edct', { title: 'It may take off from five minutes before until five minutes after this time' }, 'EDCT ' + zulu(f.slot).replace(':', '')) : h('small', f.dep ? f.sid || f.exit || 'direct' : f.no_gate ? 'occupied' : 'stand')),
       h('span.rw', h('b', f.rwy || '–')), boxes(3), state);
   },
   /** Beside the strips of clearance delivery: the whole flight plan, and what

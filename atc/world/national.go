@@ -60,7 +60,8 @@ func (w *World) national() {
 // nothing worth telling is left out.
 func (w *World) after(t *Trouble) {
 	n := w.tally(t, t.From, t.To.Add(2*time.Hour))
-	if !t.Major && n.late+n.cancelled+n.diverted < 8 && !w.covers(t, w.Net.Home) {
+	// What was not worth telling when it began is, if it did a lot of harm.
+	if bad := n.late + n.cancelled + n.diverted; !t.Major && (bad < 8 && !w.covers(t, w.Net.Home) || !w.followed(t) && bad < 30) {
 		return
 	}
 	e := w.log("event.closed", t.ID, map[string]string{"text": t.Text, "delayed": fmt.Sprint(n.late), "cancelled": fmt.Sprint(n.cancelled), "diverted": fmt.Sprint(n.diverted)}, t.Event)

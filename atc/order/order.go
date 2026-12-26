@@ -34,6 +34,7 @@ const (
 	SayAgain        Kind = "say_again"
 	Say             Kind = "say" // asks the crew: Text is fuel, souls, intentions, conditions or gate
 	StandBy         Kind = "stand_by"
+	Vehicle         Kind = "vehicle" // not to an aircraft; Text is what it may do
 	Unable          Kind = "unable"
 	Approve         Kind = "approve" // what the crew asked for
 	Roger           Kind = "roger"

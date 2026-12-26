@@ -91,6 +91,8 @@ type Aircraft struct {
 	Aside      float64  `json:"aside_ft,omitempty"`
 	Around     string   `json:"around,omitempty"`
 	AroundSide float64  `json:"around_side_ft,omitempty"`
+	// Tangled is since when it has been in a circle of ones that wait for each other.
+	Tangled time.Time `json:",omitzero"`
 
 	// P is where the aircraft is. While External is set, the airborne
 	// simulation moves it.
@@ -538,6 +540,18 @@ func (s *Surface) Occupants(runway string) []Token {
 	return slices.Clone(s.tokens[r.ID])
 }
 
+// Occupy notes that something else than an aircraft is on a runway, and Vacate
+// that it has left.
+func (s *Surface) Occupy(runway, name string) {
+	if !slices.ContainsFunc(s.tokens[runway], func(t Token) bool { return t.Callsign == name }) {
+		s.tokens[runway] = append(s.tokens[runway], Token{name, Cross, s.Now})
+	}
+}
+
+func (s *Surface) Vacate(runway, name string) {
+	s.tokens[runway] = slices.DeleteFunc(s.tokens[runway], func(t Token) bool { return t.Callsign == name })
+}
+
 // occupying lists the runways whose protected area the aircraft is in.
 func (s *Surface) occupying(a *Aircraft) []string {
 	if a.External {
@@ -847,7 +861,7 @@ func (s *Surface) minds(a, o *Aircraft) bool {
 	if s.inMovementArea(o) {
 		return true
 	}
-	if !s.onRamp(o) || a.Around == o.Callsign || o.Phase == Pushing && o.Along == 0 || s.opposed(a, o) {
+	if !s.onRamp(o) || a.Around == o.Callsign || o.Phase == Pushing && o.Along == 0 || s.opposed(a, o) && o.AroundSide > -10 { // one that is led past another needs the whole width
 		return false
 	}
 	if s.onRamp(a) {
@@ -894,7 +908,7 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		}
 		at, gap := o.P, followGap
 		if s.onRamp(o) {
-			if gap = rampGap; s.onRamp(a) {
+			if gap = rampGap; s.onRamp(a) && math.Abs(o.Aside) < passing+10 { // else it is led past somebody, and where it is counts
 				at = s.center(o)
 			}
 		}

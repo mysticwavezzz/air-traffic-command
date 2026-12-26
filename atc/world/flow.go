@@ -34,6 +34,7 @@ type Program struct {
 	Rate    int       `json:"rate"`  // arrivals an hour, of those in the simulated network
 	Last    time.Time `json:"last,omitzero"`
 	Flights int       `json:"flights,omitempty"` // that have been given a time
+	Held    []string  `json:"held,omitempty"`    // their legs
 	Event   uint64    `json:"event"`
 	Cause   uint64    `json:"cause,omitempty"`
 	Level   int       `json:"level"`
@@ -130,7 +131,8 @@ func (w *World) program(airport string, level int, t *Trouble) *Program {
 // ready.
 func (w *World) finish(p *Program) {
 	p.Over, p.Until = true, w.Now
-	w.log("flow.ended", p.ID, map[string]string{"airport": p.Airport, "kind": p.Kind, "flights": fmt.Sprint(p.Flights)}, p.Event)
+	e := w.log("flow.ended", p.ID, map[string]string{"airport": p.Airport, "kind": p.Kind, "flights": fmt.Sprint(p.Flights)}, p.Event)
+	defer w.held(p, e.Seq)
 	for _, id := range sorted(w.Legs) {
 		l := w.Legs[id]
 		if l.To != p.Airport || l.Slot.IsZero() || l.Status != Scheduled && l.Status != Out {
@@ -191,7 +193,10 @@ func (w *World) control(l *Leg) {
 		}
 	}
 	slot = slot.Round(time.Minute)
-	p.Flights++
+	if !slices.Contains(p.Held, l.ID) {
+		p.Flights++
+		p.Held = append(p.Held, l.ID)
+	}
 	l.Slot, l.Held = slot, true
 	e := w.log("flow.slot", l.ID, map[string]string{"callsign": l.Callsign, "to": l.To, "at": zulu(slot), "minutes": minutes(slot.Sub(off))}, p.Event)
 	if slot.Sub(off) > 2*time.Minute {

@@ -344,6 +344,7 @@ func (s *Session) do(f *Flight, o order.Order) error {
 		s.Surf.SetRunway(cs, o.Runway)
 		return s.crossings(cs, o.Cross)
 	case order.TaxiPark:
+		s.settlesGate(f)
 		if err := s.standFor(f); err != nil {
 			return err
 		}
@@ -476,7 +477,7 @@ func (s *Session) landed(l Landing) {
 	if f == nil {
 		return
 	}
-	f.Stand = s.freeStand(f.Area)
+	f.Stand = s.gateFor(f)
 	a, err := s.Surf.Touchdown(f.Callsign, f.Type, f.CWT, l.Runway, f.Stand, l.SpeedKnots*1.68781)
 	if err != nil {
 		s.log("error", event.SourceSystem, "", f.Callsign, map[string]string{"what": "landing", "error": err.Error()})
@@ -484,8 +485,12 @@ func (s *Session) landed(l Landing) {
 		return
 	}
 	a.Stand = f.Stand // nobody else gets it meanwhile
+	s.awaitsGate(f)
 	f.Phase, f.Runway, f.On, f.Miles, f.Seconds = Landed, l.Runway, s.Now(), 0, 0
 	f.Request = ""
+	if c := s.cockpits[f.Callsign]; c != nil && string(c.Declared) == "priority" {
+		s.troubled = s.pair(l.Runway)
+	}
 	s.metrics.Arrivals++
 	s.log("flight.landed", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "runway": l.Runway, "stand": f.Stand})
 }
@@ -693,6 +698,11 @@ func (s *Session) runwayState(end, callsign string) policy.Runway {
 			st.Occupied = append(st.Occupied, a.Callsign)
 		}
 	}
+	for _, v := range s.vehicles {
+		if v.Runway == pair && v.State != "waiting" {
+			st.Occupied = append(st.Occupied, v.ID)
+		}
+	}
 	// What has just been said counts as well, although nobody moves yet.
 	for _, f := range s.Flights() {
 		n := len(f.Clearances)
@@ -766,6 +776,9 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 		fs := policy.CheckTakeoff(s.runwayState(o.Runway, f.Callsign), f.CWT, policy.SRS(f.SRS))
 		if s.Stopped() {
 			fs = append(fs, policy.Finding{Rule: releaseRule, Severity: policy.Minor, Text: "takeoff without a release after " + s.stopped.callsign + " went around"})
+		}
+		if !f.Slot.IsZero() && (s.waitsForSlot(f) || s.Now().After(f.Slot.Add(window))) {
+			fs = append(fs, policy.Finding{Rule: "flow-time", Severity: policy.Minor, Text: "takeoff outside its departure time of " + slotText(f.Slot)})
 		}
 		return fs
 	case order.LineUp:

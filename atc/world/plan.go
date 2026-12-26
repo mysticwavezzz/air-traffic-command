@@ -149,7 +149,17 @@ func (w *World) plan(a *Aircraft, d *Day) {
 	if !home && at == w.Net.Home {
 		home = true // it was diverted here, or came for a visit
 	}
-	if r.Float64() > d.Factor*0.93 {
+	f := d.Factor * 0.93
+	if wd := d.Start.Weekday(); wd == time.Saturday && a.Airline != "N" {
+		// On Saturdays the small jets, which carry people on business, stay on
+		// the ground more than the large ones.
+		if slices.Contains([]string{"E145", "CRJ2", "CRJ7", "CRJ9", "E170", "E75L", "E75S"}, a.Type) {
+			f *= 0.93
+		} else {
+			f *= 1.05
+		}
+	}
+	if r.Float64() > f {
 		return // spare, or in maintenance
 	}
 	var day []*Leg
@@ -353,6 +363,11 @@ func (w *World) calendar(d *Day) {
 			d.Notes = append(d.Notes, h.name)
 			break
 		}
+	}
+	// How much is flown changes with the season as well. The size of it is an
+	// assumption after the shape of the national monthly totals.
+	if len(d.Notes) == 0 {
+		d.Factor *= map[time.Month]float64{1: 0.94, 2: 0.94, 3: 1.01, 6: 1.04, 7: 1.05, 8: 1.03, 9: 0.96}[t.Month()] + map[bool]float64{true: 0, false: 1}[slices.Contains([]time.Month{1, 2, 3, 6, 7, 8, 9}, t.Month())]
 	}
 	// A fly-in is planned for one Saturday a month.
 	if t.Weekday() == time.Saturday && (t.Day()-1)/7 == w.rand("flyin", t.Year(), int(t.Month())).IntN(4) {
