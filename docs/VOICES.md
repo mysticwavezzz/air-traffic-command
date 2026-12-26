@@ -16,7 +16,17 @@ that are not for commercial use are left out.
   laid over it, all as it comes.
 - The voices speak at different paces of their own. `PocketVoices` evens that out.
 - A station keeps its voice while the program runs. One that is new does not
-  get a voice that was heard in the last ten minutes while another is free.
+  get a voice that was heard in the last 30 minutes while another is free. The
+  19 of Pocket TTS go first; when they have all been heard lately, the 53 of
+  Kokoro join them, so there are 72. 27 of Kokoro's are mixed from two others,
+  and resemble these.
+- Each station has a pace of its own, 13 % quicker or slower than the usual, a
+  pitch, a length of breath, and a loudness; each transmission differs a little
+  from the one before.
+- Each crew has its habit of answering (`Crew.Reply` in `atc/pilot`): most take
+  between half a second and one and a half, slow ones two or three, and now and
+  then one is caught with its hands full. The time that recognizing your words
+  takes counts towards that.
   After a restart it may get another one.
 
 Measured on 4 virtual processors without a graphics card:
@@ -33,9 +43,8 @@ airlines, 24 by 19 voices, it wrote 432 as they are (`TestPocketNames`). For the
 four names that failed most a spelling was found with which the voices that had
 failed say them well; the others failed with one or two voices each.
 
-**Kokoro 82M v1.0** speaks if Pocket TTS is not installed, does not start or
-fails; one transmission is then a few seconds late, because it is loaded only
-when it is needed. What follows is about it.
+**Kokoro 82M v1.0** speaks alone if Pocket TTS is not installed, does not start
+or fails. What follows is about it.
 
 The voices are those of Kokoro 82M v1.0 (Apache-2.0), run by sherpa-onnx on the
 processor. No voice is a copy of a certain person's, and nothing is sent

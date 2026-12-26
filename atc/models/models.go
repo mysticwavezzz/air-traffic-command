@@ -98,7 +98,7 @@ var All = []Model{
 	},
 	{
 		Folder:  "kokoro-multi-lang-v1_0",
-		Title:   "voices to fall back on: Kokoro 82M v1.0",
+		Title:   "more voices: Kokoro 82M v1.0",
 		License: "Apache-2.0",
 		Credit:  "hexgrad; converted to ONNX by the sherpa-onnx project",
 		URL:     "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2",

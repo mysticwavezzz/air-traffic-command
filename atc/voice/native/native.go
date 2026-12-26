@@ -117,8 +117,9 @@ type synthesizer struct {
 	plain bool
 }
 
-// Synthesizer loads the voices: those of Pocket TTS, with those of Kokoro
-// behind them, or only the latter. ATC_VOICES names the one to use alone.
+// Synthesizer loads the voices: those of Pocket TTS and, while these are used
+// already, those of Kokoro, or only the latter. ATC_VOICES names the one to use
+// alone.
 func Synthesizer(lg *log.Logger, rate int, plain bool) (voice.Synthesizer, error) {
 	want := os.Getenv("ATC_VOICES")
 	if want == "kokoro" {
@@ -128,6 +129,13 @@ func Synthesizer(lg *log.Logger, rate int, plain bool) (voice.Synthesizer, error
 	if err != nil && want != "pocket" {
 		lg.Warnf("the voices of Pocket TTS are not used: %v", err)
 		return Kokoro(lg, rate, plain)
+	}
+	if err == nil && want != "pocket" {
+		go func() {
+			if _, err := p.fallback(); err != nil {
+				lg.Warnf("the voices of Kokoro are not used: %v", err)
+			}
+		}()
 	}
 	return p, err
 }

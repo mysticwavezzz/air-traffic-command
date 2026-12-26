@@ -115,10 +115,13 @@ func (c *Crew) Delay(workload float64, r *rand.Rand) time.Duration {
 	return time.Duration(math.Min(s, 8) * float64(time.Second))
 }
 
-// Reply is how long the crew takes to answer a transmission. Answering is
-// quicker than doing: most crews have the button down within two seconds.
+// Reply is how long the crew takes to answer a transmission. Every crew has its
+// habit, from those who have the button down at once to those who take two
+// seconds, and now and then one is caught with its hands full.
 func (c *Crew) Reply(workload float64, r *rand.Rand) time.Duration {
-	s := (0.4 + 0.3*c.Traits.Pace*(0.6+0.8*r.Float64())) * (1 + 0.5*workload)
+	habit := 0.2 + 0.75*math.Max(c.Traits.Pace-1, 0)
+	u := r.Float64()
+	s := habit * (0.7 + 0.5*u + 1.3*math.Pow(u, 10)) * (1 + 0.5*workload)
 	return time.Duration(math.Min(s, 4) * float64(time.Second))
 }
 

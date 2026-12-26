@@ -2,6 +2,7 @@ package pilot
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,29 @@ func TestUnableAndMisheard(t *testing.T) {
 	}
 	if missed == 0 || missed > 1500 {
 		t.Errorf("%d of 3000 misheard", missed)
+	}
+}
+
+// Crews answer after different times, and each has its habit.
+func TestReply(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	var all []float64
+	for range 400 {
+		c := Crew{Traits: NewTraits(r)}
+		for range 5 {
+			all = append(all, c.Reply(0.2, r).Seconds())
+		}
+	}
+	slices.Sort(all)
+	at := func(p float64) float64 { return all[int(p*float64(len(all)-1))] }
+	t.Logf("5%% %.1f s, 25%% %.1f, half %.1f, 75%% %.1f, 95%% %.1f, longest %.1f", at(.05), at(.25), at(.5), at(.75), at(.95), at(1))
+	if at(.05) > 0.7 || at(.5) > 1.6 || at(.95) < 1.8 || at(1) > 4 {
+		t.Error("that is not how crews answer")
+	}
+	slow, quick := Crew{Traits: Traits{Pace: 4}}, Crew{Traits: Traits{Pace: 1.2}}
+	for range 100 {
+		if slow.Reply(0, r) <= quick.Reply(0, r) {
+			t.Fatal("a slow crew is as quick as a quick one")
+		}
 	}
 }

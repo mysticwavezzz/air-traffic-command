@@ -1,6 +1,13 @@
-# Private alpha 2B.1
+# Private alpha 2B.2
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
+
+## New in alpha 2B.2: more voices, and pilots who differ
+
+- **Both sets of voices are used, 72 in all.** New pilots get one of the 19 more natural ones first. When you have heard all of those in the last 30 minutes, the 53 older ones join in. A voice is not given to somebody else for 30 minutes (it was 10) while there are others.
+- **Pilots answer after different times.** Some have the button down at once, most take about a second, some two or three. Each crew keeps its habit.
+- **They speak at different paces**, up to 13 % quicker or slower, and never twice in exactly the same way.
+- Nothing new has to be downloaded after 2B.1. Set `ATC_VOICES=pocket` to have only the 19. With both sets loaded the program needs more memory.
 
 ## New in alpha 2B.1: voices that sound like people
 

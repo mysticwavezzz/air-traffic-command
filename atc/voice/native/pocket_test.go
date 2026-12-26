@@ -4,8 +4,10 @@ package native
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +92,7 @@ func TestPocketFails(t *testing.T) {
 	if _, err := say(); err != nil {
 		t.Errorf("after the program was killed: %v", err)
 	}
-	if p.second == nil {
+	if !p.both.Load() {
 		t.Error("Kokoro did not speak for it")
 	}
 	if _, err := say(); err != nil || p.run == nil {
@@ -111,15 +113,24 @@ func TestPocketFails(t *testing.T) {
 // Stations keep their voices and share them only when there are too many.
 func TestPocketCast(t *testing.T) {
 	p := &pocket{cast: map[uint32]*role{}}
-	has := map[string]int{}
-	used := map[int]bool{}
-	for i := range len(PocketVoices) {
-		who := fmt.Sprint("DAL", 100+i)
-		has[who] = p.part(voice.StyleFor(who))
-		used[has[who]] = true
+	has, used := map[string]string{}, map[string]bool{}
+	add := func(n int, airline string) {
+		for range n {
+			who := fmt.Sprint(airline, 100+len(has))
+			has[who] = p.part(voice.StyleFor(who))
+			used[has[who]] = true
+		}
 	}
-	if len(used) != len(PocketVoices) {
-		t.Errorf("%d stations have %d voices", len(PocketVoices), len(used))
+	add(len(PocketVoices), "DAL")
+	for _, v := range PocketVoices {
+		if !used[v.Name] {
+			t.Errorf("nobody has the voice %s", v.Name)
+		}
+	}
+	p.both.Store(true)
+	add(20, "DAL")
+	if len(used) != len(has) {
+		t.Errorf("%d stations have %d voices", len(has), len(used))
 	}
 	for who, v := range has {
 		if p.part(voice.StyleFor(who)) != v {
@@ -127,13 +138,73 @@ func TestPocketCast(t *testing.T) {
 		}
 	}
 	for _, r := range p.cast {
-		if r.voice == 7 {
+		if r.voice == "jane" {
 			r.last = r.last.Add(-time.Hour)
 		}
 	}
-	if v := p.part(voice.StyleFor("UAL1")); v != 7 {
-		t.Errorf("a new station has voice %d and not the one that is free", v)
+	if v := p.part(voice.StyleFor("UAL1")); v != "jane" {
+		t.Errorf("a new station has the voice %s and not the one that is free", v)
 	}
+	add(100, "UAL") // more than there are
+	if n := len(PocketVoices) + len(voice.Profiles()); len(used) > n || len(used) < n/2 {
+		t.Errorf("%d voices are used", len(used))
+	}
+}
+
+// TestMixed has stations with voices of both kinds speak, each in its own way,
+// and compares pace and loudness of the two kinds.
+func TestMixed(t *testing.T) {
+	p := pocketFor(t, true)
+	rec, err := Recognizer()
+	if err != nil {
+		t.Skip(err)
+	}
+	if _, err := p.fallback(); err != nil {
+		t.Skip(err)
+	}
+	text := voice.Speakable("runway 16, taxi via A, U1, hold short of runway 20, Delta 1482")
+	want := strings.Fields(plainWords(text))
+	var long, loudness [2][]float64
+	for i := range 32 {
+		st := voice.StyleFor(fmt.Sprint("DAL", 1000+7*i))
+		var pcm []int16
+		if err := p.Stream(voice.Parts(text), st, func(s []int16) error { pcm = append(pcm, s...); return nil }); err != nil {
+			t.Fatal(err)
+		}
+		name, kind := p.part(st), 1
+		if slices.ContainsFunc(PocketVoices, func(v PocketVoice) bool { return v.Name == name }) {
+			kind = 0
+		}
+		sum := 0.0
+		for _, v := range pcm {
+			sum += float64(v) * float64(v)
+		}
+		s, l := float64(len(pcm))/float64(p.rate), math.Sqrt(sum/float64(len(pcm)))/32768/float64(st.Level)
+		long[kind], loudness[kind] = append(long[kind], s), append(loudness[kind], l)
+		got, err := rec.Recognize(down(pcm))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := distance(want, strings.Fields(plainWords(voice.Speakable(got))))
+		t.Logf("%-16s pace %.2f  %.1f s  level %.3f  %d of %d words wrong  %s", name, st.Speed, s, l, d, len(want), got)
+		if d > len(want)/3 {
+			t.Errorf("%s is not understood", name)
+		}
+	}
+	for k, name := range []string{"Pocket TTS", "Kokoro"} {
+		if len(long[k]) == 0 {
+			t.Fatalf("no voice of %s was used", name)
+		}
+		t.Logf("%-10s %d voices, %.1f to %.1f s, mean %.1f s, level %.3f", name, len(long[k]), slices.Min(long[k]), slices.Max(long[k]), mean(long[k]), mean(loudness[k]))
+	}
+}
+
+func mean(v []float64) float64 {
+	sum := 0.0
+	for _, x := range v {
+		sum += x
+	}
+	return sum / float64(len(v))
 }
 
 // TestPocketNames has every voice say every airline's name the way the game

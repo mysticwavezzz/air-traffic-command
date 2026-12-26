@@ -265,6 +265,7 @@ type Clip struct {
 // Style is how a station sounds. It stays the same for as long as the station
 // is on the air, so that a listener can tell the crews apart.
 type Style struct {
+	Who    string // the station
 	Voice  string
 	Speed  float32 // 1 is the usual pace
 	Pitch  float32 // 1 is the voice's own
@@ -522,6 +523,7 @@ func (s *Speaker) make(who, words string, st Style) (*Audio, error) {
 		return nil, ErrNoVoices
 	}
 	text := Pronounced(who, Speakable(words))
+	st = st.said(text)
 	key := fmt.Sprint(who, "|", text, "|", st.Speed, st.Pitch, st.Plain, st.Phone, st.Blocked, st.Effect)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -607,6 +609,24 @@ func Profiles() []string {
 // a microphone.
 func StyleFor(who string) Style {
 	h := seed(who)
+	all := VoicesFor(who)
+	part := func(shift int) float32 { return float32(seed(who+string(rune('a'+shift)))>>8%1000) / 999 }
+	return Style{Who: who, Voice: all[int(h>>3)%len(all)], Speed: 0.87 + 0.26*part(0), Pitch: 0.97 + 0.06*part(1), Level: 0.68 + 0.32*part(2), Breath: 0.04 + 0.16*part(3), Seed: h}
+}
+
+// said is the style of one transmission: nobody says two things at exactly
+// the same pace. The same words come out the same, so that they can be made
+// before they are heard.
+func (st Style) said(text string) Style {
+	h := seed(st.Who + "|" + text)
+	st.Speed *= 0.96 + 0.08*float32(h>>8%1000)/999
+	st.Pitch *= 0.992 + 0.016*float32(h>>18%1000)/999
+	return st
+}
+
+// VoicesFor are the voices of the model that a station can have: those that say
+// its airline's name so that it is understood.
+func VoicesFor(who string) []string {
 	vs := Voices
 	if n := callsign.ByICAO(callsign.Prefix(who)); n != nil && len(n.Voices) > 0 {
 		vs = n.Voices
@@ -617,8 +637,7 @@ func StyleFor(who string) Style {
 			all = append(all, b.Name)
 		}
 	}
-	part := func(shift int) float32 { return float32(seed(who+string(rune('a'+shift)))>>8%1000) / 999 }
-	return Style{Voice: all[int(h>>3)%len(all)], Speed: 0.9 + 0.2*part(0), Pitch: 0.97 + 0.06*part(1), Level: 0.68 + 0.32*part(2), Breath: 0.04 + 0.12*part(3), Seed: h}
+	return all
 }
 
 // VoiceFor gives a station its voice, always the same one.
