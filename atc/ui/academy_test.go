@@ -129,3 +129,42 @@ func (w *window) now() map[string]any {
 	}
 	return decode(w.t, body)
 }
+
+// TestNoNulls opens each lesson and each demonstration at its position and
+// looks for lists that are null: the pages count on a list, also where
+// nothing is in it.
+func TestNoNulls(t *testing.T) {
+	w := open(t)
+	w.do("create", `{"name":"Test","mode":"sandbox","seed":7}`)
+	found := map[string]string{}
+	var walk func(where, path string, v any)
+	walk = func(where, path string, v any) {
+		switch v := v.(type) {
+		case nil:
+			found[path] = where
+		case []any:
+			for _, x := range v {
+				walk(where, path+"[]", x)
+			}
+		case map[string]any:
+			for k, x := range v {
+				walk(where, path+"."+k, x)
+			}
+		}
+	}
+	for _, m := range []string{"del-plan", "gnd-taxi", "twr-departures", "dep-basics", "app-final", "s3-combined", "ctr-sector"} {
+		for _, mode := range []string{"classroom", "guided"} {
+			if code, a := w.try("teach", fmt.Sprintf(`{"module":%q,"mode":%q}`, m, mode)); code != 200 {
+				t.Fatalf("%s %s: %v", m, mode, a)
+			}
+			walk(m+" "+mode, "", w.now())
+			w.do("instructor", `{"do":"end"}`)
+		}
+	}
+	may := map[string]bool{".shift.targets[].alt": true} // no transponder, no altitude
+	for p, where := range found {
+		if !may[p] {
+			t.Errorf("%s is null in %s", p, where)
+		}
+	}
+}

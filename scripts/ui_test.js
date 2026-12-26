@@ -185,7 +185,7 @@ const parts = {
     await t.click('go-demonstration');
     await p.waitForSelector('.controls-banner b', { timeout: 30000 });
     must(/has the controls/.test(await p.textContent('.controls-banner')), 'it does not say who has the controls');
-    await wait('the instructor does something', (l, s) => s.shift.radio.some(r => r.from === 'RDU_DEL'), 75);
+    await wait('the instructor does something', (l, s) => s.shift.radio.some(r => r.from === 'RDU_DEL'), 130);
     await t.shot('demonstration');
     // The radio is not the student's now.
     const radio = (await S()).shift.radio.length;

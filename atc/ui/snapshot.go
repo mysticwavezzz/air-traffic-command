@@ -313,7 +313,7 @@ func (s *Server) shift() *shift {
 		}
 	}
 	for _, r := range g.F.Runways {
-		x := runway{ID: r.ID, Occupied: []string{}, Closed: g.Surf.Closed(r.ID), Use: use[r.ID]}
+		x := runway{ID: r.ID, Occupied: []string{}, Closed: g.Surf.Closed(r.ID), Use: append([]string{}, use[r.ID]...)}
 		for _, t := range g.Surf.Occupants(r.ID) {
 			x.Occupied = append(x.Occupied, t.Callsign)
 		}

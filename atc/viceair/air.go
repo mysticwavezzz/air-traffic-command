@@ -56,6 +56,10 @@ type Config struct {
 	// the sectors next to it, as far as they are known.
 	Sectors, Neighbors []facility.Sector
 	Alternates         []string // airports that arrivals can divert to
+	// Flows are the ways to use the runways, and Flow the one that somebody
+	// has decided on; the wind decides if it is empty.
+	Flows []facility.Flow
+	Flow  string
 }
 
 // ConfigFor is the airspace of a facility.
@@ -63,7 +67,7 @@ func ConfigFor(f *facility.Facility, start time.Time, seed uint64) Config {
 	s := f.Airspace
 	c := Config{Tracon: s.Tracon, Scenarios: s.Scenarios, Airport: s.Airport, Start: start, Seed: seed, VFR: s.VFR, Tower: s.Tower,
 		Center: s.Center, Next: s.Next, Traffic: s.Traffic, Miles: s.Miles, Overs: s.Overflights, Enroute: s.Enroute}
-	c.Neighbors, c.Alternates = s.Neighbors, s.Alternates
+	c.Neighbors, c.Alternates, c.Flows = s.Neighbors, s.Alternates, f.Flows
 	if s.Enroute {
 		c.Lat, c.Lon = f.RefLat, f.RefLon
 		for _, p := range f.Positions {

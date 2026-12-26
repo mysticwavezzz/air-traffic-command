@@ -81,7 +81,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	}
 	from := u.Start.Add(-u.Warm)
 	cfg := viceair.ConfigFor(f, from, u.Seed)
-	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
+	cfg.Calm, cfg.LogDir, cfg.Flow = u.Calm, e.LogDir, u.Runways
 	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge,
 		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Strangers: u.Strangers, Field: u.Kind != Exam && u.Scenario == "", Plans: u.Plans, Flow: u.Runways,
 		Area: func(callsign string) string { return area(airlineOf(callsign)) }}

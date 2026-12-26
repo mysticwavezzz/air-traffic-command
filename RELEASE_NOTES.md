@@ -14,7 +14,7 @@
 - **Raleigh-Durham (KRDU)** can be worked, for the lessons.
 - **The virtual network** has pilots who only write (`/r`), beginners, and once a month an event with more traffic.
 - **A language model is optional**: see [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md).
-- **Fixed:** a registration with two equal digits in a row, such as N3666, was not understood if the recognizer heard only one of them.
+- **Fixed:** in calm wind, arrivals that were on their way when a shift began could land against the departures. A registration with two equal digits in a row, such as N3666, was not understood if the recognizer heard only one of them.
 
 It awards no real rating, and it is not connected with VATSIM, VATUSA or the FAA. Your careers from before are kept; the professional career has not changed.
 

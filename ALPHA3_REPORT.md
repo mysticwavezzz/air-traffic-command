@@ -50,7 +50,8 @@ Read and used, with their paragraphs in the game's library: vZDC RDU-P-01F, RIC 
 | Model Qwen2.5 1.5B on the processor | middle 6.3, 95 % 10.6 s | 2 and 5 s: **not met** |
 | Model Qwen2.5 7B on the processor | middle 30, 95 % 60 s (limit) | **not met** |
 | Any model on a graphics card | not measured | **open** |
-@@LLMPERF@@
+
+**The radio while a language model works** (Qwen2.5 1.5B on three of the four processors, the instructor asked before each call): a call understood after 0.66 s in the middle, 0.71 s at worst, instead of 0.45 s; still 60 frames a second, longest 21 ms. The model takes 2.3 GB. The instructor's answer begins after 6.6 to 9.1 s. If no answer comes in the time allowed, the written one is said instead.
 
 **About the models.** The small one invented a frequency and phraseology. The larger one was right in seven of ten answers; the other three mixed things up. The checks catch invented sources and numbers, not every wrong sentence. That is why it is off unless you start one, has *AI-worded* beside its sentences, and never judges. Details and what to install: [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md).
 
@@ -63,6 +64,9 @@ Speech is unchanged: NVIDIA Parakeet TDT 0.6B v2 listens; Kyutai's Pocket TTS sp
 - **The radio key looked pressed** while you talked with the instructor. Nothing went out.
 - **The instructor's key did not light up** while the clock stood still.
 - **N3666 was not understood** when the recognizer heard one six less.
+- **At Raleigh, arrivals landed against the departures** in calm wind, in every practice with arrivals (not in examinations). The approach controller took the first runway end by the alphabet for those already on their way when a session begins. The same could happen at Richmond in calm wind, also in 2C.
+- **The tower at Raleigh could not be opened**: the page stumbled over the runway that is not in use.
+- **Departure control began with six minutes of an empty screen.** The first aircraft is now there after half a minute.
 - **The package would have lacked Raleigh's weather and airspace.** `atc selftest` now gives a lesson there.
 
 ## 6. Known limits

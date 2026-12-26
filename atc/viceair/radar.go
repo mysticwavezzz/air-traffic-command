@@ -121,9 +121,32 @@ func (r *radar) init(a *Air) {
 		}
 	}
 	w := a.Weather()
+	wind := func(id string) float64 {
+		return float64(w.WindKnots) * math.Cos((float64(w.WindDir)-r.finals[id].course)*math.Pi/180)
+	}
+	// The arrivals that come in before the session starts go the same way as
+	// those after it, so this decides like engine.chooseFlow: with calm wind,
+	// the first way that the facility lists.
+	ends, most := util.SortedMapKeys(r.finals), math.Inf(-1)
+	for _, fl := range a.cfg.Flows {
+		of := slices.DeleteFunc(slices.Clone(fl.Arrivals), func(id string) bool { return r.finals[id] == nil })
+		if len(of) == 0 {
+			continue
+		}
+		h := math.Inf(1)
+		for _, id := range of {
+			h = min(h, wind(id))
+		}
+		if fl.ID == a.cfg.Flow {
+			h = math.Inf(1)
+		}
+		if h > most {
+			most, ends = h, of
+		}
+	}
 	best := math.Inf(-1)
-	for _, id := range util.SortedMapKeys(r.finals) {
-		if h := float64(w.WindKnots) * math.Cos((float64(w.WindDir)-r.finals[id].course)*math.Pi/180); h > best {
+	for _, id := range ends {
+		if h := wind(id); h > best {
 			best, r.land = h, id
 		}
 	}
