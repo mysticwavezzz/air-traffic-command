@@ -74,3 +74,4 @@ windows/*.dll
 __pycache__/
 /resources/models/*/voices-atc-*.bin
 /resources/models/pocket-tts-*
+__pycache__/

@@ -38,6 +38,18 @@ func env(t testing.TB, clock *time.Time) *Env {
 }
 
 func start(t testing.TB, mode policy.Mode) (*Game, *time.Time) {
+	t.Helper()
+	return begin(t, Options{Mode: mode})
+}
+
+// before is a save with the ratings of before there was an academy.
+func before(t testing.TB, mode policy.Mode) (*Game, *time.Time) {
+	t.Helper()
+	return begin(t, Options{Mode: mode, Classic: true})
+}
+
+func begin(t testing.TB, o Options) (*Game, *time.Time) {
+	t.Helper()
 	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	e := env(t, &clock)
 	st, err := store.Open(filepath.Join(t.TempDir(), "saves.db"))
@@ -45,7 +57,8 @@ func start(t testing.TB, mode policy.Mode) (*Game, *time.Time) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	g, err := Create(e, st, Options{ID: "a", Name: "Test", Player: "Pat", Mode: mode, Seed: 11, Start: time.Date(2025, 10, 6, 13, 0, 0, 0, time.UTC)})
+	o.ID, o.Name, o.Player, o.Seed, o.Start = "a", "Test", "Pat", 11, time.Date(2025, 10, 6, 13, 0, 0, 0, time.UTC)
+	g, err := Create(e, st, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +102,7 @@ func study(t testing.TB, g *Game, ids ...string) {
 // TestCareer goes from a new save to the first qualification and a shift in
 // the living world, through the checks, saving in the middle.
 func TestCareer(t *testing.T) {
-	g, clock := start(t, policy.Virtual)
+	g, clock := before(t, policy.Virtual)
 	if _, err := g.Begin(ShiftOptions{Positions: []string{"RIC_GND"}}); !errors.Is(err, career.ErrLocked) {
 		t.Errorf("a beginner got ground control: %v", err)
 	}
@@ -345,7 +358,7 @@ func TestObserverAndSandbox(t *testing.T) {
 // TestModesAndRoles starts a shift in every mode and works every position.
 func TestModesAndRoles(t *testing.T) {
 	for _, mode := range []policy.Mode{policy.Virtual, policy.Professional, policy.Sandbox} {
-		g, _ := start(t, mode)
+		g, _ := before(t, mode)
 		if mode != policy.Sandbox { // somebody who holds no position yet has to study first
 			if len(g.Offers()) > 0 {
 				t.Errorf("%s: a beginner is offered a shift", mode)

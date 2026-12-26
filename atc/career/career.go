@@ -136,6 +136,12 @@ type Profile struct {
 	Mentor    string               `json:"mentor,omitempty"`
 	Skills    map[string]*Skill    `json:"skills,omitempty"` // for the coach
 	Advised   []Advised            `json:"advised,omitempty"`
+	// Academy means that the steps of the virtual career are taken at the
+	// academy, with its lessons and examinations, and not with the short ones
+	// here. Solo has the kinds of position that its student may work alone,
+	// and until when.
+	Academy bool                 `json:"academy,omitempty"`
+	Solo    map[string]time.Time `json:"solo,omitempty"`
 }
 
 var (
@@ -277,6 +283,11 @@ func (p *Profile) Ladder() []Step {
 					s.Missing = append(s.Missing, "qualification "+r)
 				}
 			}
+			if p.Academy && p.Mode == policy.Virtual {
+				s.Missing = append(s.Missing, "the course at the academy")
+				out = append(out, s)
+				continue
+			}
 			for _, l := range q.Lessons {
 				if _, ok := p.passed(l); !ok {
 					s.Missing = append(s.Missing, "lesson "+l)
@@ -353,6 +364,9 @@ func (p *Profile) May(kind string, now time.Time) Access {
 	}
 	a := p.adapter()
 	if err := a.MayWork(p.held(), kind); err != nil {
+		if until := p.Solo[kind]; now.Before(until) {
+			return Access{OK: true, Training: true, Why: "alone, with a solo endorsement until " + until.Format("January 2")}
+		}
 		if s := p.Next(); s != nil && slices.Contains(s.Kinds, kind) && !slices.ContainsFunc(s.Missing, func(m string) bool { return !strings.HasSuffix(m, "on position") }) {
 			return Access{OK: true, Training: true, Why: "as a trainee for " + s.Title}
 		}

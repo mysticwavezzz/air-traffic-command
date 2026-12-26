@@ -152,7 +152,16 @@ func (g *Game) scenario(u *Setup, o *ShiftOptions) error {
 	}
 	u.Scenario, u.Start, u.Length, u.Rate, u.ErrorRate, u.Calm = x.ID, x.Start, time.Duration(x.Minutes)*time.Minute, x.Rate, x.Errors, x.Calm
 	u.Plans, u.Only, u.Quiet = x.Plans, x.Only, x.Quiet
-	if x.Flow != "" {
+	if o.Academy != "" {
+		u.Runways = x.Flow
+		// Somebody is at each of the positions below, so that they are not the
+		// student's as well.
+		for i, k := range below[x.Kind] {
+			if p := at.PositionOf(k); p != nil && !slices.Contains(o.Positions, p.ID) {
+				u.Online = append(u.Online, engine.Login{Position: p.ID, Name: virtualNames[i+3], From: x.Start.Add(-time.Hour), To: x.Start.Add(12 * time.Hour)})
+			}
+		}
+	} else if x.Flow != "" {
 		u.Events = append(u.Events, Happens{After: 1, Kind: "runways", What: x.Flow})
 	}
 	u.Role, u.Relief = policy.RoleController, false
@@ -195,31 +204,35 @@ func (h Happens) id() string { return fmt.Sprintf("exercise %d", h.After) }
 // happens does what is due in the facility at this second.
 func (s *Shift) happens() {
 	for _, h := range s.Events {
-		in := engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: engine.DoClose, To: h.What, Text: h.Text}
-		switch h.Kind {
-		case "reopen":
-			in.Kind = engine.DoReopen
-		case "push_control":
-			in.Kind, in.Outcome, in.To = engine.DoPushControl, h.What, ""
-		case "runways":
-			in.Kind = engine.DoRunways
-		case "reroute":
-			in.Kind, in.Callsign = engine.DoReroute, ""
-		case "fault":
-			// It waits for an aircraft that it can happen to.
-			if s.Metrics().Ticks < h.After || slices.ContainsFunc(s.Inputs, func(o engine.Input) bool { return o.Kind == engine.DoFault && o.Text == h.id() }) {
-				continue
-			}
-			if in.Callsign = s.Faulty(s.Player); in.Callsign != "" {
-				in.Kind, in.Text = engine.DoFault, h.id()
-				_, _ = s.Do(in)
-			}
-			continue
-		}
-		if h.After == s.Metrics().Ticks {
-			_, _ = s.Do(in)
+		if h.Kind == "fault" || h.After == s.Metrics().Ticks {
+			s.happen(h)
 		}
 	}
+}
+
+func (s *Shift) happen(h Happens) {
+	in := engine.Input{Who: "facility", Role: policy.RoleSupervisor, Kind: engine.DoClose, To: h.What, Text: h.Text}
+	switch h.Kind {
+	case "reopen":
+		in.Kind = engine.DoReopen
+	case "push_control":
+		in.Kind, in.Outcome, in.To = engine.DoPushControl, h.What, ""
+	case "runways":
+		in.Kind = engine.DoRunways
+	case "reroute":
+		in.Kind, in.Callsign = engine.DoReroute, ""
+	case "fault":
+		// It waits for an aircraft that it can happen to.
+		if s.Metrics().Ticks < h.After || slices.ContainsFunc(s.Inputs, func(o engine.Input) bool { return o.Kind == engine.DoFault && o.Text == h.id() }) {
+			return
+		}
+		if in.Callsign = s.Faulty(s.Player); in.Callsign != "" {
+			in.Kind, in.Text = engine.DoFault, h.id()
+			_, _ = s.Do(in)
+		}
+		return
+	}
+	_, _ = s.Do(in)
 }
 
 // Drill is something the coach suggests.

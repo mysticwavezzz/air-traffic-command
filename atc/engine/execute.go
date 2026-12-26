@@ -382,6 +382,7 @@ func (s *Session) do(f *Flight, o order.Order) error {
 	case order.LineUp:
 		return s.Surf.Authorize(cs, o.Runway, ground.LineUp)
 	case order.Takeoff:
+		f.Turn = o.Heading
 		return s.Surf.Authorize(cs, o.Runway, ground.Takeoff)
 	case order.CancelTakeoff:
 		return s.Surf.Revoke(cs, f.Runway)
@@ -586,7 +587,7 @@ func (s *Session) takeoff(f *Flight) {
 	if flown {
 		must(s.Surf.Detach(f.Callsign))
 	}
-	f.Phase, f.Off = Departing, s.Now()
+	f.Phase, f.Off, f.Turned = Departing, s.Now(), false
 	s.metrics.Departures++
 	s.last[s.pair(f.Runway)] = &lastDeparture{callsign: f.Callsign, cwt: f.CWT, srs: policy.SRS(f.SRS), roll: s.Now(), end: f.Runway}
 	s.log("flight.departed", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "runway": f.Runway, "dest": f.Dest,
@@ -678,6 +679,7 @@ func (s *Session) climbOut(f *Flight, t Target) {
 	if s.Surf.Get(f.Callsign) != nil && t.Airborne && (past || along(start, stop, p) > 6000) {
 		s.Surf.Airborne(f.Callsign)
 	}
+	s.turns(f, t)
 	if t.Altitude > s.F.ElevationFt+700 && s.kindOf(s.Board.Owners[f.Callsign]) == "tower" {
 		if to := s.radarPosition(); to != "" {
 			// The airborne simulation has departures call the radar
@@ -811,7 +813,7 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 		if !f.Slot.IsZero() && (s.waitsForSlot(f) || s.Now().After(f.Slot.Add(window))) {
 			fs = append(fs, policy.Finding{Rule: "flow-time", Severity: policy.Minor, Text: "takeoff outside its departure time of " + slotText(f.Slot)})
 		}
-		return fs
+		return append(fs, s.reviewHeading(f, o)...)
 	case order.LineUp:
 		fs := policy.CheckLineUp(s.runwayState(o.Runway, f.Callsign), o.Traffic != "")
 		if s.combined() {

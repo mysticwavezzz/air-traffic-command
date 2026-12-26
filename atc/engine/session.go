@@ -57,15 +57,19 @@ type Flight struct {
 	Filed Filed `json:"filed,omitzero"`
 	// Amended is what was changed in its plan, Given the plan it was cleared
 	// with, and Case what an exercise put into it.
-	Amended   []Amendment `json:"amended,omitempty"`
-	Given     *fpl.Plan   `json:"given,omitempty"`
-	Case      string      `json:"case,omitempty"`
-	right     *fpl.Plan   // as it was before that
-	want      fpl.Plan    // what a VFR pilot asks for
-	wants     string      // in words
-	pdcAt     time.Time   // when it reads its digital clearance
-	asked     bool        // about it
-	way       string      // how it got its clearance: pdc or voice
+	Amended []Amendment `json:"amended,omitempty"`
+	Given   *fpl.Plan   `json:"given,omitempty"`
+	Case    string      `json:"case,omitempty"`
+	// Turn is the heading of its takeoff clearance, and Turned says that it
+	// has been flown.
+	Turn      int       `json:"turn,omitempty"`
+	Turned    bool      `json:"turned,omitempty"`
+	right     *fpl.Plan // as it was before that
+	want      fpl.Plan  // what a VFR pilot asks for
+	wants     string    // in words
+	pdcAt     time.Time // when it reads its digital clearance
+	asked     bool      // about it
+	way       string    // how it got its clearance: pdc or voice
 	rerouted  bool
 	rerouteAt time.Time
 	gone      time.Time  // when a VFR departure is no longer ours
@@ -182,6 +186,8 @@ type Config struct {
 	Field bool
 	// Online is who works on a simulated network, and when.
 	Online []Login
+	// Flow is the runway configuration to begin with; "" goes by the wind.
+	Flow string
 	// InCharge has the player supervise the shift besides working in it.
 	InCharge bool
 	// Plans are the flight plans that an exercise has, by the names in
@@ -342,6 +348,7 @@ func New(cfg Config) (*Session, error) {
 	}
 	s.Air.SetLandings(s.mayLand, s.landed)
 	s.Air.SetHearing(s.hears)
+	s.chosen = cfg.Flow
 	s.chooseFlow()
 	s.takeDepartures()
 	return s, nil

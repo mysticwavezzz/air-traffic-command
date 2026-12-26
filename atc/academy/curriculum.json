@@ -1,0 +1,6016 @@
+{
+ "version": "2026-12-26.1",
+ "notice": "A simulation for learning. It is not connected with the FAA, VATSIM, VATUSA or the virtual Washington center, awards none of their ratings, and is not for real air traffic control.",
+ "competencies": [
+  {
+   "id": "gen-network",
+   "title": "How the network and its training work",
+   "area": "general",
+   "rules": [
+    "gcap-ratings",
+    "gcap-topdown",
+    "vzdc-endorsements",
+    "vzdc-training-path",
+    "vzdc-written",
+    "vzdc-solo",
+    "vzdc-consolidation"
+   ],
+   "remedy": "obs-welcome"
+  },
+  {
+   "id": "gen-airspace",
+   "title": "Who controls what",
+   "area": "general",
+   "rules": [
+    "duty-priority",
+    "first-served"
+   ],
+   "remedy": "obs-airspace"
+  },
+  {
+   "id": "radio-phrase",
+   "title": "Clear transmissions",
+   "area": "general",
+   "rules": [
+    "message-format",
+    "numbers",
+    "takeoff-phrase",
+    "no-conditional"
+   ],
+   "remedy": "obs-radio"
+  },
+  {
+   "id": "radio-readback",
+   "title": "Hearing what is read back",
+   "area": "general",
+   "rules": [
+    "readback",
+    "readback-hold-short"
+   ],
+   "remedy": "del-voice"
+  },
+  {
+   "id": "coord-phone",
+   "title": "Coordination by telephone and handoff",
+   "area": "general",
+   "rules": [
+    "handoff",
+    "comm-transfer",
+    "relief",
+    "handoff-first",
+    "vzdc-zdc-turns"
+   ],
+   "remedy": "gnd-runways"
+  },
+  {
+   "id": "del-plan",
+   "title": "Reviewing and correcting a flight plan",
+   "area": "delivery",
+   "rules": [
+    "vzdc-rdu-clearance",
+    "amend-clearance"
+   ],
+   "remedy": "del-plan"
+  },
+  {
+   "id": "del-chart",
+   "title": "Choosing a departure procedure from the charts",
+   "area": "delivery",
+   "rules": [
+    "vzdc-ric-clearance"
+   ],
+   "remedy": "del-chart"
+  },
+  {
+   "id": "del-altitude",
+   "title": "Altitudes by direction, type and equipment",
+   "area": "delivery",
+   "rules": [
+    "flight-direction",
+    "rvsm"
+   ],
+   "remedy": "del-aircraft"
+  },
+  {
+   "id": "del-clearance",
+   "title": "Complete clearances",
+   "area": "delivery",
+   "rules": [
+    "ifr-clearance",
+    "vzdc-rdu-frequency"
+   ],
+   "remedy": "del-voice"
+  },
+  {
+   "id": "del-pdc",
+   "title": "Digital clearances",
+   "area": "delivery",
+   "rules": [
+    "vzdc-rdu-pdc"
+   ],
+   "remedy": "del-pdc"
+  },
+  {
+   "id": "del-vfr",
+   "title": "VFR departures",
+   "area": "delivery",
+   "rules": [
+    "vzdc-rdu-vfr",
+    "vfr-altitude"
+   ],
+   "remedy": "del-vfr"
+  },
+  {
+   "id": "gnd-push",
+   "title": "Pushbacks and the ramps",
+   "area": "ground",
+   "rules": [],
+   "remedy": "gnd-push"
+  },
+  {
+   "id": "gnd-route",
+   "title": "Taxi routes",
+   "area": "ground",
+   "rules": [
+    "taxi-route",
+    "vzdc-rdu-ground",
+    "vzdc-ric-ground"
+   ],
+   "remedy": "gnd-taxi"
+  },
+  {
+   "id": "gnd-runway",
+   "title": "Keeping traffic off runways",
+   "area": "ground",
+   "rules": [
+    "cross-explicit",
+    "cross-traffic",
+    "vehicle-runway"
+   ],
+   "remedy": "gnd-runways"
+  },
+  {
+   "id": "gnd-atis",
+   "title": "Current information",
+   "area": "ground",
+   "rules": [
+    "atis",
+    "weather-duty"
+   ],
+   "remedy": "gnd-taxi"
+  },
+  {
+   "id": "twr-runway",
+   "title": "Runway separation",
+   "area": "tower",
+   "rules": [
+    "same-runway-dep",
+    "same-runway-arr",
+    "landing-clearance",
+    "cancel-takeoff"
+   ],
+   "remedy": "twr-arrivals"
+  },
+  {
+   "id": "twr-luaw",
+   "title": "Line up and wait",
+   "area": "tower",
+   "rules": [
+    "luaw",
+    "luaw-combined"
+   ],
+   "remedy": "twr-departures"
+  },
+  {
+   "id": "twr-wake",
+   "title": "Wake turbulence",
+   "area": "tower",
+   "rules": [
+    "wake-dep"
+   ],
+   "remedy": "twr-departures"
+  },
+  {
+   "id": "twr-heading",
+   "title": "Departure headings and releases",
+   "area": "tower",
+   "rules": [
+    "vzdc-rdu-tower",
+    "vzdc-rdu-release",
+    "vzdc-ric-release",
+    "vzdc-ric-tower",
+    "flow-time"
+   ],
+   "remedy": "twr-departures"
+  },
+  {
+   "id": "dep-climb",
+   "title": "Departure control",
+   "area": "departure",
+   "rules": [
+    "radar-identification",
+    "vectoring",
+    "vzdc-rdu-departure"
+   ],
+   "remedy": "dep-basics"
+  },
+  {
+   "id": "rad-separation",
+   "title": "Radar separation",
+   "area": "approach",
+   "rules": [
+    "radar-separation",
+    "safety-alert",
+    "visual-separation"
+   ],
+   "remedy": "app-sequence"
+  },
+  {
+   "id": "app-sequence",
+   "title": "Building a sequence",
+   "area": "approach",
+   "rules": [
+    "speed-control",
+    "vzdc-rdu-approach",
+    "vzdc-pct-ric"
+   ],
+   "remedy": "app-sequence"
+  },
+  {
+   "id": "app-final",
+   "title": "Turning onto the final and clearing the approach",
+   "area": "approach",
+   "rules": [
+    "final-vectors",
+    "approach-clearance"
+   ],
+   "remedy": "app-final"
+  },
+  {
+   "id": "ctr-sector",
+   "title": "Working a sector",
+   "area": "center",
+   "rules": [
+    "vzdc-zdc-split",
+    "vzdc-zdc-ric"
+   ],
+   "remedy": "ctr-sector"
+  },
+  {
+   "id": "ctr-boundary",
+   "title": "Boundaries and handoffs",
+   "area": "center",
+   "rules": [
+    "sector-boundary",
+    "vzdc-pct-points"
+   ],
+   "remedy": "ctr-boundary"
+  },
+  {
+   "id": "sup-shift",
+   "title": "Running a shift",
+   "area": "general",
+   "rules": [
+    "in-charge",
+    "combining",
+    "active-runway",
+    "rest",
+    "pilot-deviation"
+   ],
+   "remedy": "cic-shift"
+  },
+  {
+   "id": "gen-unusual",
+   "title": "Things that go wrong",
+   "area": "general",
+   "rules": [
+    "emergency",
+    "lost-comm"
+   ],
+   "remedy": "sup-unusual"
+  }
+ ],
+ "awards": [
+  {
+   "id": "sim-obs",
+   "title": "Simulated Observer, basic examination passed",
+   "like": "OBS. The examination opens training; it is not a rating",
+   "kind": "rating",
+   "order": 0
+  },
+  {
+   "id": "sim-s1",
+   "title": "Simulated S1, clearance delivery and ground",
+   "like": "Developing Controller (S1)",
+   "kind": "rating",
+   "order": 1,
+   "career": "v-ground"
+  },
+  {
+   "id": "sim-s2",
+   "title": "Simulated S2, tower",
+   "like": "Aerodrome Controller (S2)",
+   "kind": "rating",
+   "order": 2,
+   "career": "v-tower"
+  },
+  {
+   "id": "sim-s3",
+   "title": "Simulated S3, terminal radar",
+   "like": "Terminal Controller (S3)",
+   "kind": "rating",
+   "order": 3,
+   "career": "v-approach"
+  },
+  {
+   "id": "sim-c1",
+   "title": "Simulated C1, Washington Center",
+   "like": "Enroute Controller (C1), with the endorsement for Washington Center",
+   "kind": "rating",
+   "order": 4,
+   "career": "v-center"
+  }
+ ],
+ "courses": [
+  {
+   "id": "obs",
+   "title": "Observer: before you control",
+   "about": "What the network is, how the radio works, who controls what, and the local rules. It ends with a basic examination, which lets you train and is not a rating.",
+   "rating": "sim-obs",
+   "written": "obs-written"
+  },
+  {
+   "id": "s1",
+   "title": "S1: Clearance delivery and ground",
+   "about": "Raleigh-Durham. Flight plans, charts, clearances by voice and by data link, VFR departures, then the ramps, taxi routes and runway crossings.",
+   "requires": [
+    "obs"
+   ],
+   "rating": "sim-s1",
+   "written": "s1-written",
+   "oral": "s1-oral",
+   "skills": [
+    "s1-del-check",
+    "s1-gnd-check"
+   ],
+   "facility": "KRDU"
+  },
+  {
+   "id": "s2",
+   "title": "S2: Tower",
+   "about": "Raleigh-Durham. Departures on their headings, arrivals, wake turbulence, releases, go-arounds and the traffic pattern.",
+   "requires": [
+    "s1"
+   ],
+   "rating": "sim-s2",
+   "written": "s2-written",
+   "oral": "s2-oral",
+   "skills": [
+    "s2-check"
+   ],
+   "facility": "KRDU"
+  },
+  {
+   "id": "s3",
+   "title": "S3: Terminal radar",
+   "about": "Raleigh-Durham. Departure control and approach control are taught one at a time, and then together.",
+   "requires": [
+    "s2"
+   ],
+   "rating": "sim-s3",
+   "written": "s3-written",
+   "oral": "s3-oral",
+   "skills": [
+    "s3-dep-check",
+    "s3-app-check",
+    "s3-check"
+   ],
+   "facility": "KRDU"
+  },
+  {
+   "id": "c1",
+   "title": "C1: Washington Center",
+   "about": "Sector 32, Gordonsville, and its neighbors: scanning, handoffs, crossing restrictions and arrivals in trail.",
+   "requires": [
+    "s3"
+   ],
+   "rating": "sim-c1",
+   "written": "c1-written",
+   "oral": "c1-oral",
+   "skills": [
+    "c1-check"
+   ],
+   "facility": "ZDC32"
+  },
+  {
+   "id": "cic",
+   "title": "Controller-in-charge and supervisor",
+   "about": "Runways, staffing, combining positions and what to do when something goes wrong.",
+   "requires": [
+    "s2"
+   ],
+   "optional": true
+  },
+  {
+   "id": "mentor",
+   "title": "Mentor and instructor",
+   "about": "How to teach a session: brief, watch, say little, debrief. You practise it by reviewing sessions.",
+   "requires": [
+    "s2"
+   ],
+   "optional": true
+  },
+  {
+   "id": "tmu",
+   "title": "Traffic management and data-side",
+   "about": "Departure times, spacing and planning ahead.",
+   "requires": [
+    "s3"
+   ],
+   "optional": true
+  },
+  {
+   "id": "tier1",
+   "title": "Tier 1 endorsements: Baltimore, Dulles and National",
+   "about": "Tower, ground and delivery at the larger airports.",
+   "requires": [
+    "s1"
+   ],
+   "optional": true,
+   "unavailable": "There is no surface map or procedure data for these airports in this version, so there is nothing to practise on."
+  },
+  {
+   "id": "pct",
+   "title": "Potomac approach endorsements",
+   "about": "The approach areas around Baltimore, Dulles and National.",
+   "requires": [
+    "s3"
+   ],
+   "optional": true,
+   "unavailable": "These areas are not simulated in this version. The James River area around Richmond is, in the career."
+  }
+ ],
+ "exams": [
+  {
+   "id": "obs-written",
+   "title": "Basic examination",
+   "course": "obs",
+   "kind": "written",
+   "questions": 12,
+   "pass": 80
+  },
+  {
+   "id": "s1-written",
+   "title": "S1 written examination",
+   "course": "s1",
+   "kind": "written",
+   "questions": 15,
+   "pass": 80
+  },
+  {
+   "id": "s1-oral",
+   "title": "S1 oral examination",
+   "course": "s1",
+   "kind": "oral",
+   "questions": 4,
+   "pass": 75
+  },
+  {
+   "id": "s2-written",
+   "title": "S2 written examination",
+   "course": "s2",
+   "kind": "written",
+   "questions": 12,
+   "pass": 80
+  },
+  {
+   "id": "s2-oral",
+   "title": "S2 oral examination",
+   "course": "s2",
+   "kind": "oral",
+   "questions": 3,
+   "pass": 75
+  },
+  {
+   "id": "s3-written",
+   "title": "S3 written examination",
+   "course": "s3",
+   "kind": "written",
+   "questions": 12,
+   "pass": 80
+  },
+  {
+   "id": "s3-oral",
+   "title": "S3 oral examination",
+   "course": "s3",
+   "kind": "oral",
+   "questions": 3,
+   "pass": 75
+  },
+  {
+   "id": "c1-written",
+   "title": "C1 written examination",
+   "course": "c1",
+   "kind": "written",
+   "questions": 10,
+   "pass": 80
+  },
+  {
+   "id": "c1-oral",
+   "title": "C1 oral examination",
+   "course": "c1",
+   "kind": "oral",
+   "questions": 3,
+   "pass": 66
+  }
+ ],
+ "modules": [
+  {
+   "id": "obs-welcome",
+   "course": "obs",
+   "title": "Welcome: what this is and how training works",
+   "minutes": 8,
+   "difficulty": 1,
+   "competencies": [
+    "gen-network"
+   ],
+   "rules": [
+    "gcap-ratings",
+    "vzdc-training-path",
+    "vzdc-written",
+    "gcap-topdown"
+   ],
+   "goal": "Know what the ratings mean, what this simulation can and cannot give you, and how the stages follow each other.",
+   "limits": "Accounts, transfers and visiting between real virtual facilities take place on their own websites and are only described here.",
+   "steps": [
+    {
+     "say": "Welcome. I'm your instructor for the first part. Everybody here is made up, me included, and so is every rating you can earn. What is real is the way of working: it follows how a virtual center in the United States trains its volunteers."
+    },
+    {
+     "say": "You are an observer now. You may watch any position and you may study. You may not control yet. A basic examination at the end of this course opens the training for the first rating. Passing it is not a rating by itself, and people mix that up all the time.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-training-path"
+       }
+      }
+     ]
+    },
+    {
+     "say": "After that there are four steps. S1 is clearance delivery and ground. S2 is the tower. S3 is approach and departure. C1 is the center. Each step has lessons, practice with a mentor, practice by yourself, a written examination, and a check with somebody who did not teach you.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "gcap-ratings"
+       }
+      }
+     ]
+    },
+    {
+     "say": "On the network, whoever works a position also covers the empty ones below it. A tower controller with nobody on ground does ground too. That is called top-down.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "gcap-topdown"
+       }
+      }
+     ],
+     "ask": "obs-topdown"
+    },
+    {
+     "say": "One thing this simulation cannot give you is hours on the network. The virtual center asks for twenty between ratings. Your time here is shown, and it does not count for that.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-consolidation"
+       }
+      }
+     ],
+     "ask": "obs-exam"
+    }
+   ],
+   "quiz": [
+    "obs-exam",
+    "obs-topdown",
+    "obs-written"
+   ]
+  },
+  {
+   "id": "obs-airspace",
+   "course": "obs",
+   "title": "Who controls what",
+   "minutes": 10,
+   "difficulty": 1,
+   "competencies": [
+    "gen-airspace"
+   ],
+   "rules": [
+    "duty-priority",
+    "first-served",
+    "handoff"
+   ],
+   "goal": "Follow one flight from the gate to the center and name who it talks to.",
+   "steps": [
+    {
+     "say": "Follow one flight with me. At the gate it calls clearance delivery, which checks its flight plan and clears it to where it is going. Nothing moves yet."
+    },
+    {
+     "say": "Then ground control: pushback if it is onto a taxiway, and the way to the runway. Ground owns the taxiways and no runway. The tower owns the runways and the air a few miles around the airport."
+    },
+    {
+     "say": "Once it is flying, the tower sends it to departure control, which has radar. Departure climbs it, keeps it three miles or a thousand feet from the others, and hands it to the center. An arrival goes the same way backwards.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "handoff"
+       }
+      }
+     ],
+     "ask": "obs-runway-owner"
+    },
+    {
+     "say": "What comes first, always? Keeping aircraft apart, and warning them of danger. Everything else is service, and it waits its turn: first come, first served, unless there is a reason.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "duty-priority"
+       }
+      }
+     ],
+     "ask": "obs-priority"
+    }
+   ],
+   "quiz": [
+    "obs-runway-owner",
+    "obs-priority",
+    "obs-first",
+    "obs-departure"
+   ]
+  },
+  {
+   "id": "obs-radio",
+   "course": "obs",
+   "title": "The radio",
+   "minutes": 10,
+   "difficulty": 1,
+   "competencies": [
+    "radio-phrase"
+   ],
+   "rules": [
+    "message-format",
+    "numbers",
+    "readback",
+    "no-conditional"
+   ],
+   "goal": "Put a transmission together so that it is understood the first time.",
+   "steps": [
+    {
+     "say": "Every transmission has the same order: who you are calling, who you are, and what you have to say. Once you are talking to somebody you leave out who you are.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "message-format"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Letters have words: alfa, bravo, charlie. Numbers are said one at a time, and nine is niner. Runway two three left. Heading zero three five. Squawk four two seven one. Altitudes are different: six thousand, one one thousand, flight level three five zero.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "numbers"
+       }
+      }
+     ],
+     "ask": "obs-altitude"
+    },
+    {
+     "say": "Airlines are called by their name and number in groups. Delta fourteen twenty three. Private aircraft by the letters on the tail."
+    },
+    {
+     "say": "What you say, the crew reads back. That is your chance to hear a mistake. If it is wrong, say negative and then the right thing. If you let it go, it is your mistake as well.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "readback"
+       }
+      }
+     ],
+     "ask": "obs-readback"
+    },
+    {
+     "say": "In this program you hold a key and talk. Press it, wait a moment, speak, let it go. While a crew is talking, wait: two at once and nobody hears either."
+    }
+   ],
+   "quiz": [
+    "obs-altitude",
+    "obs-readback",
+    "obs-order",
+    "obs-niner"
+   ]
+  },
+  {
+   "id": "obs-local",
+   "course": "obs",
+   "title": "Local rules and how to use the references",
+   "minutes": 8,
+   "difficulty": 1,
+   "competencies": [
+    "gen-network",
+    "gen-airspace"
+   ],
+   "rules": [
+    "vzdc-endorsements",
+    "vzdc-solo",
+    "weather-duty",
+    "atis"
+   ],
+   "goal": "Find a rule yourself, and know which positions need more than a rating.",
+   "steps": [
+    {
+     "say": "You will not learn every rule by heart. You will learn where to look. Every rule here says where it comes from: the FAA's order for controllers, or the local procedures of the virtual center, which count only on its positions.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "references"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Local rules matter most. The order tells you to give a beacon code. The local procedures tell you that a jet leaving Raleigh starts at six thousand feet.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-clearance"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Some positions need an endorsement on top of the rating: the big airports around Washington, their approach areas, and the center. Raleigh, Richmond and Norfolk do not.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-endorsements"
+       }
+      }
+     ],
+     "ask": "obs-endorse"
+    },
+    {
+     "say": "A student who is ready for the check but has not had it may get a solo endorsement for a position: thirty days, after three good sessions, and not for events.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-solo"
+       }
+      }
+     ],
+     "ask": "obs-solo"
+    },
+    {
+     "say": "And the recorded information: one recording gives the weather and the runways, and has a letter. Crews tell you the letter. If theirs is old, you give them what is new.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "atis"
+       }
+      }
+     ]
+    }
+   ],
+   "quiz": [
+    "obs-endorse",
+    "obs-solo",
+    "obs-atis"
+   ]
+  },
+  {
+   "id": "obs-watch",
+   "course": "obs",
+   "title": "Watching a position",
+   "minutes": 10,
+   "difficulty": 1,
+   "competencies": [
+    "gen-airspace"
+   ],
+   "rules": [
+    "relief"
+   ],
+   "goal": "Watch somebody work and see what you will be asked to do.",
+   "steps": [
+    {
+     "say": "The best preparation is to watch. In your career you can sit in on any position as an observer. Your buttons do nothing then, and nobody will ask you for anything."
+    },
+    {
+     "say": "Look for three things. What does the controller look at before they speak? What do they do while they wait? And what do they write down?"
+    },
+    {
+     "say": "When somebody takes over a position there is a briefing: traffic, weather, runways, anything unusual. The one who leaves is responsible until the other says they have it.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "relief"
+       }
+      }
+     ],
+     "ask": "obs-relief"
+    }
+   ],
+   "quiz": [
+    "obs-relief"
+   ]
+  },
+  {
+   "id": "del-plan",
+   "course": "s1",
+   "title": "The flight plan and its editor",
+   "minutes": 14,
+   "difficulty": 2,
+   "competencies": [
+    "del-plan"
+   ],
+   "rules": [
+    "vzdc-rdu-clearance",
+    "amend-clearance"
+   ],
+   "goal": "Read a flight plan field by field, change one, and say where the change came from.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "This is Raleigh clearance delivery, 120.1. Before you say a word to a crew you review its flight plan. If you clear a wrong plan, everybody after you works with it.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "plan"
+       }
+      },
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan",
+        "label": "Flight plan"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Read it in the same order every time: aircraft and equipment, where to, altitude, departure procedure, route, beacon code. Here is the aircraft and what it can do. The letter after the slash tells you whether it can fly an area navigation procedure.",
+     "do": [
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-equip",
+        "label": "Type and equipment"
+       }
+      }
+     ],
+     "ask": "s1-suffix"
+    },
+    {
+     "say": "Here is the departure procedure, and right behind it the first fix of the route. These two belong together: the procedure has to end where the route begins.",
+     "do": [
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-sid",
+        "label": "Departure procedure"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-route",
+        "label": "Route"
+       }
+      }
+     ]
+    },
+    {
+     "say": "This is the altitude it wants at cruise, and this is what it gets first. At Raleigh a jet starts at six thousand, a turboprop at three thousand, everybody else at two thousand.",
+     "do": [
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-cruise",
+        "label": "Cruise"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-initial",
+        "label": "Initial altitude"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-clearance"
+       }
+      }
+     ],
+     "ask": "s1-initial"
+    },
+    {
+     "say": "To change a field, type the new value into it and say why. The editor keeps what was there, what is there now, who did it and the reason. Afterwards the crew has to hear about it, unless it had no clearance yet.",
+     "do": [
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-history",
+        "label": "Every change stays here"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "amend-clearance"
+       }
+      }
+     ],
+     "ask": "s1-amend"
+    }
+   ],
+   "demo": "del-demo",
+   "exercise": "del-first",
+   "quiz": [
+    "s1-suffix",
+    "s1-initial",
+    "s1-amend",
+    "s1-review"
+   ]
+  },
+  {
+   "id": "del-chart",
+   "course": "s1",
+   "title": "Finding the right departure procedure",
+   "minutes": 16,
+   "difficulty": 3,
+   "competencies": [
+    "del-chart",
+    "del-plan"
+   ],
+   "rules": [
+    "vzdc-rdu-clearance",
+    "vzdc-rdu-frequency"
+   ],
+   "goal": "Take a plan with an old or a wrong procedure, find the right one on the charts, and correct it.",
+   "facility": "KRDU",
+   "charts": [
+    "OXFRD5",
+    "HOOKZ5",
+    "PACKK9",
+    "RALEIGH1"
+   ],
+   "requires": [
+    "del-plan"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "A crew has filed a procedure. Your job is to see whether it is in force and whether it goes where the route goes. We do it with the charts, not from memory."
+    },
+    {
+     "say": "This is the OXFRD Five departure. The name has a number, and the number counts up when the procedure changes. A plan with OXFRD Four is out of date, and you change it.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "OXFRD5"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "(OXFRD5.OXFRD)",
+        "label": "Name in the flight plan"
+       }
+      }
+     ],
+     "ask": "s1-number"
+    },
+    {
+     "say": "Here is the way it goes: from PEAVY on a track of zero two five to OXFRD, and with the transition on to HARVY and CARML. If the route in the plan goes on from OXFRD or CARML, this is the procedure.",
+     "do": [
+      {
+       "tool": "annotate_chart",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "PEAVY",
+        "label": "Begins",
+        "shape": "circle"
+       }
+      },
+      {
+       "tool": "annotate_chart",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "OXFRD",
+        "nth": "2",
+        "label": "The exit",
+        "shape": "circle"
+       }
+      },
+      {
+       "tool": "annotate_chart",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "CARML",
+        "label": "Transition",
+        "shape": "circle"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Up here is the top altitude: jets six thousand, propeller aircraft as assigned. That is why a jet needs no altitude from you beyond what the chart has, and a propeller aircraft does.",
+     "do": [
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "TOP ALTITUDE:",
+        "label": "Top altitude"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "(JETS) 6000",
+        "label": "Jets"
+       }
+      }
+     ]
+    },
+    {
+     "say": "And here is the departure frequency, 132.35, the north sector. When one controller has all of approach, everybody gets 124.95 instead.",
+     "do": [
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "OXFRD5",
+        "word": "132.35",
+        "label": "Departure"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-frequency"
+       }
+      }
+     ],
+     "ask": "s1-freq"
+    },
+    {
+     "say": "Compare one that goes south: HOOKZ Five, over FITON. Same layout, other frequency: 125.3. A flight to Florida with OXFRD in its plan is wrong, however tidy it looks.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "HOOKZ5"
+       }
+      },
+      {
+       "tool": "annotate_chart",
+       "args": {
+        "chart": "HOOKZ5",
+        "word": "FITON",
+        "label": "Begins",
+        "shape": "circle"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "HOOKZ5",
+        "word": "125.3",
+        "label": "Departure"
+       }
+      }
+     ]
+    },
+    {
+     "say": "The notes matter as well. RNAV 1 means the aircraft needs area navigation. One without it gets a procedure that is flown on vectors, like the PACKK Nine for jets or the RALEIGH One for propeller aircraft.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "HOOKZ5"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "HOOKZ5",
+        "word": "NOTE: RNAV 1.",
+        "label": "Needs area navigation"
+       }
+      }
+     ],
+     "ask": "s1-norav"
+    },
+    {
+     "say": "Now a real one. This flight's plan has something wrong with its departure procedure. Read the first fix of its route, find the chart that ends there, and put the right name into the editor with the reason.",
+     "do": [
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$bad"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-sid",
+        "label": "Look here"
+       }
+      }
+     ]
+    }
+   ],
+   "demo": "del-chart-demo",
+   "exercise": "del-charts",
+   "quiz": [
+    "s1-number",
+    "s1-freq",
+    "s1-norav",
+    "s1-pair"
+   ]
+  },
+  {
+   "id": "del-aircraft",
+   "course": "s1",
+   "title": "What the aircraft can do",
+   "minutes": 10,
+   "difficulty": 2,
+   "competencies": [
+    "del-altitude"
+   ],
+   "rules": [
+    "flight-direction",
+    "rvsm",
+    "vzdc-rdu-clearance"
+   ],
+   "goal": "Judge an altitude and a procedure by the direction of flight, the type and the equipment.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Three questions about altitude. Does it fit the direction? Can the aircraft go there? May it be there with its equipment?"
+    },
+    {
+     "say": "Direction first. On an eastbound course, from zero to one seventy nine, the level is odd. Westbound it is even. Above flight level four one zero the steps are larger.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "flight-direction"
+       }
+      }
+     ],
+     "ask": "s1-direction"
+    },
+    {
+     "say": "Then the air between flight level two nine zero and four one zero. Aircraft fly a thousand feet apart there only because their altimeters are approved for it. The equipment letter tells you. Without it they stay below.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "rvsm"
+       }
+      }
+     ],
+     "ask": "s1-rvsm"
+    },
+    {
+     "say": "And the type. A small turboprop that asks for flight level three seven zero has a typing mistake in its plan. You do not guess what was meant: you ask the crew what they want, and then you amend.",
+     "do": [
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-cruise",
+        "label": "Cruise"
+       }
+      }
+     ]
+    }
+   ],
+   "exercise": "del-aircraft-ex",
+   "quiz": [
+    "s1-direction",
+    "s1-rvsm",
+    "s1-ceiling"
+   ]
+  },
+  {
+   "id": "del-voice",
+   "course": "s1",
+   "title": "Reading a clearance",
+   "minutes": 14,
+   "difficulty": 2,
+   "competencies": [
+    "del-clearance",
+    "radio-readback"
+   ],
+   "rules": [
+    "ifr-clearance",
+    "vzdc-rdu-clearance",
+    "vzdc-rdu-frequency",
+    "readback"
+   ],
+   "goal": "Give a complete clearance in one breath and hear every mistake in the readback.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "A clearance has five parts, and the first letters make a word: C, R, A, F, T. Clearance limit, route, altitude, frequency, transponder.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "ifr-clearance"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Here is one. Delta fourteen twenty three, cleared to Atlanta airport, RALEIGH One departure, then as filed. Maintain six thousand, expect flight level three four zero one zero minutes after departure. Departure frequency one two four point niner five, squawk four two seven one."
+    },
+    {
+     "say": "If the procedure has the altitude on the chart, say climb via, or just maintain it. At Raleigh, always say when to expect the filed altitude: ten minutes after departure.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-clearance"
+       }
+      }
+     ],
+     "ask": "s1-craft"
+    },
+    {
+     "say": "Now you listen. The crew reads it back. Compare it with the strip, not with your memory. Altitude and code are what goes wrong most.",
+     "do": [
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-code",
+        "label": "Code"
+       }
+      }
+     ],
+     "ask": "s1-wrongcode"
+    },
+    {
+     "say": "If it is right: readback correct. If not: negative, and only the part that was wrong, again.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "readback"
+       }
+      }
+     ]
+    }
+   ],
+   "demo": "del-demo",
+   "exercise": "del-voice-ex",
+   "quiz": [
+    "s1-craft",
+    "s1-wrongcode",
+    "s1-expect"
+   ]
+  },
+  {
+   "id": "del-pdc",
+   "course": "s1",
+   "title": "Clearances by data link",
+   "minutes": 8,
+   "difficulty": 2,
+   "competencies": [
+    "del-pdc"
+   ],
+   "rules": [
+    "vzdc-rdu-pdc"
+   ],
+   "goal": "Send a clearance to the screens in the cockpit, and know when to use the radio instead.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Most airliners at Raleigh get their clearance as text. You review the plan as always, then you press one button. The text is made from the plan, so a wrong plan makes a wrong clearance.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-pdc"
+       }
+      },
+      {
+       "tool": "select_flight",
+       "args": {
+        "callsign": "$next"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-send",
+        "label": "Send it"
+       }
+      }
+     ]
+    },
+    {
+     "say": "The crew confirms with a short call or not at all, and goes to ground when it is ready. If it has a question it calls you, and you answer by voice.",
+     "ask": "s1-pdc-when"
+    },
+    {
+     "say": "If you change a plan after the clearance has gone out, the screen in the cockpit still shows the old one. Then you call the crew and read it the change.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "amend-clearance"
+       }
+      }
+     ],
+     "ask": "s1-pdc-change"
+    }
+   ],
+   "exercise": "del-pdc-ex",
+   "quiz": [
+    "s1-pdc-when",
+    "s1-pdc-change"
+   ]
+  },
+  {
+   "id": "del-vfr",
+   "course": "s1",
+   "title": "VFR departures",
+   "minutes": 10,
+   "difficulty": 3,
+   "competencies": [
+    "del-vfr"
+   ],
+   "rules": [
+    "vzdc-rdu-vfr",
+    "vfr-altitude"
+   ],
+   "goal": "Get a private pilot on the way with a code, an altitude and a frequency.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027. VFR departures leave the simulation a few miles out.",
+   "steps": [
+    {
+     "say": "A private pilot without an instrument plan calls: a Cessna, to the northwest, at four thousand five hundred. You need three things from it: where to, what type, and the altitude.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-vfr"
+       }
+      }
+     ],
+     "ask": "s1-vfr-need"
+    },
+    {
+     "say": "Then you make a plan for it, with the rules set to VFR and a code. And you say: maintain VFR at or below two thousand, departure frequency one two four point niner five, squawk, and the code.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "plan"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-rules",
+        "label": "VFR"
+       }
+      }
+     ]
+    },
+    {
+     "say": "It is not cleared to anywhere. A VFR aircraft finds its own way; you only tell it how high it may go for now. Somebody who stays in the traffic pattern gets a code and no altitude limit.",
+     "ask": "s1-vfr-cleared"
+    },
+    {
+     "say": "Above three thousand feet over the ground it cruises at thousands plus five hundred: odd to the east, even to the west.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vfr-altitude"
+       }
+      }
+     ],
+     "ask": "s1-vfr-alt"
+    }
+   ],
+   "exercise": "del-vfr-ex",
+   "quiz": [
+    "s1-vfr-need",
+    "s1-vfr-cleared",
+    "s1-vfr-alt"
+   ]
+  },
+  {
+   "id": "del-changes",
+   "course": "s1",
+   "title": "When things change",
+   "minutes": 10,
+   "difficulty": 3,
+   "competencies": [
+    "del-plan",
+    "del-clearance"
+   ],
+   "rules": [
+    "amend-clearance",
+    "vzdc-rdu-clearance",
+    "flow-time"
+   ],
+   "goal": "Handle a reroute after the clearance, and departures that have a time.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Clearances get old. Weather closes a route, or the runway changes. The center or the supervisor sends a new route, and it appears in the plan with where it came from.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "plan"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "plan-history",
+        "label": "Who changed it"
+       }
+      }
+     ]
+    },
+    {
+     "say": "If the crew has its clearance already, you read it the change. Say it is an amendment: amendment to your clearance, then only what is new. Make sure it is read back.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "amend-clearance"
+       }
+      }
+     ],
+     "ask": "s1-reroute"
+    },
+    {
+     "say": "Some departures have a time to be off the ground. They may leave from two minutes before it to one minute after. Tell the crew early, so that it starts its engines in time.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "flow-time"
+       }
+      }
+     ],
+     "ask": "s1-slot"
+    }
+   ],
+   "exercise": "del-changes-ex",
+   "quiz": [
+    "s1-reroute",
+    "s1-slot"
+   ]
+  },
+  {
+   "id": "gnd-taxi",
+   "course": "s1",
+   "title": "Raleigh's taxiways",
+   "minutes": 14,
+   "difficulty": 2,
+   "competencies": [
+    "gnd-route",
+    "gnd-atis"
+   ],
+   "rules": [
+    "taxi-route",
+    "vzdc-rdu-ground",
+    "atis"
+   ],
+   "goal": "Give a taxi route with a runway in it, by name and without a gap.",
+   "facility": "KRDU",
+   "charts": [
+    "AD",
+    "HOTSPOT"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Two long runways, five left with two three right in the west and five right with two three left in the east, with the terminals between them.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "AD"
+       }
+      },
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "map"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Terminal Two is here. Its ramp has its own control, so airliners call you when they are ready to taxi at its edge.",
+     "do": [
+      {
+       "tool": "annotate_map",
+       "args": {
+        "node": "C5",
+        "label": "Terminal 2"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Bravo runs along the west runway, and Alpha along the east. Charlie joins them. Think of an H on its side.",
+     "do": [
+      {
+       "tool": "annotate_map",
+       "args": {
+        "taxiway": "B",
+        "label": "Bravo"
+       }
+      },
+      {
+       "tool": "annotate_map",
+       "args": {
+        "taxiway": "A",
+        "label": "Alpha"
+       }
+      },
+      {
+       "tool": "annotate_map",
+       "args": {
+        "taxiway": "C",
+        "label": "Charlie"
+       }
+      }
+     ]
+    },
+    {
+     "say": "A taxi clearance names the runway first, then every taxiway: Delta four twenty six, runway five left, taxi via Bravo. If a runway is in the way, you say hold short of it, or you have the tower's word and say cross.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "taxi-route"
+       }
+      }
+     ],
+     "ask": "s1-route"
+    },
+    {
+     "say": "Give the runway that is nearest to where the aircraft is parked, unless you and the tower have agreed on something else.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-ground"
+       }
+      }
+     ],
+     "ask": "s1-nearest"
+    },
+    {
+     "say": "And ask for the letter of the recorded information, if they have not said it.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "atis"
+       }
+      }
+     ]
+    }
+   ],
+   "demo": "gnd-demo",
+   "exercise": "gnd-first",
+   "quiz": [
+    "s1-route",
+    "s1-nearest",
+    "s1-hold"
+   ]
+  },
+  {
+   "id": "gnd-push",
+   "course": "s1",
+   "title": "Pushbacks and ramps",
+   "minutes": 8,
+   "difficulty": 2,
+   "competencies": [
+    "gnd-push",
+    "gnd-route"
+   ],
+   "rules": [
+    "vzdc-rdu-ground"
+   ],
+   "goal": "Know who approves a pushback and what to say about the tail.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "At Terminal Two you do not approve pushbacks. The ramp does. If a crew asks you, tell it to call the ramp, or if nobody works there, that it is at its own discretion.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "map"
+       }
+      },
+      {
+       "tool": "annotate_map",
+       "args": {
+        "node": "C3",
+        "label": "Terminal 2: ramp control"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-ground"
+       }
+      }
+     ],
+     "ask": "s1-push2"
+    },
+    {
+     "say": "At Terminal One it is different. Those aircraft come out onto taxiway Alpha, and Alpha is yours. So they ask you, and you say which way the tail is to point.",
+     "do": [
+      {
+       "tool": "annotate_map",
+       "args": {
+        "node": "A2",
+        "label": "Terminal 1"
+       }
+      },
+      {
+       "tool": "annotate_map",
+       "args": {
+        "taxiway": "A",
+        "label": "Pushes onto Alpha"
+       }
+      }
+     ],
+     "ask": "s1-push1"
+    },
+    {
+     "say": "Before you approve one, look at who is coming along Alpha. A tug needs two or three minutes, and nobody gets past."
+    }
+   ],
+   "exercise": "gnd-push-ex",
+   "quiz": [
+    "s1-push2",
+    "s1-push1"
+   ]
+  },
+  {
+   "id": "gnd-runways",
+   "course": "s1",
+   "title": "Crossing a runway",
+   "minutes": 12,
+   "difficulty": 3,
+   "competencies": [
+    "gnd-runway",
+    "coord-phone"
+   ],
+   "rules": [
+    "cross-explicit",
+    "readback-hold-short",
+    "vzdc-rdu-ground",
+    "cross-traffic"
+   ],
+   "goal": "Get an aircraft across a runway that is not yours.",
+   "facility": "KRDU",
+   "charts": [
+    "HOTSPOT"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Runways belong to the tower. You never move anybody onto one by yourself. That is the most important sentence of this course.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "map"
+       }
+      },
+      {
+       "tool": "annotate_map",
+       "args": {
+        "runway": "5R",
+        "label": "The tower's"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "cross-explicit"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Charlie crosses the east runway. Either you call the tower and get the crossing, or you taxi the aircraft to hold short and send it to the tower's frequency, which takes it across.",
+     "do": [
+      {
+       "tool": "annotate_map",
+       "args": {
+        "node": "H_C1W",
+        "label": "Holds short here"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-ground"
+       }
+      }
+     ],
+     "ask": "s1-cross"
+    },
+    {
+     "say": "Hold short has to be read back, with the runway. If the crew says only roger, you ask again.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "readback-hold-short"
+       }
+      }
+     ],
+     "ask": "s1-holdshort"
+    },
+    {
+     "say": "One crossing at a time, and each runway by name. An aircraft that is behind another one does not come along on its clearance."
+    }
+   ],
+   "exercise": "gnd-cross-ex",
+   "quiz": [
+    "s1-cross",
+    "s1-holdshort"
+   ]
+  },
+  {
+   "id": "twr-departures",
+   "course": "s2",
+   "title": "Departures",
+   "minutes": 16,
+   "difficulty": 3,
+   "competencies": [
+    "twr-heading",
+    "twr-luaw",
+    "twr-wake",
+    "twr-runway"
+   ],
+   "rules": [
+    "vzdc-rdu-tower",
+    "vzdc-rdu-release",
+    "wake-dep",
+    "luaw",
+    "takeoff-phrase",
+    "same-runway-dep"
+   ],
+   "goal": "Clear departures one after the other, on the right heading and with the right space.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "You are Raleigh tower, 127.45. The runways are yours. Before every takeoff clearance: look at the runway, look at the final, look at who went last."
+    },
+    {
+     "say": "At Raleigh the takeoff clearance has a heading. Look at where the flight is going: north sector or south sector. With runways five, jets for the north get zero three five, and jets for the south fly runway heading.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "map"
+       }
+      },
+      {
+       "tool": "annotate_map",
+       "args": {
+        "runway": "5L",
+        "label": "Northeast"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-tower"
+       }
+      }
+     ],
+     "ask": "s2-heading"
+    },
+    {
+     "say": "So: American eight nineteen, wind one two zero at four, runway five left, fly runway heading, cleared for takeoff. The words cleared for takeoff come only when it may really go.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "takeoff-phrase"
+       }
+      }
+     ],
+     "ask": "s2-words"
+    },
+    {
+     "say": "Then space. Behind a heavy aircraft a smaller one waits, because the air behind it turns. The table is on the card. If you do not remember it, look it up; nobody minds.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "wake-dep"
+       }
+      }
+     ],
+     "ask": "s2-wake"
+    },
+    {
+     "say": "Line up and wait puts the next one on the runway while the last one rolls. It is for ninety seconds, not for five minutes, and not with somebody cleared to land on the same runway.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "luaw"
+       }
+      }
+     ],
+     "ask": "s2-luaw"
+    },
+    {
+     "say": "You need no call to departure control while everything is standard. After a go-around, or for any other heading, you do.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-release"
+       }
+      }
+     ],
+     "ask": "s2-release"
+    }
+   ],
+   "demo": "twr-demo",
+   "exercise": "twr-dep-ex",
+   "quiz": [
+    "s2-heading",
+    "s2-words",
+    "s2-wake",
+    "s2-luaw",
+    "s2-release"
+   ]
+  },
+  {
+   "id": "twr-arrivals",
+   "course": "s2",
+   "title": "Arrivals",
+   "minutes": 12,
+   "difficulty": 3,
+   "competencies": [
+    "twr-runway"
+   ],
+   "rules": [
+    "landing-clearance",
+    "same-runway-arr",
+    "vzdc-rdu-tower"
+   ],
+   "goal": "Land aircraft and get them off the runway.",
+   "facility": "KRDU",
+   "charts": [
+    "ILS5L",
+    "ILS5R"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "An arrival calls you on the final, usually six to ten miles out. You tell it the runway and the wind, and if it is not the first, its number.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "landing-clearance"
+       }
+      }
+     ],
+     "ask": "s2-land"
+    },
+    {
+     "say": "The one in front has to be off the runway, or far enough down it, before the next one crosses the threshold.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "same-runway-arr"
+       }
+      }
+     ],
+     "ask": "s2-behind"
+    },
+    {
+     "say": "If it will not work, send the arrival around, early and without hesitation. Go around, and then a heading and an altitude: four thousand for a jet, two thousand for the others.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-release"
+       }
+      }
+     ],
+     "ask": "s2-goaround"
+    },
+    {
+     "say": "When it has turned off, look at where it is. If there is another runway between it and its gate, you take it across before you give it to ground.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "map"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-tower"
+       }
+      }
+     ]
+    }
+   ],
+   "demo": "twr-demo",
+   "exercise": "twr-arr-ex",
+   "quiz": [
+    "s2-land",
+    "s2-behind",
+    "s2-goaround"
+   ]
+  },
+  {
+   "id": "twr-mixed",
+   "course": "s2",
+   "title": "Both at once",
+   "minutes": 12,
+   "difficulty": 4,
+   "competencies": [
+    "twr-runway",
+    "twr-wake",
+    "twr-luaw",
+    "twr-heading"
+   ],
+   "rules": [
+    "same-runway-arr",
+    "same-runway-dep",
+    "luaw",
+    "cancel-takeoff"
+   ],
+   "goal": "Fit departures between arrivals.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Count in time, not in miles. An arrival at three miles is over the threshold in about a minute and a quarter. A departure needs about forty seconds from the clearance until it is airborne."
+    },
+    {
+     "say": "So with four miles, it goes. With two miles, it waits. With three, only if it is lined up and rolls at once: immediate takeoff.",
+     "ask": "s2-gap"
+    },
+    {
+     "say": "If you see that it will not work after you have cleared it, and it is still slow: cancel takeoff clearance, with the reason.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "cancel-takeoff"
+       }
+      }
+     ],
+     "ask": "s2-cancel"
+    },
+    {
+     "say": "There is more than one good answer to most of these. I look at whether it was safe and whether nobody waited without a reason."
+    }
+   ],
+   "exercise": "twr-mixed-ex",
+   "quiz": [
+    "s2-gap",
+    "s2-cancel"
+   ]
+  },
+  {
+   "id": "twr-pattern",
+   "course": "s2",
+   "title": "The traffic pattern",
+   "minutes": 8,
+   "difficulty": 3,
+   "competencies": [
+    "twr-runway"
+   ],
+   "rules": [
+    "visual-separation",
+    "landing-clearance",
+    "same-runway-arr"
+   ],
+   "goal": "Sequence a small aircraft in the pattern with airliners.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027. At Raleigh, pattern traffic leaves the simulation after takeoff. To practise the pattern, work the tower at Richmond or Norfolk in your career, where it is flown.",
+   "steps": [
+    {
+     "say": "A private pilot practises landings. It flies a rectangle beside the runway and calls you on the downwind. You give it its place: number two, follow the Boeing on a three mile final, and it says whether it has it in sight.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "visual-separation"
+       }
+      }
+     ],
+     "ask": "s2-pattern"
+    },
+    {
+     "say": "If it does not fit, extend its downwind and tell it that you will call its base turn. Or have it circle, if there is room."
+    },
+    {
+     "say": "And watch the wake. A small aircraft behind a big one gets a warning, always.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "wake-dep"
+       }
+      }
+     ]
+    }
+   ],
+   "quiz": [
+    "s2-pattern"
+   ]
+  },
+  {
+   "id": "dep-basics",
+   "course": "s3",
+   "title": "Departure control: the first two minutes",
+   "minutes": 14,
+   "difficulty": 3,
+   "competencies": [
+    "dep-climb",
+    "rad-separation"
+   ],
+   "rules": [
+    "radar-identification",
+    "vectoring",
+    "vzdc-rdu-departure",
+    "radar-separation"
+   ],
+   "goal": "Identify a departure, climb it and put it on its way.",
+   "facility": "KRDU",
+   "charts": [
+    "OXFRD5",
+    "HOOKZ5"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027. The route after the departure is the simulation's own; the sectors around Raleigh are worked by the computer.",
+   "steps": [
+    {
+     "say": "This is Raleigh departure. We do departures alone first. Most of this is waiting for the right moment and then saying one sentence.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "scope"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "scope",
+        "label": "Raleigh departure"
+       }
+      }
+     ]
+    },
+    {
+     "say": "A crew calls: Raleigh departure, Delta four twenty six, one thousand five hundred, climbing six thousand. You look for it near the end of the runway, compare the altitude, and say radar contact.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "radar-identification"
+       }
+      }
+     ],
+     "ask": "s3-contact"
+    },
+    {
+     "say": "Now climb it, if nothing is above. Jets go to twelve thousand here. Do not leave it at six thousand because you forgot; the crew was told to expect more.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-departure"
+       }
+      }
+     ],
+     "ask": "s3-climb"
+    },
+    {
+     "say": "Turn it on course when it is high enough. A jet is not turned below three thousand feet, for the noise and for the tower's traffic.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vectoring"
+       }
+      }
+     ],
+     "ask": "s3-turn"
+    },
+    {
+     "say": "What do you keep? Three miles, or a thousand feet. Two departures one behind the other on the same track lose or gain distance with speed. Look at the speeds.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "radar-separation"
+       }
+      }
+     ],
+     "ask": "s3-sep"
+    }
+   ],
+   "demo": "dep-demo",
+   "exercise": "dep-ex",
+   "quiz": [
+    "s3-contact",
+    "s3-climb",
+    "s3-turn",
+    "s3-sep"
+   ]
+  },
+  {
+   "id": "dep-handoffs",
+   "course": "s3",
+   "title": "Handing off to the center",
+   "minutes": 10,
+   "difficulty": 3,
+   "competencies": [
+    "coord-phone",
+    "dep-climb"
+   ],
+   "rules": [
+    "handoff",
+    "handoff-first",
+    "comm-transfer",
+    "vzdc-rdu-departure"
+   ],
+   "goal": "Get every departure to the next sector in time.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Before an aircraft leaves your air, the next controller has to have accepted it. You flash it, they take it, then you change its frequency. In this order.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "handoff"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "scope",
+        "label": "Offer it from its data block"
+       }
+      }
+     ],
+     "ask": "s3-order"
+    },
+    {
+     "say": "North and northeast departures go to Washington sector twenty. Those over HOOKZ, HURIC and ROZBO go to sector nine.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-departure"
+       }
+      }
+     ],
+     "ask": "s3-who"
+    },
+    {
+     "say": "Send it only when there is nothing left between it and anybody of yours. The next controller must not have to solve your problem in the first minute.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "comm-transfer"
+       }
+      }
+     ]
+    }
+   ],
+   "demo": "dep-demo",
+   "exercise": "dep-hand-ex",
+   "quiz": [
+    "s3-order",
+    "s3-who"
+   ]
+  },
+  {
+   "id": "app-sequence",
+   "course": "s3",
+   "title": "Approach control: making a line",
+   "minutes": 16,
+   "difficulty": 4,
+   "competencies": [
+    "app-sequence",
+    "rad-separation"
+   ],
+   "rules": [
+    "vzdc-rdu-approach",
+    "speed-control",
+    "vectoring",
+    "radar-separation"
+   ],
+   "goal": "Take arrivals from several directions and decide who is first.",
+   "facility": "KRDU",
+   "charts": [
+    "ALDAN",
+    "BLOGS"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Now arrivals, without departures. They come from the corners: ALDAN in the north, BLOGS, DMSTR and BUZZY in the south, and so on. Each has a published way in.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "ALDAN"
+       }
+      },
+      {
+       "tool": "annotate_chart",
+       "args": {
+        "chart": "ALDAN",
+        "word": "ALDAN",
+        "nth": "2",
+        "label": "From the north",
+        "shape": "circle"
+       }
+      }
+     ]
+    },
+    {
+     "say": "The first sentence to an arrival tells it what to expect: the approach and the runway. Then the crew can set up.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-approach"
+       }
+      }
+     ],
+     "ask": "s3-expect"
+    },
+    {
+     "say": "Decide the order early. Who is nearest, who is fastest? Number one keeps its speed. Number two slows down first, before you turn it. Speed is cheaper than vectors.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "speed-control"
+       }
+      }
+     ],
+     "ask": "s3-speed"
+    },
+    {
+     "say": "If speed is not enough, turn one away from the line and back. A turn of twenty degrees for a minute costs about a mile."
+    },
+    {
+     "say": "There are always two or three ways to do it. First come, first served is one. Putting the fast one first is another. What counts is that the space is there at the end.",
+     "ask": "s3-two"
+    }
+   ],
+   "demo": "app-demo",
+   "exercise": "app-ex",
+   "quiz": [
+    "s3-expect",
+    "s3-speed",
+    "s3-two"
+   ]
+  },
+  {
+   "id": "app-final",
+   "course": "s3",
+   "title": "Turning onto the final",
+   "minutes": 14,
+   "difficulty": 4,
+   "competencies": [
+    "app-final",
+    "app-sequence"
+   ],
+   "rules": [
+    "final-vectors",
+    "approach-clearance",
+    "vzdc-rdu-approach"
+   ],
+   "goal": "Bring an aircraft onto the localizer at the right place, angle and height, and clear it.",
+   "facility": "KRDU",
+   "charts": [
+    "ILS5L",
+    "ILS5R"
+   ],
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "This is the approach for runway five left. The final approach course is zero five four, and the localizer frequency 109.1.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "ILS5L"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "ILS5L",
+        "word": "054°",
+        "label": "Final approach course"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "ILS5L",
+        "word": "109.1",
+        "label": "Localizer"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Bring the aircraft in at thirty degrees or less, so that it can turn onto the line without going through it. It joins at least two miles outside the approach gate, or farther if the weather is low.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "ILS5L"
+       }
+      },
+      {
+       "tool": "annotate_chart",
+       "args": {
+        "chart": "ILS5L",
+        "word": "WEPAS",
+        "label": "Final approach fix",
+        "shape": "circle"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "final-vectors"
+       }
+      }
+     ],
+     "ask": "s3-intercept"
+    },
+    {
+     "say": "It has to be below the glide path when it joins. For five left: two thousand two hundred inside ten miles, three thousand, or four thousand farther out.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "ILS5L"
+       }
+      },
+      {
+       "tool": "highlight_chart_region",
+       "args": {
+        "chart": "ILS5L",
+        "word": "2200",
+        "nth": "4",
+        "label": "Glide slope intercept"
+       }
+      }
+     ],
+     "ask": "s3-below"
+    },
+    {
+     "say": "The clearance has four parts: where it is, the heading, the altitude until it is on the line, and the clearance. Four miles from WEPAS, turn right heading zero three zero, maintain two thousand two hundred until established on the localizer, cleared I L S runway five left approach.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "approach-clearance"
+       }
+      }
+     ],
+     "ask": "s3-ptac"
+    },
+    {
+     "say": "Then to the tower, not later than five miles out."
+    }
+   ],
+   "demo": "app-demo",
+   "exercise": "app-final-ex",
+   "quiz": [
+    "s3-intercept",
+    "s3-below",
+    "s3-ptac",
+    "s3-tower"
+   ]
+  },
+  {
+   "id": "s3-combined",
+   "course": "s3",
+   "title": "Departures and arrivals together",
+   "minutes": 10,
+   "difficulty": 5,
+   "competencies": [
+    "app-sequence",
+    "dep-climb",
+    "rad-separation"
+   ],
+   "rules": [
+    "duty-priority",
+    "radar-separation",
+    "vzdc-rdu-approach",
+    "vzdc-rdu-departure"
+   ],
+   "goal": "Work both without losing either.",
+   "facility": "KRDU",
+   "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+   "steps": [
+    {
+     "say": "Now both. The danger is that you look at one and forget the other. Go around the scope in the same order: final, downwind, arrivals, departures, handoffs. Then again."
+    },
+    {
+     "say": "Keep arrivals and departures apart by altitude by plan: arrivals come in at six thousand and above, departures stay below until they are clear. Then you climb them.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-rdu-approach"
+       }
+      }
+     ],
+     "ask": "s3-cross"
+    },
+    {
+     "say": "If everything happens at once: separation first, then the final, then the rest. A departure can level off for a minute. A final cannot wait.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "duty-priority"
+       }
+      }
+     ],
+     "ask": "s3-first"
+    }
+   ],
+   "exercise": "s3-both-ex",
+   "quiz": [
+    "s3-cross",
+    "s3-first"
+   ]
+  },
+  {
+   "id": "ctr-sector",
+   "course": "c1",
+   "title": "The sector and how to look at it",
+   "minutes": 14,
+   "difficulty": 3,
+   "competencies": [
+    "ctr-sector",
+    "rad-separation"
+   ],
+   "rules": [
+    "vzdc-zdc-split",
+    "radar-separation"
+   ],
+   "goal": "Know the outline of Gordonsville and scan it.",
+   "facility": "ZDC32",
+   "limits": "The sectors are the simulation's own data and not checked against the FAA's current ones; their altitude limits are practice values.",
+   "steps": [
+    {
+     "say": "This is Washington Center, sector 32, Gordonsville, on 133.725. A line on the display goes around what is yours. Everything outside it is somebody else's, with a number.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "scope"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "scope",
+        "label": "Your sector is outlined"
+       }
+      }
+     ]
+    },
+    {
+     "say": "When few people are on, one controller works all of the center as this sector. As traffic grows it is split: first the south and east go to Brooke, sector 12.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-zdc-split"
+       }
+      }
+     ],
+     "ask": "c1-split"
+    },
+    {
+     "say": "The distance is five miles here, not three, because the picture comes from radars far away. Or a thousand feet.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "radar-separation"
+       }
+      }
+     ],
+     "ask": "c1-sep"
+    },
+    {
+     "say": "Scan by looking for pairs. For each aircraft ask: who else is at its altitude, or goes through it, in the next ten minutes? Aircraft go eight miles in a minute, so problems are far away when you first see them.",
+     "ask": "c1-scan"
+    }
+   ],
+   "demo": "ctr-demo",
+   "exercise": "ctr-first",
+   "quiz": [
+    "c1-split",
+    "c1-sep",
+    "c1-scan"
+   ]
+  },
+  {
+   "id": "ctr-boundary",
+   "course": "c1",
+   "title": "Boundaries, handoffs and point outs",
+   "minutes": 12,
+   "difficulty": 4,
+   "competencies": [
+    "ctr-boundary",
+    "coord-phone"
+   ],
+   "rules": [
+    "sector-boundary",
+    "handoff",
+    "vzdc-zdc-turns"
+   ],
+   "goal": "Never let an aircraft into a sector that has not taken it.",
+   "facility": "ZDC32",
+   "limits": "The sectors are the simulation's own data and not checked against the FAA's current ones; their altitude limits are practice values.",
+   "steps": [
+    {
+     "say": "The line is a wall until the other side opens the door. You offer the aircraft early, two or three minutes before the line, and look whether it was taken.",
+     "do": [
+      {
+       "tool": "open_panel",
+       "args": {
+        "panel": "scope"
+       }
+      },
+      {
+       "tool": "highlight_element",
+       "args": {
+        "element": "scope",
+        "label": "Neighbors have numbers"
+       }
+      },
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "sector-boundary"
+       }
+      }
+     ],
+     "ask": "c1-wall"
+    },
+    {
+     "say": "If it was not taken, you call. If that fails, you turn the aircraft before the line. It is embarrassing and it is right.",
+     "ask": "c1-nottaken"
+    },
+    {
+     "say": "If it only cuts through a corner for a minute, you make a point out instead: you tell the other controller, they approve, and you keep it on your frequency."
+    },
+    {
+     "say": "The one who receives it may turn it a little at once, twenty degrees either way. Its altitude waits until the line.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-zdc-turns"
+       }
+      }
+     ],
+     "ask": "c1-turns"
+    }
+   ],
+   "demo": "ctr-demo",
+   "exercise": "ctr-hand-ex",
+   "quiz": [
+    "c1-wall",
+    "c1-nottaken",
+    "c1-turns"
+   ]
+  },
+  {
+   "id": "ctr-arrivals",
+   "course": "c1",
+   "title": "Bringing arrivals down",
+   "minutes": 14,
+   "difficulty": 4,
+   "competencies": [
+    "ctr-sector",
+    "app-sequence"
+   ],
+   "rules": [
+    "vzdc-zdc-ric",
+    "vzdc-pct-ric",
+    "speed-control"
+   ],
+   "goal": "Meet the restrictions before the boundary, with space between them.",
+   "facility": "ZDC32",
+   "limits": "The sectors are the simulation's own data and not checked against the FAA's current ones; their altitude limits are practice values.",
+   "steps": [
+    {
+     "say": "Approach controls want their arrivals in a certain way: at an altitude, at a place, with miles between them. It is written in agreements. For Richmond from the west: flight level two seven zero, then two one zero.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-zdc-ric"
+       }
+      }
+     ],
+     "ask": "c1-restrict"
+    },
+    {
+     "say": "Count back. A jet comes down about three hundred feet in a mile. From flight level three five zero to two one zero is fourteen thousand feet: about forty five miles before the place.",
+     "ask": "c1-down"
+    },
+    {
+     "say": "For miles in trail, speed again. Find the slowest one and fit the others to it. Say it early: ten knots for ten minutes is more than a mile and a half.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "speed-control"
+       }
+      }
+     ],
+     "ask": "c1-trail"
+    }
+   ],
+   "exercise": "ctr-arr-ex",
+   "quiz": [
+    "c1-restrict",
+    "c1-down",
+    "c1-trail"
+   ]
+  },
+  {
+   "id": "cic-shift",
+   "course": "cic",
+   "title": "In charge of a shift",
+   "minutes": 12,
+   "difficulty": 3,
+   "competencies": [
+    "sup-shift",
+    "coord-phone"
+   ],
+   "rules": [
+    "in-charge",
+    "combining",
+    "active-runway",
+    "rest"
+   ],
+   "goal": "Decide on runways, positions and breaks.",
+   "limits": "It is practised in the career. There is no separate check.",
+   "steps": [
+    {
+     "say": "Somebody is always in charge. When there is no supervisor, one of the controllers is, besides their own position.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "in-charge"
+       }
+      }
+     ],
+     "ask": "sp-incharge"
+    },
+    {
+     "say": "The first decision is the runway. Wind first, then what is coming. If you change it, everybody has to know the last aircraft for the old direction.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "active-runway"
+       }
+      }
+     ],
+     "ask": "sp-runway"
+    },
+    {
+     "say": "The second is who works what. Combine positions when it is quiet, and split them before it gets busy, not after. The program tells you how much each one has to do.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "combining"
+       }
+      }
+     ],
+     "ask": "sp-combine"
+    },
+    {
+     "say": "The third is rest. Nobody works for hours without a break, and you say so to your friends as well.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "rest"
+       }
+      }
+     ]
+    },
+    {
+     "say": "Practise it in your career: every tower shift there lets you change runways, combine positions and ask for relief."
+    }
+   ],
+   "quiz": [
+    "sp-incharge",
+    "sp-runway",
+    "sp-combine"
+   ]
+  },
+  {
+   "id": "sup-unusual",
+   "course": "cic",
+   "title": "When something goes wrong",
+   "minutes": 12,
+   "difficulty": 4,
+   "competencies": [
+    "gen-unusual",
+    "sup-shift"
+   ],
+   "rules": [
+    "emergency",
+    "lost-comm",
+    "pilot-deviation"
+   ],
+   "goal": "Handle an emergency, a lost radio and a deviation.",
+   "steps": [
+    {
+     "say": "An emergency. Get three things: what is wrong, what they want, and how much fuel and how many people. The first two now, the rest when the crew has time.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "emergency"
+       }
+      }
+     ],
+     "ask": "sp-emergency"
+    },
+    {
+     "say": "Give it what it needs, clear the way, and tell the next controller before the aircraft gets there. Then leave the crew alone. It is busy."
+    },
+    {
+     "say": "An aircraft without a radio does something you know: it is in the rules. Keep the others away from it.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "lost-comm"
+       }
+      }
+     ]
+    },
+    {
+     "say": "If a pilot did something wrong, you deal with the traffic first. Afterwards you tell the pilot, calmly, that it may be a deviation, and you write it down. You do not argue on the frequency.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "pilot-deviation"
+       }
+      }
+     ],
+     "ask": "sp-deviation"
+    }
+   ],
+   "quiz": [
+    "sp-emergency",
+    "sp-deviation"
+   ]
+  },
+  {
+   "id": "mentor-teach",
+   "course": "mentor",
+   "title": "How to teach a session",
+   "minutes": 12,
+   "difficulty": 3,
+   "competencies": [
+    "gen-network"
+   ],
+   "rules": [
+    "vzdc-training-path",
+    "vzdc-written"
+   ],
+   "goal": "Brief, watch, help as little as needed, and debrief.",
+   "limits": "There are no other students in this version, so you review your own sessions.",
+   "steps": [
+    {
+     "say": "A session has three parts. Before: what we do today and what counts as good. During: watch. After: talk about it. The third part is where people learn."
+    },
+    {
+     "say": "While they work, say little. If it is safe, let a mistake happen and see whether they notice. If it is not safe, take over at once, and say so clearly.",
+     "ask": "sp-takeover"
+    },
+    {
+     "say": "After it, two or three things, not twelve. Begin with what went well, and mean it. For each mistake: what happened, what the rule is, what to do next time."
+    },
+    {
+     "say": "If you were the teacher, you are not the examiner. Somebody else checks, so that it means something. And a check that is not passed says what was missing, in words.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "vzdc-training-path"
+       }
+      }
+     ],
+     "ask": "sp-examiner"
+    },
+    {
+     "say": "Practise it on yourself. Open one of your sessions in the lesson history, read its timeline, and write the debriefing as a note before you look at mine."
+    }
+   ],
+   "quiz": [
+    "sp-takeover",
+    "sp-examiner"
+   ]
+  },
+  {
+   "id": "tmu-flow",
+   "course": "tmu",
+   "title": "Departure times and spacing",
+   "minutes": 10,
+   "difficulty": 4,
+   "competencies": [
+    "twr-heading",
+    "ctr-sector"
+   ],
+   "rules": [
+    "flow-time",
+    "first-served"
+   ],
+   "goal": "Read a flow program and work with it.",
+   "limits": "Flow programs come up in the career by themselves.",
+   "steps": [
+    {
+     "say": "When more want to arrive somewhere than it can take, departures get a time. The delay is taken on the ground, where it is cheap.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "flow-time"
+       }
+      }
+     ],
+     "ask": "sp-flow"
+    },
+    {
+     "say": "Your part is the last few minutes: a departure with a time should be at the runway a little before it, not half an hour, and not behind three others."
+    },
+    {
+     "say": "Between sectors it is called miles in trail. The one who asks has a reason. If you cannot do it, you say so early.",
+     "do": [
+      {
+       "tool": "show_reference_card",
+       "args": {
+        "rule": "speed-control"
+       }
+      }
+     ]
+    }
+   ],
+   "quiz": [
+    "sp-flow"
+   ]
+  },
+  {
+   "id": "tmu-data",
+   "course": "tmu",
+   "title": "The data-side position",
+   "minutes": 0,
+   "difficulty": 4,
+   "competencies": [
+    "coord-phone"
+   ],
+   "rules": [
+    "handoff"
+   ],
+   "goal": "Plan ahead beside a radar controller.",
+   "unavailable": "The second seat at a center sector is not simulated in this version."
+  }
+ ],
+ "exercises": [
+  {
+   "id": "del-demo",
+   "title": "Clearance delivery, shown",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "The instructor works a few departures and says what they look at.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 15,
+   "rate": 30,
+   "errors": 0.5,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 1,
+     "data": {
+      "issues": ""
+     }
+    }
+   ],
+   "plans": [
+    "clean",
+    "old_sid",
+    "clean"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-chart-demo",
+   "title": "A wrong procedure, shown",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "One plan after another has a departure procedure that is out of date or goes elsewhere.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 15,
+   "rate": 30,
+   "errors": 0,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 1,
+     "data": {
+      "issues": ""
+     }
+    }
+   ],
+   "plans": [
+    "old_sid",
+    "wrong_sid"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-first",
+   "title": "Your first clearances",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "A quiet morning. Review each plan, put right what is wrong, and clear the crew.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 25,
+   "rate": 18,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "issues": ""
+     }
+    },
+    {
+     "competency": "del-clearance",
+     "what": "clearance read or sent",
+     "event": "plan.delivered",
+     "least": 4
+    }
+   ],
+   "plans": [
+    "clean",
+    "clean",
+    "no_code",
+    "clean",
+    "initial"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-charts",
+   "title": "Procedures that do not fit",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "Several plans have an old procedure, one that goes elsewhere, or none.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 20,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "issues": ""
+     }
+    },
+    {
+     "competency": "del-chart",
+     "what": "departure procedure corrected",
+     "event": "plan.amended",
+     "least": 2,
+     "data": {
+      "field": "sid"
+     }
+    }
+   ],
+   "plans": [
+    "old_sid",
+    "clean",
+    "wrong_sid",
+    "clean",
+    "no_sid"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true,
+   "solutions": "More than one procedure can do for a flight that is vectored. Any that is in force, that the aircraft can fly and that fits its route counts."
+  },
+  {
+   "id": "del-aircraft-ex",
+   "title": "Altitudes and equipment",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "Look at the altitude and the letter for the equipment.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 20,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "issues": ""
+     }
+    },
+    {
+     "competency": "del-altitude",
+     "what": "altitude corrected",
+     "event": "plan.amended",
+     "least": 1,
+     "data": {
+      "field": "cruise"
+     }
+    }
+   ],
+   "plans": [
+    "direction",
+    "no_rnav",
+    "clean",
+    "ceiling",
+    "clean"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-voice-ex",
+   "title": "Clearances by voice",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "Read the clearances. Some crews read back something else.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 25,
+   "rate": 18,
+   "errors": 2.5,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-clearance",
+     "what": "clearance read by voice",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "way": "voice"
+     }
+    },
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "issues": ""
+     }
+    }
+   ],
+   "plans": [
+    "clean"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-pdc-ex",
+   "title": "Clearances by data link",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "Send them where it helps. One crew will have a question.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 25,
+   "rate": 22,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-pdc",
+     "what": "clearance sent by data link",
+     "event": "plan.delivered",
+     "least": 3,
+     "data": {
+      "way": "pdc"
+     }
+    },
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "issues": ""
+     }
+    }
+   ],
+   "plans": [
+    "clean",
+    "pdc_question",
+    "clean",
+    "old_sid"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-vfr-ex",
+   "title": "VFR departures",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "Private pilots want to leave, among the airliners.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 20,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "del-vfr",
+     "what": "VFR departure given a code and an altitude",
+     "event": "plan.delivered",
+     "least": 2,
+     "data": {
+      "rules": "VFR"
+     }
+    }
+   ],
+   "plans": [
+    "vfr_follow",
+    "clean",
+    "vfr_pattern",
+    "clean"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "del-changes-ex",
+   "title": "Changes after the clearance",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "Routes change after they have been cleared.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 35,
+   "rate": 20,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "amended clearance given again",
+     "event": "plan.delivered",
+     "least": 1,
+     "data": {
+      "again": "true"
+     }
+    },
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 4,
+     "data": {
+      "issues": ""
+     }
+    }
+   ],
+   "plans": [
+    "reroute",
+    "clean",
+    "old_sid",
+    "clean"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "s1-del-check",
+   "title": "S1 check: clearance delivery",
+   "facility": "KRDU",
+   "kind": "delivery",
+   "brief": "A normal hour at Raleigh. Nobody helps you, and there is no score to look at.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 75,
+   "aircraft": 7,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "del-plan",
+     "what": "cleared with a flight plan that is right",
+     "event": "plan.delivered",
+     "least": 6,
+     "data": {
+      "issues": ""
+     }
+    },
+    {
+     "competency": "del-plan",
+     "what": "wrong plan corrected",
+     "event": "plan.amended",
+     "least": 2
+    }
+   ],
+   "plans": [
+    "clean",
+    "old_sid",
+    "clean",
+    "direction",
+    "vfr_follow",
+    "clean",
+    "wrong_sid",
+    "pdc_question",
+    "clean",
+    "reroute"
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "solutions": "Voice or data link, and any procedure that fits."
+  },
+  {
+   "id": "gnd-demo",
+   "title": "Ground, shown",
+   "facility": "KRDU",
+   "kind": "ground",
+   "brief": "The instructor taxis departures and arrivals.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 15,
+   "rate": 30,
+   "errors": 0.5,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "gnd-route",
+     "what": "taxi clearance with a route",
+     "event": "clearance.issued",
+     "least": 1,
+     "data": {
+      "text": "taxi"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "calm": true
+  },
+  {
+   "id": "gnd-first",
+   "title": "First taxi routes",
+   "facility": "KRDU",
+   "kind": "ground",
+   "brief": "Departures to one runway and arrivals to their gates.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 25,
+   "rate": 20,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "gnd-route",
+     "what": "taxi clearance with a route",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "taxi"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "calm": true
+  },
+  {
+   "id": "gnd-push-ex",
+   "title": "Pushbacks onto Alpha",
+   "facility": "KRDU",
+   "kind": "ground",
+   "brief": "Aircraft at Terminal 1 want to push while others taxi.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 26,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "gnd-route",
+     "what": "taxi clearance with a route",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "taxi"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "calm": true,
+   "quiet": true
+  },
+  {
+   "id": "gnd-cross-ex",
+   "title": "Across the east runway",
+   "facility": "KRDU",
+   "kind": "ground",
+   "brief": "Aircraft have to get from one side to the other.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 28,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "gnd-route",
+     "what": "taxi clearance with a route",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "taxi"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "calm": true
+  },
+  {
+   "id": "s1-gnd-check",
+   "title": "S1 check: ground",
+   "facility": "KRDU",
+   "kind": "ground",
+   "brief": "A normal hour on the taxiways. Nobody helps you.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 28,
+   "errors": 1.0,
+   "score": 75,
+   "aircraft": 8,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "gnd-route",
+     "what": "taxi clearance with a route",
+     "event": "clearance.issued",
+     "least": 7,
+     "data": {
+      "text": "taxi"
+     }
+    }
+   ],
+   "flow": "northeast"
+  },
+  {
+   "id": "twr-demo",
+   "title": "Tower, shown",
+   "facility": "KRDU",
+   "kind": "tower",
+   "brief": "The instructor works departures and arrivals.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 15,
+   "rate": 34,
+   "errors": 0.5,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "twr-heading",
+     "what": "takeoff clearance with a heading",
+     "event": "clearance.issued",
+     "least": 1,
+     "data": {
+      "text": "heading"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "calm": true
+  },
+  {
+   "id": "twr-dep-ex",
+   "title": "Departures only",
+   "facility": "KRDU",
+   "kind": "tower",
+   "brief": "One after the other, each on its heading.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "twr-heading",
+     "what": "takeoff clearance with a heading",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "heading"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "twr-arr-ex",
+   "title": "Arrivals only",
+   "facility": "KRDU",
+   "kind": "tower",
+   "brief": "A row of arrivals.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 20,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "twr-runway",
+     "what": "landing clearance",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "cleared to land"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "only": "arrivals",
+   "calm": true
+  },
+  {
+   "id": "twr-mixed-ex",
+   "title": "Departures between arrivals",
+   "facility": "KRDU",
+   "kind": "tower",
+   "brief": "Both, with not much room.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 35,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "twr-heading",
+     "what": "takeoff clearance with a heading",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "heading"
+     }
+    },
+    {
+     "competency": "twr-runway",
+     "what": "landing clearance",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "cleared to land"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "calm": true,
+   "solutions": "A departure may go before or after an arrival; both count if the space is there."
+  },
+  {
+   "id": "s2-check",
+   "title": "S2 check: tower",
+   "facility": "KRDU",
+   "kind": "tower",
+   "brief": "A normal hour in the tower. Nobody helps you.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 75,
+   "aircraft": 10,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "twr-heading",
+     "what": "takeoff clearance with a heading",
+     "event": "clearance.issued",
+     "least": 5,
+     "data": {
+      "text": "heading"
+     }
+    },
+    {
+     "competency": "twr-runway",
+     "what": "landing clearance",
+     "event": "clearance.issued",
+     "least": 5,
+     "data": {
+      "text": "cleared to land"
+     }
+    }
+   ],
+   "flow": "northeast"
+  },
+  {
+   "id": "dep-demo",
+   "title": "Departure control, shown",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "The instructor works departures.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 15,
+   "rate": 24,
+   "errors": 0.5,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "coord-phone",
+     "what": "departure offered to the next sector",
+     "event": "handoff.offered",
+     "least": 1
+    }
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "app-demo",
+   "title": "Approach control, shown",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "The instructor builds a line of arrivals.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 20,
+   "rate": 18,
+   "errors": 0.5,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "app-final",
+     "what": "approach clearance",
+     "event": "clearance.issued",
+     "least": 1,
+     "data": {
+      "text": "approach"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "only": "arrivals",
+   "calm": true
+  },
+  {
+   "id": "dep-ex",
+   "title": "Departures only",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Climb them and put them on their way.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 18,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "coord-phone",
+     "what": "departure offered to the next sector",
+     "event": "handoff.offered",
+     "least": 3
+    }
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "dep-hand-ex",
+   "title": "Departures and the center",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "A little busier. Every one is handed off in time.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 35,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "coord-phone",
+     "what": "departure offered to the next sector",
+     "event": "handoff.offered",
+     "least": 5
+    }
+   ],
+   "flow": "northeast",
+   "only": "departures",
+   "calm": true
+  },
+  {
+   "id": "app-ex",
+   "title": "Two streams, one runway",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Arrivals from more than one side.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 35,
+   "rate": 14,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "app-final",
+     "what": "approach clearance",
+     "event": "clearance.issued",
+     "least": 3,
+     "data": {
+      "text": "approach"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "only": "arrivals",
+   "calm": true,
+   "solutions": "First come, first served, or the faster one first; by speed or by vectors. Any order counts that keeps the space."
+  },
+  {
+   "id": "app-final-ex",
+   "title": "Onto the final",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Turn them on and clear them.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 35,
+   "rate": 18,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "app-final",
+     "what": "approach clearance",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "approach"
+     }
+    },
+    {
+     "competency": "coord-phone",
+     "what": "arrival sent to the tower",
+     "event": "clearance.issued",
+     "least": 3,
+     "data": {
+      "text": "tower"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "only": "arrivals",
+   "calm": true
+  },
+  {
+   "id": "s3-both-ex",
+   "title": "Departures and arrivals",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Both together.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "app-final",
+     "what": "approach clearance",
+     "event": "clearance.issued",
+     "least": 3,
+     "data": {
+      "text": "approach"
+     }
+    },
+    {
+     "competency": "coord-phone",
+     "what": "departure offered to the next sector",
+     "event": "handoff.offered",
+     "least": 3
+    }
+   ],
+   "flow": "northeast",
+   "calm": true
+  },
+  {
+   "id": "s3-dep-check",
+   "title": "S3 check: departure control",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Departures only, and nobody helps you.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 35,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 78,
+   "aircraft": 7,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "coord-phone",
+     "what": "departure offered to the next sector",
+     "event": "handoff.offered",
+     "least": 6
+    }
+   ],
+   "flow": "northeast",
+   "only": "departures"
+  },
+  {
+   "id": "s3-app-check",
+   "title": "S3 check: approach control",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Arrivals only, and nobody helps you.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 18,
+   "errors": 1.0,
+   "score": 78,
+   "aircraft": 6,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "app-final",
+     "what": "approach clearance",
+     "event": "clearance.issued",
+     "least": 5,
+     "data": {
+      "text": "approach"
+     }
+    },
+    {
+     "competency": "coord-phone",
+     "what": "arrival sent to the tower",
+     "event": "clearance.issued",
+     "least": 4,
+     "data": {
+      "text": "tower"
+     }
+    }
+   ],
+   "flow": "northeast",
+   "only": "arrivals"
+  },
+  {
+   "id": "s3-check",
+   "title": "S3 check: all of it",
+   "facility": "KRDU",
+   "kind": "approach",
+   "brief": "Departures and arrivals together. The last part of the check.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 45,
+   "rate": 26,
+   "errors": 1.0,
+   "score": 78,
+   "aircraft": 9,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "app-final",
+     "what": "approach clearance",
+     "event": "clearance.issued",
+     "least": 3,
+     "data": {
+      "text": "approach"
+     }
+    },
+    {
+     "competency": "coord-phone",
+     "what": "departure offered to the next sector",
+     "event": "handoff.offered",
+     "least": 4
+    }
+   ],
+   "flow": "northeast"
+  },
+  {
+   "id": "ctr-demo",
+   "title": "The center, shown",
+   "facility": "ZDC32",
+   "kind": "center",
+   "brief": "The instructor works the sector.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 15,
+   "rate": 24,
+   "errors": 0.5,
+   "score": 0,
+   "aircraft": 1,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "coord-phone",
+     "what": "aircraft offered to the next sector",
+     "event": "handoff.offered",
+     "least": 1
+    }
+   ],
+   "calm": true
+  },
+  {
+   "id": "ctr-first",
+   "title": "Your first sector",
+   "facility": "ZDC32",
+   "kind": "center",
+   "brief": "A few aircraft at a time.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 30,
+   "rate": 18,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 2,
+   "shows": [
+    {
+     "competency": "ctr-boundary",
+     "what": "aircraft taken from another sector",
+     "event": "handoff.accepted",
+     "least": 3
+    }
+   ],
+   "calm": true
+  },
+  {
+   "id": "ctr-hand-ex",
+   "title": "In and out",
+   "facility": "ZDC32",
+   "kind": "center",
+   "brief": "Every one is taken and passed on in time.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 24,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "ctr-boundary",
+     "what": "aircraft taken from another sector",
+     "event": "handoff.accepted",
+     "least": 4
+    },
+    {
+     "competency": "coord-phone",
+     "what": "aircraft offered to the next sector",
+     "event": "handoff.offered",
+     "least": 3
+    }
+   ],
+   "calm": true
+  },
+  {
+   "id": "ctr-arr-ex",
+   "title": "Arrivals",
+   "facility": "ZDC32",
+   "kind": "center",
+   "brief": "Bring them down before the boundary.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 40,
+   "rate": 26,
+   "errors": 1.0,
+   "score": 70,
+   "aircraft": 4,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "ctr-boundary",
+     "what": "aircraft taken from another sector",
+     "event": "handoff.accepted",
+     "least": 4
+    },
+    {
+     "competency": "coord-phone",
+     "what": "aircraft offered to the next sector",
+     "event": "handoff.offered",
+     "least": 3
+    }
+   ],
+   "calm": true,
+   "solutions": "By speed, by altitude or by vectors."
+  },
+  {
+   "id": "c1-check",
+   "title": "C1 check: Gordonsville",
+   "facility": "ZDC32",
+   "kind": "center",
+   "brief": "An hour in the sector, and nobody helps you.",
+   "start": "2026-12-22T15:00:00Z",
+   "minutes": 50,
+   "rate": 28,
+   "errors": 1.0,
+   "score": 80,
+   "aircraft": 9,
+   "allow": 1,
+   "shows": [
+    {
+     "competency": "ctr-boundary",
+     "what": "aircraft taken from another sector",
+     "event": "handoff.accepted",
+     "least": 7
+    },
+    {
+     "competency": "coord-phone",
+     "what": "aircraft offered to the next sector",
+     "event": "handoff.offered",
+     "least": 5
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "obs-topdown",
+   "course": "obs",
+   "competency": "gen-network",
+   "text": "You are the only controller online, on tower. Who works ground?",
+   "why": "Whoever has the higher position covers the unstaffed ones below it.",
+   "rule": "gcap-topdown",
+   "answer": 1,
+   "options": [
+    "Nobody",
+    "You do",
+    "The center",
+    "The pilots decide"
+   ]
+  },
+  {
+   "id": "obs-exam",
+   "course": "obs",
+   "competency": "gen-network",
+   "text": "You have passed the basic examination. What are you now?",
+   "why": "The basic examination opens training. S1 comes after the lessons, a written examination and a check.",
+   "rule": "vzdc-training-path",
+   "answer": 1,
+   "options": [
+    "An S1",
+    "Still an observer, and training is open to you",
+    "A tower controller",
+    "A mentor"
+   ]
+  },
+  {
+   "id": "obs-written",
+   "course": "obs",
+   "competency": "gen-network",
+   "text": "How much of a written examination has to be right?",
+   "why": "80 percent passes.",
+   "rule": "vzdc-written",
+   "answer": 2,
+   "options": [
+    "60 percent",
+    "70 percent",
+    "80 percent",
+    "All of it"
+   ]
+  },
+  {
+   "id": "obs-runway-owner",
+   "course": "obs",
+   "competency": "gen-airspace",
+   "text": "Who decides that an aircraft may cross a runway in use?",
+   "why": "The runways are the tower's. Ground may have a crossing only by agreement with it.",
+   "rule": "cross-explicit",
+   "answer": 0,
+   "options": [
+    "The tower",
+    "The ramp",
+    "The airline",
+    "Clearance delivery"
+   ]
+  },
+  {
+   "id": "obs-priority",
+   "course": "obs",
+   "competency": "gen-airspace",
+   "text": "Two aircraft are getting too close and three others are asking for something. What is first?",
+   "why": "Separation and safety alerts come before every other service.",
+   "rule": "duty-priority",
+   "answer": 1,
+   "options": [
+    "The three, since they asked",
+    "Separating the two",
+    "The weather",
+    "Whoever called first"
+   ]
+  },
+  {
+   "id": "obs-first",
+   "course": "obs",
+   "competency": "gen-airspace",
+   "text": "Two crews ask to taxi, one after the other, and nothing speaks for either. Who goes first?",
+   "why": "First come, first served, as circumstances permit.",
+   "rule": "first-served",
+   "answer": 1,
+   "options": [
+    "The bigger aircraft",
+    "The one that called first",
+    "The airline before the private one",
+    "The one nearest the runway"
+   ]
+  },
+  {
+   "id": "obs-departure",
+   "course": "obs",
+   "competency": "gen-airspace",
+   "text": "Who does a departure talk to after the tower?",
+   "why": "Departure control has the radar around the airport; the center comes after it.",
+   "rule": "handoff",
+   "answer": 1,
+   "options": [
+    "Ground",
+    "Departure control",
+    "The center at once",
+    "Nobody"
+   ]
+  },
+  {
+   "id": "obs-altitude",
+   "course": "obs",
+   "competency": "radio-phrase",
+   "text": "How do you say 11,000 feet?",
+   "why": "The digits of the thousands are said one at a time: one one thousand.",
+   "rule": "numbers",
+   "answer": 1,
+   "options": [
+    "Eleven thousand",
+    "One one thousand",
+    "One one zero hundred",
+    "Level eleven"
+   ]
+  },
+  {
+   "id": "obs-readback",
+   "course": "obs",
+   "competency": "radio-readback",
+   "text": "A crew reads back the wrong altitude. What do you do?",
+   "why": "The controller listens to the readback and corrects it.",
+   "rule": "readback",
+   "answer": 1,
+   "options": [
+    "Nothing, they will notice",
+    "Say negative and give the right one",
+    "Send them to the next controller",
+    "Wait for the display to show it"
+   ]
+  },
+  {
+   "id": "obs-order",
+   "course": "obs",
+   "competency": "radio-phrase",
+   "text": "What comes first in a call to an aircraft that has not called you yet?",
+   "why": "Its callsign, then who you are, then the message.",
+   "rule": "message-format",
+   "answer": 1,
+   "options": [
+    "Your own name",
+    "Its callsign",
+    "The instruction",
+    "The time"
+   ]
+  },
+  {
+   "id": "obs-niner",
+   "course": "obs",
+   "competency": "radio-phrase",
+   "text": "How is the number 9 said?",
+   "why": "Niner, so that it is not taken for five.",
+   "rule": "numbers",
+   "answer": 1,
+   "options": [
+    "Nine",
+    "Niner",
+    "November",
+    "Noner"
+   ]
+  },
+  {
+   "id": "obs-endorse",
+   "course": "obs",
+   "competency": "gen-network",
+   "text": "Which of these needs an endorsement besides the rating?",
+   "why": "The towers at Baltimore, Dulles and National do, and so does Washington Center.",
+   "rule": "vzdc-endorsements",
+   "answer": 2,
+   "options": [
+    "Raleigh ground",
+    "Richmond tower",
+    "Dulles tower",
+    "Norfolk delivery"
+   ]
+  },
+  {
+   "id": "obs-solo",
+   "course": "obs",
+   "competency": "gen-network",
+   "text": "A solo endorsement is",
+   "why": "It is for a student who is ready for the check, and it runs out.",
+   "rule": "vzdc-solo",
+   "answer": 1,
+   "options": [
+    "a rating",
+    "leave to work a position alone for 30 days before the check",
+    "a kind of event",
+    "for life"
+   ]
+  },
+  {
+   "id": "obs-atis",
+   "course": "obs",
+   "competency": "gnd-atis",
+   "text": "A crew has information Bravo and Charlie is current. What do you do?",
+   "why": "The crew has to have the current information before it uses it.",
+   "rule": "atis",
+   "answer": 1,
+   "options": [
+    "Refuse the clearance",
+    "Give it what is new, or have it get Charlie",
+    "Ignore it",
+    "Change the letter back"
+   ]
+  },
+  {
+   "id": "obs-relief",
+   "course": "obs",
+   "competency": "coord-phone",
+   "text": "During a briefing, who is responsible for the traffic?",
+   "why": "Responsibility passes when the relieving controller says that they have the position.",
+   "rule": "relief",
+   "answer": 1,
+   "options": [
+    "The one who takes over",
+    "The one who leaves, until the other has taken it",
+    "Both",
+    "The supervisor"
+   ]
+  },
+  {
+   "id": "obs-real",
+   "course": "obs",
+   "competency": "gen-network",
+   "text": "Do hours in this simulation count for the network's twenty hours?",
+   "why": "They are shown for you, and they are not hours on the network.",
+   "rule": "vzdc-consolidation",
+   "answer": 1,
+   "options": [
+    "Yes",
+    "No",
+    "Half of them",
+    "Only at weekends"
+   ]
+  },
+  {
+   "id": "s1-suffix",
+   "course": "s1",
+   "competency": "del-plan",
+   "text": "What does the letter after the aircraft type tell you?",
+   "why": "It shows whether it can fly area navigation procedures and use the reduced vertical spacing.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "Its weight",
+    "What navigation and altimeter equipment it has",
+    "The airline",
+    "How many passengers"
+   ]
+  },
+  {
+   "id": "s1-initial",
+   "course": "s1",
+   "competency": "del-plan",
+   "text": "A turboprop leaves Raleigh. What is its first altitude?",
+   "why": "Jets 6,000, turboprops 3,000, others 2,000.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "2,000",
+    "3,000",
+    "6,000",
+    "10,000"
+   ]
+  },
+  {
+   "id": "s1-amend",
+   "course": "s1",
+   "competency": "del-plan",
+   "text": "You change the route of a flight that has its clearance. What else has to happen?",
+   "why": "What the crew flies is what it was told.",
+   "rule": "amend-clearance",
+   "answer": 1,
+   "options": [
+    "Nothing",
+    "The crew is told and reads it back",
+    "Ground is told only",
+    "The flight goes to the end of the line"
+   ]
+  },
+  {
+   "id": "s1-review",
+   "course": "s1",
+   "competency": "del-plan",
+   "text": "When do you review the plan?",
+   "why": "Before, since everybody after you works with it.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "After the readback",
+    "Before you give the clearance",
+    "When there is time",
+    "Only for private aircraft"
+   ]
+  },
+  {
+   "id": "s1-number",
+   "course": "s1",
+   "competency": "del-chart",
+   "text": "A plan has OXFRD4, and the chart is OXFRD FIVE. What do you do?",
+   "why": "The number is the revision; only the one in force is used.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "Clear it as filed",
+    "Change it to OXFRD5 and tell the crew",
+    "Refuse the flight",
+    "Use another exit"
+   ]
+  },
+  {
+   "id": "s1-freq",
+   "course": "s1",
+   "competency": "del-clearance",
+   "text": "One controller works all of Raleigh approach. Which departure frequency do you give for the HOOKZ departure?",
+   "why": "Combined, everybody calls 124.95, whatever the chart shows.",
+   "rule": "vzdc-rdu-frequency",
+   "answer": 2,
+   "options": [
+    "125.3",
+    "132.35",
+    "124.95",
+    "127.45"
+   ]
+  },
+  {
+   "id": "s1-norav",
+   "course": "s1",
+   "competency": "del-chart",
+   "text": "A jet without area navigation filed HOOKZ5. What does it get?",
+   "why": "HOOKZ5 needs RNAV 1; PACKK9 is flown on vectors and is for jets.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "HOOKZ5 anyway",
+    "A procedure on vectors, PACKK9",
+    "No departure",
+    "VFR"
+   ]
+  },
+  {
+   "id": "s1-pair",
+   "course": "s1",
+   "competency": "del-chart",
+   "text": "How do you know that a procedure fits a route?",
+   "why": "The exit or transition of the procedure is where the route begins.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "They have the same length",
+    "It ends at the fix the route goes on from",
+    "It is the first in the list",
+    "The crew likes it"
+   ]
+  },
+  {
+   "id": "s1-direction",
+   "course": "s1",
+   "competency": "del-altitude",
+   "text": "A flight to Dallas, on a course of 260, asks for flight level 350. What fits its direction?",
+   "why": "Westbound levels are even.",
+   "rule": "flight-direction",
+   "answer": 1,
+   "options": [
+    "350 is right",
+    "340 or 360",
+    "355",
+    "Any level"
+   ]
+  },
+  {
+   "id": "s1-rvsm",
+   "course": "s1",
+   "competency": "del-altitude",
+   "text": "An aircraft that is not approved for reduced vertical separation asks for flight level 350. What is the highest usual level for it?",
+   "why": "It stays below flight level 290.",
+   "rule": "rvsm",
+   "answer": 0,
+   "options": [
+    "FL 280",
+    "FL 350",
+    "FL 390",
+    "FL 180"
+   ]
+  },
+  {
+   "id": "s1-ceiling",
+   "course": "s1",
+   "competency": "del-altitude",
+   "text": "A small turboprop has filed flight level 370. What do you do?",
+   "why": "It cannot fly that high. Do not guess; ask.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "Clear it",
+    "Ask the crew what altitude it wants, and amend the plan",
+    "Give it 6,000 for the whole way",
+    "Send it to ground"
+   ]
+  },
+  {
+   "id": "s1-craft",
+   "course": "s1",
+   "competency": "del-clearance",
+   "text": "What are the five parts of an IFR clearance?",
+   "why": "C, R, A, F, T.",
+   "rule": "ifr-clearance",
+   "answer": 1,
+   "options": [
+    "Callsign, runway, altitude, fuel, time",
+    "Limit, route, altitude, frequency, transponder",
+    "City, route, airline, frequency, taxi",
+    "Limit, runway, altitude, frequency, time"
+   ]
+  },
+  {
+   "id": "s1-wrongcode",
+   "course": "s1",
+   "competency": "radio-readback",
+   "text": "You gave squawk 4271, and hear 4217. What do you say?",
+   "why": "Correct the part that was wrong.",
+   "rule": "readback",
+   "answer": 1,
+   "options": [
+    "Readback correct",
+    "Negative, squawk 4271",
+    "Nothing",
+    "Say again all"
+   ]
+  },
+  {
+   "id": "s1-expect",
+   "course": "s1",
+   "competency": "del-clearance",
+   "text": "When does a departure from Raleigh expect its filed altitude?",
+   "why": "Ten minutes after departure.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 1,
+   "options": [
+    "At once",
+    "10 minutes after departure",
+    "At the boundary",
+    "30 minutes after departure"
+   ]
+  },
+  {
+   "id": "s1-pdc-when",
+   "course": "s1",
+   "competency": "del-pdc",
+   "text": "When is voice better than data link at Raleigh?",
+   "why": "Data link is normal; voice is for what does not fit on it.",
+   "rule": "vzdc-rdu-pdc",
+   "answer": 1,
+   "options": [
+    "Never",
+    "When there is a question or a late change",
+    "Always",
+    "At night"
+   ]
+  },
+  {
+   "id": "s1-pdc-change",
+   "course": "s1",
+   "competency": "del-pdc",
+   "text": "You amend a plan after the clearance was sent. How does the crew learn it?",
+   "why": "The old text is still on its screen.",
+   "rule": "amend-clearance",
+   "answer": 1,
+   "options": [
+    "It sees it by itself",
+    "You call and read the change",
+    "Ground guesses",
+    "Not at all"
+   ]
+  },
+  {
+   "id": "s1-vfr-need",
+   "course": "s1",
+   "competency": "del-vfr",
+   "text": "What do you need from a VFR pilot who wants flight following?",
+   "why": "With these you make its plan.",
+   "rule": "vzdc-rdu-vfr",
+   "answer": 0,
+   "options": [
+    "Destination, type and altitude",
+    "The names of the passengers",
+    "Its fuel",
+    "Nothing"
+   ]
+  },
+  {
+   "id": "s1-vfr-cleared",
+   "course": "s1",
+   "competency": "del-vfr",
+   "text": "Which one is right for a VFR departure?",
+   "why": "It gets no clearance to a place, but a limit and a code.",
+   "rule": "vzdc-rdu-vfr",
+   "answer": 1,
+   "options": [
+    "Cleared to Danville as filed",
+    "Maintain VFR at or below 2,000, departure frequency, squawk",
+    "Climb via the departure",
+    "Hold for release"
+   ]
+  },
+  {
+   "id": "s1-vfr-alt",
+   "course": "s1",
+   "competency": "del-vfr",
+   "text": "A VFR flight goes west at cruise. Which altitude fits?",
+   "why": "Even thousands plus five hundred to the west.",
+   "rule": "vfr-altitude",
+   "answer": 1,
+   "options": [
+    "4,000",
+    "4,500",
+    "5,500",
+    "5,000"
+   ]
+  },
+  {
+   "id": "s1-reroute",
+   "course": "s1",
+   "competency": "del-plan",
+   "text": "After a reroute, what do you read to the crew?",
+   "why": "An amendment has what is new.",
+   "rule": "amend-clearance",
+   "answer": 1,
+   "options": [
+    "The whole plan from the beginning, always",
+    "What has changed, and hear it back",
+    "Only the new code",
+    "Nothing"
+   ]
+  },
+  {
+   "id": "s1-slot",
+   "course": "s1",
+   "competency": "twr-heading",
+   "text": "A departure has a time of 15:20. When may it take off?",
+   "why": "Two minutes before to one minute after.",
+   "rule": "flow-time",
+   "answer": 1,
+   "options": [
+    "Any time after 15:20",
+    "15:18 to 15:21",
+    "15:10 to 15:30",
+    "Exactly 15:20"
+   ]
+  },
+  {
+   "id": "s1-route",
+   "course": "s1",
+   "competency": "gnd-route",
+   "text": "What has to be in a taxi clearance to a runway?",
+   "why": "Both the runway and the route.",
+   "rule": "taxi-route",
+   "answer": 0,
+   "options": [
+    "The runway and the taxiways",
+    "Only the runway",
+    "The gate",
+    "The wind"
+   ]
+  },
+  {
+   "id": "s1-nearest",
+   "course": "s1",
+   "competency": "gnd-route",
+   "text": "Which runway does a departure at Raleigh get?",
+   "why": "That keeps crossings rare.",
+   "rule": "vzdc-rdu-ground",
+   "answer": 1,
+   "options": [
+    "Always 5R",
+    "The one nearest to where it is parked, unless coordinated",
+    "The longest",
+    "The one it asks for, always"
+   ]
+  },
+  {
+   "id": "s1-hold",
+   "course": "s1",
+   "competency": "gnd-route",
+   "text": "A route leads up to a runway that the aircraft may not cross. What do you add?",
+   "why": "Hold short, with the runway's name.",
+   "rule": "taxi-route",
+   "answer": 1,
+   "options": [
+    "Nothing",
+    "Hold short of the runway",
+    "Be careful",
+    "Expedite"
+   ]
+  },
+  {
+   "id": "s1-push2",
+   "course": "s1",
+   "competency": "gnd-push",
+   "text": "Who approves a pushback at Terminal 2 at Raleigh?",
+   "why": "The ramp there has its own control.",
+   "rule": "vzdc-rdu-ground",
+   "answer": 1,
+   "options": [
+    "Ground",
+    "The ramp",
+    "The tower",
+    "Nobody ever"
+   ]
+  },
+  {
+   "id": "s1-push1",
+   "course": "s1",
+   "competency": "gnd-push",
+   "text": "What do you add when you approve a pushback from Terminal 1 onto Alpha?",
+   "why": "So that it ends up facing the way it will taxi.",
+   "rule": "vzdc-rdu-ground",
+   "answer": 1,
+   "options": [
+    "The wind",
+    "Which way the tail is to point",
+    "The code",
+    "The speed"
+   ]
+  },
+  {
+   "id": "s1-cross",
+   "course": "s1",
+   "competency": "gnd-runway",
+   "text": "May ground let an aircraft cross 5R at Charlie on its own?",
+   "why": "The runway is the tower's.",
+   "rule": "vzdc-rdu-ground",
+   "answer": 1,
+   "options": [
+    "Yes",
+    "No, it needs the tower's word or the tower's frequency",
+    "At night",
+    "If nobody is in sight"
+   ]
+  },
+  {
+   "id": "s1-holdshort",
+   "course": "s1",
+   "competency": "gnd-runway",
+   "text": "You say hold short of runway 5R, and the crew says roger. What now?",
+   "why": "The instruction to hold short is always read back.",
+   "rule": "readback-hold-short",
+   "answer": 1,
+   "options": [
+    "Go on",
+    "Ask it to read back hold short of runway 5R",
+    "Send it to the tower",
+    "Give it another route"
+   ]
+  },
+  {
+   "id": "s1-atis",
+   "course": "s1",
+   "competency": "gnd-atis",
+   "text": "A crew asks for taxi and names no information letter. What do you do?",
+   "why": "Every aircraft that taxis has the current information.",
+   "rule": "atis",
+   "answer": 1,
+   "options": [
+    "Nothing",
+    "Check that it has the current information",
+    "Refuse",
+    "Read the whole recording"
+   ]
+  },
+  {
+   "id": "s1-o-craft",
+   "course": "s1",
+   "competency": "del-clearance",
+   "text": "Tell me the parts of an IFR clearance, in order.",
+   "why": "Clearance limit, route, altitude, frequency, transponder.",
+   "rule": "ifr-clearance",
+   "answer": 0,
+   "accept": [
+    [
+     "limit",
+     "destination",
+     "airport",
+     "cleared to"
+    ],
+    [
+     "route",
+     "departure",
+     "sid"
+    ],
+    [
+     "altitude",
+     "maintain",
+     "climb"
+    ],
+    [
+     "frequency"
+    ],
+    [
+     "transponder",
+     "squawk",
+     "code",
+     "beacon"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s1-o-old",
+   "course": "s1",
+   "competency": "del-chart",
+   "text": "A plan has a departure procedure with last year's number. What do you do, step by step?",
+   "why": "Look up the one in force, amend the plan with the reason, and give the crew the new one.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 0,
+   "accept": [
+    [
+     "chart",
+     "check",
+     "look",
+     "find",
+     "current"
+    ],
+    [
+     "amend",
+     "change",
+     "correct",
+     "update"
+    ],
+    [
+     "tell",
+     "read",
+     "crew",
+     "advise",
+     "clear"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s1-o-cross",
+   "course": "s1",
+   "competency": "gnd-runway",
+   "text": "An aircraft has to cross runway five right at Charlie. How do you get it across?",
+   "why": "With the tower's approval, or by holding it short and sending it to the tower.",
+   "rule": "vzdc-rdu-ground",
+   "answer": 0,
+   "accept": [
+    [
+     "tower",
+     "local"
+    ],
+    [
+     "hold short",
+     "coordinate",
+     "call",
+     "permission",
+     "approval",
+     "frequency"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s1-o-pdc",
+   "course": "s1",
+   "competency": "del-pdc",
+   "text": "When would you call a crew by voice although it can get its clearance by data link?",
+   "why": "When something changed after it was sent, or the crew has a question.",
+   "rule": "vzdc-rdu-pdc",
+   "answer": 0,
+   "accept": [
+    [
+     "question",
+     "change",
+     "amend",
+     "reroute",
+     "wrong",
+     "unclear",
+     "problem",
+     "advantage"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s1-o-initial",
+   "course": "s1",
+   "competency": "del-plan",
+   "text": "What initial altitudes do jets, turboprops and other aircraft get at Raleigh?",
+   "why": "Six thousand, three thousand and two thousand feet.",
+   "rule": "vzdc-rdu-clearance",
+   "answer": 0,
+   "accept": [
+    [
+     "6000",
+     "6 000",
+     "six thousand",
+     "six"
+    ],
+    [
+     "3000",
+     "3 000",
+     "three thousand",
+     "three"
+    ],
+    [
+     "2000",
+     "2 000",
+     "two thousand",
+     "two"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s2-heading",
+   "course": "s2",
+   "competency": "twr-heading",
+   "text": "Runway 5L, a jet over HOOKZ, the south sector. Which heading?",
+   "why": "Jets for the south fly runway heading in the northeast flow.",
+   "rule": "vzdc-rdu-tower",
+   "answer": 1,
+   "options": [
+    "035",
+    "Runway heading",
+    "210",
+    "360"
+   ]
+  },
+  {
+   "id": "s2-words",
+   "course": "s2",
+   "competency": "radio-phrase",
+   "text": "When do you say the word takeoff?",
+   "why": "So that nobody takes it for a clearance.",
+   "rule": "takeoff-phrase",
+   "answer": 1,
+   "options": [
+    "In every transmission",
+    "Only to clear or cancel one",
+    "When it taxis",
+    "On the phone only"
+   ]
+  },
+  {
+   "id": "s2-wake",
+   "course": "s2",
+   "competency": "twr-wake",
+   "text": "A regional jet is behind a Boeing 777 on the same runway. What do you do?",
+   "why": "It is separated by time for the wake.",
+   "rule": "wake-dep",
+   "answer": 1,
+   "options": [
+    "Clear it at once",
+    "Wait for the time in the table",
+    "Give it another heading and clear it",
+    "Ask it to be careful"
+   ]
+  },
+  {
+   "id": "s2-luaw",
+   "course": "s2",
+   "competency": "twr-luaw",
+   "text": "When may a departure line up and wait?",
+   "why": "It is for a short time, and not with an arrival cleared to land.",
+   "rule": "luaw",
+   "answer": 1,
+   "options": [
+    "Whenever it is ready",
+    "When it can go within about 90 seconds and nobody is cleared to land there",
+    "Always at night",
+    "Only the first of the day"
+   ]
+  },
+  {
+   "id": "s2-release",
+   "course": "s2",
+   "competency": "twr-heading",
+   "text": "After a go-around at Raleigh, what about the next departure?",
+   "why": "Automatic releases end with a go-around.",
+   "rule": "vzdc-rdu-release",
+   "answer": 1,
+   "options": [
+    "It goes as always",
+    "It needs a release from departure control",
+    "It waits 10 minutes",
+    "It is cancelled"
+   ]
+  },
+  {
+   "id": "s2-land",
+   "course": "s2",
+   "competency": "twr-runway",
+   "text": "What belongs in a landing clearance?",
+   "why": "Cleared to land with the runway.",
+   "rule": "landing-clearance",
+   "answer": 0,
+   "options": [
+    "The runway",
+    "The gate",
+    "The code",
+    "The altitude"
+   ]
+  },
+  {
+   "id": "s2-behind",
+   "course": "s2",
+   "competency": "twr-runway",
+   "text": "An airliner is still on the runway and the next one is half a mile out. What do you do?",
+   "why": "There is not enough time for the runway to be clear.",
+   "rule": "same-runway-arr",
+   "answer": 1,
+   "options": [
+    "Clear it to land",
+    "Send it around",
+    "Wait and see",
+    "Ask the first one why"
+   ]
+  },
+  {
+   "id": "s2-goaround",
+   "course": "s2",
+   "competency": "twr-heading",
+   "text": "To what altitude does a jet go around at Raleigh?",
+   "why": "Four thousand for jets, two thousand for the others.",
+   "rule": "vzdc-rdu-release",
+   "answer": 2,
+   "options": [
+    "2,000",
+    "3,000",
+    "4,000",
+    "6,000"
+   ]
+  },
+  {
+   "id": "s2-gap",
+   "course": "s2",
+   "competency": "twr-runway",
+   "text": "An arrival is two miles out, a departure is holding short. What do you do?",
+   "why": "There is about a minute left, which is not enough to be safe.",
+   "rule": "same-runway-arr",
+   "answer": 1,
+   "options": [
+    "Clear the departure",
+    "Wait until the arrival has landed",
+    "Send the arrival around",
+    "Line it up"
+   ]
+  },
+  {
+   "id": "s2-cancel",
+   "course": "s2",
+   "competency": "twr-runway",
+   "text": "How do you stop a departure that has just begun to roll slowly?",
+   "why": "These are the words, with the reason after them.",
+   "rule": "cancel-takeoff",
+   "answer": 1,
+   "options": [
+    "Hold short",
+    "Cancel takeoff clearance, and the reason",
+    "Stop",
+    "Taxi off"
+   ]
+  },
+  {
+   "id": "s2-pattern",
+   "course": "s2",
+   "competency": "twr-runway",
+   "text": "What do you need before a small aircraft may follow another one by itself?",
+   "why": "It keeps itself apart only from what it sees.",
+   "rule": "visual-separation",
+   "answer": 1,
+   "options": [
+    "Its speed",
+    "That it has the traffic in sight",
+    "Its code",
+    "Nothing"
+   ]
+  },
+  {
+   "id": "s2-coord",
+   "course": "s2",
+   "competency": "twr-heading",
+   "text": "You want to use a heading that is not on the list. What first?",
+   "why": "Departure control plans with the standard ones.",
+   "rule": "vzdc-rdu-tower",
+   "answer": 1,
+   "options": [
+    "Just give it",
+    "Agree on it with departure control",
+    "Ask the crew",
+    "Ask ground"
+   ]
+  },
+  {
+   "id": "s2-identify",
+   "course": "s2",
+   "competency": "coord-phone",
+   "text": "When do you send a departure to departure control at Raleigh?",
+   "why": "The tower checks that it is seen by radar first.",
+   "rule": "vzdc-rdu-tower",
+   "answer": 1,
+   "options": [
+    "On the runway",
+    "When you see it on your display near the end of the runway",
+    "At 10,000 feet",
+    "At the gate"
+   ]
+  },
+  {
+   "id": "s2-info",
+   "course": "s2",
+   "competency": "gnd-atis",
+   "text": "The wind has turned and the other direction would be better. What do you do?",
+   "why": "It is agreed on, with a last aircraft for the old direction.",
+   "rule": "weather-duty",
+   "answer": 1,
+   "options": [
+    "Nothing",
+    "Plan a runway change with ground and approach",
+    "Close the airport",
+    "Let every crew choose"
+   ]
+  },
+  {
+   "id": "s2-noluaw",
+   "course": "s2",
+   "competency": "twr-luaw",
+   "text": "You work tower and ground together. May you use line up and wait?",
+   "why": "Not while the tower is combined with another position.",
+   "rule": "luaw-combined",
+   "answer": 1,
+   "options": [
+    "Yes",
+    "No",
+    "Only for jets",
+    "Only at night"
+   ]
+  },
+  {
+   "id": "s2-rolling",
+   "course": "s2",
+   "competency": "twr-runway",
+   "text": "When may the next departure roll behind an airliner of the same kind, without wake?",
+   "why": "It has to be in the air with the distance for its category, or past the end.",
+   "rule": "same-runway-dep",
+   "answer": 1,
+   "options": [
+    "When the first has begun to roll",
+    "When the first is airborne and far enough ahead",
+    "When the first is on departure's frequency",
+    "After two minutes"
+   ]
+  },
+  {
+   "id": "s2-exit",
+   "course": "s2",
+   "competency": "gnd-runway",
+   "text": "An arrival has to cross another runway in use to get to its gate. Who takes it across?",
+   "why": "It leaves your frequency when it has crossed.",
+   "rule": "vzdc-rdu-tower",
+   "answer": 1,
+   "options": [
+    "Ground",
+    "The tower, before it goes to ground",
+    "The ramp",
+    "Nobody"
+   ]
+  },
+  {
+   "id": "s2-o-luaw",
+   "course": "s2",
+   "competency": "twr-luaw",
+   "text": "When may you use line up and wait, and when not?",
+   "why": "For a departure that will go within about 90 seconds, not with an arrival cleared to land there and not on a combined position.",
+   "rule": "luaw",
+   "answer": 0,
+   "accept": [
+    [
+     "90",
+     "ninety",
+     "soon",
+     "short"
+    ],
+    [
+     "land",
+     "arrival",
+     "combined",
+     "final"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s2-o-ga",
+   "course": "s2",
+   "competency": "twr-heading",
+   "text": "A jet goes around. Tell me everything you do.",
+   "why": "Heading and four thousand feet, tell departure control, and ask for a release for the next departure.",
+   "rule": "vzdc-rdu-release",
+   "answer": 0,
+   "accept": [
+    [
+     "4000",
+     "4 000",
+     "four thousand",
+     "altitude",
+     "climb"
+    ],
+    [
+     "heading"
+    ],
+    [
+     "departure",
+     "approach",
+     "release",
+     "coordinate",
+     "tell",
+     "call"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s2-o-wake",
+   "course": "s2",
+   "competency": "twr-wake",
+   "text": "Why does a small jet wait behind a heavy one?",
+   "why": "For its wake turbulence.",
+   "rule": "wake-dep",
+   "answer": 0,
+   "accept": [
+    [
+     "wake",
+     "turbulence",
+     "vortex",
+     "vortices"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s2-o-head",
+   "course": "s2",
+   "competency": "twr-heading",
+   "text": "Runways five are in use. Which headings do jets get, for the north sector and for the south?",
+   "why": "Zero three five for the north, runway heading for the south.",
+   "rule": "vzdc-rdu-tower",
+   "answer": 0,
+   "accept": [
+    [
+     "035",
+     "0 3 5",
+     "zero three five",
+     "35"
+    ],
+    [
+     "runway heading"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s3-contact",
+   "course": "s3",
+   "competency": "dep-climb",
+   "text": "When may you say radar contact to a departure?",
+   "why": "You have to know which target it is.",
+   "rule": "radar-identification",
+   "answer": 1,
+   "options": [
+    "When it calls",
+    "When you have identified it on the display",
+    "After 10 miles",
+    "When the tower says so"
+   ]
+  },
+  {
+   "id": "s3-climb",
+   "course": "s3",
+   "competency": "dep-climb",
+   "text": "To what altitude does Raleigh departure climb a jet?",
+   "why": "Twelve thousand, and the center goes on from there.",
+   "rule": "vzdc-rdu-departure",
+   "answer": 2,
+   "options": [
+    "6,000",
+    "10,000",
+    "12,000",
+    "17,000"
+   ]
+  },
+  {
+   "id": "s3-turn",
+   "course": "s3",
+   "competency": "dep-climb",
+   "text": "How low may you turn a jet departure at Raleigh?",
+   "why": "It stays on the tower's heading until then.",
+   "rule": "vzdc-rdu-departure",
+   "answer": 1,
+   "options": [
+    "500 feet",
+    "Not below 3,000 feet or a few miles out",
+    "At once",
+    "10,000 feet"
+   ]
+  },
+  {
+   "id": "s3-sep",
+   "course": "s3",
+   "competency": "rad-separation",
+   "text": "What is the usual radar separation for approach control?",
+   "why": "Three miles or a thousand feet, and more behind heavy aircraft.",
+   "rule": "radar-separation",
+   "answer": 1,
+   "options": [
+    "5 miles or 2,000 feet",
+    "3 miles or 1,000 feet",
+    "1 mile",
+    "10 miles"
+   ]
+  },
+  {
+   "id": "s3-order",
+   "course": "s3",
+   "competency": "coord-phone",
+   "text": "What is the right order?",
+   "why": "No aircraft goes to a controller who has not taken it.",
+   "rule": "handoff",
+   "answer": 1,
+   "options": [
+    "Frequency change, offer, accepted",
+    "Offer, accepted, frequency change",
+    "Accepted, offer, frequency change",
+    "It does not matter"
+   ]
+  },
+  {
+   "id": "s3-who",
+   "course": "s3",
+   "competency": "coord-phone",
+   "text": "A departure over HOOKZ goes to which sector of the center?",
+   "why": "HOOKZ, HURIC and ROZBO go to sector 9.",
+   "rule": "vzdc-rdu-departure",
+   "answer": 1,
+   "options": [
+    "Sector 20",
+    "Sector 9",
+    "Sector 32",
+    "The tower"
+   ]
+  },
+  {
+   "id": "s3-expect",
+   "course": "s3",
+   "competency": "app-sequence",
+   "text": "What does an arrival hear from the first radar controller?",
+   "why": "So that the crew can prepare.",
+   "rule": "vzdc-rdu-approach",
+   "answer": 1,
+   "options": [
+    "Its gate",
+    "Which approach and runway to expect",
+    "The score",
+    "Nothing special"
+   ]
+  },
+  {
+   "id": "s3-speed",
+   "course": "s3",
+   "competency": "app-sequence",
+   "text": "Two arrivals are too close, one behind the other. What do you try first?",
+   "why": "Speed early is less work than vectors late.",
+   "rule": "speed-control",
+   "answer": 0,
+   "options": [
+    "Slow the second one",
+    "Turn both",
+    "Speed up the second one",
+    "Send the first away"
+   ]
+  },
+  {
+   "id": "s3-two",
+   "course": "s3",
+   "competency": "app-sequence",
+   "text": "Which order is right for two arrivals that are equally far?",
+   "why": "Several solutions are right.",
+   "rule": "first-served",
+   "answer": 1,
+   "options": [
+    "Always the bigger one first",
+    "Any that keeps the space and has a reason",
+    "Alphabetical",
+    "Always the one from the north"
+   ]
+  },
+  {
+   "id": "s3-intercept",
+   "course": "s3",
+   "competency": "app-final",
+   "text": "What is a good angle to join the final?",
+   "why": "With more it flies through the course.",
+   "rule": "final-vectors",
+   "answer": 1,
+   "options": [
+    "90 degrees",
+    "30 degrees or less",
+    "60 degrees",
+    "It does not matter"
+   ]
+  },
+  {
+   "id": "s3-below",
+   "course": "s3",
+   "competency": "app-final",
+   "text": "How should the aircraft be to the glide path when it joins?",
+   "why": "It takes the glide path from below.",
+   "rule": "final-vectors",
+   "answer": 1,
+   "options": [
+    "Above it",
+    "At or below it",
+    "Exactly 1,000 feet above",
+    "It does not matter"
+   ]
+  },
+  {
+   "id": "s3-ptac",
+   "course": "s3",
+   "competency": "app-final",
+   "text": "What must an aircraft on a vector be told with its approach clearance?",
+   "why": "Until it is on a published part it has only the altitude that you give.",
+   "rule": "approach-clearance",
+   "answer": 0,
+   "options": [
+    "An altitude to keep until it is established",
+    "The gate",
+    "The wind in the tower",
+    "Its place in the airline"
+   ]
+  },
+  {
+   "id": "s3-tower",
+   "course": "s3",
+   "competency": "app-final",
+   "text": "How far out does an arrival go to Raleigh tower at the latest?",
+   "why": "Not later than five miles.",
+   "rule": "vzdc-rdu-approach",
+   "answer": 1,
+   "options": [
+    "1 mile",
+    "5 miles",
+    "15 miles",
+    "On the runway"
+   ]
+  },
+  {
+   "id": "s3-cross",
+   "course": "s3",
+   "competency": "rad-separation",
+   "text": "How are arrivals and departures kept apart where they cross?",
+   "why": "A plan by altitude works even when you look elsewhere.",
+   "rule": "vzdc-rdu-approach",
+   "answer": 1,
+   "options": [
+    "By luck",
+    "By altitude: one stays below until it is past",
+    "By asking crews",
+    "By colour"
+   ]
+  },
+  {
+   "id": "s3-first",
+   "course": "s3",
+   "competency": "gen-airspace",
+   "text": "The final needs a turn now, a departure calls, and a handoff flashes. What first?",
+   "why": "It cannot wait, and the others can for some seconds.",
+   "rule": "duty-priority",
+   "answer": 1,
+   "options": [
+    "The handoff",
+    "The turn onto the final",
+    "The departure",
+    "The phone"
+   ]
+  },
+  {
+   "id": "s3-alert",
+   "course": "s3",
+   "competency": "rad-separation",
+   "text": "Two aircraft will come too close. What do you say first?",
+   "why": "A safety alert comes before everything.",
+   "rule": "safety-alert",
+   "answer": 1,
+   "options": [
+    "Good day",
+    "Traffic alert, and what to do now",
+    "Say again",
+    "Stand by"
+   ]
+  },
+  {
+   "id": "s3-o-seq",
+   "course": "s3",
+   "competency": "app-sequence",
+   "text": "Two arrivals from opposite sides reach the base turn at the same time. What do you do?",
+   "why": "A thousand feet between them until one is on the final, and one of them is slowed or extended to be second.",
+   "rule": "vzdc-rdu-approach",
+   "answer": 0,
+   "accept": [
+    [
+     "altitude",
+     "1000",
+     "1 000",
+     "thousand",
+     "vertical",
+     "above",
+     "below"
+    ],
+    [
+     "speed",
+     "slow",
+     "vector",
+     "turn",
+     "extend",
+     "first",
+     "second"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s3-o-ptac",
+   "course": "s3",
+   "competency": "app-final",
+   "text": "Give me an approach clearance for the I L S runway five left, on a vector.",
+   "why": "Position, heading, altitude until established, and the clearance.",
+   "rule": "approach-clearance",
+   "answer": 0,
+   "accept": [
+    [
+     "mile",
+     "from"
+    ],
+    [
+     "heading"
+    ],
+    [
+     "maintain",
+     "altitude",
+     "until established"
+    ],
+    [
+     "cleared"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s3-o-hand",
+   "course": "s3",
+   "competency": "coord-phone",
+   "text": "Tell me how a departure gets from you to the center.",
+   "why": "Offer it, wait until it is accepted, then change the frequency, before the boundary.",
+   "rule": "handoff",
+   "answer": 0,
+   "accept": [
+    [
+     "offer",
+     "flash",
+     "handoff",
+     "hand off",
+     "initiate"
+    ],
+    [
+     "accept",
+     "take"
+    ],
+    [
+     "frequency",
+     "contact"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "s3-o-dep",
+   "course": "s3",
+   "competency": "dep-climb",
+   "text": "A departure calls you for the first time. What do you check, and what do you say?",
+   "why": "Identify it, check its altitude, radar contact, and climb it.",
+   "rule": "radar-identification",
+   "answer": 0,
+   "accept": [
+    [
+     "identif",
+     "radar contact",
+     "see",
+     "target"
+    ],
+    [
+     "altitude"
+    ],
+    [
+     "climb",
+     "heading",
+     "direct"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "c1-split",
+   "course": "c1",
+   "competency": "ctr-sector",
+   "text": "One controller works the whole center. As which sector?",
+   "why": "Gordonsville, on 133.725; Brooke is the first to be split off.",
+   "rule": "vzdc-zdc-split",
+   "answer": 1,
+   "options": [
+    "12, Brooke",
+    "32, Gordonsville",
+    "19",
+    "52"
+   ]
+  },
+  {
+   "id": "c1-sep",
+   "course": "c1",
+   "competency": "rad-separation",
+   "text": "What is the distance between aircraft at the same altitude in the center?",
+   "why": "Five miles.",
+   "rule": "radar-separation",
+   "answer": 1,
+   "options": [
+    "3 miles",
+    "5 miles",
+    "10 miles",
+    "1 mile"
+   ]
+  },
+  {
+   "id": "c1-scan",
+   "course": "c1",
+   "competency": "ctr-sector",
+   "text": "Two jets fly toward each other, 60 miles apart. How long until they meet?",
+   "why": "Together they close about sixteen miles in a minute.",
+   "rule": "radar-separation",
+   "answer": 0,
+   "options": [
+    "About 4 minutes",
+    "About 10 minutes",
+    "About 1 minute",
+    "20 minutes"
+   ]
+  },
+  {
+   "id": "c1-wall",
+   "course": "c1",
+   "competency": "ctr-boundary",
+   "text": "The next sector has not taken your handoff, and the line is three miles away. What do you do?",
+   "why": "It does not go in without agreement.",
+   "rule": "sector-boundary",
+   "answer": 1,
+   "options": [
+    "Send it over anyway",
+    "Turn it, and call",
+    "Change its code",
+    "Nothing"
+   ]
+  },
+  {
+   "id": "c1-nottaken",
+   "course": "c1",
+   "competency": "ctr-boundary",
+   "text": "What is the first thing when a handoff is not taken?",
+   "why": "Call, and be ready to turn it.",
+   "rule": "sector-boundary",
+   "answer": 0,
+   "options": [
+    "Call the other controller",
+    "Descend the aircraft",
+    "Tell the supervisor",
+    "Hold all traffic"
+   ]
+  },
+  {
+   "id": "c1-turns",
+   "course": "c1",
+   "competency": "ctr-boundary",
+   "text": "You have just received an aircraft that is still in the other sector. What may you do?",
+   "why": "A small turn; altitude waits for the line.",
+   "rule": "vzdc-zdc-turns",
+   "answer": 1,
+   "options": [
+    "Anything",
+    "Turn it up to 20 degrees",
+    "Descend it",
+    "Nothing"
+   ]
+  },
+  {
+   "id": "c1-restrict",
+   "course": "c1",
+   "competency": "ctr-sector",
+   "text": "Why does an arrival have to be at an altitude before the boundary?",
+   "why": "The agreement keeps it away from their other traffic.",
+   "rule": "vzdc-zdc-ric",
+   "answer": 1,
+   "options": [
+    "It saves fuel",
+    "The next controller plans with it, and it is agreed",
+    "The crew likes it",
+    "For the weather"
+   ]
+  },
+  {
+   "id": "c1-down",
+   "course": "c1",
+   "competency": "ctr-sector",
+   "text": "A jet has to lose 12,000 feet. About how many miles does it need?",
+   "why": "About three hundred feet in a mile.",
+   "rule": "vzdc-zdc-ric",
+   "answer": 2,
+   "options": [
+    "10",
+    "20",
+    "40",
+    "100"
+   ]
+  },
+  {
+   "id": "c1-trail",
+   "course": "c1",
+   "competency": "app-sequence",
+   "text": "You need 10 miles between arrivals and have 7. What do you do first?",
+   "why": "Speed, early.",
+   "rule": "speed-control",
+   "answer": 0,
+   "options": [
+    "Slow the ones behind, early",
+    "Descend the first",
+    "Turn all of them",
+    "Speed up the last"
+   ]
+  },
+  {
+   "id": "c1-relief",
+   "course": "c1",
+   "competency": "coord-phone",
+   "text": "You take over the sector. What do you want to hear?",
+   "why": "The briefing has all of it.",
+   "rule": "relief",
+   "answer": 0,
+   "options": [
+    "Traffic, weather, restrictions and what is not done yet",
+    "The score",
+    "The names of the crews",
+    "Nothing"
+   ]
+  },
+  {
+   "id": "c1-lost",
+   "course": "c1",
+   "competency": "gen-unusual",
+   "text": "An aircraft does not answer any more. What does it do?",
+   "why": "You know what it will do, and keep others away.",
+   "rule": "lost-comm",
+   "answer": 1,
+   "options": [
+    "Lands at once",
+    "Flies the route and altitudes the rules for lost communication give",
+    "Turns back",
+    "Circles"
+   ]
+  },
+  {
+   "id": "c1-emer",
+   "course": "c1",
+   "competency": "gen-unusual",
+   "text": "A crew declares an emergency. What do you need first?",
+   "why": "Then fuel and people on board, when there is time.",
+   "rule": "emergency",
+   "answer": 0,
+   "options": [
+    "Its nature and what the crew wants",
+    "The airline's address",
+    "A new code for everybody",
+    "A report"
+   ]
+  },
+  {
+   "id": "c1-o-hand",
+   "course": "c1",
+   "competency": "ctr-boundary",
+   "text": "An aircraft is near the line and nobody has taken it. What do you do?",
+   "why": "Call the sector, and turn the aircraft before the line if it is not taken.",
+   "rule": "sector-boundary",
+   "answer": 0,
+   "accept": [
+    [
+     "call",
+     "coordinate",
+     "phone",
+     "line"
+    ],
+    [
+     "turn",
+     "hold",
+     "vector",
+     "not enter",
+     "keep"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "c1-o-scan",
+   "course": "c1",
+   "competency": "ctr-sector",
+   "text": "How do you scan your sector?",
+   "why": "In a fixed order, for pairs at the same altitude or crossing it, minutes ahead.",
+   "rule": "radar-separation",
+   "answer": 0,
+   "accept": [
+    [
+     "pair",
+     "altitude",
+     "conflict",
+     "crossing",
+     "same"
+    ],
+    [
+     "again",
+     "order",
+     "boundary",
+     "minutes",
+     "ahead",
+     "regular"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "c1-o-trail",
+   "course": "c1",
+   "competency": "app-sequence",
+   "text": "You need ten miles in trail. How do you get it?",
+   "why": "With speed, early, and with vectors if that is not enough.",
+   "rule": "speed-control",
+   "answer": 0,
+   "accept": [
+    [
+     "speed",
+     "slow"
+    ],
+    [
+     "early",
+     "vector",
+     "turn"
+    ]
+   ],
+   "oral": true
+  },
+  {
+   "id": "sp-incharge",
+   "course": "cic",
+   "competency": "sup-shift",
+   "text": "No supervisor is on. Who is in charge?",
+   "why": "Somebody is always named.",
+   "rule": "in-charge",
+   "answer": 1,
+   "options": [
+    "Nobody",
+    "A controller who is named as in charge",
+    "The oldest pilot",
+    "The center"
+   ]
+  },
+  {
+   "id": "sp-runway",
+   "course": "cic",
+   "competency": "sup-shift",
+   "text": "What decides the runway first?",
+   "why": "The wind, and then traffic and noise.",
+   "rule": "active-runway",
+   "answer": 0,
+   "options": [
+    "The wind",
+    "The shortest taxi",
+    "The time",
+    "Tradition"
+   ]
+  },
+  {
+   "id": "sp-combine",
+   "course": "cic",
+   "competency": "sup-shift",
+   "text": "When do you split a combined position?",
+   "why": "Splitting costs attention, which you have only before.",
+   "rule": "combining",
+   "answer": 0,
+   "options": [
+    "Before it gets busy",
+    "When it is lost already",
+    "Never",
+    "At the hour"
+   ]
+  },
+  {
+   "id": "sp-emergency",
+   "course": "cic",
+   "competency": "gen-unusual",
+   "text": "What do you ask a crew with an emergency first?",
+   "why": "Then fuel and people on board.",
+   "rule": "emergency",
+   "answer": 0,
+   "options": [
+    "What is wrong and what they want to do",
+    "The number of the licence",
+    "Its gate",
+    "The cargo"
+   ]
+  },
+  {
+   "id": "sp-deviation",
+   "course": "cic",
+   "competency": "gen-unusual",
+   "text": "A pilot crossed a hold line. What comes first?",
+   "why": "Make it safe first.",
+   "rule": "pilot-deviation",
+   "answer": 1,
+   "options": [
+    "Arguing",
+    "The traffic; the pilot is told afterwards",
+    "The report",
+    "The newspaper"
+   ]
+  },
+  {
+   "id": "sp-takeover",
+   "course": "mentor",
+   "competency": "gen-network",
+   "text": "When does a mentor take over from a student?",
+   "why": "And they say so clearly.",
+   "rule": "duty-priority",
+   "answer": 1,
+   "options": [
+    "At each mistake",
+    "When it is not safe any more",
+    "Never",
+    "When they are bored"
+   ]
+  },
+  {
+   "id": "sp-examiner",
+   "course": "mentor",
+   "competency": "gen-network",
+   "text": "Who gives the check?",
+   "why": "It is independent.",
+   "rule": "vzdc-training-path",
+   "answer": 1,
+   "options": [
+    "The one who taught",
+    "Somebody qualified who did not teach it",
+    "A friend",
+    "The student"
+   ]
+  },
+  {
+   "id": "sp-flow",
+   "course": "tmu",
+   "competency": "twr-heading",
+   "text": "Why do departures get a time?",
+   "why": "The delay is taken on the ground.",
+   "rule": "flow-time",
+   "answer": 0,
+   "options": [
+    "To arrive when there is room",
+    "For the airline's schedule",
+    "For the lights",
+    "By chance"
+   ]
+  }
+ ]
+}

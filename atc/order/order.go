@@ -13,6 +13,9 @@ import (
 
 type Kind string
 
+// RunwayHeading is the text of a takeoff clearance that says so.
+const RunwayHeading = "runway heading"
+
 const (
 	ClearIFR        Kind = "clear_ifr"
 	ClearVFR        Kind = "clear_vfr" // departs by visual rules, at or below Altitude
@@ -68,6 +71,7 @@ type Order struct {
 	Traffic    string   `json:"traffic,omitempty"` // traffic information given with it
 	Sequence   int      `json:"sequence,omitempty"`
 	Correction bool     `json:"correction,omitempty"`
+	Expect     int      `json:"expect,omitempty"` // the altitude to expect 10 minutes after departure
 }
 
 // Asks are the questions to a crew, as they are said.
@@ -231,6 +235,9 @@ func (st Style) Phrase(o Order) string {
 		if o.Altitude > 0 {
 			add("maintain %s", st.altitude(o.Altitude))
 		}
+		if o.Expect > 0 {
+			add("expect %s one zero minutes after departure", st.altitude(o.Expect))
+		}
 		if o.Frequency != "" {
 			add("departure frequency %s", st.spell(o.Frequency))
 		}
@@ -293,6 +300,8 @@ func (st Style) Phrase(o Order) string {
 		add("%s", st.runwayAt(o))
 		if o.Heading > 0 {
 			add("fly heading %s", st.spell(fmt.Sprintf("%03d", o.Heading)))
+		} else if o.Text == RunwayHeading {
+			add("fly runway heading")
 		}
 		add("cleared for takeoff")
 	case CancelTakeoff:

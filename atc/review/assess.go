@@ -119,7 +119,7 @@ func Assess(events []event.Event, who string) Report {
 					asked[e.Actor] = ask{e.Time, e.Seq}
 				}
 			}
-		case "clearance.issued", "radar.command":
+		case "clearance.issued", "clearance.digital", "radar.command":
 			if e.Actor != who && !(e.Type == "radar.command" && mine[e.Actor]) {
 				continue
 			}

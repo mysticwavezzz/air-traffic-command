@@ -124,6 +124,250 @@
    ]
   },
   {
+   "id": "krdu-facility",
+   "title": "Raleigh-Durham (KRDU), where the academy trains",
+   "source": "made by cmd/atcimport from the sources below",
+   "license": "GPL-3.0-only (the work); the facts are from public domain sources",
+   "status": "imported",
+   "synthetic": false,
+   "limits": "taxiway positions are read off the chart and approximate; stands and ramp paths are placed by the project",
+   "made_from": [
+    {
+     "id": "nasr-apt",
+     "title": "FAA NASR APT",
+     "url": "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+     "effective": "2026/12/24",
+     "sha256": "986971fd334d2233df13be9879c1882584d2c7b18317ded4b8777b75897b3031",
+     "license": "US Government work, public domain (17 USC 105)",
+     "covers": "airport reference point, runway ends, lengths, headings, elevations",
+     "verification": "official"
+    },
+    {
+     "id": "nasr-frq",
+     "title": "FAA NASR FRQ",
+     "url": "https://www.faa.gov/air_traffic/flight_info/aeronav/Aero_Data/NASR_Subscription/2026-12-24/",
+     "effective": "2026/12/24",
+     "sha256": "f77ee1233cc043c4d535f6d71d873e8b13b2f0dcd625df5be240b31a80762d13",
+     "license": "US Government work, public domain (17 USC 105)",
+     "covers": "tower, ground and clearance delivery frequencies",
+     "verification": "official"
+    },
+    {
+     "id": "d-tpp-2613-00516AD",
+     "title": "FAA Airport Diagram, Raleigh-Durham Intl (RDU), AL-516",
+     "url": "https://aeronav.faa.gov/d-tpp/2613/00516AD.PDF",
+     "effective": "2026-12-24 to 2027-01-21",
+     "sha256": "d3dfb987290ac00729d176191c0ff6187368121da86072c782596b3c90983461",
+     "license": "US Government work, public domain (17 USC 105)",
+     "covers": "taxiway names, topology, positions, hold lines, hot spot, outlines of pavement and buildings",
+     "verification": "chart-derived"
+    },
+    {
+     "id": "stands",
+     "title": "Stand placement",
+     "license": "project",
+     "covers": "parking stands and ramp paths",
+     "verification": "approximate"
+    }
+   ],
+   "files": [
+    {
+     "path": "resources/atc/facilities/krdu.json",
+     "sha256": "cfba4402fe7b12e3d4c004ca3b0f455f2e82c6e2ef801a80d3ad0994eddd13c3",
+     "size": 117108
+    },
+    {
+     "path": "resources/atc/sources/krdu_taxi_chart.json",
+     "sha256": "3e009990c90016e4bdc164ab9b70ad2ee73fa86ea97483525f9b11015bcfe019",
+     "size": 57903
+    }
+   ]
+  },
+  {
+   "id": "krdu-local",
+   "title": "How departures leave Raleigh-Durham: gates, departure procedures, altitudes, frequencies, headings",
+   "source": "written for this project after the vZDC procedures (see vzdc-procedures) and the FAA's charts",
+   "license": "GPL-3.0-only (the work)",
+   "status": "included",
+   "synthetic": false,
+   "limits": "procedures of a virtual organization, not of the real tower; facts only, none of its text",
+   "files": [
+    {
+     "path": "resources/atc/local/krdu.json",
+     "sha256": "f83b3abc88ef4e21bf3058ae797c7767cb16566ced873dfbb11c1b623111d60f",
+     "size": 3609
+    }
+   ]
+  },
+  {
+   "id": "krdu-charts",
+   "title": "27 terminal procedures of Raleigh-Durham, as pictures with an index of words",
+   "effective": "2026-12-24 to 2027-01-21",
+   "source": "https://aeronav.faa.gov/d-tpp/2613/, by scripts/make_charts.py; the address and hash of each is in index.json",
+   "license": "US Government work, public domain in the US (17 USC 105)",
+   "status": "included",
+   "synthetic": false,
+   "limits": "cycle 2613; the academy's sessions are on days before it, since the recorded weather ends on 2026-12-23",
+   "files": [
+    {
+     "path": "resources/atc/charts/krdu/ad.webp",
+     "sha256": "77c6346b877de6084bdf7e1157ca2285d149906060eb4a9b7b5091d024e3fc73",
+     "size": 98794
+    },
+    {
+     "path": "resources/atc/charts/krdu/aldan.webp",
+     "sha256": "37798e3fdeb1701e3c9f5be509d9bf3ff41128ab5fdcb9f37cabcda00288df58",
+     "size": 81178
+    },
+    {
+     "path": "resources/atc/charts/krdu/bexgo5.webp",
+     "sha256": "f770669f1b1774386a492f75c4d0c05c04b743e6100501b8e7609d5d7b17900b",
+     "size": 83334
+    },
+    {
+     "path": "resources/atc/charts/krdu/blogs.webp",
+     "sha256": "fb4c072f155b322d7553b52dbc15520bd6e5b8bb5ecfccf813e4cfc1007704ee",
+     "size": 126144
+    },
+    {
+     "path": "resources/atc/charts/krdu/brade.webp",
+     "sha256": "8a0099851bfb0505acfbdeb1dd02d138b8f984ba71540d3eaf3bb6edc34d53ab",
+     "size": 88166
+    },
+    {
+     "path": "resources/atc/charts/krdu/buzzy.webp",
+     "sha256": "a3249e245c59c3ec456041a28c7a25b29fb00e3415f2b1c1e19c1bd5c3df2d45",
+     "size": 69934
+    },
+    {
+     "path": "resources/atc/charts/krdu/dmstr.webp",
+     "sha256": "e74bea3150f0765bdc5021f7d7cb9a256563c3bd19713d7ee1cfd2ad7558239e",
+     "size": 82202
+    },
+    {
+     "path": "resources/atc/charts/krdu/hookz5.webp",
+     "sha256": "0140f06ee68463153fb6ed81d5a75ef9a7c03da11d46399be1e0dc8bf5de2e89",
+     "size": 81316
+    },
+    {
+     "path": "resources/atc/charts/krdu/hotspot.webp",
+     "sha256": "87802cb530e0a54e5f0581bc85b2d81a532a6815e04f7d345a1f9afa96ce023c",
+     "size": 117034
+    },
+    {
+     "path": "resources/atc/charts/krdu/huric4.webp",
+     "sha256": "445dd5e52f7e5a6f59bf8df8b4ae3fd9f5e2e64c5fa4a69362a86d14c722fd10",
+     "size": 81360
+    },
+    {
+     "path": "resources/atc/charts/krdu/ils23l.webp",
+     "sha256": "a37dd7420f0fbf48eff5f47e2668d1f9edc2342e0b75d198ed03fa5da586f5ca",
+     "size": 132434
+    },
+    {
+     "path": "resources/atc/charts/krdu/ils23r.webp",
+     "sha256": "9573f4e3e791eab50f81823fa2dfe9c0564220f795efb49f8b2975d9b711d52d",
+     "size": 132716
+    },
+    {
+     "path": "resources/atc/charts/krdu/ils5l.webp",
+     "sha256": "99b27054a10f3c4ebbab25e7520980c3ed881c6b3379db4dc6c86568df0aa5e9",
+     "size": 129276
+    },
+    {
+     "path": "resources/atc/charts/krdu/ils5r.webp",
+     "sha256": "9bd4dca197c9630f78ee984aa080f98178f2a4182b60060d7d560195cf6e7f77",
+     "size": 133604
+    },
+    {
+     "path": "resources/atc/charts/krdu/index.json",
+     "sha256": "4e306b00fd41ed6f4c0669713458a672096befbce6ec7a50d78c48256bc95d27",
+     "size": 305156
+    },
+    {
+     "path": "resources/atc/charts/krdu/lwood5.webp",
+     "sha256": "cc9ae8f4be0d5a47306d380b78453be380f132b74c02e81ea792ac2db98df691",
+     "size": 86852
+    },
+    {
+     "path": "resources/atc/charts/krdu/oxfrd5.webp",
+     "sha256": "bf6b7fae4d22359a1e265fa8ae0b4908291f53fb14601d111497c4e0b0e4488e",
+     "size": 84382
+    },
+    {
+     "path": "resources/atc/charts/krdu/packk9-2.webp",
+     "sha256": "45078389eb4cc66fb350c923cf93cc4f828c18c13b47bc0395ce058ba7693bac",
+     "size": 63638
+    },
+    {
+     "path": "resources/atc/charts/krdu/packk9.webp",
+     "sha256": "1c114a15bcfb429d09009ecf945d51573c5b6976ecadc0eb0d786b683e97e9f1",
+     "size": 96730
+    },
+    {
+     "path": "resources/atc/charts/krdu/raleigh1-2.webp",
+     "sha256": "5231659632941ced4eb1a370305ac592c12b1506f41aecfe5871d798ad847f55",
+     "size": 76668
+    },
+    {
+     "path": "resources/atc/charts/krdu/raleigh1.webp",
+     "sha256": "b101fc3ea6883cff6a111621ec181a2f17bd44c451a9a5564d1b188baa44d23c",
+     "size": 101516
+    },
+    {
+     "path": "resources/atc/charts/krdu/rnav23l.webp",
+     "sha256": "b3cab175943310140ae5300db31c06010dc50fffd16f54787aa484aba32bb9bf",
+     "size": 109478
+    },
+    {
+     "path": "resources/atc/charts/krdu/rnav23r.webp",
+     "sha256": "a32539764d96a494744c2b28ef034dd7f7f15daac7fd65c3d951f083f852faad",
+     "size": 112962
+    },
+    {
+     "path": "resources/atc/charts/krdu/rnav5l.webp",
+     "sha256": "8dc69575eeffe16a0d763ed1e99a5181c96e57a18a2f7d33a97a4bdf5da4bbc9",
+     "size": 106556
+    },
+    {
+     "path": "resources/atc/charts/krdu/rnav5r.webp",
+     "sha256": "1623cb14faf5594b430960bf8adb20d03dd3de13a710b5b8893500b7e5f0a367",
+     "size": 112726
+    },
+    {
+     "path": "resources/atc/charts/krdu/rozbo5.webp",
+     "sha256": "db102293fedaecca3e16eb128b15898270b734f2ab5a0366d4f201aa2fe98961",
+     "size": 77458
+    },
+    {
+     "path": "resources/atc/charts/krdu/shprd4.webp",
+     "sha256": "1bb364e02d75b7c30a5228e69889d1521773e98a4463ff88f2d8d94f1bd083aa",
+     "size": 73702
+    },
+    {
+     "path": "resources/atc/charts/krdu/taqle.webp",
+     "sha256": "0b9ae1e312597985805cdf5c04a342135ae6f5af416faa5edde81f2e24a037a8",
+     "size": 103722
+    }
+   ]
+  },
+  {
+   "id": "curriculum",
+   "title": "Courses, lessons, exercises, questions and examinations of the academy",
+   "source": "written for this project in scripts/curriculum; they cite the procedures in atc/policy",
+   "license": "GPL-3.0-only",
+   "status": "included",
+   "synthetic": true,
+   "limits": "not training material of the FAA, VATSIM, VATUSA or vZDC, and nobody of theirs has reviewed it",
+   "files": [
+    {
+     "path": "atc/academy/curriculum.json",
+     "sha256": "225aa5391530133e7f43639a7afab40f5b8a98d6bf050cca222a8bacc92bdf09",
+     "size": 146039
+    }
+   ]
+  },
+  {
    "id": "center-sectors",
    "title": "Sectors of Washington Center",
    "source": "made for this project from VICE's scenarios and video maps at d78d4afa62cde136267d63c13e0e3a148ce888d4",
@@ -277,7 +521,7 @@
   },
   {
    "id": "vzdc-procedures",
-   "title": "Local procedures of the virtual Washington centre: Richmond ATCT SOP (B, 2024-07-05), Potomac TRACON SOP (P-01G, 2025-12-18), Washington ARTCC SOP (P-01J, 2026-06-03), training policy (A-02G, 2026-11-12)",
+   "title": "Local procedures of the virtual Washington centre: Richmond ATCT SOP (B, 2024-07-05), Raleigh-Durham SOP (P-01F, 2026-01-21), Potomac TRACON SOP (P-01G, 2025-12-18), Washington ARTCC SOP (P-01J, 2026-06-03), training policy (A-02G, 2026-11-12)",
    "source": "https://vzdc.org/publications/downloads",
    "license": "copyright marked; not for redistribution",
    "status": "read while writing; not included. The library in atc/policy gives short paraphrases with paragraph numbers and links, for the virtual career only; one of them, releases after a go-around, is simulated and checked",

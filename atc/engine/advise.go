@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mmp/vice/atc/coord"
+	"github.com/mmp/vice/atc/fpl"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/policy"
 )
@@ -103,6 +104,26 @@ func (s *Session) vectors(who string, in *Input) bool {
 		in.Orders = []order.Order{{Kind: order.Radar, Text: h.Commands}}
 	}
 	return true
+}
+
+// advisesPlan suggests the next change to a flight plan.
+func (s *Session) advisesPlan(f *Flight, right fpl.Plan) bool {
+	s.advise.Kind, s.advise.Callsign, s.advise.Outcome = DoAmend, f.Callsign, "to be right"
+	if right.Squawk == "" {
+		s.advise.To, s.advise.Text = "sq", "auto"
+		return true
+	}
+	for _, c := range fpl.Diff(s.Plan(f), right) {
+		s.advise.To, s.advise.Text = c.Field, c.To
+		for _, i := range s.PlanIssues(f) {
+			if i.Field == c.Field {
+				s.advise.Outcome = i.Text
+			}
+		}
+		return true
+	}
+	s.advise.Kind = ""
+	return false
 }
 
 // advised notes an instruction instead of giving it.

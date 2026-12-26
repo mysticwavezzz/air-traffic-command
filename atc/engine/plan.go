@@ -100,7 +100,16 @@ func (s *Session) PlanFacts(f *Flight) fpl.Facts {
 	x := fpl.Facts{Local: s.F.Local()}
 	if p, ok := s.Air.(Planner); ok {
 		x.Class, x.Ceiling = p.TypeFacts(f.Type)
-		x.Course, x.Known = p.Course(f.Dest), p.KnownFix
+		x.Course = p.Course(f.Dest)
+		// The fixes of the route as it came are the airborne simulation's, and
+		// some of them are not in its list of the published ones.
+		own := strings.Fields(f.Filed.Route)
+		if f.right != nil {
+			own = strings.Fields(f.right.Route)
+		} else if len(f.Amended) > 0 {
+			own = nil
+		}
+		x.Known = func(fix string) bool { return p.KnownFix(fix) || slices.Contains(own, fix) }
 	}
 	for _, o := range s.Flights() {
 		if o != f && o.Filed.Squawk != "" {
@@ -134,6 +143,15 @@ func (s *Session) DepartureFrequencies(f *Flight) []string {
 // files puts what is wrong into a plan that was just filed, if the shift has
 // anything of the kind.
 func (s *Session) files(f *Flight) {
+	if s.F.Local() != nil && f.Filed.Rules != "VFR" {
+		// The simulation has everybody but small aircraft start at the altitude
+		// of a jet.
+		if x := s.PlanFacts(f); x.Class != "" && s.F.Local().Initial[x.Class] > 0 && f.Filed.Altitude > s.F.Local().Initial[x.Class] {
+			p := s.Plan(f)
+			p.Initial = s.F.Local().Initial[x.Class]
+			s.setPlan(f, p)
+		}
+	}
 	if len(s.Cfg.Plans) == 0 || s.F.Local() == nil || s.filed >= len(s.Cfg.Plans) || f.Filed.Rules == "VFR" {
 		return
 	}

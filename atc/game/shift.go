@@ -66,6 +66,7 @@ type Setup struct {
 	Events   []Happens         `json:"events,omitempty"`
 	Plans    []string          `json:"plans,omitempty"`   // flight plans with something wrong; see engine.PlanCases
 	Only     string            `json:"only,omitempty"`    // departures or arrivals
+	Runways  string            `json:"runways,omitempty"` // the runways to begin with
 	Academy  string            `json:"academy,omitempty"` // the attempt at a lesson of the academy that it is for
 }
 
@@ -79,7 +80,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	cfg := viceair.ConfigFor(f, from, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
 	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge,
-		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Field: u.Kind != Exam && u.Scenario == "", Plans: u.Plans,
+		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Field: u.Kind != Exam && u.Scenario == "", Plans: u.Plans, Flow: u.Runways,
 		Area: func(callsign string) string { return area(airlineOf(callsign)) }}
 	if !u.Relief && u.Warm == 0 {
 		ec.Positions = u.Positions

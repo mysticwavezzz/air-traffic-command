@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmp/vice/atc/academy"
 	"github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/coord"
@@ -163,6 +164,9 @@ type Options struct {
 	Seed   uint64
 	Daily  int  // departures from the home airport on an ordinary day
 	Quiet  bool // no trouble in the world
+	// Classic keeps the short lessons and checks of earlier versions for the
+	// steps of a virtual career, instead of the academy.
+	Classic bool
 }
 
 // Settings of a save.
@@ -220,6 +224,8 @@ type Game struct {
 	Cases     []*review.Case
 	Inquiries []*review.Inquiry
 	Shift     *Shift // nil if none is going on
+	Academy   *academy.Record
+	Lesson    *Lesson // with an instructor, or nil
 	Away      *world.Summary
 
 	pending *live
@@ -267,12 +273,17 @@ func Create(e *Env, st *store.Store, o Options) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.Academy = o.Mode == policy.Virtual && !o.Classic
 	now := e.Clock().UTC()
 	g := &Game{Env: e, St: st, Save: store.Save{ID: o.ID, Name: o.Name, Mode: string(o.Mode), Created: now, Updated: now, App: App},
-		Settings: Settings{Cap: world.DefaultCap, ErrorRate: 1, Seed: o.Seed, Rules: policy.RuleSet}, Profile: p, World: w}
+		Settings: Settings{Cap: world.DefaultCap, ErrorRate: 1, Seed: o.Seed, Rules: policy.RuleSet}, Profile: p, World: w, Academy: academy.NewRecord()}
 	if ms := w.Mentors("ground"); len(ms) > 0 && o.Mode != policy.Sandbox {
+		first := lessonTitle("orientation")
+		if p.Academy {
+			first = academy.The.Modules[0].Title + ", in the academy"
+		}
 		p.Mentor = ms[0].ID
-		p.Tell(w.Now, ms[0].Name, "Welcome. I will be with you while you learn. Start with the lesson \""+lessonTitle("orientation")+"\". The simulation keeps going when you are away, so take the time you need.", "")
+		p.Tell(w.Now, ms[0].Name, "Welcome. I will be with you while you learn. Start with the lesson \""+first+"\". The simulation keeps going when you are away, so take the time you need.", "")
 	}
 	if err := st.Create(g.Save); err != nil {
 		return nil, err
@@ -287,7 +298,7 @@ func Open(e *Env, st *store.Store, id string) (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{Env: e, St: st, Save: sv, Profile: &career.Profile{}}
+	g := &Game{Env: e, St: st, Save: sv, Profile: &career.Profile{}, Academy: academy.NewRecord()}
 	if err := st.Read(id, "settings", "", &g.Settings); err != nil {
 		return nil, err
 	}
@@ -333,6 +344,11 @@ func Open(e *Env, st *store.Store, id string) (*Game, error) {
 		}
 		g.Inquiries = append(g.Inquiries, k)
 	}
+	if err := st.Read(id, "academy", "", g.Academy); err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	g.Academy.Fix()
+	g.migrate()
 	l := &live{}
 	switch err := st.Read(id, "live", "", l); {
 	case err == nil && l.Setup.ID != "":
@@ -384,7 +400,7 @@ func (g *Game) readWorld(id string) (*world.World, error) {
 // the start of the shift, and the shift itself.
 func (g *Game) Store(extra ...store.Doc) error {
 	g.Settings.Left = g.Env.Clock().UTC()
-	docs := append(extra, store.Doc{Kind: "settings", Value: g.Settings}, store.Doc{Kind: "profile", Value: g.Profile})
+	docs := append(extra, store.Doc{Kind: "settings", Value: g.Settings}, store.Doc{Kind: "profile", Value: g.Profile}, store.Doc{Kind: "academy", Value: g.Academy}, store.Doc{Kind: "lesson", Value: g.Lesson.doc()})
 	for _, c := range g.Cases {
 		docs = append(docs, store.Doc{Kind: "case", ID: c.ID, Value: c})
 	}
@@ -456,6 +472,9 @@ func (g *Game) Resume() error {
 	if s.World != nil {
 		g.World = s.World
 	}
+	if err := g.reopen(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -468,6 +487,9 @@ func (g *Game) Abandon() error {
 	w, err := g.readWorld("world")
 	if err != nil {
 		return err
+	}
+	if g.Lesson != nil {
+		g.drop("the session was dropped")
 	}
 	g.Shift, g.pending, g.World = nil, nil, w
 	g.Profile.Tell(w.Now, "operations", "The shift that was in progress was dropped. It counts neither for you nor against you.", "")
@@ -570,7 +592,10 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	if err := g.Store(); err != nil { // what the shift starts from
 		return nil, err
 	}
-	if u.Online = g.online(&u, o); u.Online != nil && !u.Relief && o.Role != policy.RoleObserver {
+	if u.Online == nil {
+		u.Online = g.online(&u, o)
+	}
+	if u.Academy == "" && u.Online != nil && !u.Relief && o.Role != policy.RoleObserver {
 		u.Positions = slices.Clone(o.Positions) // those below come along unless somebody is there
 	}
 	s, err := u.begin(g.Env, g.World, nil, 0)
@@ -747,7 +772,7 @@ func (g *Game) staff(u *Setup, o ShiftOptions) error {
 		if u.Facility != "" && (home || u.Facility != at.ID) || !home && u.Facility == "" && len(u.Positions) > 0 {
 			return errors.New("positions of two facilities cannot be worked together")
 		}
-		if !home && !at.Airspace.Enroute && o.Kind != Practice {
+		if !home && !at.Airspace.Enroute && o.Kind != Practice && o.Academy == "" {
 			return fmt.Errorf("%s is there for practice; the career is at %s", at.ID, g.Env.Facility.ID)
 		}
 		if !home {
@@ -836,6 +861,7 @@ func (g *Game) End() (*Record, error) {
 		}
 	}
 	switch {
+	case s.Academy != "": // the academy judges it by itself
 	case s.Kind == Exam:
 		x := review.ExerciseFor(s.Exercise)
 		ok, notes := x.Grade(r.Report)
@@ -851,7 +877,6 @@ func (g *Game) End() (*Record, error) {
 		} else {
 			g.Profile.Retrained(c)
 		}
-	case s.Academy != "": // the academy judges it by itself
 	case s.Scenario != "":
 		ok, notes := ScenarioFor(s.Scenario).Judge(r.Report)
 		if l := ScenarioFor(s.Scenario).Lacks(events, s.Player); len(l) > 0 {

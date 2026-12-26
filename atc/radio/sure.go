@@ -40,7 +40,7 @@ func Doubt(s string, roster []Station) string {
 	for i := range ws {
 		switch {
 		case at(i, "heading"):
-			if i > 0 && slices.Contains([]string{"present", "current", "say", "assigned"}, ws[i-1].text) {
+			if i > 0 && slices.Contains([]string{"present", "current", "say", "assigned", "runway"}, ws[i-1].text) {
 				continue
 			}
 			if d := run(i + 1); !heading(d) || at(i+1+len(d), "hundred") || at(i+1+len(d), "thousand") {

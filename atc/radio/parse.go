@@ -51,18 +51,20 @@ var filler = map[string]bool{"and": true, "the": true, "a": true, "to": true, "o
 	"richmond": true, "airport": true, "full": true, "length": true, "taxiway": true, "taxiways": true, "hello": true}
 
 type parser struct {
-	ws      []word
-	i       int
-	ctx     Context
-	orders  []order.Order
-	skipped []string
-	err     string
-	wind    string
-	traffic string
-	runway  string // named before the instruction that uses it
-	at      string
-	seq     int
-	roger   bool
+	ws  []word
+	i   int
+	ctx Context
+	// straight is set by "runway heading".
+	straight bool
+	orders   []order.Order
+	skipped  []string
+	err      string
+	wind     string
+	traffic  string
+	runway   string // named before the instruction that uses it
+	at       string
+	seq      int
+	roger    bool
 }
 
 // Parse interprets a controller's transmission.
@@ -490,6 +492,9 @@ func (p *parser) run() {
 				o.Heading = p.orders[n-1].Heading
 				p.orders = p.orders[:n-1]
 			}
+			if p.straight {
+				o.Heading, o.Text = 0, order.RunwayHeading
+			}
 			p.add(o)
 			p.wind = ""
 		case p.take("line up and wait", "lineup and wait", "line up wait", "position and hold"):
@@ -518,6 +523,7 @@ func (p *parser) run() {
 		case p.take("go around"):
 			p.add(order.Order{Kind: order.GoAround})
 		case p.take("fly runway heading", "runway heading"):
+			p.straight = true
 		case p.take("fly heading", "turn left heading", "turn right heading"):
 			h, _ := strconv.Atoi(p.number(3))
 			p.add(order.Order{Kind: order.Radar, Heading: h, Text: fmt.Sprintf("H%03d", h)})
@@ -773,7 +779,7 @@ func (p *parser) clearance() {
 				o.Altitude = a
 			}
 		case p.take("expect"):
-			for p.i < len(p.ws) && !slices.Contains([]string{"departure", "squawk", "maintain"}, p.ws[p.i].text) {
+			for p.i < len(p.ws) && !slices.Contains([]string{"departure", "squawk", "maintain"}, p.ws[p.i].text) || p.i > 0 && p.i < len(p.ws) && p.ws[p.i-1].text == "after" {
 				p.i++
 			}
 		case p.take("departure frequency", "departure on"):

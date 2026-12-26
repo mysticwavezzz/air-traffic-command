@@ -10,6 +10,7 @@ import (
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
+	"github.com/mmp/vice/atc/fpl"
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/pilot"
@@ -207,13 +208,17 @@ func (s *Session) delivers(who, pos string) bool {
 	for _, f := range s.mine(pos) {
 		switch {
 		case !f.Departure:
+		case s.advise != nil && !f.pdcAt.IsZero(): // its text is on the way
 		case f.Request == pilot.NeedClearance:
 			if f.right != nil && len(s.PlanIssues(f)) > 0 {
+				if s.advise != nil {
+					return s.advisesPlan(f, *f.right)
+				}
 				s.amend(f, *f.right, who, "corrected")
 			}
 			if f.Filed.Rules == "VFR" {
 				p := f.want
-				if p.Squawk = f.Filed.Squawk; p.Squawk == "" {
+				if p.Squawk = f.Filed.Squawk; p.Squawk == "" && s.advise == nil {
 					p.Squawk = s.Code()
 				}
 				o := order.Order{Kind: order.ClearVFR, Squawk: p.Squawk}
@@ -224,7 +229,11 @@ func (s *Session) delivers(who, pos string) bool {
 					}
 					p.Initial = o.Altitude
 				}
-				s.amend(f, p, who, "as asked for")
+				if s.advise == nil {
+					s.amend(f, p, who, "as asked for")
+				} else if p.Squawk == "" || len(fpl.Diff(s.Plan(f), p)) > 0 {
+					return s.advisesPlan(f, p)
+				}
 				return s.tell(who, f, o)
 			}
 			dep := ""
@@ -235,8 +244,17 @@ func (s *Session) delivers(who, pos string) bool {
 			if len(f.Filed.DestNames) > 0 {
 				dest = f.Filed.DestNames[0]
 			}
-			return s.tell(who, f, order.Order{Kind: order.ClearIFR, Dest: dest, Procedure: f.Filed.Procedure,
-				Altitude: f.Filed.Altitude, Frequency: dep, Squawk: f.Filed.Squawk})
+			o := order.Order{Kind: order.ClearIFR, Dest: dest, Procedure: f.Filed.Procedure,
+				Altitude: f.Filed.Altitude, Frequency: dep, Squawk: f.Filed.Squawk}
+			if s.F.Local() != nil && s.F.Local().Expect > 0 {
+				o.Expect = f.Filed.Cruise
+				// An exercise about digital clearances shows them.
+				if s.advise != nil && f.Telephony != "" && s.F.Local().PDC && slices.Contains(s.Cfg.Plans, PlanPDC) {
+					s.advise.Kind, s.advise.Callsign = DoDigital, f.Callsign
+					return true
+				}
+			}
+			return s.tell(who, f, o)
 		case f.Crew.Cleared && !f.Crew.Confirmed:
 			os := []order.Order{{Kind: order.ReadbackCorrect}}
 			if s.kindOf(pos) == "delivery" {
@@ -689,7 +707,7 @@ func (s *Session) towers(who, pos string) bool {
 			continue
 		}
 		if !s.Stopped() && !s.elsewhere(f) && !s.waitsForSlot(f) && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
-			return s.tell(who, f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind})
+			return s.tell(who, f, s.withHeading(f, order.Order{Kind: order.Takeoff, Runway: f.Runway, Wind: wind}))
 		}
 	}
 	low := s.inTheWay()
@@ -747,7 +765,7 @@ func (s *Session) towers(who, pos string) bool {
 			continue
 		}
 		if len(bad) == 0 && s.gap(st) > s.toRoll(a) {
-			return s.tell(who, f, append(os, order.Order{Kind: order.Takeoff, Runway: f.Runway, At: at, Wind: wind})...)
+			return s.tell(who, f, append(os, s.withHeading(f, order.Order{Kind: order.Takeoff, Runway: f.Runway, At: at, Wind: wind}))...)
 		}
 		if s.combined() || len(policy.CheckLineUp(st, true)) > 0 || s.gap(st) < luawMinGap || len(bad) == 0 ||
 			slices.ContainsFunc(bad, func(b policy.Finding) bool { return b.Rule != "same-runway-dep" }) {
