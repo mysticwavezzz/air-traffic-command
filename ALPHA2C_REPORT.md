@@ -9,7 +9,7 @@ Nothing here was run on real Windows, with a real microphone, or on the owner's 
 - All eight open bugs are fixed at their cause. Two more that nobody had reported were found on the way and fixed: aircraft that stood nose to nose at a runway exit for good, and a delay program that went on for days after its reason was over.
 - A shift now begins in the middle of things. Crews remember what they were told. Tugs, gates, trucks and crews are shared, so one late flight makes the next one late.
 - New at the airport: vehicles that ask for the runway, a light aircraft in the pattern, gates that are taken, departure times from traffic management.
-- The game needs about a third less memory in ordinary play.
+- The game needs about 1 GB less memory in ordinary play, as long as the older voices are not needed.
 - Not finished, on purpose or for lack of time: section 5.
 
 ## 2. The eight bugs
@@ -30,6 +30,9 @@ Nothing here was run on real Windows, with a real microphone, or on the owner's 
 - *Nose to nose at an exit.* An aircraft chose its exit when it touched down and never looked again. If somebody then came to the same hold line from the other side, both waited until the end of the shift, and every arrival went around. It now takes the next exit, or turns around on the runway and says so. 192 shifts with different traffic: none stuck. Two of the first 150 were.
 - *A delay program without an end.* The one that follows a ground stop never ended if the weather was good afterwards. About twice as many flights as they should were given times. Now about 7 of 110 departures a day.
 - *Replay of a shift that began warm* showed events at the wrong moment.
+- *The heading on the radar* did not change after "turn left" or "turn right", only after "fly heading". The aircraft did what it was told.
+- *A call that was cut off in a number*, "fly heading one four-", could be taken for another number (125). Now the crew asks. 108 clips, cut at different places: none wrong.
+- *Voices that nobody hears.* None are made for frequencies that you do not work; those are text. That was so already. Now none are made either while voices are off, the volume is at zero, or no page is open.
 - *News* used codes such as "GJS" for airlines and wrote about ordinary poor weather. Now names, and weather only if it did something.
 
 ## 3. What is new
@@ -50,7 +53,33 @@ Nothing here was run on real Windows, with a real microphone, or on the owner's 
 
 ## 4. Measured
 
-@@MEASURED@@
+**Memory** (all processes, highest value in the segment; both rows of a pair with the same script)
+
+| | 2B.2 | 2C |
+|---|---|---|
+| menu, voices loaded | 2.3 GB | 1.2 GB |
+| heavy play: ground, approach, Tower Cab, talking | 2.9 to 3.0 GB | 1.9 to 2.1 GB |
+| delivery at eight times the speed, after 8 minutes of the game | 2.9 GB | 1.7 GB |
+| the same after 64 minutes | about 3.4 GB | 1.9 GB |
+| the same after 72 minutes | 3.4 GB | 3.1 GB |
+
+The jump at the end is the older set of voices: after more than 19 different speakers within half an hour it is loaded, once. The game itself grew by 44 MB in 64 minutes, the browser by 47, the voice program by about 90. Longer than 72 minutes was not measured.
+
+**Processor**, 100 % is one of four: the game 1 to 8 %; the screen about 50 % without a graphics card; the voices 50 to 180 % while somebody talks. For moments up to 360 % when a sentence begins. **60 frames a second** at 1920 by 1080 in all of them, drawing took under 1 ms.
+
+**The simulation**, nine hours of traffic worked by the computer (`ATC_MEASURE=1 go test ./atc/game -run TestMeasure -v`)
+
+| Flights an hour | A second takes (middle / 95 % / most) | Wait for the frequency (middle / 95 % / most) | Longest queue | Tower's frequency in use | From ready to off (middle / 95 %) | Stuck 15 min |
+|---|---|---|---|---|---|---|
+| 14 | 0.6 / 1.3 / 53 ms | 0.5 / 1 / 18 s | 2 | 12 % | 8 / 10 min | 0 |
+| 30 | 0.8 / 1.7 / 52 ms | 0.6 / 10 / 46 s | 3 | 26 % | 13 / 20 min | 0 |
+| 40 | 1.0 / 1.9 / 55 ms | 0.6 / 18 / 54 s | 4 | 40 % | 18 / 32 min | 0 |
+
+In three hours each, 21, 44 and 61 flights left and 19, 35 and 46 landed, without a go-around. Above about 30 an hour one runway does not take everything that is asked for, and the lines grow.
+
+**Speech**: @@SPEECH@@
+
+**The start of a shift** takes about 1.1 to 1.3 s, with the 14 minutes before it.
 
 ## 5. What is not there
 

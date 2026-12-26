@@ -2,6 +2,7 @@ package voice
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -113,6 +114,22 @@ func TestNothingInstalled(t *testing.T) {
 func TestPlausible(t *testing.T) {
 	if plausible("delta one", 12*time.Second) >= radio.MinConfidence || plausible("a b c d e f g h i j k l", time.Second) >= radio.MinConfidence || plausible("", time.Second) != 0 {
 		t.Error("an implausible text is trusted")
+	}
+}
+
+func TestCut(t *testing.T) {
+	talk := func(seconds, silence float64) []int16 {
+		a := make([]int16, int((seconds+silence)*Rate))
+		for i := range int(seconds * Rate) {
+			a[i] = int16(8000 * math.Sin(float64(i)/20) * math.Abs(math.Sin(float64(i)/3000)))
+		}
+		return a
+	}
+	if cut(talk(2, 0.2)) || !cut(talk(2.12, 0)) {
+		t.Error("whether somebody had finished was not heard")
+	}
+	if !number("Piedmont 1752 fly heading 125.") || !number("heading one four") || number("line up and wait") || number("") {
+		t.Error("a number at the end was not seen")
 	}
 }
 

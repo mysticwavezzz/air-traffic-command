@@ -768,15 +768,16 @@ func (s *Session) spelled(callsign, text string) string {
 	return text
 }
 
-// told notes the altitude in a radar instruction.
+// told notes the altitude and the heading in a radar instruction, for the
+// displays. A turn by degrees or to a fix has no heading of its own.
 func (c *Cockpit) told(commands string) {
 	for _, f := range strings.Fields(commands) {
 		if n, err := strconv.Atoi(f[1:]); err == nil && (f[0] == 'C' || f[0] == 'D') {
 			c.Told = n * 100
-		} else if err == nil && f[0] == 'H' && n > 0 {
+		} else if err == nil && strings.IndexByte("HLR", f[0]) >= 0 && n > 0 {
 			c.ToldHeading = n
-		} else if err != nil && f[0] == 'D' {
-			c.ToldHeading = 0 // direct to a fix
+		} else if err != nil && strings.IndexByte("DHLR", f[0]) >= 0 {
+			c.ToldHeading = 0
 		}
 	}
 }

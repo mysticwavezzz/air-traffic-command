@@ -22,7 +22,9 @@ import (
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/game"
+	"github.com/mmp/vice/atc/radio"
 	"github.com/mmp/vice/atc/store"
+	"github.com/mmp/vice/atc/voice"
 )
 
 type window struct {
@@ -115,6 +117,7 @@ type ears struct {
 	words string
 	fail  func() error // instead of recognizing anything
 	slow  func()       // what goes on while it works
+	said  []string     // what voices were made for
 }
 
 func (e *ears) Recognize(audio []int16) (string, error) {
@@ -130,6 +133,9 @@ func (e *ears) Recognize(audio []int16) (string, error) {
 }
 
 func (e *ears) Speak(text, voice string, seed uint32) ([]int16, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.said = append(e.said, text)
 	return []int16{1, 2, 3}, nil
 }
 
@@ -413,6 +419,63 @@ func TestInstructionsAreSpoken(t *testing.T) {
 	r.Body.Close()
 	if r.StatusCode != 409 {
 		t.Errorf("without speech models: %d", r.StatusCode)
+	}
+}
+
+// TestVoicesOnlyForWhatIsHeard has a shift go on with and without somebody to
+// hear it. Voices cost time, so none are made for what others say to each
+// other, while voices are off, or when no page is open.
+func TestVoicesOnlyForWhatIsHeard(t *testing.T) {
+	w := open(t)
+	e := w.speech()
+	w.begin(`"RIC_TWR"`)
+	run := func() (made, own int) {
+		e.mu.Lock()
+		e.said = nil
+		e.mu.Unlock()
+		w.s.mu.Lock()
+		s := w.s.g.Shift
+		others := map[string]bool{}
+		for range 1200 {
+			s.Step()
+			w.s.prepare()
+			for id, c := range s.Channels {
+				if c.Current != nil && c.Current.Speaker != radio.Controller {
+					if s.Board.Working(id) == "RIC_TWR" {
+						own++
+					} else {
+						others[voice.Speakable(voice.Pronounced(c.Current.From, c.Current.Text))] = true
+					}
+				}
+			}
+		}
+		w.s.mu.Unlock()
+		if len(others) == 0 {
+			t.Error("nobody else talked, so this shows nothing")
+		}
+		time.Sleep(300 * time.Millisecond) // the voices are made on the side
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		for _, x := range e.said {
+			if others[x] {
+				t.Errorf("a voice was made for another frequency: %q", x)
+			}
+		}
+		return len(e.said), own
+	}
+	if made, own := run(); made > 0 || own == 0 {
+		t.Errorf("no page is open: %d voices, %d s of talk", made, own)
+	}
+	page := make(chan []byte, 1)
+	w.s.mu.Lock()
+	w.s.subs[page] = true
+	w.s.mu.Unlock()
+	if made, _ := run(); made == 0 {
+		t.Error("no voices for the own frequency")
+	}
+	w.do("voices?on=0", "")
+	if made, _ := run(); made > 0 {
+		t.Errorf("voices are off: %d were made", made)
 	}
 }
 

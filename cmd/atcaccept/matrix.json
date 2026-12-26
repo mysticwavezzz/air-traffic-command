@@ -544,7 +544,7 @@
     "pkgs": [
      "./atc/voice/native"
     ],
-    "test": "TestPocketVoices, TestPocketCast, TestMixed",
+    "test": "TestPocketVoices|TestPocketCast|TestMixed",
     "needs": [
      "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
      "resources/models/pocket-tts-english-2026-10/model.safetensors",
@@ -569,7 +569,7 @@
     "pkgs": [
      "./speech/tts"
     ],
-    "test": "TestStretcherInPieces, TestGateShortensPauses, TestLiveIsOneTransmission"
+    "test": "TestStretcherInPieces|TestGateShortensPauses|TestLiveIsOneTransmission"
    },
    {
     "claim": "mixed voices have a place of their own and leave the others as they are",

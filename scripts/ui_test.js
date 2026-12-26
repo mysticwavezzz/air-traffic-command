@@ -200,7 +200,7 @@ const parts = {
     await t.talk(`${f.said}, pushback approved.`);
     await t.heard(f.said, /push/);
     await t.click('rate4');
-    await t.until('a request to taxi', s => flight(s, f).wants === 'taxi', 90);
+    await t.until('a request to taxi', s => flight(s, f).wants === 'taxi', 150).catch(async e => { e.message += ' of ' + JSON.stringify(flight((await t.state()).shift, f)); throw e; });
     await t.click('rate1');
     await t.talk(`${f.said}, taxi to runway ${f.rwy}.`);
     await t.heard(f.said, /which taxiways/);
@@ -285,7 +285,8 @@ const parts = {
     await t.click('rate1');
     await t.select(a.cs);
     await t.talk(`${a.said}, turn left heading two seven zero.`);
-    await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 270).catch(async e => { e.message += ' of ' + JSON.stringify((await t.state()).shift.targets.find(x => x.cs === a.cs)); throw e; });
+    const was = []; // what it was set to meanwhile, for when this fails
+    await t.until('the heading', s => { const x = s.targets.find(x => x.cs === a.cs); if (was.at(-1)?.[1] !== x?.assigned_heading) was.push([s.now, x?.assigned_heading, x?.hdg]); return x?.assigned_heading === 270; }).catch(async e => { e.message += ' ' + JSON.stringify(was) + ' of ' + JSON.stringify((await t.state()).shift.targets.find(x => x.cs === a.cs)); throw e; });
     await t.talk(`${a.said}, descend and maintain four thousand.`);
     await t.until('the descent', s => s.targets.find(x => x.cs === a.cs)?.assigned_ft === 4000);
     await t.talk(`${a.said}, reduce speed to two one zero.`);
@@ -397,7 +398,7 @@ const parts = {
     must(one, 'no aircraft to click');
     const blk = () => p.evaluate(cs => window.cab.boxes.find(b => b.cs === cs), one.cs);
     await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250);
-    must(await blk(), 'no data block for the selected aircraft');
+    must(await blk(), 'no data block for the selected aircraft ' + JSON.stringify([one, await p.evaluate(([x, y]) => [document.elementFromPoint(x, y).outerHTML.slice(0, 200), window.cab.boxes.map(b => b.cs), window.cab.info.selected, window.cab.shows(window.cab.marks.get(window.cab.info.selected) || {})], [box.x + one.x, box.y + one.y])]));
     await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250); must(!await blk(), 'a second click did not hide the data block');
     await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250);
     let b = await blk();

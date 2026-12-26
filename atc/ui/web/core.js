@@ -28,6 +28,7 @@ export function follow() {
     setOnline(true);
     for (const f of [...app.listeners]) f(app.state);
   };
+  es.onopen = () => window.dispatchEvent(new CustomEvent('connected'));
   es.onerror = () => setOnline(false);
 }
 

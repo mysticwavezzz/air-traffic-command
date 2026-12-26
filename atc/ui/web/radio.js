@@ -17,6 +17,19 @@ export const sound = {
   set(k, v) { const a = this.all; a[k] = v; keep('sound'); window.dispatchEvent(new CustomEvent('sound', { detail: k })); },
 };
 
+/** Whether anything would be heard of a voice on the radio or the telephone. */
+const heard = level => sound.get('voices') && sound.get('volume') > 0 && sound.get(level) > 0;
+let told;
+/** Tells the program whether voices are heard: it makes none otherwise. */
+function tellVoices(again) {
+  const on = heard('station') ? 1 : 0;
+  if (on === told && !again) return;
+  told = on;
+  fetch('/api/voices?on=' + on, { method: 'POST' }).catch(() => { told = undefined; });
+}
+window.addEventListener('sound', () => tellVoices());
+window.addEventListener('connected', () => tellVoices(true));
+
 export class Radio {
   /** changed is called when what there is to show has changed. */
   constructor(changed) {
@@ -121,7 +134,7 @@ export class Radio {
   phone(call, line, who) { this.say(this.line, 'call|' + call + '|' + line.at + line.text, { who, text: line.text, tone: '', phone: sound.get('effect'), clear: !sound.get('effect') }); }
 
   say(q, key, what) {
-    if (!app.state.voice?.speaks || !sound.get('voices') || this.played.has(key)) return;
+    if (!app.state.voice?.speaks || !heard(q === this.line ? 'phone' : 'station') || this.played.has(key)) return;
     this.played.add(key);
     if (this.played.size > 400) this.played.delete(this.played.values().next().value);
     if (this.down) return; // one cannot listen while transmitting

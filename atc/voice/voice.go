@@ -209,11 +209,17 @@ func (m *Mic) recognize(audio []int16) (h Heard) {
 		return Heard{Text: text, Confidence: plausible(text, held), Err: err}
 	}
 	text, sure, err := l.Hear(audio, false)
+	if cut(audio) && number(text) {
+		sure = 0 // the number may have gone on
+	}
 	h = Heard{Text: text, Confidence: min(plausible(text, held), trust(sure)), Err: err}
 	if err != nil || m.Understood == nil || m.Understood(h.Text, h.Confidence) {
 		return h
 	}
 	text, sure, err = l.Hear(audio, true)
+	if cut(audio) && number(text) {
+		sure = 0
+	}
 	conf := min(plausible(text, held), trust(sure))
 	if err == nil && text != h.Text && m.Understood(text, conf) {
 		return Heard{Text: text, Second: h.Text, Confidence: conf}
@@ -231,6 +237,38 @@ func trust(least float64) float64 {
 		return 0.5
 	}
 	return 0.95
+}
+
+// cut reports whether somebody was still talking when the audio ended: its
+// last moment is about as loud as the talk before it.
+func cut(audio []int16) bool {
+	const part = Rate / 25
+	if len(audio) < 10*part {
+		return false
+	}
+	var loud []float64
+	for i := len(audio) % part; i < len(audio); i += part {
+		var sum float64
+		for _, x := range audio[i : i+part] {
+			sum += float64(x) * float64(x)
+		}
+		loud = append(loud, math.Sqrt(sum/part))
+	}
+	last := max(loud[len(loud)-1], loud[len(loud)-2])
+	slices.Sort(loud)
+	talk, quiet := loud[len(loud)*3/4], loud[len(loud)/20]
+	return last > talk/10 && last > 3*quiet // a consonant is much softer than a vowel
+}
+
+// number reports whether a text ends with a number.
+func number(text string) bool {
+	fs := strings.Fields(strings.ToLower(strings.TrimRight(text, ".,!? ")))
+	if len(fs) == 0 {
+		return false
+	}
+	w := fs[len(fs)-1]
+	return w[len(w)-1] >= '0' && w[len(w)-1] <= '9' ||
+		slices.Contains([]string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "niner", "hundred", "thousand"}, w)
 }
 
 // plausible judges a text by how fast somebody would have had to say it.

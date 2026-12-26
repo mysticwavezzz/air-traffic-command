@@ -44,6 +44,7 @@ type speech struct {
 	waits   []waiting
 	latency []Latency
 	queued  map[string]bool // what has been given to the speaker ahead of time
+	silent  bool            // the page plays no voices, so none are made for it
 }
 
 // capture is where somebody was talking when the key went down. Recognizing the
@@ -127,10 +128,11 @@ func (s *Server) understood(text string, sure float64) bool {
 }
 
 // prepare has what pilots are about to say on the player's frequencies
-// synthesized before it is heard. The caller holds s.mu.
+// synthesized before it is heard. What is said on frequencies that others
+// work, or while voices are off, is only text. The caller holds s.mu.
 func (s *Server) prepare() {
-	if !s.voice.Speaks {
-		return
+	if !s.voice.Speaks || s.voice.silent || len(s.subs) == 0 {
+		return // nobody would hear them
 	}
 	g := s.g.Shift
 	for _, id := range g.Board.IDs() {
@@ -345,6 +347,14 @@ func (s *Server) key(w http.ResponseWriter, r *http.Request) {
 			s.voice.begun[id] = s.here(id, call)
 		}
 	}
+	reply(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// voices is told by the page whether it plays any.
+func (s *Server) voices(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.voice.silent = r.URL.Query().Get("on") == "0"
 	reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

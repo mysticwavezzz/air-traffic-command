@@ -231,6 +231,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/keep", s.keyHeld)
 	mux.HandleFunc("POST /api/key", s.key)
 	mux.HandleFunc("POST /api/speak", s.speak)
+	mux.HandleFunc("POST /api/voices", s.voices)
 	mux.HandleFunc("POST /api/tell", s.tell)
 	photos := http.StripPrefix("/imagery/", http.FileServerFS(imagery.FS))
 	mux.HandleFunc("GET /imagery/{at}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
