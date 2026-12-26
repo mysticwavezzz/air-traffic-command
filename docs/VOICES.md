@@ -43,6 +43,11 @@ airlines, 24 by 19 voices, it wrote 432 as they are (`TestPocketNames`). For the
 four names that failed most a spelling was found with which the voices that had
 failed say them well; the others failed with one or two voices each.
 
+A voice is made only for a frequency that you work, for the telephone and for
+the ATIS when you listen to them, and only while voices are on. What others say
+to each other is text. Kokoro is loaded when somebody first needs one of its
+voices, after the 19 of Pocket TTS have been heard within half an hour.
+
 **Kokoro 82M v1.0** speaks alone if Pocket TTS is not installed, does not start
 or fails. What follows is about it.
 

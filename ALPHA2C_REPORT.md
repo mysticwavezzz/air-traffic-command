@@ -77,7 +77,7 @@ The jump at the end is the older set of voices: after more than 19 different spe
 
 In three hours each, 21, 44 and 61 flights left and 19, 35 and 46 landed, without a go-around. Above about 30 an hour one runway does not take everything that is asked for, and the lines grow.
 
-**Speech**: @@SPEECH@@
+**Speech**: 100 ordinary calls: understood 0.14 s after letting go of the key (95 %: 0.19 s), first sound of the answer after 0.34 s (95 %: 0.40 s). Long clearances: 0.28 and 0.49 s. With two of four processors busy: 0.27 and 0.63 s. In the browser, from key to understood: 0.3 to 0.7 s. The very first call, with nothing loaded, takes 2.4 s. These are with synthetic voices, not with a person's.
 
 **The start of a shift** takes about 1.1 to 1.3 s, with the 14 minutes before it.
 
@@ -100,11 +100,28 @@ The state of each section of the assignment is at the end of [IMPLEMENTATION_STA
 - A crew can set another heading or altitude than it read back. That is meant (one or two in a hundred), and the radar shows it.
 - At eight times the speed the voices cannot keep up; what is out of date is not spoken.
 - An unfinished shift of an earlier version cannot go on. The career opens, and a copy is made first.
+- Rarely (2 of 13 runs of one test) the first click on a parked aircraft in the Tower Cab did not show its data block. The cause is not known. Click again if it happens.
+- Let go of the key a moment after the last word. If you let go in the middle of a number, the crew asks you to say it again.
 - The page is tried with Chromium only.
 
 ## 7. Tests
 
-@@TESTS@@
+The whole matrix ran once: 121 checks passed, 6 failed. Two of the six were real faults in the program and are mended, three were faults of the tests themselves, and for one the cause was not found (section 6). Only what failed or was changed was run again. All of it: [TEST_RESULTS.md](TEST_RESULTS.md).
+
+| Situation of the assignment | Covered by |
+|---|---|
+| several ready at a busy ground, crews on standby, an approved push | `TestApprovedPushHappens`, `TestStandByIsRemembered`, page test *ground* |
+| joining a shift in progress, relief | `TestShiftStartsWarm`, `TestReliefNeedsTheWholeBriefing` |
+| gate conflict, tugs, delays that go on | `TestGateConflict`, the tests of turnarounds in `atc/world` |
+| a restriction for several flights | `TestFlowPrograms`, `TestDepartureTime`, `TestMissedSlot` |
+| change of runway, weather, diversions | the scenarios in `atc/game`, `TestDivertAsks`, `TestDiversions` |
+| light aircraft and airliners | `TestPatternAndAirlines`, `TestPlayerWorksThePattern` |
+| coordination under workload | the tests in `atc/coord`, page test *releases* |
+| misunderstandings | `TestCorpus`, `TestDifficult`, readback errors in `atc/engine` |
+| ramps that lock up | `TestRampsKeepMoving`, 240 seeds; `TestManySeeds`, 192 seeds |
+| long session with both sets of voices | 72 minutes at eight times the speed; no longer one |
+| heavy radio, faster | the same run |
+| save and go on; both careers | `TestCareer`, `TestModesAndRoles`, `TestTape`, the upgrade check |
 
 ## 8. For the owner
 
