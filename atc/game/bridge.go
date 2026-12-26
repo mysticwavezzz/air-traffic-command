@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"fmt"
 	"hash/fnv"
+	"maps"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -238,12 +240,22 @@ func (b *bridge) Tick(now time.Time) {
 		return
 	}
 	b.w.Advance(now)
-	for id, f := range b.flights { // each on its own, so the order makes no difference
+	for _, id := range slices.Sorted(maps.Keys(b.flights)) {
+		f := b.flights[id]
 		l := b.w.Legs[id]
 		if l == nil || !l.Live || f.Off != (time.Time{}) {
 			delete(b.flights, id)
 		} else if l.Status == world.Scheduled && l.Snag != nil && l.Snag.Event != 0 && l.ReadyAt.After(f.Filed.Ready) && l.Attempts == 0 {
 			f.Filed.Ready = l.ReadyAt // something came up
+		}
+		if l != nil && l.Live && f.Off.IsZero() {
+			b.w.Missed(id)
+			if !l.Slot.Equal(f.Slot) {
+				if l.Status == world.Scheduled && !l.ReadyAt.IsZero() {
+					f.Filed.Ready = l.ReadyAt
+				}
+				f.Slot, f.Managed = l.Slot, !l.Slot.IsZero()
+			}
 		}
 	}
 	if t := b.traffic(now, now.Add(time.Second)); len(t.Arrivals)+len(t.Departures) > 0 {
@@ -260,6 +272,9 @@ func (b *bridge) adopt(f *engine.Flight) {
 		return
 	}
 	f.Leg, f.Tail = id, l.Tail
+	if c := b.w.Crews[l.Crew]; c != nil {
+		f.Crew.ID, f.Crew.Traits, f.Crew.Fatigue = c.ID, b.w.Traits(c), b.w.Fatigue(c, b.w.Now)
+	}
 	f.Area = area(l.Airline)
 	if f.Departure {
 		f.Filed.Ready = latest(f.Filed.Ready, l.Ready())
@@ -267,7 +282,7 @@ func (b *bridge) adopt(f *engine.Flight) {
 		h := fnv.New32a()
 		h.Write([]byte(id))
 		f.Filed.Clear = f.Filed.Ready.Add(-time.Duration(6+h.Sum32()%14) * time.Minute)
-		f.Managed = l.Held && l.EstOut.After(l.SchedOut.Add(10*time.Minute))
+		f.Slot, f.Managed = l.Slot, !l.Slot.IsZero()
 		b.flights[id] = f
 	}
 }
@@ -309,7 +324,9 @@ func (b *bridge) Parked(f *engine.Flight, now time.Time) {
 
 // steady is made-up traffic for practice: so many flights an hour, half of
 // them arrivals.
-func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int, seed uint64) viceair.Traffic {
+// They come in waves, with quiet minutes in between, and not one like the other.
+// quiet leaves out those that would be there at the start.
+func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int, seed uint64, quiet bool) viceair.Traffic {
 	var t viceair.Traffic
 	r := rand.New(rand.NewPCG(seed, 0x57ead))
 	used := map[string]bool{}
@@ -322,14 +339,25 @@ func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int,
 		used[cs] = true
 		return viceair.Flight{Callsign: cs, Type: rt.Types[r.IntN(len(rt.Types))], Route: rt, At: at}
 	}
-	gap := 2 * time.Hour / time.Duration(max(rate, 1))
-	within := func() time.Duration { return time.Duration(r.Int64N(int64(gap))) }
-	for at := start.Add(-viceair.Warmup + time.Minute); at.Before(start.Add(length)); at = at.Add(gap) {
-		t.Arrivals = append(t.Arrivals, one(c.Arrivals, at.Add(within())))
+	mean := 2 * time.Hour / time.Duration(max(rate, 1))
+	wave := time.Duration(34+r.IntN(14)) * time.Minute // from one busy time to the next
+	// next draws the time to the next flight. phase puts the departures after
+	// the arrivals that they came in as.
+	flights := func(from time.Time, phase float64, add func(time.Time)) {
+		for at := from; ; {
+			busy := 1 + 0.55*math.Sin(2*math.Pi*(float64(at.Sub(start))/float64(wave)-phase))
+			at = at.Add(time.Duration(float64(mean) / busy * (0.35 + 1.3*r.Float64())))
+			if !at.Before(start.Add(length)) {
+				return
+			}
+			if !quiet || !at.Before(start.Add(4*time.Minute)) {
+				add(at)
+			}
+		}
 	}
-	for at := start.Add(-15 * time.Minute); at.Before(start.Add(length)); at = at.Add(gap) {
-		t.Departures = append(t.Departures, one(c.Departures, at.Add(within())))
-	}
+	first := r.Float64()
+	flights(start.Add(-viceair.Warmup), first, func(at time.Time) { t.Arrivals = append(t.Arrivals, one(c.Arrivals, at)) })
+	flights(start.Add(-15*time.Minute), first+0.35, func(at time.Time) { t.Departures = append(t.Departures, one(c.Departures, at)) })
 	slices.SortStableFunc(t.Arrivals, func(a, b viceair.Flight) int { return cmp.Compare(a.At.Unix(), b.At.Unix()) })
 	return t
 }

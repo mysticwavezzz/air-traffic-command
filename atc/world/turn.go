@@ -64,6 +64,7 @@ type Snag struct {
 	Minutes int       `json:"minutes"`
 	At      time.Time `json:"at"`
 	Event   uint64    `json:"event,omitempty"` // once it is known
+	Queue   bool      `json:"queue,omitempty"` // because others needed the same people or equipment
 }
 
 // Act is one step of a turnaround.
@@ -215,6 +216,7 @@ func (w *World) prepare(l *Leg) bool {
 	if w.Quiet || l.Status != Scheduled {
 		return false
 	}
+	w.control(l)
 	if !l.Checked && l.EstOut.Sub(w.Now) <= checkAt {
 		l.Checked = true
 		w.draw(l)
@@ -225,7 +227,11 @@ func (w *World) prepare(l *Leg) bool {
 	}
 	g.Event = w.log("turn.snag", l.ID, map[string]string{"callsign": l.Callsign, "at": l.From, "what": g.What, "minutes": minutes(time.Duration(g.Minutes) * time.Minute)}, l.Why).Seq
 	l.Why = g.Event
-	w.at(l, later(l.EstOut, l.SchedOut).Add(time.Duration(g.Minutes)*time.Minute))
+	out := later(l.EstOut, l.SchedOut).Add(time.Duration(g.Minutes) * time.Minute)
+	if !l.Slot.IsZero() { // it waits at the gate anyway, and is worked on meanwhile
+		out = later(l.EstOut, l.SchedOut.Add(time.Duration(g.Minutes)*time.Minute))
+	}
+	w.at(l, out)
 	l.ReadyAt = l.EstOut.Add(-3 * time.Minute)
 	return true
 }
@@ -242,7 +248,12 @@ func (w *World) draw(l *Leg) {
 		l.Snag = &Snag{What: what, Minutes: m, At: w.Now.Add(time.Duration(r.IntN(40)) * time.Minute)}
 	}
 	if s, _ := w.severity(l.From); s > 0 && w.icy(l.From) && r.IntN(5) < 3 {
-		set("deicing", 8, 30)
+		m := w.deicing(l)
+		l.Snag = &Snag{What: "deicing", Minutes: m, At: w.Now.Add(time.Duration(r.IntN(40)) * time.Minute)}
+		return
+	}
+	if what, m := w.waits(l); m > 2 {
+		l.Snag = &Snag{What: what, Minutes: m, At: w.Now.Add(time.Duration(5+r.IntN(35)) * time.Minute), Queue: true}
 		return
 	}
 	p := r.Float64() / scale
@@ -313,6 +324,12 @@ func (w *World) Because(l *Leg) string {
 				return e.Data["what"]
 			}
 			return "late inbound aircraft: " + e.Data["what"]
+		case "flow.slot":
+			if len(e.Causes) == 0 {
+				return "traffic management"
+			}
+		case "flow.began":
+			return e.Data["kind"] + " for " + e.Data["airport"] + ": " + e.Data["reason"]
 		case "trouble.began":
 			return e.Data["text"]
 		case "crew.timed_out":

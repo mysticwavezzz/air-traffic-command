@@ -438,10 +438,15 @@ func (p *parser) run() {
 			p.add(order.Order{Kind: order.Approve})
 			p.i = len(p.ws) // how far and until when is up to the crew
 		case p.take("expect"):
-			if n, _ := strconv.Atoi(p.number(3)); n > 0 && p.take("minutes", "minute", "more minutes", "minute delay") {
+			from := p.i
+			p.take("your push back", "your pushback", "your push", "push back", "pushback", "push", "your taxi", "taxi", "your clearance", "clearance", "a", "about")
+			p.take("in about", "in approximately", "in another", "in", "about")
+			n, _ := strconv.Atoi(p.number(3))
+			if n > 0 && p.take("minutes", "minute", "more minutes", "minute delay") {
 				p.add(order.Order{Kind: order.StandBy, Text: fmt.Sprintf("expect %d minutes", n)})
 				p.take("delay")
 			} else {
+				p.i = from
 				p.skipped = append(p.skipped, "expect")
 			}
 		case p.take("roger"):
@@ -643,6 +648,15 @@ func (p *parser) run() {
 			p.i++
 		}
 	}
+	if p.seq > 0 && p.err == "" {
+		// A place in the sequence is something to wait for. With a landing
+		// clearance it is part of that.
+		if i := slices.IndexFunc(p.orders, func(o order.Order) bool { return o.Kind == order.StandBy }); i >= 0 {
+			p.orders[i].Sequence = p.seq
+		} else if len(p.orders) == 0 && p.runway == "" {
+			p.add(order.Order{Kind: order.StandBy, Sequence: p.seq})
+		}
+	}
 	if p.wind != "" && p.err == "" && p.runway == "" && len(p.orders) == 0 {
 		p.add(order.Order{Kind: order.Information, Wind: p.wind})
 	}
@@ -671,7 +685,7 @@ func windText(ws []word) string {
 }
 
 func (p *parser) instructionNext() bool {
-	for _, s := range [][]string{{"runway"}, {"line", "up"}, {"cleared"}, {"hold"}, {"cross"}, {"contact"}, {"taxi"}, {"go", "around"}, {"wind"}, {"number"}} {
+	for _, s := range [][]string{{"runway"}, {"line", "up"}, {"cleared"}, {"hold"}, {"cross"}, {"contact"}, {"taxi"}, {"go", "around"}, {"wind"}, {"number"}, {"stand", "by"}, {"standby"}, {"expect"}} {
 		if p.has(p.i, s...) {
 			return true
 		}

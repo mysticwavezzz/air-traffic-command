@@ -35,7 +35,12 @@ type Style struct {
 // long before all of it has been made. The parts come out as one
 // transmission: one squelch, one radio, and natural pauses between them.
 func SynthesizeStream(parts []string, st Style, emit func([]int16) error) error {
+	globalTTSUse.RLock()
+	defer globalTTSUse.RUnlock()
 	t := globalTTS
+	if t == nil {
+		return fmt.Errorf("the voices are not loaded")
+	}
 	<-t.done
 	mu, e := &t.readbackMu, t.readbackTTS
 	if st.Low {

@@ -20,8 +20,8 @@ func Turnaround(typ string) time.Duration {
 
 // fly moves an aircraft along its legs.
 func (w *World) fly(a *Aircraft) {
-	for i, id := range a.Legs {
-		l := w.Legs[id]
+	for i := 0; i < len(a.Legs); i++ { // a swap changes what comes next
+		l := w.Legs[a.Legs[i]]
 		if l.done() {
 			continue
 		}
@@ -172,8 +172,9 @@ func (w *World) release(a *Aircraft, l *Leg) bool {
 		return false
 	}
 	sev, cause := w.severity(l.From)
-	if s, c := w.severity(l.To); s > sev {
-		sev, cause = s, c
+	dest, c := w.severity(l.To)
+	if dest > sev {
+		sev, cause = dest, c
 	}
 	if s, c := w.airline(l.Airline); s > sev {
 		sev, cause = s, c
@@ -183,7 +184,7 @@ func (w *World) release(a *Aircraft, l *Leg) bool {
 		return false
 	}
 	switch {
-	case sev >= 3:
+	case sev >= 3 && !(sev == dest && !l.Slot.IsZero()):
 		l.Why = cause
 		w.at(l, w.Now.Add(30*time.Minute))
 		return false

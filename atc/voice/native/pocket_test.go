@@ -92,8 +92,8 @@ func TestPocketFails(t *testing.T) {
 	if _, err := say(); err != nil {
 		t.Errorf("after the program was killed: %v", err)
 	}
-	if !p.both.Load() {
-		t.Error("Kokoro did not speak for it")
+	if p.both.Load() {
+		t.Error("Kokoro was loaded, although the program only had to be started again")
 	}
 	if _, err := say(); err != nil || p.run == nil {
 		t.Errorf("it did not start again: %v", err)
@@ -108,17 +108,35 @@ func TestPocketFails(t *testing.T) {
 	if p.failed != 3 {
 		t.Errorf("it was started %d times", p.failed)
 	}
+	if !p.both.Load() {
+		t.Error("Kokoro did not speak for it")
+	}
+	p.unload()
+	if p.both.Load() || p.other() != nil {
+		t.Error("Kokoro is still loaded")
+	}
+	if _, err := say(); err != nil || !p.both.Load() {
+		t.Errorf("Kokoro was not loaded again: %v", err)
+	}
 }
 
 // Stations keep their voices and share them only when there are too many.
 func TestPocketCast(t *testing.T) {
 	p := &pocket{cast: map[uint32]*role{}}
-	has, used := map[string]string{}, map[string]bool{}
+	kokoro := func() (n int) {
+		for _, v := range has(p) {
+			if !slices.ContainsFunc(PocketVoices, func(x PocketVoice) bool { return x.Name == v }) {
+				n++
+			}
+		}
+		return n
+	}
+	got, used := map[string]string{}, map[string]bool{}
 	add := func(n int, airline string) {
 		for range n {
-			who := fmt.Sprint(airline, 100+len(has))
-			has[who] = p.part(voice.StyleFor(who))
-			used[has[who]] = true
+			who := fmt.Sprint(airline, 100+len(got))
+			got[who] = p.part(voice.StyleFor(who))
+			used[got[who]] = true
 		}
 	}
 	add(len(PocketVoices), "DAL")
@@ -129,10 +147,10 @@ func TestPocketCast(t *testing.T) {
 	}
 	p.both.Store(true)
 	add(20, "DAL")
-	if len(used) != len(has) {
-		t.Errorf("%d stations have %d voices", len(has), len(used))
+	if n := kokoro(); n == 0 || n > len(p.cast)/aside+1 {
+		t.Errorf("Kokoro speaks for %d of %d stations", n, len(p.cast))
 	}
-	for who, v := range has {
+	for who, v := range got {
 		if p.part(voice.StyleFor(who)) != v {
 			t.Errorf("%s has another voice", who)
 		}
@@ -146,9 +164,23 @@ func TestPocketCast(t *testing.T) {
 		t.Errorf("a new station has the voice %s and not the one that is free", v)
 	}
 	add(100, "UAL") // more than there are
-	if n := len(PocketVoices) + len(voice.Profiles()); len(used) > n || len(used) < n/2 {
-		t.Errorf("%d voices are used", len(used))
+	if n := kokoro(); n > len(p.cast)/aside+1 {
+		t.Errorf("Kokoro speaks for %d of %d stations", n, len(p.cast))
 	}
+	for _, r := range p.cast {
+		r.last = r.last.Add(-3 * time.Hour)
+	}
+	p.part(voice.StyleFor("AAL7"))
+	if len(p.cast) != 1 {
+		t.Errorf("%d stations are remembered after three hours", len(p.cast))
+	}
+}
+
+func has(p *pocket) (vs []string) {
+	for _, r := range p.cast {
+		vs = append(vs, r.voice)
+	}
+	return vs
 }
 
 // TestMixed has stations with voices of both kinds speak, each in its own way,

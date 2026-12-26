@@ -4,6 +4,7 @@
 package pilot
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -13,18 +14,32 @@ import (
 	"github.com/mmp/vice/atc/order"
 )
 
-// Traits stay with a crew.
+// Traits stay with a crew, from flight to flight. They change how it talks,
+// how long it waits and how often it slips, and never what it is able or
+// allowed to do.
 type Traits struct {
 	Experience float64 `json:"experience"` // 0 to 1
 	Pace       float64 `json:"pace"`       // seconds before a typical answer
 	TaxiKnots  float64 `json:"taxi_knots"`
 	Chatty     float64 `json:"chatty"`
+
+	Patience   float64 `json:"patience"`   // 0 to 1: how long it lets a request rest
+	Aware      float64 `json:"aware"`      // how much of what others say it follows
+	Procedures float64 `json:"procedures"` // how well it knows who has a say where
+	Confident  float64 `json:"confident"`  // the less, the sooner it makes sure
+	Familiar   float64 `json:"familiar"`   // with this airport
 }
 
 // NewTraits draws a crew's traits.
 func NewTraits(r *rand.Rand) Traits {
 	e := 0.3 + 0.7*r.Float64()
-	return Traits{Experience: e, Pace: 1 + 2.5*(1-e)*r.Float64() + r.Float64(), TaxiKnots: 14 + 6*r.Float64(), Chatty: r.Float64()}
+	t := Traits{Experience: e, Pace: 1 + 2.5*(1-e)*r.Float64() + r.Float64(), TaxiKnots: 14 + 6*r.Float64(), Chatty: r.Float64()}
+	t.Patience = r.Float64()
+	t.Aware = 0.25*r.Float64() + 0.75*e
+	t.Procedures = 0.4*r.Float64() + 0.6*e
+	t.Confident = 0.5*r.Float64() + 0.5*e
+	t.Familiar = r.Float64()
+	return t
 }
 
 // View is what a crew can know right now.
@@ -46,9 +61,25 @@ type View struct {
 	Workload float64
 	Gusts    bool // near what the aircraft can take
 	Parking  string
+	Approved bool // the pushback is approved and waits for the ramp
+	// Listen tells what they have heard on the frequency lately. It may be
+	// nil, for a crew that has heard nothing.
+	Listen func(Need, time.Time) Heard
 	// RunwayOccupied is set when they can see an aircraft on the runway they
 	// are about to use.
 	RunwayOccupied bool
+}
+
+// Heard is what a crew has picked up on its own frequency. It holds nothing
+// that was said elsewhere, before they tuned in, or while they were talking
+// on another one.
+type Heard struct {
+	Load    float64       // share of the last minute in which somebody talked
+	Quiet   time.Duration // since anybody last did
+	Working bool          // the controller has been talking to others lately
+	Waiting int           // others who have asked for the same and wait
+	Passed  int           // others who asked for the same later and have got it
+	Served  int           // others who have got the same since the crew asked
 }
 
 // Need is what a crew wants from a controller.
@@ -83,21 +114,31 @@ type Crew struct {
 	Callsign string `json:"callsign"`
 	Traits   Traits `json:"traits"`
 
-	Cleared   bool   `json:"cleared"`             // has a complete IFR clearance
-	Confirmed bool   `json:"confirmed,omitempty"` // and has heard that the readback was right
-	Runway    string `json:"runway,omitempty"`    // from the last taxi or landing clearance they understood
-	Landing   bool   `json:"landing,omitempty"`   // cleared to land
-	Winds     bool   `json:"winds,omitempty"`     // has asked for the wind
-	Squawk    string `json:"squawk,omitempty"`
-	ATIS      string `json:"atis,omitempty"` // the letter they listened to, as it is said, or "none"
-	SaidATIS  string `json:"said_atis,omitempty"`
+	Cleared   bool    `json:"cleared"`             // has a complete IFR clearance
+	Confirmed bool    `json:"confirmed,omitempty"` // and has heard that the readback was right
+	Runway    string  `json:"runway,omitempty"`    // from the last taxi or landing clearance they understood
+	Landing   bool    `json:"landing,omitempty"`   // cleared to land
+	Winds     bool    `json:"winds,omitempty"`     // has asked for the wind
+	Squawk    string  `json:"squawk,omitempty"`
+	ATIS      string  `json:"atis,omitempty"` // the letter they listened to, as it is said, or "none"
+	SaidATIS  string  `json:"said_atis,omitempty"`
+	Fatigue   float64 `json:"fatigue,omitempty"` // 0 to 1, from the hours it has been on duty
 
 	Asked   Need      `json:"asked,omitempty"`
 	AskedAt time.Time `json:"asked_at,omitzero"`
 	Asks    int       `json:"asks,omitempty"`
+	Asking  time.Time `json:"asking,omitzero"` // since when they wait for a gap to begin
 	// HoldUntil is when a stand by, or an answer that is still being
 	// followed, lets them call again.
 	HoldUntil time.Time `json:"hold_until,omitzero"`
+	// Stood is when they were told to stand by for what they asked, Number
+	// their place in the sequence and Expect when they can count on it, if the
+	// controller said so.
+	Stood     time.Time `json:"stood_by,omitzero"`
+	Number    int       `json:"number,omitempty"`
+	Expect    time.Time `json:"expect,omitzero"`
+	Reminded  int       `json:"reminded,omitempty"` // since then
+	mentioned string    // the information letter in the call that is on its way
 	History   []string  `json:"history,omitempty"`
 }
 
@@ -111,7 +152,7 @@ func (c *Crew) remember(now time.Time, what string) {
 
 // Delay is how long the crew takes to answer or act.
 func (c *Crew) Delay(workload float64, r *rand.Rand) time.Duration {
-	s := c.Traits.Pace * (0.7 + 0.6*r.Float64()) * (1 + workload)
+	s := c.Traits.Pace * (0.7 + 0.6*r.Float64()) * (1 + workload) * (1 + 0.3*c.Fatigue)
 	return time.Duration(math.Min(s, 8) * float64(time.Second))
 }
 
@@ -121,7 +162,7 @@ func (c *Crew) Delay(workload float64, r *rand.Rand) time.Duration {
 func (c *Crew) Reply(workload float64, r *rand.Rand) time.Duration {
 	habit := 0.2 + 0.75*math.Max(c.Traits.Pace-1, 0)
 	u := r.Float64()
-	s := habit * (0.7 + 0.5*u + 1.3*math.Pow(u, 10)) * (1 + 0.5*workload)
+	s := habit * (0.7 + 0.5*u + 1.3*math.Pow(u, 10)) * (1 + 0.5*workload) * (1 + 0.25*c.Fatigue)
 	return time.Duration(math.Min(s, 4) * float64(time.Second))
 }
 
@@ -131,10 +172,60 @@ type Request struct {
 	Text string // without the callsign, which goes first
 }
 
-// patience is how long a crew waits before it asks again.
-func (c *Crew) patience() time.Duration {
-	base := 75 + 60*(1-c.Traits.Chatty)
-	return time.Duration(base*math.Min(4, float64(1+c.Asks/2))) * time.Second
+// patience is how long after its call, or after it was told to stand by, a
+// crew speaks up again. That depends on what it hears meanwhile, and is never
+// a fixed time: it lets a controller who is busy with others work, asks sooner
+// if nobody has said anything at all, and notices who was served before it.
+func (c *Crew) patience(n Need, v View, h Heard) time.Duration {
+	calm := (2*c.Traits.Patience + 1 - c.Traits.Chatty) / 3
+	if n == NeedLanding || n == NeedWind {
+		if v.Distance < 3 {
+			return 25 * time.Second // there is no time to be polite
+		}
+		return time.Duration(50+30*calm) * time.Second
+	}
+	s := 70 + 70*calm
+	if !c.Stood.IsZero() {
+		s = 170 + 130*calm
+		if c.Number > 1 {
+			s += 75 * math.Max(0, float64(c.Number-1-h.Served))
+		}
+		if h.Passed > 0 && c.Traits.Aware > 0.45 {
+			s *= 0.6 // others who asked later have got it
+		}
+		if left := c.Expect.Sub(c.Stood).Seconds(); left > 0 {
+			s = left + 40 + 50*calm
+		}
+	} else {
+		switch {
+		case !h.Working && h.Quiet > 20*time.Second:
+			s *= 0.6 // did anybody hear it?
+		case h.Waiting > 0 && c.Traits.Aware > 0.4:
+			s *= 1 + 0.2*math.Min(4, float64(h.Waiting)) // it is not the only one
+		}
+	}
+	s *= 1 + 0.6*h.Load
+	s *= 1 + 0.5*math.Min(4, math.Max(0, float64(c.Asks-1)))
+	return time.Duration(s) * time.Second
+}
+
+// Settle forgets what a request was told.
+func (c *Crew) Settle() {
+	c.Asked, c.Asks = NeedNothing, 0
+	c.Stood, c.Number, c.Expect, c.Reminded = time.Time{}, 0, time.Time{}, 0
+}
+
+// Unheard is for a call that somebody else transmitted over: the crew makes
+// it again, with everything in it.
+func (c *Crew) Unheard(until time.Time) {
+	c.Asks = max(0, c.Asks-1)
+	if c.Asks == 0 {
+		c.Asked = NeedNothing
+	}
+	if c.mentioned != "" {
+		c.SaidATIS, c.mentioned = "", ""
+	}
+	c.HoldUntil = until
 }
 
 // want returns what the crew needs in its present situation.
@@ -144,7 +235,7 @@ func (c *Crew) want(v View) Need {
 		switch {
 		case !c.Cleared && (v.Ready || v.Copies):
 			return NeedClearance
-		case !v.Ready || v.Alone:
+		case !v.Ready || v.Alone || v.Approved:
 			return NeedNothing
 		case v.Position == "ground":
 			return NeedPush
@@ -197,38 +288,100 @@ func (c *Crew) want(v View) Need {
 func (c *Crew) Think(v View, busy bool) *Request {
 	n := c.want(v)
 	if n == NeedNothing {
-		c.Asked, c.Asks = NeedNothing, 0
+		if !(v.Phase == "stopped" || v.Phase == "taxiing") || c.Asked != NeedProgress {
+			c.Settle() // one that rolls a few feet and stops again has not forgotten
+		}
 		return nil
 	}
 	if busy || v.Now.Before(c.HoldUntil) {
 		return nil
 	}
-	if n == c.Asked && v.Now.Sub(c.AskedAt) < c.patience() {
-		return nil
-	}
 	if n != c.Asked {
-		c.Asks = 0
+		c.Settle()
 	}
-	first := c.Asks == 0
+	var h Heard
+	if v.Listen != nil {
+		h = v.Listen(n, c.AskedAt)
+	}
+	since := c.AskedAt
+	if c.Stood.After(since) {
+		since = c.Stood
+	}
+	if n == c.Asked {
+		if v.Now.Sub(since) < c.patience(n, v, h) {
+			return nil
+		}
+		if !c.Stood.IsZero() && c.Reminded >= 3 {
+			return nil // it has been heard, and knows it
+		}
+	} else if h.Load > 0.75 && !pressing(n) {
+		// It waits for the worst to be over before it begins to ask for
+		// something new, for as long as it can stand it.
+		if c.Asking.IsZero() {
+			c.Asking = v.Now
+		}
+		if v.Now.Sub(c.Asking) < time.Duration(20+40*c.Traits.Patience)*time.Second {
+			return nil
+		}
+	}
+	c.Asking = time.Time{}
+	first := c.Asks == 0 && c.Stood.IsZero()
 	c.Asked, c.AskedAt, c.Asks = n, v.Now, c.Asks+1
+	if !c.Stood.IsZero() {
+		c.Reminded++
+	}
 	if !first && (n == NeedTakeoff || n == NeedEstimate && c.Asks > 3) {
 		return nil // everyone holding short is waiting; saying so again does not help
 	}
 	c.Winds = c.Winds || n == NeedWind
-	text := c.phrase(n, v, first)
+	text := c.phrase(n, v, first, h)
 	c.remember(v.Now, "called: "+text)
 	return &Request{n, text}
 }
 
-func (c *Crew) phrase(n Need, v View, first bool) string {
-	atis := ""
-	if c.ATIS == "none" {
-		atis = " and we couldn't get the ATIS"
-	} else if c.ATIS != "" && c.ATIS != c.SaidATIS {
-		atis = " with information " + c.ATIS
+// pressing reports whether a request cannot wait for a quiet moment.
+func pressing(n Need) bool {
+	switch n {
+	case NeedLanding, NeedWind, NeedFuel, NeedPriority, NeedTakeoff, NeedCrossing, NeedParking:
+		return true
 	}
+	return false
+}
+
+// what is what a crew calls the thing it waits for.
+var what = map[Need]string{NeedClearance: "clearance", NeedPush: "push", NeedTaxi: "taxi", NeedParking: "taxi in",
+	NeedReturn: "return to the gate", NeedProgress: "taxi"}
+
+func (c *Crew) phrase(n Need, v View, first bool, h Heard) string {
+	atis := ""
+	if c.ATIS != c.SaidATIS { // once is enough, whichever it is
+		if c.ATIS == "none" {
+			atis = ", and we couldn't get the ATIS"
+		} else if c.ATIS != "" {
+			atis = " with information " + c.ATIS
+		}
+	}
+	c.mentioned = ""
 	if first && (n == NeedClearance || n == NeedPush || n == NeedTaxi) {
+		if atis != "" {
+			c.mentioned = c.ATIS
+		}
 		c.SaidATIS = c.ATIS
+	}
+	if w := what[n]; !first && !c.Stood.IsZero() && w != "" {
+		way := (len(c.Callsign) + int(c.AskedAt.Unix())/60) % 2
+		switch {
+		case !c.Expect.IsZero():
+			return "any update on our " + w + "?"
+		case c.Number > 1:
+			if k := c.Number - h.Served; k > 1 {
+				return "are we still number " + digit(k) + " for " + w + "?"
+			}
+			return "are we next for " + w + "?"
+		case way == 0:
+			return "still standing by for " + w
+		}
+		return "still with you, standing by for " + w
 	}
 	if !first {
 		switch n {
@@ -242,8 +395,18 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 		case NeedCrossing:
 			return "still holding short of runway " + v.AtHold
 		}
-		return "just checking on our " + map[Need]string{NeedClearance: "clearance", NeedPush: "push", NeedTaxi: "taxi",
-			NeedParking: "taxi in", NeedReturn: "return to the gate", NeedProgress: "taxi"}[n]
+		// Nobody has answered. The first time they think they were not heard.
+		if c.Asks == 2 && !h.Working {
+			switch n {
+			case NeedPush:
+				return "at " + v.Parking + ", ready to push, did you get our call?"
+			case NeedTaxi:
+				return "ready to taxi, how do you hear?"
+			case NeedClearance:
+				return "at " + v.Parking + ", did you get our call for the clearance?"
+			}
+		}
+		return "just checking on our " + what[n]
 	}
 	switch n {
 	case NeedClearance:
@@ -275,12 +438,10 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 	return ""
 }
 
-func miles(d float64) string {
-	n := int(d + 0.5)
-	if n < 1 {
-		n = 1
-	}
-	return []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "niner", "ten"}[min(n, 10)-1]
+func miles(d float64) string { return digit(int(d + 0.5)) }
+
+func digit(n int) string {
+	return []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "niner", "ten"}[max(1, min(n, 10))-1]
 }
 
 // Answer is what the crew makes of a transmission to it.
@@ -296,7 +457,7 @@ type Answer struct {
 // errorRate is how often a crew mishears an item, which depends on how busy
 // and how experienced it is.
 func (c *Crew) errorRate(workload float64) float64 {
-	return 0.004 + 0.03*(1-c.Traits.Experience)*(0.4+workload)
+	return 0.004 + 0.03*(1-c.Traits.Experience)*(0.4+workload)*(1+0.8*c.Fatigue)
 }
 
 // Check returns why an order cannot be followed, or "". The engine supplies
@@ -350,7 +511,24 @@ func (c *Crew) follow(o order.Order, now time.Time) {
 		c.SaidATIS = order.Spell(o.Text)
 		return
 	}
-	c.Asked, c.Asks = NeedNothing, 0
+	switch o.Kind {
+	case order.StandBy, order.ContinueApch, order.Roger:
+		c.HoldUntil = now.Add(45 * time.Second)
+		if o.Kind == order.ContinueApch {
+			c.HoldUntil = now.Add(60 * time.Second)
+		}
+		if c.Asked == NeedNothing {
+			return
+		}
+		// The request stands, and they know that they were heard.
+		c.Stood, c.Number, c.Expect, c.Reminded = now, o.Sequence, time.Time{}, 0
+		var n int
+		if _, err := fmt.Sscanf(o.Text, "expect %d minutes", &n); err == nil && n > 0 {
+			c.Expect = now.Add(time.Duration(n) * time.Minute)
+		}
+		return
+	}
+	c.Settle()
 	switch o.Kind {
 	case order.ClearIFR:
 		c.Cleared, c.Squawk = true, o.Squawk
@@ -362,9 +540,6 @@ func (c *Crew) follow(o order.Order, now time.Time) {
 		c.Landing, c.Runway = true, o.Runway
 	case order.GoAround:
 		c.Landing = false
-	case order.StandBy, order.ContinueApch:
-		// The request stands, and they know they were heard.
-		c.HoldUntil = now.Add(90 * time.Second)
 	case order.HoldShort, order.HoldPosition:
 		c.HoldUntil = now.Add(2 * time.Minute)
 	}

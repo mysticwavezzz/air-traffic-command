@@ -101,7 +101,9 @@ func (s *Session) tell(who string, f *Flight, orders ...order.Order) bool {
 		s.aiBusy[who] = s.Now().Add(20 * time.Second)
 		return true
 	}
-	f.Request = "" // it has been answered
+	if k := orders[0].Kind; k != order.StandBy && k != order.ContinueApch {
+		f.Request = "" // it has been answered
+	}
 	think := time.Duration(1+s.rng.IntN(2)) * time.Second
 	n := 0
 	for _, pos := range s.Board.Owners {
@@ -237,6 +239,10 @@ func (f *Flight) lastTold() time.Time {
 	return time.Time{}
 }
 
+// unanswered reports whether nobody has said anything to a flight since it last
+// asked for something.
+func (f *Flight) unanswered() bool { return f.Request != "" && f.CalledAt.After(f.lastTold()) }
+
 // maxQueue is how many departures may be moving before the rest wait at
 // their gates, where they are out of the way and burn no fuel.
 const maxQueue = 7
@@ -251,6 +257,7 @@ func (s *Session) grounds(who, pos string) bool {
 	if s.Cfg.Ramp && !s.Cfg.PushControl && s.Now().Second() == 0 && (moving >= maxQueue || s.PushControl && moving <= maxQueue/2) {
 		s.controlPushes(who, moving >= maxQueue)
 	}
+	push := 0 // how many wait to be pushed back
 	for _, f := range s.mine(pos) {
 		a := s.Surf.Get(f.Callsign)
 		if a == nil {
@@ -271,8 +278,20 @@ func (s *Session) grounds(who, pos string) bool {
 		}
 		switch f.Request {
 		case pilot.NeedPush:
-			if moving < maxQueue && s.clearBehind(f) {
+			push++
+			full, clear := moving >= maxQueue, s.clearBehind(f)
+			if !full && clear {
 				return s.tell(who, f, order.Order{Kind: order.Push, Tail: s.tailFor(f)})
+			}
+			// It says so once, instead of leaving them to wonder.
+			if s.advise == nil && f.unanswered() && s.Now().Sub(f.CalledAt) > 6*time.Second {
+				o := order.Order{Kind: order.StandBy}
+				if full {
+					o.Sequence = push
+				} else {
+					o.Traffic = "traffic behind you"
+				}
+				return s.tell(who, f, o)
 			}
 		case pilot.NeedTaxi:
 			node, err := s.Surf.DepartureNode(f.Runway, "")
@@ -623,7 +642,7 @@ func (s *Session) towers(who, pos string) bool {
 			}
 			return s.tell(who, f, o)
 		}
-		if f.Request == pilot.NeedLanding && f.Seconds > 60 {
+		if f.Request == pilot.NeedLanding && f.Seconds > 60 && f.unanswered() {
 			return s.tell(who, f, order.Order{Kind: order.ContinueApch, Runway: f.Runway})
 		}
 		if f.Request == pilot.NeedWind {
@@ -654,7 +673,7 @@ func (s *Session) towers(who, pos string) bool {
 		if a == nil {
 			continue
 		}
-		if f.Request == pilot.NeedEstimate {
+		if f.Request == pilot.NeedEstimate && f.unanswered() {
 			n := 0
 			for _, o := range fs {
 				if o != f && o.Departure && o.RequestAt.Before(f.RequestAt) {

@@ -108,7 +108,7 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 			return "we can't get to our gate that way"
 		}
 	case order.HoldPosition:
-		if !is(ground.Taxiing, ground.HoldShort, ground.Pushing, ground.LinedUp) {
+		if !is(ground.Taxiing, ground.HoldShort, ground.Pushing, ground.Pushed, ground.LinedUp) && (f.Approved.IsZero() || !is(ground.AtStand)) {
 			return "we can't do that right now"
 		}
 	case order.Continue:
@@ -290,8 +290,29 @@ func (s *Session) execute(f *Flight, o order.Order, cl *order.Clearance) {
 	s.log("clearance.failed", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "order": string(o.Kind), "reason": err.Error()})
 	if pos := s.Board.Owners[f.Callsign]; pos != "" {
 		s.Channels[pos].Add(radio.Transmission{Speaker: radio.PilotReadback, From: f.Callsign, To: pos,
-			Text: "unable " + strings.ReplaceAll(string(o.Kind), "_", " ") + ", " + f.said(), NotUntil: s.Now()})
+			Text: "unable, " + spoken(err) + ", " + f.said(), NotUntil: s.Now()})
 	}
+}
+
+// spoken is why something could not be done after all, as a crew says it.
+func spoken(err error) string {
+	for _, x := range []struct {
+		err  error
+		text string
+	}{
+		{ground.ErrBlockedPush, "there's traffic behind us"},
+		{ground.ErrNoRoute, "we can't get there from here"},
+		{ground.ErrBadTaxiway, "we don't have that taxiway on the chart"},
+		{ground.ErrNotAtRunway, "we're not at that runway"},
+		{ground.ErrWrongPhase, "we're not in a position to do that now"},
+		{ground.ErrStandInUse, "there's somebody on our gate"},
+		{ground.ErrUnknownPlace, "we can't find that on the chart"},
+	} {
+		if errors.Is(err, x.err) {
+			return x.text
+		}
+	}
+	return err.Error()
 }
 
 func (s *Session) do(f *Flight, o order.Order) error {
@@ -301,14 +322,10 @@ func (s *Session) do(f *Flight, o order.Order) error {
 		s.instructed(f, o)
 		return nil
 	case order.Push:
-		if s.Cfg.Ramp && !s.tug(f.Stand, s.Now().Add(4*time.Minute)) {
-			f.Filed.Ready = s.Now().Add(90 * time.Second)
-			return errors.New("we're waiting for a tug, we'll call you back")
-		}
-		if err := s.Surf.Push(cs); err != nil {
-			return err
-		}
-		s.Surf.Get(cs).Tail = o.Tail
+		// The approval stands until the ramp lets it go, which the crew has
+		// said in its readback.
+		f.Approved, f.tail = s.Now(), o.Tail
+		s.pushes(f)
 		return nil
 	case order.Taxi:
 		n, err := s.Surf.DepartureNode(o.Runway, o.At)
@@ -334,7 +351,13 @@ func (s *Session) do(f *Flight, o order.Order) error {
 			return err
 		}
 		return s.crossings(cs, o.Cross)
+	case order.StandBy:
+		return nil
 	case order.HoldPosition:
+		if a := s.Surf.Get(cs); a != nil && a.Phase == ground.AtStand {
+			f.Approved = time.Time{} // it stays where it is
+			return nil
+		}
 		if a := s.Surf.Get(cs); a != nil && a.Phase == ground.LinedUp {
 			_ = s.Surf.Revoke(cs, f.Runway)
 			return nil
@@ -420,7 +443,8 @@ func (s *Session) transfer(f *Flight, to string) error {
 	if err := s.Board.Transfer(who, f.Callsign); err != nil {
 		return err
 	}
-	f.Request, f.Crew.Asked, f.Crew.Asks = "", "", 0
+	f.Request, f.tuned = "", s.Now()
+	f.Crew.Settle()
 	f.Crew.HoldUntil = s.Now().Add(time.Duration(2+s.rng.IntN(4)) * time.Second)
 	return nil
 }

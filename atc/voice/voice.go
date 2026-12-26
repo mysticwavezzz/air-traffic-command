@@ -375,6 +375,30 @@ type Speaker struct {
 	order   []string
 	closed  bool
 	heard   map[string]time.Time // when what was last heard on a frequency began
+
+	ids map[string]string // who talks for a station, if it is known
+}
+
+// Know says who it is that talks for a station: a crew sounds the same
+// whatever its flight is called today.
+func (s *Speaker) Know(who, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == "" || s.ids[who] == id {
+		return
+	}
+	if len(s.ids) > 500 {
+		clear(s.ids)
+	}
+	s.ids[who] = id
+}
+
+// style is how a station sounds, by who talks there.
+func (s *Speaker) style(who string) Style {
+	s.mu.Lock()
+	id := s.ids[who]
+	s.mu.Unlock()
+	return StyleOf(who, id)
 }
 
 const (
@@ -385,7 +409,7 @@ const (
 // NewSpeaker starts a synthesizer. syn is nil if there is none; then nothing
 // is ever spoken.
 func NewSpeaker(syn Synthesizer) *Speaker {
-	s := &Speaker{syn: syn, out: make(chan Clip, queued), done: make(chan struct{}), cache: map[string]*Audio{}, heard: map[string]time.Time{}}
+	s := &Speaker{syn: syn, out: make(chan Clip, queued), done: make(chan struct{}), cache: map[string]*Audio{}, heard: map[string]time.Time{}, ids: map[string]string{}}
 	s.wake = sync.NewCond(&s.mu)
 	if syn == nil {
 		close(s.out)
@@ -499,7 +523,7 @@ func (s *Speaker) Stream(who, words string) (*Audio, error) { return s.start(who
 
 // StreamAs is Stream in a tone, through something.
 func (s *Speaker) StreamAs(who, words string, t Tone, how Sound) (*Audio, error) {
-	st := StyleFor(who).With(t)
+	st := s.style(who).With(t)
 	st.Plain, st.Phone, st.Blocked, st.Effect = how.Clear, how.Phone, how.Blocked, how.Effect
 	return s.make(who, words, st)
 }
@@ -513,7 +537,7 @@ type Sound struct {
 }
 
 func (s *Speaker) start(who, words string, low bool) (*Audio, error) {
-	st := StyleFor(who)
+	st := s.style(who)
 	st.Low = low
 	return s.make(who, words, st)
 }
@@ -524,7 +548,7 @@ func (s *Speaker) make(who, words string, st Style) (*Audio, error) {
 	}
 	text := Pronounced(who, Speakable(words))
 	st = st.said(text)
-	key := fmt.Sprint(who, "|", text, "|", st.Speed, st.Pitch, st.Plain, st.Phone, st.Blocked, st.Effect)
+	key := fmt.Sprint(who, "|", st.Seed, "|", text, "|", st.Speed, st.Pitch, st.Plain, st.Phone, st.Blocked, st.Effect)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if a := s.cache[key]; a != nil {
@@ -607,10 +631,13 @@ func Profiles() []string {
 // StyleFor gives a station its way of speaking, always the same one: a voice
 // that says its airline's name so that it is understood, a pace, a rhythm and
 // a microphone.
-func StyleFor(who string) Style {
-	h := seed(who)
+func StyleFor(who string) Style { return StyleOf(who, who) }
+
+// StyleOf is the same for a person, id, who talks for a station.
+func StyleOf(who, id string) Style {
+	h := seed(id)
 	all := VoicesFor(who)
-	part := func(shift int) float32 { return float32(seed(who+string(rune('a'+shift)))>>8%1000) / 999 }
+	part := func(shift int) float32 { return float32(seed(id+string(rune('a'+shift)))>>8%1000) / 999 }
 	return Style{Who: who, Voice: all[int(h>>3)%len(all)], Speed: 0.87 + 0.26*part(0), Pitch: 0.97 + 0.06*part(1), Level: 0.68 + 0.32*part(2), Breath: 0.04 + 0.16*part(3), Seed: h}
 }
 

@@ -61,6 +61,9 @@ func (w *World) Take(id string) error {
 	if c := w.Crews[l.Crew]; c != nil && c.Start.IsZero() {
 		c.Start = l.EstOut.Add(-reporting)
 	}
+	if c := w.Crews[l.Crew]; c != nil {
+		c.Visits++
+	}
 	return nil
 }
 

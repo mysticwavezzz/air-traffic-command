@@ -89,6 +89,28 @@ func Aliases(telephony string) []string {
 // ByICAO returns what was measured about an airline, or nil.
 func ByICAO(code string) *Name { return codes[code] }
 
+// written is how airlines' names are written, where capitals at the beginning
+// of the words are not enough. This is the only place that says so.
+var written = map[string]string{"jetblue": "JetBlue", "flexjet": "FlexJet", "execjet": "ExecJet", "fedex": "FedEx", "skywest": "SkyWest", "ups": "UPS", "netjets": "NetJets"}
+
+// Display is how an airline's telephony is written, for captions, strips and
+// transcripts alike.
+func Display(code, telephony string) string {
+	t := strings.ToLower(strings.TrimSpace(telephony))
+	if w := written[t]; w != "" {
+		return w
+	}
+	ws := strings.Fields(t)
+	for i, w := range ws {
+		if strings.EqualFold(w, code) {
+			ws[i] = strings.ToUpper(w) // it says its letters
+			continue
+		}
+		ws[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(ws, " ")
+}
+
 // Prefix is the operator's code of a callsign, RPA of RPA3879.
 func Prefix(callsign string) string {
 	return callsign[:len(callsign)-len(strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))]

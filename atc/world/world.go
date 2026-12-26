@@ -100,6 +100,8 @@ type Leg struct {
 	Why uint64 `json:"why,omitempty"`
 	// Live legs are flown by a session, which reports what happens to them.
 	Live bool `json:"live,omitempty"`
+	// Slot is when it may take off, if there is a program for where it goes.
+	Slot time.Time `json:"slot,omitzero"`
 
 	Held      bool          `json:"held,omitempty"`     // it has had its share of a ground delay
 	Told      time.Duration `json:"told,omitempty"`     // the delay that was last announced
@@ -146,6 +148,9 @@ type Crew struct {
 	Free    time.Time `json:"free"` // rested
 	Start   time.Time `json:"start,omitzero"`
 	Legs    []string  `json:"legs,omitempty"`
+	// Visits is how often it has flown to or from the home airport while
+	// somebody worked there.
+	Visits int `json:"visits,omitempty"`
 }
 
 const (
@@ -170,6 +175,7 @@ type World struct {
 	Crews     map[string]*Crew
 	Legs      map[string]*Leg
 	Troubles  []*Trouble `json:"troubles,omitempty"`
+	Programs  []*Program `json:"programs,omitempty"`
 	People    []*Person  `json:"people,omitempty"`
 	Projects  []*Project `json:"projects,omitempty"`
 	Yesterday float64    `json:"yesterday,omitempty"` // share that was on time in the last daily summary
@@ -255,6 +261,7 @@ func (w *World) step() {
 		w.day()
 	}
 	w.trouble()
+	w.flow()
 	for _, tail := range sorted(w.Aircraft) {
 		w.fly(w.Aircraft[tail])
 	}

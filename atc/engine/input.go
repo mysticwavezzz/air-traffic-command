@@ -12,6 +12,7 @@ import (
 
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
+	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/radio"
@@ -76,6 +77,7 @@ const (
 	DoIdentify     = "identify"     // track ID is Callsign
 	DoPushControl  = "push_control" // Outcome: on or off
 	DoFault        = "fault"        // To, a part of the avionics of Callsign, stops working; for exercises
+	DoSignOn       = "sign_on"      // the player starts on the positions To, with commas, or as something else if it is empty
 	DoRunways      = "runways"      // To, a configuration, or "" to let the wind decide
 )
 
@@ -217,6 +219,11 @@ func (s *Session) do2(in Input) (out Output, err error) {
 			return out, fmt.Errorf("%w: only an exercise does that", coord.ErrNotOwner)
 		}
 		err = s.fault(in.Callsign, in.To)
+	case DoSignOn:
+		s.begins()
+		if in.To != "" {
+			err = s.takesOver(in.Who, strings.Split(in.To, ","))
+		}
 	case DoRunways:
 		if tw := s.position("tower"); !manager && s.Board.Staff(tw) != in.Who {
 			return out, fmt.Errorf("%w: whoever is in charge or works the tower chooses the runways", coord.ErrNotOwner)
@@ -317,6 +324,9 @@ func (s *Session) Briefing(position string) []coord.BriefItem {
 		{Topic: "Weather", Text: w.METAR},
 		{Topic: "Runways", Text: "configuration " + s.flow},
 	}
+	if s.chosen != "" {
+		items[1].Text += ", chosen by hand"
+	}
 	if a := s.Information(); a != nil {
 		items[0].Text = "information " + a.Letter + ", " + w.METAR
 	}
@@ -345,7 +355,21 @@ func (s *Session) Briefing(position string) []coord.BriefItem {
 			t = f.Callsign + " " + strings.ReplaceAll(string(a.Phase), "_", " ")
 		}
 		if f.Request != "" {
-			t += ", waiting for " + string(f.Request)
+			t += ", waiting for " + strings.ReplaceAll(string(f.Request), "_", " ") + " since " + f.RequestAt.UTC().Format("1504")
+			switch {
+			case f.Crew.Number > 0:
+				t += ", told number " + itoa(f.Crew.Number)
+			case !f.Crew.Stood.IsZero():
+				t += ", told to stand by"
+			}
+		}
+		if !f.Approved.IsZero() {
+			t += ", push approved, waiting for " + strings.TrimSuffix(strings.TrimPrefix(f.Waits, "no "), " free")
+		}
+		if a := s.Surf.Get(f.Callsign); a != nil && a.Phase == ground.HoldShort && a.Leg+1 < len(a.Path) {
+			t += " of runway " + s.holdingFor(a)
+		} else if n := len(f.Clearances); n > 0 && a != nil && a.Phase == ground.Taxiing && f.Runway != "" && f.Departure {
+			t += " to runway " + f.Runway
 		}
 		if h := s.Board.Pending(f.Callsign); h != nil {
 			t += ", handoff to " + h.To + " " + string(h.State)
@@ -367,7 +391,35 @@ func (s *Session) Briefing(position string) []coord.BriefItem {
 			calls = append(calls, fmt.Sprintf("%s to %s about %s", c.From, c.To, c.Topic))
 		}
 	}
-	return append(items, coord.BriefItem{Topic: "Coordination", Text: cmpOr(strings.Join(calls, "; "), "none")})
+	items = append(items, coord.BriefItem{Topic: "Coordination", Text: cmpOr(strings.Join(calls, "; "), "none")})
+	return append(items, coord.BriefItem{Topic: "Restrictions and flow", Text: cmpOr(strings.Join(s.restrictions(), "; "), "none")})
+}
+
+// restrictions lists what holds the traffic back at present.
+func (s *Session) restrictions() []string {
+	var rs []string
+	if s.PushControl {
+		rs = append(rs, "ground approves every pushback")
+	}
+	if s.spaced {
+		rs = append(rs, fmt.Sprintf("approach gives %d miles between arrivals", roomy))
+	}
+	if s.Stopped() {
+		rs = append(rs, "departures need a release after "+s.stopped.callsign+" went around")
+	}
+	var held []string
+	for _, f := range s.Flights() {
+		if a := s.Surf.Get(f.Callsign); f.Managed && f.Departure && a != nil && a.Phase == ground.AtStand {
+			held = append(held, f.Callsign+" to "+f.Dest+" at "+f.Filed.Ready.UTC().Format("1504"))
+		}
+	}
+	if len(held) > 0 {
+		rs = append(rs, "under a flow program: "+strings.Join(held, ", "))
+	}
+	if s.shortTugs > 0 {
+		rs = append(rs, fmt.Sprintf("%d tug out of service", s.shortTugs))
+	}
+	return rs
 }
 
 func cmpOr(a, b string) string {

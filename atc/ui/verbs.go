@@ -582,6 +582,7 @@ func (s *Server) begin(q struct {
 	Exercise  string      `json:"exercise"`
 	Override  bool        `json:"override"`
 	Calm      bool        `json:"calm"`
+	Quiet     bool        `json:"quiet"`
 	Scenario  string      `json:"scenario"`
 	InCharge  bool        `json:"in_charge"`
 }) (any, error) {
@@ -589,7 +590,7 @@ func (s *Server) begin(q struct {
 		return nil, errors.New("between 1 and 60 flights an hour")
 	}
 	sh, err := s.g.Begin(game.ShiftOptions{Kind: q.Kind, Positions: q.Positions, TopDown: q.TopDown, Role: q.Role,
-		Length: time.Duration(q.Minutes) * time.Minute, At: q.At, Relief: q.Relief, Rate: q.Rate, Exercise: q.Exercise, Override: q.Override, Calm: q.Calm, Scenario: q.Scenario, InCharge: q.InCharge})
+		Length: time.Duration(q.Minutes) * time.Minute, At: q.At, Relief: q.Relief, Rate: q.Rate, Exercise: q.Exercise, Override: q.Override, Calm: q.Calm, Quiet: q.Quiet, Scenario: q.Scenario, InCharge: q.InCharge})
 	if err != nil {
 		return nil, err
 	}

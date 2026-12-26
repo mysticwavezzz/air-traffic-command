@@ -31,8 +31,11 @@ import (
 
 // Pocket TTS runs as a program of its own beside this one, atc-voice, that is
 // built from Kyutai's source by scripts/build_pocket.sh. They talk through
-// pipes. Stations get its voices first and those of Kokoro when these have been
-// heard lately. If it is not there, or fails, Kokoro speaks alone.
+// pipes. Stations get its voices. Those of Kokoro take much more memory and
+// computing, so it is loaded only when more stations talk than there are voices,
+// or when Pocket TTS fails, while nobody waits for it, and is given up again when
+// it has had nothing to say for a while. If Pocket TTS is not there Kokoro
+// speaks alone.
 
 //go:embed pocket.yaml
 var pocketConfig []byte
@@ -77,6 +80,8 @@ type pocket struct {
 	behind sync.Mutex
 	second voice.Synthesizer
 	both   atomic.Bool // Kokoro is loaded, and its voices are given to stations
+	asked  bool        // Kokoro is being loaded, or cannot be; p.mu
+	rest   *time.Timer // until it is unloaded; p.behind
 }
 
 // role is the voice that a station has.
@@ -236,21 +241,29 @@ func (p *pocket) Stream(parts []string, st voice.Style, emit func([]int16) error
 	if i < 0 {
 		other := st
 		other.Voice = name
-		err := p.second.(voice.Streamer).Stream(parts, other, take)
-		if err == nil || sent {
-			return err
+		if k := p.other(); k != nil {
+			err := k.(voice.Streamer).Stream(parts, other, take)
+			if err == nil || sent {
+				return err
+			}
+			p.lg.Errorf("Kokoro: %v", err)
 		}
-		p.lg.Errorf("Kokoro: %v", err)
 		i = int(st.Seed>>3) % len(PocketVoices)
 	}
-	p.busy.Lock()
-	err := p.stream(pocketSpell(strings.Join(parts, " ")), PocketVoices[i], st, take)
-	var no refused
-	if err != nil && !errors.As(err, &no) && p.run != nil {
-		p.run.stop()
-		p.run = nil
+	var err error
+	for range 2 { // starting it again takes less time than loading Kokoro
+		p.busy.Lock()
+		err = p.stream(pocketSpell(strings.Join(parts, " ")), PocketVoices[i], st, take)
+		var no refused
+		if err != nil && !errors.As(err, &no) && p.run != nil {
+			p.run.stop()
+			p.run = nil
+		}
+		p.busy.Unlock()
+		if err == nil || sent || errors.As(err, &no) {
+			break
+		}
 	}
-	p.busy.Unlock()
 	if err == nil || sent || !p.back {
 		return err
 	}
@@ -274,7 +287,56 @@ func (p *pocket) fallback() (voice.Synthesizer, error) {
 		p.second = k
 		p.both.Store(true)
 	}
+	p.used()
 	return p.second, nil
+}
+
+// other returns Kokoro if it is loaded, and nil if not.
+func (p *pocket) other() voice.Synthesizer {
+	p.behind.Lock()
+	defer p.behind.Unlock()
+	if p.second != nil {
+		p.used()
+	}
+	return p.second
+}
+
+// idle is how long Kokoro stays loaded without anything to say.
+const idle = 10 * time.Minute
+
+// used puts off the time when Kokoro is unloaded. p.behind is held.
+func (p *pocket) used() {
+	if p.rest != nil {
+		p.rest.Stop()
+	}
+	p.rest = time.AfterFunc(idle, p.unload)
+}
+
+func (p *pocket) unload() {
+	p.behind.Lock()
+	defer p.behind.Unlock()
+	if p.second == nil {
+		return
+	}
+	p.both.Store(false)
+	p.second = nil
+	tts.Unload()
+	p.mu.Lock()
+	p.asked = false
+	p.mu.Unlock()
+}
+
+// ask has Kokoro loaded while the game goes on. p.mu is held.
+func (p *pocket) ask() {
+	if !p.back || p.asked || p.both.Load() {
+		return
+	}
+	p.asked = true
+	go func() {
+		if _, err := p.fallback(); err != nil {
+			p.lg.Warnf("the voices of Kokoro are not used: %v", err)
+		}
+	}()
 }
 
 func (p *pocket) stream(text string, v PocketVoice, st voice.Style, emit func([]int16) error) error {
@@ -308,14 +370,23 @@ func (p *pocket) stream(text string, v PocketVoice, st voice.Style, emit func([]
 	return l.End()
 }
 
-// lately is how long a voice belongs to whoever was heard with it last.
-const lately = 30 * time.Minute
+const (
+	// lately is how long a voice belongs to whoever was heard with it last.
+	// By then a listener takes the next one for somebody else, all the more as
+	// no two stations have the same pitch, pace and radio.
+	lately = 8 * time.Minute
+	// Roles of stations that have been silent for so long are forgotten.
+	forgotten = 2 * time.Hour
+	// aside is the share of the stations heard lately that Kokoro may speak
+	// for: one of so many.
+	aside = 4
+)
 
-// part gives a station its voice. It keeps it. A new one does not get a voice
-// that was heard lately while there are others: first those of Pocket TTS,
-// which sound more like people, and then those of Kokoro that say the name of
-// the airline well. If all were heard lately it gets the one that was heard
-// the longest ago.
+// part gives a station its voice. It keeps it. A new one gets the voice that
+// goes with who it is, or if that was heard lately another one: of Pocket TTS,
+// which sound more like people, or else one of Kokoro that says the name of the
+// airline well. If all were heard lately it gets the one of Pocket TTS that was
+// heard the longest ago.
 func (p *pocket) part(st voice.Style) string {
 	for _, v := range PocketVoices {
 		if v.Name == st.Voice {
@@ -325,12 +396,25 @@ func (p *pocket) part(st voice.Style) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	if r := p.cast[st.Seed]; r != nil {
+	ours := func(v string) bool {
+		return slices.ContainsFunc(PocketVoices, func(x PocketVoice) bool { return x.Name == v })
+	}
+	if r := p.cast[st.Seed]; r != nil && (ours(r.voice) || p.both.Load()) {
 		r.last = now
 		return r.voice
 	}
 	used := map[string]time.Time{}
-	for _, r := range p.cast {
+	active, theirs := 0, 0 // stations heard lately, and those of them that Kokoro speaks for
+	for k, r := range p.cast {
+		if now.Sub(r.last) > forgotten {
+			delete(p.cast, k)
+			continue
+		}
+		if now.Sub(r.last) <= lately {
+			if active++; !ours(r.voice) {
+				theirs++
+			}
+		}
 		if r.last.After(used[r.voice]) {
 			used[r.voice] = r.last
 		}
@@ -340,12 +424,6 @@ func (p *pocket) part(st voice.Style) string {
 	for k := range PocketVoices {
 		all = append(all, PocketVoices[(first+k)%len(PocketVoices)].Name)
 	}
-	if p.both.Load() {
-		vs := voice.VoicesFor(st.Who)
-		for k := range vs {
-			all = append(all, vs[(first+k)%len(vs)])
-		}
-	}
 	best := all[0]
 	for _, v := range all {
 		if now.Sub(used[v]) > lately {
@@ -354,6 +432,18 @@ func (p *pocket) part(st voice.Style) string {
 		}
 		if used[v].Before(used[best]) {
 			best = v
+		}
+	}
+	if now.Sub(used[best]) <= lately {
+		p.ask() // for those that come next
+		if p.both.Load() && theirs*aside < active {
+			vs := voice.VoicesFor(st.Who)
+			for k := range vs {
+				if v := vs[(first+k)%len(vs)]; now.Sub(used[v]) > lately {
+					best = v
+					break
+				}
+			}
 		}
 	}
 	p.cast[st.Seed] = &role{best, now}

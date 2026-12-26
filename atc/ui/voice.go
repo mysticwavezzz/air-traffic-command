@@ -149,6 +149,9 @@ func (s *Server) prepare() {
 					clear(s.voice.queued)
 				}
 				s.voice.queued[key] = true
+				if f := g.Flight(t.From); f != nil {
+					s.voice.speaker.Know(t.From, f.Crew.ID)
+				}
 				s.voice.speaker.Say(*t)
 			}
 		}

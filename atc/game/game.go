@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -486,6 +487,7 @@ type ShiftOptions struct {
 	Exercise  string // for a check
 	Override  bool   // work a position without the qualification; it does not count
 	Calm      bool   // for practice
+	Quiet     bool   // begin with an empty airport, for practice
 	InCharge  bool   // also be the controller-in-charge
 	Scenario  string // for practice; it decides the rest
 }
@@ -548,8 +550,11 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 		}
 	}
 	g.proceed()
-	if u.Start.IsZero() {
-		u.Start = g.World.Now
+	if u.Start.IsZero() { // else it is a scenario, with a script of its own
+		if u.Quiet = o.Quiet && o.Kind == Practice; !u.Quiet && (u.Facility == "" || !g.Env.facility(u.Facility).Airspace.Enroute) {
+			u.Warm = warm
+		}
+		u.Start = g.World.Now.Add(u.Warm)
 	}
 	g.Settings.Sessions++
 	u.ID = fmt.Sprintf("S%04d", g.Settings.Sessions)
@@ -558,6 +563,9 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	u.Seed = h.Sum64()
 	if err := g.Store(); err != nil { // what the shift starts from
 		return nil, err
+	}
+	if u.Online = g.online(&u, o); u.Online != nil && !u.Relief && o.Role != policy.RoleObserver {
+		u.Positions = slices.Clone(o.Positions) // those below come along unless somebody is there
 	}
 	s, err := u.begin(g.Env, g.World, nil, 0)
 	if err != nil {
@@ -570,6 +578,52 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	g.Shift = s
 	return s, nil
 }
+
+// warm is for how long the airport has been running when a shift starts. It is
+// long enough for those who were at their gates to be on the runway, so that
+// what the player finds is the work of whoever was there before.
+const warm = 14 * time.Minute
+
+// online draws who is logged on to a simulated network around a shift: more in
+// the evening and at weekends, and more often higher positions than lower ones,
+// since these come with everything below. The shares are the game's guesses.
+func (g *Game) online(u *Setup, o ShiftOptions) []engine.Login {
+	if u.Mode != policy.Virtual || u.Kind == Exam || u.Scenario != "" || u.Facility != "" || !o.TopDown && u.Role == policy.RoleController {
+		return nil
+	}
+	r := rand.New(rand.NewPCG(u.Seed, 0x0e71))
+	names := slices.Clone(virtualNames)
+	r.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
+	like := map[string]float64{"tower": 0.6, "ground": 0.45, "delivery": 0.3}
+	var ls []engine.Login
+	for _, p := range g.Env.Facility.Positions {
+		l := like[p.Kind]
+		if l == 0 || slices.Contains(o.Positions, p.ID) {
+			continue
+		}
+		for at := u.Start.Add(-u.Warm - time.Duration(r.IntN(90))*time.Minute); at.Before(u.Start.Add(u.Length)); {
+			local := (at.UTC().Hour() + 19) % 24 // about the time in the east of the country
+			like := l
+			if local >= 18 && local < 23 {
+				like *= 1.5
+			} else if local < 8 {
+				like *= 0.3
+			}
+			stay := time.Duration(45+r.IntN(90)) * time.Minute
+			if r.Float64() < like {
+				ls = append(ls, engine.Login{Position: p.ID, Name: names[len(ls)%len(names)], From: at, To: at.Add(stay)})
+			}
+			at = at.Add(stay + time.Duration(10+r.IntN(40))*time.Minute)
+		}
+	}
+	if len(ls) == 0 { // nobody else comes, which is something to know as well
+		ls = append(ls, engine.Login{})
+	}
+	return ls
+}
+
+// virtualNames are made up.
+var virtualNames = strings.Fields("Robin Sasha Alex Jamie Taylor Jordan Riley Sam Charlie Drew Frankie Kai Max Nico Remy Toni")
 
 // short combines the positions that the roster has nobody for with the next
 // one up. One that the player works, or is not qualified to have combined with

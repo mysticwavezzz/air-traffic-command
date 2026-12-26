@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	callsign2 "github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/ground"
@@ -478,8 +479,7 @@ func (s *Session) heard(t radio.Transmission) {
 	}
 	if t.Blocked {
 		if t.Speaker == radio.PilotRequest {
-			f.Crew.Asked, f.Crew.Asks = pilot.NeedNothing, 0 // nobody answered, so they call again
-			f.Crew.HoldUntil = s.Now().Add(time.Duration(2+s.rng.IntN(6)) * time.Second)
+			f.Crew.Unheard(s.Now().Add(time.Duration(2+s.rng.IntN(6)) * time.Second)) // they heard it, and call again
 		} else if t.Tries < 3 {
 			t.Tries++
 			t.Blocked, t.NotUntil = false, s.Now().Add(time.Duration(1+s.rng.IntN(3))*time.Second)
@@ -490,7 +490,10 @@ func (s *Session) heard(t radio.Transmission) {
 	s.saidATIS(f, t)
 	if t.Speaker == radio.PilotRequest {
 		if !f.lastTold().After(t.Start) { // else it has been answered meanwhile
-			f.Request, f.RequestAt = pilot.Need(t.Ref), s.Now()
+			if n := pilot.Need(t.Ref); f.Request != n {
+				f.Request, f.RequestAt = n, s.Now() // asking again does not lose its place
+			}
+			f.CalledAt = s.Now()
 		}
 		return
 	}
@@ -647,6 +650,14 @@ func (s *Session) toCrew(t radio.Transmission) {
 		s.log("clearance.refused", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "reason": a.Unable})
 	default:
 		reply.Text = f.Crew.Readback(f.said(), a.Orders, s.rng)
+		if a.Orders[0].Kind == order.Push {
+			if ws := waitsFor[s.heldAtGate(f)]; ws != nil {
+				reply.Text += ", " + ws[int(s.of(f.Callsign, "says why")*float64(len(ws)))]
+			}
+		}
+		if k := a.Orders[0].Kind; k == order.StandBy || k == order.ContinueApch || k == order.Roger {
+			f.Request = was // it has been heard, and still stands
+		}
 		if f.dueCl != nil {
 			f.dueCl.Exec = order.Superseded
 		}
@@ -698,9 +709,23 @@ func (s *Session) radar(t radio.Transmission) {
 	}
 	s.log("radar.command", event.SourceSim, t.From, t.To, d)
 	if reply != "" {
+		reply = s.spelled(t.To, reply)
 		s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: reply,
 			NotUntil: s.Now().Add(time.Second - s.ago)})
 	}
+}
+
+// spelled writes the name of a flight in what the airborne simulation has its
+// crew say like everywhere else.
+func (s *Session) spelled(callsign, text string) string {
+	x, ok := s.Air.Target(callsign)
+	if !ok || x.Telephony == "" {
+		return text
+	}
+	if i := strings.Index(strings.ToLower(text), strings.ToLower(x.Telephony)+" "); i >= 0 {
+		return text[:i] + callsign2.Display(callsign2.Prefix(callsign), x.Telephony) + text[i+len(x.Telephony):]
+	}
+	return text
 }
 
 // told notes the altitude in a radar instruction.
@@ -762,6 +787,7 @@ func (s *Session) view(f *Flight) pilot.View {
 	}
 	v.Phase = string(a.Phase)
 	v.Alone = a.Phase == ground.AtStand && s.alone(f)
+	v.Approved = !f.Approved.IsZero()
 	v.Onto = ""
 	if a.Phase == ground.AtStand {
 		v.Onto = ground.PushOnto(s.F, f.Stand)
@@ -902,6 +928,62 @@ func urgency(n pilot.Need) radio.Urgency {
 	return radio.Patient
 }
 
+// given is what answers a request.
+var given = map[pilot.Need]order.Kind{pilot.NeedClearance: order.ClearIFR, pilot.NeedPush: order.Push, pilot.NeedTaxi: order.Taxi,
+	pilot.NeedParking: order.TaxiPark, pilot.NeedReturn: order.TaxiPark}
+
+// listening is what a crew has heard on its frequency since it asked for
+// something, or since it tuned in. What was blocked nobody understood.
+func (s *Session) listening(f *Flight, pos string, n pilot.Need, since time.Time) pilot.Heard {
+	now := s.Now()
+	if since.Before(f.tuned) {
+		since = f.tuned
+	}
+	if now.Sub(since) > 20*time.Minute {
+		since = now.Add(-20 * time.Minute)
+	}
+	h := pilot.Heard{Quiet: now.Sub(f.tuned)}
+	kind := given[n]
+	asked := map[string]time.Time{} // when others asked for the same, first
+	got := map[string]bool{}
+	talked := 0.0
+	const minute = time.Minute
+	for i := len(s.Radio) - 1; i >= 0; i-- {
+		t := &s.Radio[i]
+		if t.End.Before(since.Add(-3*minute)) && now.Sub(t.End) > minute || t.End.Before(f.tuned) {
+			break
+		}
+		if t.Channel != pos {
+			continue
+		}
+		if now.Sub(t.End) < minute {
+			talked += min(t.End.Sub(t.Start), minute-now.Sub(t.End)).Seconds()
+		}
+		h.Quiet = min(h.Quiet, now.Sub(t.End))
+		if t.Blocked || t.From == f.Callsign || t.To == f.Callsign {
+			continue
+		}
+		if t.Speaker == radio.Controller {
+			h.Working = h.Working || now.Sub(t.End) < 45*time.Second
+			if kind != "" && t.End.After(since) && slices.ContainsFunc(t.Orders, func(o order.Order) bool { return o.Kind == kind }) {
+				got[t.To] = true
+			}
+		} else if t.Speaker == radio.PilotRequest && t.Ref == string(n) {
+			asked[t.From] = t.End
+		}
+	}
+	h.Load = min(1, talked/60)
+	h.Served = len(got)
+	for cs, at := range asked {
+		if !got[cs] {
+			h.Waiting++
+		} else if at.After(since) {
+			h.Passed++
+		}
+	}
+	return h
+}
+
 // crews lets every crew decide whether to call.
 func (s *Session) crews() {
 	for _, f := range s.Flights() {
@@ -912,6 +994,7 @@ func (s *Session) crews() {
 		c := s.Channels[pos]
 		s.tunesIn(f)
 		v := s.view(f)
+		v.Listen = func(n pilot.Need, since time.Time) pilot.Heard { return s.listening(f, pos, n, since) }
 		q := f.Crew.Think(v, c.Waiting(f.Callsign))
 		if q == nil {
 			continue
@@ -926,7 +1009,7 @@ func (s *Session) crews() {
 	for _, pc := range s.Air.Calls() {
 		p := s.radarOf(pc.Callsign)
 		if p != "" {
-			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: s.ownLetter(pc.Callsign, pc.Text), NotUntil: s.Now()})
+			s.Channels[p].Add(radio.Transmission{Speaker: radio.PilotRequest, From: pc.Callsign, To: p, Text: s.spelled(pc.Callsign, s.ownLetter(pc.Callsign, pc.Text)), NotUntil: s.Now()})
 		}
 	}
 }

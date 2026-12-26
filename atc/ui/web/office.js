@@ -177,7 +177,7 @@ export class Office {
     if (app.state.shift) return empty('A shift is going on', this.names(app.state.shift.positions.filter(p => p.mine).map(p => p.id)) || 'You are watching.', h('a.button.main', { href: '#/work' }, 'Back to the shift'));
     if (o.pending) return empty('A shift is waiting for you', `The ${o.pending.kind} at ${this.names(o.pending.positions)} from ${when(o.pending.start)} was saved in progress.`,
       h('div.row', h('button.main', { type: 'button', onclick: () => this.resume() }, 'Resume'), h('button', { type: 'button', onclick: async () => { if (await confirmed('Drop the shift?', 'It will count neither for you nor against you.', 'Drop it')) attempt(() => api('abandon')); } }, 'Drop it')));
-    const f = this.form ||= { kind: o.mode === 'sandbox' || !o.access.some(a => a.ok) ? 'practice' : 'shift', pos: new Set(), minutes: 60, rate: 20, relief: false, calm: false, below: o.mode === 'virtual', role: 'controller' };
+    const f = this.form ||= { kind: o.mode === 'sandbox' || !o.access.some(a => a.ok) ? 'practice' : 'shift', pos: new Set(), minutes: 60, rate: 20, relief: o.mode === 'professional', calm: false, quiet: false, below: o.mode === 'virtual', role: 'controller' };
     if (!f.pos.size) { const a = o.access.find(a => a.ok) || o.access[0]; f.pos.add(a.id); f.at = a.facility; }
     const box = h('div');
     const draw = () => {
@@ -193,14 +193,14 @@ export class Office {
             pickLine('Length', h('select', { onchange: e => f.minutes = +e.target.value }, [30, 60, 120, 240, 480].map(m => h('option', { value: m, selected: m === f.minutes }, m < 60 ? m + ' minutes' : m / 60 + (m === 60 ? ' hour' : ' hours'))))),
             work ? null : pickLine('Flights an hour', h('select', { 'data-key': 'flow', onchange: e => f.rate = +e.target.value }, [6, 10, 14, 20, 30, 40].map(r => h('option', { value: r, selected: r === f.rate }, r)))),
             pickLine('Your role', h('select', { onchange: e => f.role = e.target.value }, [['controller', 'Controller'], ['observer', 'Observer, only watches'], ['instructor', 'Instructor'], ['supervisor', 'Supervisor']].map(([v, t]) => h('option', { value: v, selected: v === f.role }, t)))),
-            tick('Relief briefing at the start', f.relief, v => f.relief = v), o.mode === 'professional' ? null : tick('Work the positions below too', f.below, v => f.below = v), work ? null : tick('Calm and clear weather', f.calm, v => f.calm = v),
+            tick('Relief briefing at the start', f.relief, v => f.relief = v), o.mode === 'professional' ? null : tick('Work the positions below too', f.below, v => f.below = v), work ? null : tick('Calm and clear weather', f.calm, v => f.calm = v), work ? null : tick('Start with an empty airport', f.quiet, v => f.quiet = v),
             blocked ? h('p.notice', 'You are not qualified for this yet. You can work it, but the shift will not count. ', h('a', { href: '#/office/career' }, 'What is missing')) : null,
             h('button.main', { type: 'submit' }, blocked ? 'Start without the qualification' : work ? 'Start the shift' : 'Start practice')))));
     };
     draw();
     return box;
   }
-  begin(f, override) { return busy('Filling the sky…', () => this.enter('begin', { kind: f.kind, positions: [...f.pos], minutes: f.minutes, rate: f.kind === 'practice' ? f.rate : 0, relief: f.relief, calm: f.calm, top_down: f.below && this.o.mode !== 'professional', role: f.role, override })); }
+  begin(f, override) { return busy('Filling the sky…', () => this.enter('begin', { kind: f.kind, positions: [...f.pos], minutes: f.minutes, rate: f.kind === 'practice' ? f.rate : 0, relief: f.relief, calm: f.calm, quiet: f.quiet, top_down: f.below && this.o.mode !== 'professional', role: f.role, override })); }
   // The answer may be here before the state that has the shift in it, and
   // without a shift there is no position to show.
   async enter(verb, body) {

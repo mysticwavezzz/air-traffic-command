@@ -18,7 +18,8 @@ import (
 
 // alone reports whether a flight pushes back without asking.
 func (s *Session) alone(f *Flight) bool {
-	return s.Cfg.Ramp && !s.PushControl && !f.Managed && f.Stand != "" && ground.PushOnto(s.F, f.Stand) == ""
+	// Now and then a crew asks although nobody has to be asked.
+	return s.Cfg.Ramp && !s.PushControl && !f.Managed && f.Crew.Traits.Procedures > 0.27 && f.Stand != "" && ground.PushOnto(s.F, f.Stand) == ""
 }
 
 // tugArea is the ramp whose tugs a stand has.
@@ -40,23 +41,91 @@ func (s *Session) tug(stand string, till time.Time) bool {
 		}
 	}
 	busy := slices.DeleteFunc(s.tugs[area], func(t time.Time) bool { return !t.After(s.Now()) })
-	if len(busy) >= max(2, (n+3)/4) {
-		s.tugs[area] = busy
+	s.tugs[area] = busy
+	if len(busy) >= max(2, (n+3)/4)-s.shortTugs {
 		return false
 	}
-	s.tugs[area] = append(busy, till)
+	if !till.IsZero() {
+		s.tugs[area] = append(busy, till)
+	}
 	return true
 }
+
+// tugTime is how long a pushback keeps a tug and its crew, with the way back.
+func (s *Session) tugTime(f *Flight) time.Duration {
+	return time.Duration(210+120*s.of(f.Callsign, "tug")) * time.Second
+}
+
+// Why an approved pushback has not begun. The crew sees both from its seat.
+const (
+	behind = "traffic behind"
+	noTug  = "no tug free"
+)
+
+// heldAtGate returns what keeps a flight from being pushed back right now, or
+// "". It takes nothing.
+func (s *Session) heldAtGate(f *Flight) string {
+	switch {
+	case !s.clearBehind(f):
+		return behind
+	case s.Cfg.Ramp && !s.tug(f.Stand, time.Time{}):
+		return noTug
+	}
+	return ""
+}
+
+// waitsFor is how a crew says that.
+var waitsFor = map[string][]string{
+	behind: {"there's one moving behind us, we'll push when it's clear", "we have traffic behind us, we'll go when it's past"},
+	noTug:  {"the tug isn't here yet, we'll push when it is", "we're waiting on the tug, we'll push as soon as it's hooked up"},
+}
+
+// pushes begins a pushback that needs nobody's word any more, if the ramp
+// allows it, and otherwise notes what for it waits.
+func (s *Session) pushes(f *Flight) bool {
+	why := s.heldAtGate(f)
+	if why == "" {
+		if err := s.Surf.Push(f.Callsign); err != nil {
+			why = behind
+		}
+	}
+	if why != "" {
+		if f.Waits != why {
+			s.log("ramp.waits", event.SourceSim, "", f.Callsign, map[string]string{"stand": f.Stand, "for": why})
+		}
+		f.Waits = why
+		return false
+	}
+	if s.Cfg.Ramp {
+		s.tug(f.Stand, s.Now().Add(s.tugTime(f)))
+	}
+	if f.Approved.IsZero() {
+		s.log("ramp.pushed", event.SourceSim, "", f.Callsign, map[string]string{"stand": f.Stand})
+	}
+	s.Surf.Get(f.Callsign).Tail = f.tail
+	f.Waits, f.Approved, f.tail = "", time.Time{}, ""
+	return true
+}
+
+// stale is how long after an approval a crew that could not use it asks
+// whether it still stands: the controller may have forgotten.
+const stale = 7 * time.Minute
 
 // rampWork pushes back those that need nobody's approval, and has some crews
 // turn back.
 func (s *Session) rampWork() {
-	if !s.Cfg.Ramp {
-		return
-	}
 	for _, f := range s.Flights() {
 		a := s.Surf.Get(f.Callsign)
 		if !f.Departure || a == nil {
+			continue
+		}
+		if a.Phase == ground.AtStand && !f.Approved.IsZero() {
+			if !s.pushes(f) && s.Now().Sub(f.Approved) > stale {
+				f.Approved = time.Time{}
+			}
+			continue
+		}
+		if !s.Cfg.Ramp {
 			continue
 		}
 		if a.Phase == ground.Taxiing && f.Back == "" && !f.Returned && a.Runway != "" {
@@ -67,23 +136,7 @@ func (s *Session) rampWork() {
 			s.Now().Before(f.Filed.Ready.Add(time.Duration(10+50*s.of(f.Callsign, "doors"))*time.Second)) || f.dueCl != nil {
 			continue
 		}
-		why := ""
-		switch {
-		case !s.clearBehind(f):
-			why = "traffic behind"
-		case !s.tug(f.Stand, s.Now().Add(4*time.Minute)):
-			why = "no tug free"
-		default:
-			if err := s.Surf.Push(f.Callsign); err != nil {
-				why = err.Error()
-			}
-		}
-		if why == "" {
-			s.log("ramp.pushed", event.SourceSim, "", f.Callsign, map[string]string{"stand": f.Stand})
-		} else if f.Waits != why {
-			s.log("ramp.waits", event.SourceSim, "", f.Callsign, map[string]string{"stand": f.Stand, "for": why})
-		}
-		f.Waits = why
+		s.pushes(f)
 	}
 }
 
@@ -105,7 +158,7 @@ func (s *Session) backAtGate(f *Flight) {
 	if s.Cfg.World != nil {
 		s.Cfg.World.Returned(f, f.Back, wait, s.Now())
 	}
-	f.Phase, f.Back, f.Returned, f.Request = Preflight, "", true, ""
+	f.Phase, f.Back, f.Returned, f.Request, f.Approved = Preflight, "", true, "", time.Time{}
 	f.Filed.Ready = s.Now().Add(wait)
 	if a := s.Surf.Get(f.Callsign); a != nil {
 		a.Runway = ""

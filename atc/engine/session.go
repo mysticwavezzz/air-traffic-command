@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	callsign2 "github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
 	"github.com/mmp/vice/atc/facility"
@@ -64,19 +65,25 @@ type Flight struct {
 	// Request is what the crew last asked for that nobody has answered.
 	Request   pilot.Need `json:"request,omitempty"`
 	RequestAt time.Time  `json:"request_at,omitzero"`
+	CalledAt  time.Time  `json:"called_at,omitzero"` // the last time that it said so
 
-	Created   time.Time `json:"created"`
-	Off       time.Time `json:"off,omitzero"` // takeoff
-	On        time.Time `json:"on,omitzero"`  // landing
-	In        time.Time `json:"in,omitzero"`  // at the stand
-	LostTill  time.Time `json:"lost_until,omitzero"`
-	Back      string    `json:"back,omitempty"` // why it wants to go back to the gate
-	HasATIS   string    `json:"atis,omitempty"` // the letter it is known to have, from what was said
-	getting   string    // the letter it is listening to
-	gets      time.Time // when it has
-	Returned  bool      `json:"returned,omitempty"` // it has been back once
-	Waits     string    `json:"waits,omitempty"`    // what keeps it from being pushed back
-	Managed   bool      `json:"managed,omitempty"`  // under a traffic management program
+	Created  time.Time `json:"created"`
+	Off      time.Time `json:"off,omitzero"` // takeoff
+	On       time.Time `json:"on,omitzero"`  // landing
+	In       time.Time `json:"in,omitzero"`  // at the stand
+	LostTill time.Time `json:"lost_until,omitzero"`
+	Back     string    `json:"back,omitempty"` // why it wants to go back to the gate
+	HasATIS  string    `json:"atis,omitempty"` // the letter it is known to have, from what was said
+	getting  string    // the letter it is listening to
+	gets     time.Time // when it has
+	Returned bool      `json:"returned,omitempty"` // it has been back once
+	Waits    string    `json:"waits,omitempty"`    // what keeps it from being pushed back
+	// Approved is since when it may push back and has not been able to.
+	Approved  time.Time `json:"push_approved,omitzero"`
+	tuned     time.Time // since when it has been on its frequency
+	tail      string    // where it was told to point it
+	Managed   bool      `json:"managed,omitempty"` // under a traffic management program
+	Slot      time.Time `json:"slot,omitzero"`     // when it may take off, within some minutes
 	GoArounds int       `json:"go_arounds,omitempty"`
 
 	// Miles is the distance to the runway on final, and Seconds the time.
@@ -99,30 +106,22 @@ func (f *Flight) Said() string { return f.said() }
 func (f *Flight) said() string { return CallName(f.Callsign, f.Telephony) }
 
 // CallName is how a flight is called on the radio and written in a transcript:
-// the airline's telephony and the number. It is made from the identity and is
-// never parsed back into one. How a voice pronounces it is the voice package's
+// the airline's telephony, as the callsign package has it written, and the
+// number. It is made from the identity and is never parsed back into one. How a voice pronounces it is the voice package's
 // business, and what a recognizer may hear instead is the radio package's.
 func CallName(callsign, telephony string) string {
 	if telephony == "" {
 		return callsign
 	}
-	n := strings.TrimLeft(callsign, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-	ws := strings.Fields(telephony)
-	for i, w := range ws {
-		if strings.EqualFold(w, callsign[:len(callsign)-len(n)]) {
-			ws[i] = strings.ToUpper(w) // UPS says its letters
-			continue
-		}
-		ws[i] = strings.ToUpper(w[:1]) + w[1:]
-	}
-	return strings.Join(append(ws, n), " ")
+	p := callsign2.Prefix(callsign)
+	return callsign2.Display(p, telephony) + " " + callsign[len(p):]
 }
 
 // World ties the flights of a session to aircraft and crews that exist
 // outside of it.
 // Behavior is raised whenever sessions run differently than before with the
 // same inputs. A shift in progress can only go on with the one it began with.
-const Behavior = 3
+const Behavior = 4
 
 type World interface {
 	// Tick is called at the start of every second.
@@ -162,6 +161,8 @@ type Config struct {
 	Player    string
 	Role      policy.Role
 	Positions []string
+	// Online is who works on a simulated network, and when.
+	Online []Login
 	// InCharge has the player supervise the shift besides working in it.
 	InCharge bool
 }
@@ -184,6 +185,7 @@ type Session struct {
 	// PushControl is on while ground approves every pushback.
 	PushControl bool
 	tugs        map[string][]time.Time // busy until, by ramp
+	shortTugs   int                    // that are out of order
 
 	flights map[string]*Flight // by callsign
 	order   []string           // callsigns, sorted
@@ -203,6 +205,7 @@ type Session struct {
 	aiBusy               map[string]time.Time
 	// promised holds the routes that AI ground has given out lately.
 	promised map[string]promise
+	rang     map[string]time.Time // when the player was called about a position
 	metrics  Metrics
 	advise   *Input               // set while a suggestion is worked out
 	waits    bool                 // set while somebody transmits who listens first
@@ -336,7 +339,7 @@ func (s *Session) signOn(who string, positions []string) error {
 			}
 		}
 		for _, q := range s.F.Positions {
-			if r, ok := rank[q.Kind]; ok && r < top && !slices.Contains(positions, q.ID) {
+			if r, ok := rank[q.Kind]; ok && r < top && !slices.Contains(positions, q.ID) && !s.served(q.ID) {
 				ch = append(ch, coord.Change{Position: q.ID, Into: into})
 			}
 		}
@@ -371,8 +374,11 @@ func (s *Session) Flights() []*Flight {
 func (s *Session) addFlight(f *Flight) {
 	f.ID = fmt.Sprintf("F%05d", s.nextID)
 	s.nextID++
-	f.Created = s.Now()
-	f.Crew = pilot.Crew{ID: "C" + f.ID[1:], Callsign: f.Callsign, Traits: pilot.NewTraits(s.rng)}
+	f.Created, f.tuned = s.Now(), s.Now()
+	if f.Crew.ID == "" { // the world does not know who flies it
+		f.Crew.ID, f.Crew.Traits = "C"+f.ID[1:], pilot.NewTraits(s.rng)
+	}
+	f.Crew.Callsign = f.Callsign
 	s.flights[f.Callsign] = f
 	i, _ := slices.BinarySearch(s.order, f.Callsign)
 	s.order = slices.Insert(s.order, i, f.Callsign)
@@ -464,6 +470,9 @@ func (s *Session) Step() {
 		s.spacing()
 		s.releasing()
 		s.staffing()
+	}
+	if s.metrics.Ticks%20 == 0 {
+		s.network()
 	}
 	if s.metrics.Ticks%300 == 0 {
 		s.chooseFlow()

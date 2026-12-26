@@ -47,6 +47,12 @@ type Setup struct {
 	Rate      int     `json:"rate,omitempty"` // of practice traffic
 	ErrorRate float64 `json:"error_rate"`
 	Calm      bool    `json:"calm,omitempty"`
+	// Warm is for how long the airport has been running with others at every
+	// position when the shift starts, and Quiet has it empty instead. Start is
+	// the start of the shift, not of that.
+	Warm   time.Duration  `json:"warm,omitempty"`
+	Quiet  bool           `json:"quiet,omitempty"`
+	Online []engine.Login `json:"online,omitempty"` // who is there on a simulated network
 
 	Exercise string            `json:"exercise,omitempty"`
 	Qual     string            `json:"qualification,omitempty"` // that a check is for
@@ -66,12 +72,13 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	if f == nil {
 		return engine.Config{}, nil, fmt.Errorf("there is no facility %q", u.Facility)
 	}
-	cfg := viceair.ConfigFor(f, u.Start, u.Seed)
+	from := u.Start.Add(-u.Warm)
+	cfg := viceair.ConfigFor(f, from, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
 	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge,
-		Ramp: true, PushControl: u.Kind != Work,
+		Ramp: true, PushControl: u.Kind != Work, Online: u.Online,
 		Area: func(callsign string) string { return area(airlineOf(callsign)) }}
-	if !u.Relief {
+	if !u.Relief && u.Warm == 0 {
 		ec.Positions = u.Positions
 	}
 	if cfg.Enroute { // its traffic is the scenario's, not the world's
@@ -82,10 +89,10 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	var b *bridge
 	air, err := viceair.Open(cfg, func(c *viceair.Catalog) viceair.Traffic {
 		if u.Kind != Work {
-			return steady(c, u.Start, u.Length+10*time.Minute, u.Rate, u.Seed)
+			return steady(c, from, u.Warm+u.Length+10*time.Minute, u.Rate, u.Seed, u.Quiet)
 		}
 		b = &bridge{w: w, cat: c, legs: map[string]string{}, entry: map[string]time.Time{}, skipped: map[string]bool{}, flights: map[string]*engine.Flight{}}
-		return b.traffic(u.Start, u.Start.Add(-viceair.Warmup+time.Second))
+		return b.traffic(from, from.Add(-viceair.Warmup+time.Second))
 	})
 	if err != nil {
 		return ec, nil, err
@@ -122,7 +129,9 @@ func (u Setup) begin(e *Env, w *world.World, inputs []engine.Input, ticks int) (
 		return nil, err
 	}
 	sh := &Shift{Setup: u, Session: s, World: w, bridge: b, env: e}
-	sh.Tape.Record(s)
+	if u.Warm == 0 {
+		sh.Tape.Record(s)
+	}
 	if inputs == nil { // new
 		var names []string
 		for tw := range u.Closures {
@@ -139,6 +148,25 @@ func (u Setup) begin(e *Env, w *world.World, inputs []engine.Input, ticks int) (
 				return nil, err
 			}
 		}
+		if u.Warm > 0 {
+			// Whoever had the positions until now works for a while. Nobody
+			// sees that; it is how what goes on at the start came about.
+			for range int(u.Warm / time.Second) {
+				sh.Session.Step()
+			}
+			to := strings.Join(u.Positions, ",")
+			if u.Relief {
+				to = "" // after a briefing
+			}
+			role := u.Role
+			if role == policy.RoleObserver { // who does nothing, and this is not something they do
+				role = policy.RoleController
+			}
+			if _, err := s.Do(engine.Input{Who: u.Player, Role: role, Kind: engine.DoSignOn, To: to}); err != nil {
+				return nil, err
+			}
+			sh.Tape.Record(s)
+		}
 		return sh, nil
 	}
 	for i := 0; ; {
@@ -149,7 +177,9 @@ func (u Setup) begin(e *Env, w *world.World, inputs []engine.Input, ticks int) (
 			return sh, nil
 		}
 		sh.Session.Step() // what happened by itself is among the inputs
-		sh.Tape.Record(s)
+		if s.Metrics().Ticks > int(u.Warm/time.Second) {
+			sh.Tape.Record(s)
+		}
 	}
 }
 

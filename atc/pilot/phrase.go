@@ -20,6 +20,15 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 			parts = append(parts, pick(r, "thanks", "copy the wind"))
 			continue
 		}
+		if o.Kind == order.StandBy && (o.Sequence > 0 || o.Text != "") {
+			switch {
+			case o.Sequence > 0:
+				parts = append(parts, "number "+digit(o.Sequence)+pick(r, "", ", standing by"))
+			default:
+				parts = append(parts, pick(r, "roger, ", "copy, ")+strings.TrimPrefix(o.Text, "expect "))
+			}
+			continue
+		}
 		o.Wind, o.Traffic, o.Sequence = "", "", 0
 		switch o.Kind {
 		case order.ReadbackCorrect:

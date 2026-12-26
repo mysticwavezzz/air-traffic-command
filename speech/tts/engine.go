@@ -99,13 +99,37 @@ type localTTS struct {
 var (
 	globalTTS     *localTTS
 	globalTTSOnce sync.Once
+	// globalTTSUse is held for reading by streams, so that Unload does not
+	// take the model away from under one.
+	globalTTSUse sync.RWMutex
 )
+
+// Unload gives back the memory of the models once nobody is speaking with
+// them. PreloadTTSModel loads them again. Only SynthesizeStream may be called
+// while they are not loaded; it returns an error.
+func Unload() {
+	globalTTSUse.Lock()
+	defer globalTTSUse.Unlock()
+	t := globalTTS
+	if t == nil {
+		return
+	}
+	<-t.done
+	globalTTS, globalTTSOnce = nil, sync.Once{}
+	if t.loadErr == nil {
+		t.readbackTTS.Delete()
+		t.contactTTS.Delete()
+		t.sharedWeights.Delete()
+	}
+}
 
 // PreloadTTSModel kicks off background loading of the TTS model. If
 // uploadDone is non-nil, the load goroutine blocks on it before doing
 // any cgo work, so a recurring init-time crash can't kill us before
 // the prior run's crash report is shipped to the server.
 func PreloadTTSModel(lg *log.Logger, uploadDone <-chan struct{}, targetSampleRate int) {
+	globalTTSUse.RLock()
+	defer globalTTSUse.RUnlock()
 	globalTTSOnce.Do(func() {
 		globalTTS = &localTTS{
 			lg:               lg,
@@ -198,6 +222,8 @@ func (t *localTTS) load() {
 // Returns (err, true) if loading completed (err may be nil if successful).
 // This is safe to call from the main thread for UI error display.
 func CheckTTSLoadError() (error, bool) {
+	globalTTSUse.RLock()
+	defer globalTTSUse.RUnlock()
 	if globalTTS == nil {
 		return nil, false
 	}

@@ -34,6 +34,7 @@ const (
 	rampGap   = 170.0 // behind somebody on the ramp
 	roomSide  = 100.0 // to a parked aircraft
 	stuck     = 90 * time.Second
+	tangled   = 4 * time.Minute // several that wait for each other
 )
 
 // onRamp reports whether an aircraft is on a ramp and not on its stand.
@@ -137,7 +138,7 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 			}
 		}
 		if o := s.aircraft[a.Around]; o != nil {
-			if o.Phase == Taxiing && !s.passed(o, a) {
+			if o.Around == a.Callsign && o.Callsign < a.Callsign || o.Phase == Taxiing && !s.passed(o, a) {
 				a.Around, a.AroundSide = "", 0 // it goes on after all
 			} else if s.pathDistance(a, s.center(o), 500, rampGap) >= 0 || a.P.Dist(o.P) < 160 {
 				want = a.AroundSide
@@ -233,6 +234,21 @@ func (s *Surface) clearOf(a, o *Aircraft, n string) bool {
 // way, on the side where there is more room, if there is enough on one.
 func (s *Surface) goAround(a *Aircraft) {
 	o := s.aircraft[a.BlockedBy]
+	if o != nil && o.Around == a.Callsign {
+		return // it is being led past this one, which stays where it is
+	}
+	if a.Around == "" && o != nil && s.Now.Sub(a.BlockedSince) >= tangled && s.circle(a, 0) && s.first(a) {
+		// Several wait for each other all the way round, and none of them has
+		// moved for minutes. The ramp's people sort that out by hand: they
+		// walk one of them past the one in its way, on the side with more
+		// room, while that one stays where it is.
+		a.Around, a.AroundSide = o.Callsign, passing
+		if left := s.clearance(a, -passing); left > s.clearance(a, passing) {
+			a.AroundSide = -passing
+		}
+		s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node(), "knot", "true")
+		return
+	}
 	if a.Around != "" || o == nil || o.Speed > 0 || o.Phase == Pushing || !s.onRamp(o) || s.Now.Sub(a.BlockedSince) < stuck {
 		return
 	}
@@ -240,7 +256,7 @@ func (s *Surface) goAround(a *Aircraft) {
 		(o.Phase == Pushed || o.Blocked == "traffic" && s.Now.Sub(o.BlockedSince) >= stuck) {
 		// On a small ramp with one way in, one that comes and one that goes
 		// can wait for each other. Then the one that comes is led past.
-		if i := slices.Index(a.Path, o.Node()); i > 0 && i-1 <= a.Leg && i >= a.Leg && i+1 < len(a.Path) && (s.F.Node(a.Path[i+1]).Kind == facility.KindParking || s.circle(a)) {
+		if i := slices.Index(a.Path, o.Node()); i > 0 && i-1 <= a.Leg && i >= a.Leg && i+1 < len(a.Path) && (s.F.Node(a.Path[i+1]).Kind == facility.KindParking || s.circle(a, stuck)) {
 			// Or several wait for each other all the way round.
 			a.Around, a.AroundSide = o.Callsign, passing
 			if s.F.Node(a.Path[i+1]).Kind != facility.KindParking && s.clearance(a, aroundGap) >= roomSide {
@@ -268,12 +284,37 @@ func (s *Surface) goAround(a *Aircraft) {
 	s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node())
 }
 
+// first reports whether an aircraft is the one of its circle that is led out:
+// one that can park afterwards if there is one, else the one that has the most
+// room beside it, and only one of them at a time.
+func (s *Surface) first(a *Aircraft) bool {
+	best, most := "", math.Inf(-1)
+	for o := a; ; {
+		by := s.aircraft[o.BlockedBy]
+		if o.Around != "" {
+			return false
+		}
+		if s.onRamp(o) && s.onRamp(by) && by.Speed == 0 && by.Phase != Pushing {
+			room := max(s.clearance(o, -passing), s.clearance(o, passing))
+			if room = min(room, 1000); s.F.Node(o.Path[len(o.Path)-1]).Kind == facility.KindParking {
+				room += 1000
+			}
+			if room > most || room == most && o.Callsign < best {
+				best, most = o.Callsign, room
+			}
+		}
+		if o = by; o == a {
+			return best == a.Callsign
+		}
+	}
+}
+
 // circle reports whether an aircraft waits for one that waits for another, and
 // so on, until somebody waits for it.
-func (s *Surface) circle(a *Aircraft) bool {
+func (s *Surface) circle(a *Aircraft, least time.Duration) bool {
 	o := a
 	for range len(s.order) {
-		if o.Blocked != "traffic" || s.Now.Sub(o.BlockedSince) < stuck {
+		if o.Blocked != "traffic" || s.Now.Sub(o.BlockedSince) < least {
 			return false
 		}
 		if o = s.aircraft[o.BlockedBy]; o == nil || o == a {

@@ -334,10 +334,16 @@ func (st Style) Phrase(o Order) string {
 			add("wind %s", o.Wind)
 		}
 	case StandBy:
+		if o.Sequence > 0 {
+			add("number %s", st.spell(strconv.Itoa(o.Sequence)))
+		}
 		if o.Text != "" {
 			add("%s", o.Text)
 		} else {
 			add("stand by")
+		}
+		if o.Traffic != "" {
+			add("%s", o.Traffic)
 		}
 	case Approve:
 		add("approved as requested")
