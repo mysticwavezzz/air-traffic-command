@@ -9,6 +9,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Point is a position on the field in feet east and north of its reference.
@@ -188,9 +189,11 @@ type Facility struct {
 	Pavement  [][]LatLon `json:"pavement,omitempty"`
 	Buildings [][]LatLon `json:"buildings,omitempty"`
 
-	local *Local
-	node  map[string]*Node
-	adj   map[string][]Arc
+	local         *Local
+	node          map[string]*Node
+	adj           map[string][]Arc
+	paving, walls []shape
+	corners       *sync.Map // see corner.go
 }
 
 type HotSpot struct {
@@ -376,6 +379,13 @@ func (f *Facility) basis() {
 
 func (f *Facility) index() {
 	f.basis()
+	f.paving, f.walls, f.corners = nil, nil, &sync.Map{}
+	for _, r := range f.Pavement {
+		f.paving = append(f.paving, f.outline(r))
+	}
+	for _, r := range f.Buildings {
+		f.walls = append(f.walls, f.outline(r))
+	}
 	f.node = make(map[string]*Node, len(f.Nodes))
 	f.adj = make(map[string][]Arc)
 	for i := range f.Nodes {

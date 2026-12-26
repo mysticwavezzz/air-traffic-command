@@ -22,17 +22,18 @@ import (
 // account of each other.
 
 const (
-	passing   = 60.0  // feet to the right of the centerline when passing
-	aroundGap = 130.0 // to one side when marshalled around somebody
-	sideways  = 6.0   // feet per second
-	boxRoom   = 190.0 // past a junction before it is free again
-	boxStop   = 150.0 // before a junction that somebody else has
-	boxLook   = 350.0 // before a junction when an aircraft asks for it
-	armRoom   = 110.0 // to the side of the other ways to a junction
-	tightRoom = 60.0  // the same for one that queues behind
-	leadRoom  = 120.0 // to the side of the way to or from a stand
-	rampGap   = 170.0 // behind somebody on the ramp
-	roomSide  = 100.0 // to a parked aircraft
+	passing   = 60.0             // feet to the right of the centerline when passing
+	aroundGap = 130.0            // to one side when marshalled around somebody
+	sideways  = 6.0              // feet per second
+	boxRoom   = 190.0            // past a junction before it is free again
+	boxStop   = 150.0            // before a junction that somebody else has
+	boxLook   = 350.0            // before a junction when an aircraft asks for it
+	armRoom   = 110.0            // to the side of the other ways to a junction
+	tightRoom = 60.0             // the same for one that queues behind
+	leadRoom  = 120.0            // to the side of the way to or from a stand
+	rampGap   = 170.0            // behind somebody on the ramp
+	roomSide  = 100.0            // to a parked aircraft
+	noWay     = 20 * time.Second // that somebody who is led around stands still
 	stuck     = 90 * time.Second
 	tangled   = 4 * time.Minute // several that wait for each other
 )
@@ -134,12 +135,23 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 	if a.Phase == Taxiing && s.onRamp(a) {
 		for _, c := range s.order {
 			if o := s.aircraft[c]; o != a && s.onRamp(o) && a.P.Dist(o.P) < 1200 && s.opposed(a, o) {
-				want = passing
+				// Half of the room that both need each, but one that stands
+				// does not move over any more.
+				need := (classOf(a.Type).span+classOf(o.Type).span)/2 + 8
+				theirs := s.sideRoom(o, need)
+				if o.Speed < 3 {
+					theirs = max(0, o.Aside)
+				}
+				want = max(want, min(max(need/2, need-theirs), s.sideRoom(a, need)))
 			}
 		}
 		if o := s.aircraft[a.Around]; o != nil {
 			if o.Around == a.Callsign && o.Callsign < a.Callsign || o.Phase == Taxiing && !s.passed(o, a) {
 				a.Around, a.AroundSide = "", 0 // it goes on after all
+			} else if a.Speed == 0 && (a.BlockedBy == a.Around || s.circle(a, 0)) && s.Now.Sub(a.BlockedSince) > noWay && s.Now.Sub(a.AroundSince) > noWay {
+				// There is no getting past it from here, so it is not kept
+				// waiting for this one any longer.
+				a.Around, a.AroundSide, a.AroundSince = "", 0, s.Now
 			} else if s.pathDistance(a, s.center(o), 500, rampGap) >= 0 || a.P.Dist(o.P) < 160 {
 				want = a.AroundSide
 			} else {
@@ -147,7 +159,27 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 			}
 		}
 	}
-	a.Aside += max(-sideways*dt, min(sideways*dt, want-a.Aside))
+	// It moves over as it rolls, and not where it stands.
+	most := min(sideways, .5*a.Speed) * dt
+	a.Aside += max(-most, min(most, want-a.Aside))
+}
+
+// sideRoom returns how far, but no more than most, an aircraft can move to the
+// right of its line on a ramp without getting in the way of those on a taxiway
+// beside it.
+func (s *Surface) sideRoom(a *Aircraft, most float64) float64 {
+	b := *a
+	b.Aside = 0
+	s.settle(&b)
+	from := s.toTaxiway(b.P)
+	for ; most > 0; most -= 12 {
+		b.Aside = most
+		s.settle(&b)
+		if d := s.toTaxiway(b.P); d >= classOf(a.Type).span/2+roomSide || d >= from-1 {
+			return most
+		}
+	}
+	return 0
 }
 
 // passed reports whether an aircraft is being marshalled around o right now;
@@ -163,7 +195,7 @@ func (s *Surface) clearance(a *Aircraft, side float64) float64 {
 	b.Aside = side
 	least := math.Inf(1)
 	for range 40 {
-		s.place(&b)
+		s.settle(&b)
 		if s.spine(b.Path, b.Leg) {
 			// Not into the way of those on a taxiway beside the ramp.
 			if d := s.toTaxiway(b.P); d < roomSide && d < s.toTaxiway(s.center(&b)) {
@@ -208,13 +240,13 @@ func (s *Surface) clearOf(a, o *Aircraft, n string) bool {
 		var pts []facility.Point
 		in := s.F.EdgeBetween(a.Path[b.Leg], n).Length
 		for b.Along = max(0, in-reach); b.Along < in; b.Along += step {
-			s.place(&b)
+			s.settle(&b)
 			pts = append(pts, b.P)
 		}
 		b.Leg++
 		out := s.F.EdgeBetween(n, b.next()).Length
 		for b.Along = 0; b.Along < min(out, reach); b.Along += step {
-			s.place(&b)
+			s.settle(&b)
 			pts = append(pts, b.P)
 		}
 		return pts
@@ -230,6 +262,44 @@ func (s *Surface) clearOf(a, o *Aircraft, n string) bool {
 	return true
 }
 
+// asideFor returns how far right of its line another aircraft is for one that
+// may come the other way.
+func (s *Surface) asideFor(a, o *Aircraft) float64 {
+	if math.Abs(facility.Turned(a.Heading, o.Heading)) > 90 {
+		return -o.Aside
+	}
+	return o.Aside
+}
+
+// touch returns how far the body of an aircraft can roll until it is much too
+// close to another one, whatever anybody has agreed on.
+func (s *Surface) touch(a *Aircraft) (float64, string) {
+	best, who := math.Inf(1), ""
+	var line []string
+	for _, c := range s.order {
+		o := s.aircraft[c]
+		now := a.P.Dist(o.P)
+		if o == a || now > 260 || o.External || o.Phase == AtStand || o.Phase == Pushing && o.Along == 0 {
+			continue
+		}
+		least := .42*(classOf(a.Type).length+classOf(o.Type).length)/2 + 25
+		if line == nil {
+			line = s.line(a)
+		}
+		for d := 10.0; d <= 90 && d < best; d += 10 {
+			g := s.curve(a, line, a.Lag-d).Dist(o.P)
+			if d <= 20 { // it may not be quite on its line
+				g = min(g, a.P.Toward(a.Heading, d).Dist(o.P))
+			}
+			if g < least && g < now-.05*d {
+				best, who = d-10, c
+				break
+			}
+		}
+	}
+	return best, who
+}
+
 // goAround has an aircraft that cannot go on marshalled around the one in its
 // way, on the side where there is more room, if there is enough on one.
 func (s *Surface) goAround(a *Aircraft) {
@@ -237,24 +307,36 @@ func (s *Surface) goAround(a *Aircraft) {
 	if o != nil && o.Around == a.Callsign {
 		return // it is being led past this one, which stays where it is
 	}
+	if a.Around == "" && !a.AroundSince.IsZero() && s.Now.Sub(a.AroundSince) < 2*stuck {
+		return // that was tried
+	}
+	if o != nil && a.Around == "" && s.onRamp(o) && s.opposed(a, o) && !s.knotted(a) {
+		return // they pass each other as it is
+	}
+	defer func(was string) {
+		if a.Around != was {
+			a.AroundSince = s.Now
+		}
+	}(a.Around)
 	if knot := s.knotted(a); knot && a.Around == "" && o != nil && s.first(a) {
 		// Several wait for each other all the way round, and none of them has
 		// moved for minutes. The ramp's people sort that out by hand: they
 		// walk one of them past the one in its way, on the side with more
 		// room, while that one stays where it is.
-		right, left := s.clearance(a, o.Aside+aroundGap), 0.0
+		aside := s.asideFor(a, o)
+		right, left := s.clearance(a, aside+aroundGap), 0.0
 		if !slices.ContainsFunc(s.order, func(c string) bool {
 			b := s.aircraft[c]
 			return b != a && b != o && b.Speed > 0 && s.onRamp(b) && s.opposed(a, b)
 		}) { // nobody comes that way
-			left = s.clearance(a, o.Aside-aroundGap)
+			left = s.clearance(a, aside-aroundGap)
 		}
 		if max(left, right) < 0.9*roomSide {
 			return // not until there is more room
 		}
-		a.Around, a.AroundSide = o.Callsign, o.Aside+aroundGap
+		a.Around, a.AroundSide = o.Callsign, aside+aroundGap
 		if left > right {
-			a.AroundSide = o.Aside - aroundGap
+			a.AroundSide = aside - aroundGap
 		}
 		s.notify("surface.marshalled_around", a, "around", o.Callsign, "node", a.Node(), "knot", "true")
 		return
@@ -268,9 +350,10 @@ func (s *Surface) goAround(a *Aircraft) {
 		// can wait for each other. Then the one that comes is led past.
 		if i := slices.Index(a.Path, o.Node()); i > 0 && i-1 <= a.Leg && i >= a.Leg && i+1 < len(a.Path) && (s.F.Node(a.Path[i+1]).Kind == facility.KindParking || s.circle(a, stuck)) {
 			// Or several wait for each other all the way round.
-			a.Around, a.AroundSide = o.Callsign, passing
-			if o.Aside > 10 {
-				a.AroundSide = -passing
+			room := max(passing, (classOf(a.Type).span+classOf(o.Type).span)/2+8)
+			a.Around, a.AroundSide = o.Callsign, room+min(0, s.asideFor(a, o))
+			if s.asideFor(a, o) > 10 {
+				a.AroundSide = s.asideFor(a, o) - room
 			} else if s.F.Node(a.Path[i+1]).Kind != facility.KindParking && s.clearance(a, aroundGap) >= roomSide {
 				a.AroundSide = aroundGap
 			}
@@ -371,23 +454,34 @@ func (s *Surface) asks(a *Aircraft, i int) bool {
 	if s.dense || s.isBox(n) {
 		return !s.dense
 	}
-	if i == 0 || s.F.Node(n).Kind == facility.KindParking || s.F.EdgeBetween(a.Path[i-1], n).Kind != facility.EdgeRamp {
+	if s.F.Node(n).Kind == facility.KindParking {
 		return false
 	}
-	ways := 0
+	if s.enters(a, i) {
+		return true
+	}
+	if i == 0 || s.F.EdgeBetween(a.Path[i-1], n).Kind != facility.EdgeRamp {
+		return false
+	}
 	for _, arc := range s.F.Arcs(n) {
 		if arc.Edge.Kind == facility.EdgeRamp && s.F.Node(arc.To).Kind != facility.KindParking {
-			ways++
+			return true
 		}
 	}
-	return ways > 1
+	return false
+}
+
+// enters reports whether the i-th place of a path is where it leaves the
+// taxiways for a ramp.
+func (s *Surface) enters(a *Aircraft, i int) bool {
+	return i > 0 && !s.isBox(a.Path[i]) && s.spine(a.Path, i) && s.F.EdgeBetween(a.Path[i-1], a.Path[i]).Kind != facility.EdgeRamp
 }
 
 // isDense reports whether junctions on the ramps are too close to each other
 // for aircraft to wait between them.
 func isDense(f *facility.Facility) bool {
 	for _, n := range f.Nodes {
-		if isJunction(f, n.ID) && slices.ContainsFunc(f.Arcs(n.ID), func(a facility.Arc) bool { return isJunction(f, a.To) && a.Edge.Length < 250 }) {
+		if isJunction(f, n.ID) && slices.ContainsFunc(f.Arcs(n.ID), func(a facility.Arc) bool { return isJunction(f, a.To) && a.Edge.Length < 240 }) {
 			return true
 		}
 	}
@@ -433,6 +527,25 @@ func (s *Surface) leads(o, a *Aircraft) bool {
 // taken returns who keeps an aircraft from having a junction, or "".
 func (s *Surface) taken(a *Aircraft, n string) string {
 	stand := s.standAt(a, n)
+	if i := slices.Index(a.Path, n); s.enters(a, i) && s.isBox(a.Path[i+1]) && !slices.Contains(a.Boxes, a.Path[i+1]) {
+		// There may be no room to wait for the junction behind it, except in
+		// the way of those that come out.
+		if who := s.taken(a, a.Path[i+1]); who != "" && s.F.EdgeBetween(n, a.Path[i+1]).Length-s.before(who, a.Path[i+1], n) < boxRoom+20 {
+			return who
+		}
+	}
+	if i := slices.Index(a.Path, n); s.enters(a, i) {
+		// One can wait on the way in beside those that come out, but a
+		// second one would keep them from getting out.
+		if who := s.comesOut(a, i); who != "" && slices.ContainsFunc(s.order, func(c string) bool {
+			o := s.aircraft[c]
+			j := slices.Index(o.Path, n)
+			return o != a && !o.External && j >= 0 && o.Phase == Taxiing && o.Leg <= j && slices.Contains(o.Boxes, n) && s.enters(o, j) && o.Path[j+1] == a.Path[i+1] ||
+				o != a && !o.External && j >= 0 && o.Phase == Taxiing && o.Leg == j && o.next() == a.Path[i+1]
+		}) {
+			return who
+		}
+	}
 	for _, c := range s.order {
 		o := s.aircraft[c]
 		if o == a || o.External || c == a.Around {
@@ -484,12 +597,18 @@ func (s *Surface) reserve(a *Aircraft) {
 		return s.center(a).Dist(s.F.Node(n).P) > room
 	})
 	d := -a.Along
-	for i := a.Leg; i < len(a.Path) && (d < boxLook || a.Phase == Pushing); i++ {
-		if n := a.Path[i]; s.asks(a, i) && !slices.Contains(a.Boxes, n) && (d >= 0 || -d < boxRoom) {
+	for i := a.Leg; i < len(a.Path) && (d < 700 || a.Phase == Pushing); i++ {
+		if n := a.Path[i]; d > boxLook && a.Phase != Pushing && (!s.isBox(n) || d > s.arm(n, a.Path[i-1])+100) {
+			// not yet
+		} else if s.asks(a, i) && !slices.Contains(a.Boxes, n) && (d >= 0 || -d < boxRoom) {
 			if s.taken(a, n) != "" {
 				return
 			}
 			a.Boxes = append(a.Boxes, n)
+			if s.enters(a, i) && s.isBox(a.Path[i+1]) && !slices.Contains(a.Boxes, a.Path[i+1]) &&
+				s.F.EdgeBetween(n, a.Path[i+1]).Length-s.arm(a.Path[i+1], n) < boxRoom+leadRoom && s.taken(a, a.Path[i+1]) == "" {
+				a.Boxes = append(a.Boxes, a.Path[i+1]) // it may not have room to wait there
+			}
 		}
 		if i+1 < len(a.Path) {
 			d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
@@ -512,6 +631,19 @@ func (s *Surface) arm(n, other string) float64 {
 	return min(stop, max(far, 60))
 }
 
+// before returns how far from a junction an aircraft that comes from another
+// place waits for the one that has it: not in the way of one that turns onto
+// a stand or backs off it.
+func (s *Surface) before(who, n, from string) float64 {
+	stop := s.arm(n, from)
+	if st := s.standAt(s.aircraft[who], n); st != "" {
+		for far := min(600, s.F.EdgeBetween(n, from).Length-100); stop < far && s.lead(s.F.On(n, from, stop), st, n) < leadRoom; {
+			stop += 10
+		}
+	}
+	return stop
+}
+
 // boxAhead returns how far an aircraft can go before a junction it does not
 // have, and who has it.
 func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
@@ -520,13 +652,7 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 		d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
 		if n := a.Path[i+1]; s.asks(a, i+1) && !slices.Contains(a.Boxes, n) {
 			if who := s.taken(a, n); who != "" {
-				// Not in the way of one that turns onto a stand or backs off it.
-				stop := s.arm(n, a.Path[i])
-				if st := s.standAt(s.aircraft[who], n); st != "" {
-					for far := min(600, s.F.EdgeBetween(n, a.Path[i]).Length-100); stop < far && s.lead(s.F.On(n, a.Path[i], stop), st, n) < leadRoom; {
-						stop += 10
-					}
-				}
+				stop := s.before(who, n, a.Path[i])
 				if slices.ContainsFunc(s.order, func(c string) bool {
 					o := s.aircraft[c]
 					return o != a && o.Around != "" && slices.Contains(o.Path, n)
@@ -538,4 +664,40 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 		}
 	}
 	return math.Inf(1), ""
+}
+
+// letsOut reports whether o waits before the way onto a ramp that another
+// aircraft is about to come out of. It goes by the ramp's entrance then, and
+// not by who is closer to where they meet.
+func (s *Surface) letsOut(o, a *Aircraft) bool {
+	for i := o.Leg + 1; i+1 < len(o.Path) && i <= o.Leg+2; i++ {
+		if n := o.Path[i]; slices.Contains(a.Boxes, n) && !slices.Contains(o.Boxes, n) && s.enters(o, i) {
+			j := slices.Index(a.Path, n)
+			return !s.enters(a, j) && !(j+1 < len(a.Path) && a.Path[j+1] == o.Path[i-1])
+		}
+	}
+	return false
+}
+
+// comesOut returns who is on a ramp and is going to leave it where another
+// aircraft enters it, or "".
+func (s *Surface) comesOut(a *Aircraft, i int) string {
+	for _, c := range s.order {
+		o := s.aircraft[c]
+		if o == a || o.External || o.Phase != Taxiing && o.Phase != Pushed && !(o.Phase == Pushing && o.Along > 0) {
+			continue
+		}
+		if o.Phase != Taxiing {
+			if o.Path[len(o.Path)-1] == a.Path[i+1] {
+				return c
+			}
+			continue
+		}
+		for j := o.Leg; j+1 < len(o.Path); j++ {
+			if o.Path[j] == a.Path[i+1] && o.Path[j+1] == a.Path[i] {
+				return c
+			}
+		}
+	}
+	return ""
 }

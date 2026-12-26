@@ -8,6 +8,7 @@ import (
 	"container/heap"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -38,6 +39,11 @@ type Options struct {
 	// Avoid is a node the path must not start by going to, so that an
 	// aircraft is not routed back through its own tail.
 	Avoid string
+	// Behind is the place it comes from, or Nose, if Pointed is set, the way
+	// it points. The first turn has to be one that it can make from there.
+	Behind  string
+	Nose    float64
+	Pointed bool
 	// Penalty adds feet to the cost of going from one node to the next; a
 	// negative value forbids it.
 	Penalty func(from, to string) float64
@@ -45,7 +51,8 @@ type Options struct {
 
 type routeKey struct {
 	node string
-	via  int // how many of the named taxiways have been joined
+	via  int    // how many of the named taxiways have been joined
+	from string // where it came from, which says where it can turn
 }
 
 type routeItem struct {
@@ -92,7 +99,7 @@ func FindRoute(f *facility.Facility, from, to string, opt Options) (Route, error
 		}
 	}
 
-	start := routeKey{node: from}
+	start := routeKey{node: from, from: opt.Behind}
 	cost := map[routeKey]float64{start: 0}
 	prev := map[routeKey]routeKey{}
 	h := &routeHeap{{key: start}}
@@ -119,6 +126,15 @@ func FindRoute(f *facility.Facility, from, to string, opt Options) (Route, error
 		for _, a := range f.Arcs(it.key.node) {
 			if it.key == start && a.To == avoid {
 				continue
+			}
+			if it.key == start && opt.Pointed && len(f.Pavement) > 0 &&
+				math.Abs(facility.Turned(opt.Nose, f.HeadingOn(from, a.To, 0))) > facility.MaxTurn {
+				continue
+			}
+			if len(f.Pavement) > 0 && it.key.from != "" {
+				if c := f.Corner(it.key.from, it.key.node, a.To); !c.OK {
+					continue
+				}
 			}
 			next, c, ok := step(f, it.key, a, via, to)
 			if !ok {
@@ -151,7 +167,7 @@ const rampPenalty = 2500
 
 // step extends a path by an arc, if the arc may be taken.
 func step(f *facility.Facility, k routeKey, a facility.Arc, via []string, to string) (routeKey, float64, bool) {
-	next, c := routeKey{node: a.To, via: k.via}, a.Edge.Length
+	next, c := routeKey{node: a.To, via: k.via, from: k.node}, a.Edge.Length
 	switch a.Edge.Kind {
 	case facility.EdgeRunway:
 		return next, 0, false // taxiing along a runway is a separate operation

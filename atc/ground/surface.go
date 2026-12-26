@@ -96,17 +96,24 @@ type Aircraft struct {
 	// Aside is how far right of the taxi line it is on a ramp, in feet.
 	// Around is the aircraft that it is marshalled around.
 	// Boxes are the junctions on a ramp that it has reserved.
-	Boxes      []string `json:"boxes,omitempty"`
-	Aside      float64  `json:"aside_ft,omitempty"`
-	Around     string   `json:"around,omitempty"`
-	AroundSide float64  `json:"around_side_ft,omitempty"`
+	Boxes       []string  `json:"boxes,omitempty"`
+	Aside       float64   `json:"aside_ft,omitempty"`
+	Around      string    `json:"around,omitempty"`
+	AroundSide  float64   `json:"around_side_ft,omitempty"`
+	AroundSince time.Time `json:"around_since,omitzero"` // when that began, or was given up
 	// Tangled is since when it has been in a circle of ones that wait for each other.
 	Tangled time.Time `json:",omitzero"`
 
 	// P is where the aircraft is. While External is set, the airborne
 	// simulation moves it.
-	P        facility.Point `json:"-"`
-	External bool           `json:"external,omitempty"`
+	P facility.Point `json:"p,omitzero"`
+	// Lag is how far its middle is behind Along on its way, Tow the way it is
+	// pushed back, tail first, and Tug the heading that a tug turns it to; see
+	// pose.go.
+	Lag      float64          `json:"lag_ft,omitempty"`
+	Tow      []facility.Point `json:"tow,omitempty"`
+	Tug      *float64         `json:"tug,omitempty"`
+	External bool             `json:"external,omitempty"`
 	prev     facility.Point
 	warned   bool
 }
@@ -211,15 +218,15 @@ func (s *Surface) Restore(a Aircraft) error {
 	for r, u := range grants {
 		a.Grants[r] = u
 	}
-	for _, n := range a.Path {
-		if s.F.Node(n) == nil {
-			delete(s.aircraft, a.Callsign)
-			s.order = slices.DeleteFunc(s.order, func(c string) bool { return c == a.Callsign })
-			return fmt.Errorf("%w: %s", ErrUnknownPlace, n)
-		}
+	if !s.mend(&a) {
+		s.aircraft[a.Callsign] = nil
+		delete(s.aircraft, a.Callsign)
+		s.order = slices.DeleteFunc(s.order, func(c string) bool { return c == a.Callsign })
+		return fmt.Errorf("%w: the way of %s", ErrUnknownPlace, a.Callsign)
 	}
-	s.mend(&a)
-	s.place(&a)
+	if a.P == (facility.Point{}) || len(a.Path) == 0 && !a.External {
+		s.settle(&a) // saved before there was more than the line to follow
+	}
 	a.prev = a.P
 	for _, r := range s.occupying(&a) {
 		s.take(r, &a, a.Grants[r])
@@ -228,10 +235,30 @@ func (s *Surface) Restore(a Aircraft) error {
 }
 
 // mend fits a saved path to the map, which may have been corrected since:
-// places that are no longer next to each other are joined the shortest way.
-func (s *Surface) mend(a *Aircraft) {
+// places that are no longer next to each other are joined the shortest way,
+// and those that are gone are left out. It reports whether anything is left.
+func (s *Surface) mend(a *Aircraft) bool {
 	if len(a.Path) == 0 {
-		return
+		return s.F.Node(a.Stand) != nil
+	}
+	if i := slices.IndexFunc(a.Path, func(n string) bool { return s.F.Node(n) == nil }); i >= 0 {
+		var kept []string
+		leg := 0
+		for i, n := range a.Path {
+			if s.F.Node(n) != nil {
+				kept = append(kept, n)
+			}
+			if i == a.Leg {
+				leg = max(0, len(kept)-1)
+			}
+		}
+		if len(kept) == 0 {
+			return false
+		}
+		a.Path, a.Leg, a.Along, a.P = kept, leg, 0, facility.Point{}
+	}
+	if a.Stand != "" && s.F.Node(a.Stand) == nil {
+		a.Stand = ""
 	}
 	path, leg := a.Path[:1:1], a.Leg
 	for i, n := range a.Path[1:] {
@@ -256,6 +283,7 @@ func (s *Surface) mend(a *Aircraft) {
 	} else if e := s.F.EdgeBetween(a.Node(), n); e != nil {
 		a.Along = max(0, min(a.Along, e.Length-1))
 	}
+	return true
 }
 
 // Remove takes an aircraft off the surface and releases what it holds.
@@ -313,27 +341,7 @@ func (s *Surface) Park(callsign, typ, cwt, stand string) (*Aircraft, error) {
 }
 
 // Push starts the pushback of a parked aircraft onto its ramp.
-func (s *Surface) Push(callsign string) error {
-	a := s.aircraft[callsign]
-	if a == nil {
-		return ErrUnknown
-	}
-	if a.Phase != AtStand {
-		return ErrWrongPhase
-	}
-	arcs := s.F.Arcs(a.Stand)
-	if len(arcs) == 0 {
-		return ErrNoRoute
-	}
-	for _, o := range s.All() {
-		if o != a && o.Phase == Pushing && len(o.Path) > 1 && o.Path[1] == arcs[0].To {
-			return fmt.Errorf("%w: %s", ErrBlockedPush, o.Callsign)
-		}
-	}
-	a.Path, a.Leg, a.Along, a.Speed = []string{a.Stand, arcs[0].To}, 0, 0, 0
-	s.setPhase(a, Pushing)
-	return nil
-}
+func (s *Surface) Push(callsign string) error { return s.PushTo(callsign, "") }
 
 // DepartureNode returns the node where a departure from the runway end lines
 // up: the end itself, or the intersection with a taxiway.
@@ -349,12 +357,22 @@ func (s *Surface) DepartureNode(end, taxiway string) (string, error) {
 	if i == 1 {
 		slices.Reverse(nodes)
 	}
+	best, turn := "", 0.0
 	for _, n := range nodes {
+		on := s.downRunway(end, n)
 		for _, arc := range s.F.Arcs(n) {
-			if arc.Edge.Kind == facility.EdgeProtected && arc.Edge.Name == taxiway {
-				return n, nil
+			if arc.Edge.Kind != facility.EdgeProtected || arc.Edge.Name != taxiway || on == "" {
+				continue
+			}
+			// Where a taxiway leads onto the runway both ways there is a
+			// place for each.
+			if c := s.F.Corner(arc.To, n, on); best == "" || math.Abs(c.Turn) < turn-20 {
+				best, turn = n, math.Abs(c.Turn)
 			}
 		}
+	}
+	if best != "" {
+		return best, nil
 	}
 	return "", fmt.Errorf("%w: %s does not meet runway %s", ErrBadTaxiway, taxiway, end)
 }
@@ -384,8 +402,9 @@ func (s *Surface) Taxi(callsign, to string, opt Options) (Route, error) {
 		return Route{}, fmt.Errorf("%w: %s is %s", ErrWrongPhase, callsign, a.Phase)
 	}
 	from, behind := a.origin()
-	if opt.Avoid == "" && a.Phase != Pushed && !s.gridlocked(a) {
-		opt.Avoid = behind
+	stuck := s.gridlocked(a) && a.Speed == 0 && a.Tug == nil
+	if !stuck {
+		s.orient(a, behind, &opt)
 	}
 	if s.closed != nil {
 		inner := opt.Penalty
@@ -403,14 +422,33 @@ func (s *Surface) Taxi(callsign, to string, opt Options) (Route, error) {
 	if err != nil {
 		return Route{}, err
 	}
-	if a.next() != "" && a.Along > 0 {
-		a.Path = append([]string{a.Path[a.Leg]}, r.Nodes...)
-	} else {
-		a.Path, a.Along = r.Nodes, 0
+	// The place behind it stays, for the curve it is on and the runway that
+	// its tail may still be on.
+	before := func(i int) []string {
+		if i < 0 || i >= len(a.Path) || s.F.Node(a.Path[i]).Kind == facility.KindParking {
+			return nil
+		}
+		return []string{a.Path[i]}
 	}
-	a.Leg, a.Held, a.Yield, a.HoldAt, a.Hurry = 0, false, "", "", false
+	leg := 0
+	turned := false
+	if a.next() != "" && a.Along > 0 {
+		b := before(a.Leg - 1)
+		leg = len(b)
+		turned = len(r.Nodes) > 1 && r.Nodes[1] == a.Path[a.Leg]
+		a.Path = append(append(b, a.Path[a.Leg]), r.Nodes...)
+	} else {
+		b := before(a.Leg - 1)
+		if len(b) > 0 && len(r.Nodes) > 1 && r.Nodes[1] == b[0] {
+			b, turned = nil, true
+		}
+		leg = len(b)
+		a.Path, a.Along = append(b, r.Nodes...), 0
+	}
+	a.Leg, a.Tow = leg, nil
+	a.Held, a.Yield, a.HoldAt, a.Hurry = false, "", "", false
 	clear(a.Grants)
-	for _, rwy := range s.occupying(a) {
+	for _, rwy := range s.on(a) {
 		a.Grants[rwy] = Vacate // it is on one already and may leave it
 	}
 	if n := s.F.Node(to); n.Kind == facility.KindParking {
@@ -419,7 +457,21 @@ func (s *Surface) Taxi(callsign, to string, opt Options) (Route, error) {
 		a.Stand = ""
 	}
 	s.setPhase(a, Taxiing)
+	s.find(a)
+	if turned && stuck {
+		s.turnaround(a)
+	}
 	return r, nil
+}
+
+// orient tells a route which way an aircraft points: nobody turns around on a
+// taxiway.
+func (s *Surface) orient(a *Aircraft, behind string, opt *Options) {
+	if a.Phase == Pushed || behind == "" {
+		opt.Nose, opt.Pointed = a.Heading, true
+		return
+	}
+	opt.Behind = behind
 }
 
 // PlanTaxi returns the route Taxi would give, without giving it.
@@ -429,8 +481,8 @@ func (s *Surface) PlanTaxi(callsign, to string, opt Options) (Route, error) {
 		return Route{}, ErrUnknown
 	}
 	from, behind := a.origin()
-	if a.Phase != Pushed {
-		opt.Avoid = behind
+	if a.Phase != AtStand && a.Phase != Pushing {
+		s.orient(a, behind, &opt)
 	}
 	return FindRoute(s.F, from, to, opt)
 }
@@ -563,8 +615,8 @@ func (s *Surface) Vacate(runway, name string) {
 	s.tokens[runway] = slices.DeleteFunc(s.tokens[runway], func(t Token) bool { return t.Callsign == name })
 }
 
-// occupying lists the runways whose protected area the aircraft is in.
-func (s *Surface) occupying(a *Aircraft) []string {
+// on lists the runways whose protected area the nose of an aircraft is in.
+func (s *Surface) on(a *Aircraft) []string {
 	if a.External {
 		if r, _ := s.F.Runway(a.Runway); r != nil {
 			return []string{r.ID}
@@ -583,6 +635,36 @@ func (s *Surface) occupying(a *Aircraft) []string {
 		return []string{r.ID}
 	}
 	return nil
+}
+
+// occupying lists the runways that any part of the aircraft keeps occupied:
+// also those whose hold line its tail is not over yet.
+func (s *Surface) occupying(a *Aircraft) []string {
+	on := slices.Clone(s.on(a))
+	switch a.Phase {
+	case Taxiing, HoldShort, Landing:
+	default:
+		return on
+	}
+	if len(a.Path) == 0 || a.External {
+		return on
+	}
+	tail := a.Along - a.Lag - classOf(a.Type).length/2
+	for i := a.Leg - 1; i >= 0 && tail < -.5; i-- {
+		e := s.F.EdgeBetween(a.Path[i], a.Path[i+1])
+		if e == nil {
+			break
+		}
+		if e.Kind == facility.EdgeProtected {
+			for _, r := range e.Protects {
+				if !slices.Contains(on, r) {
+					on = append(on, r)
+				}
+			}
+		}
+		tail += e.Length
+	}
+	return on
 }
 
 // compatible reports whether two aircraft may be on a runway at once: those
@@ -647,8 +729,11 @@ func (s *Surface) mayEnter(a *Aircraft, from, to string) (reason, by string) {
 			// The hold line guards a second runway that this path does not
 			// go onto; the authorization for the first one covers it.
 			use, ok = a.Grants[onto.ID]
+			if ok && s.leadsOnto(a, to, r) {
+				ok = false // it does later, with no line to wait at in between
+			}
 		}
-		if !ok && slices.Contains(s.occupying(a), r) {
+		if !ok && slices.Contains(s.on(a), r) {
 			use, ok = Vacate, true
 		}
 		if !ok {
@@ -661,6 +746,18 @@ func (s *Surface) mayEnter(a *Aircraft, from, to string) (reason, by string) {
 	return "", ""
 }
 
+// leadsOnto reports whether a way goes from a place on one runway straight on
+// to another one.
+func (s *Surface) leadsOnto(a *Aircraft, at, runway string) bool {
+	i := slices.Index(a.Path, at)
+	for i++; i > 0 && i < len(a.Path) && s.F.Node(a.Path[i]).Kind == facility.KindRunway; i++ {
+		if r := RunwayAt(s.F, a.Path[i]); r != nil && r.ID == runway {
+			return true
+		}
+	}
+	return false
+}
+
 // Step advances every aircraft by dt.
 func (s *Surface) Step(dt time.Duration) {
 	s.Now = s.Now.Add(dt)
@@ -671,31 +768,19 @@ func (s *Surface) Step(dt time.Duration) {
 	}
 }
 
-// place sets an aircraft's position and heading from where it is on its path.
-func (s *Surface) place(a *Aircraft) {
-	if n := s.F.Node(a.Node()); a.next() == "" && n.Kind == facility.KindParking {
-		a.P, a.Heading = n.P, s.F.Facing(n.ID)
-		return
-	}
-	p := s.F.Node(a.Node()).P
-	if n := a.next(); n != "" {
-		x, y := s.offLine(a)
-		a.P = s.center(a)
-		a.P.X, a.P.Y = a.P.X+x, a.P.Y+y
-		a.Heading = s.F.HeadingOn(a.Node(), n, a.Along)
-		if a.Phase == Pushing {
-			a.Heading = math.Mod(a.Heading+180, 360)
-		}
-		return
-	}
-	a.P = p
-}
-
 func (s *Surface) move(a *Aircraft, dt float64) {
 	a.prev = a.P
 	switch a.Phase {
 	case AtStand, Pushed, OffRunway, Stationary:
 		return
+	case Landing, Taxiing, HoldShort:
+		if s.pivot(a, dt) {
+			return
+		}
+		if a.next() == "" {
+			s.finish(a, dt)
+			return
+		}
 	case LinedUp:
 		if r, _ := s.F.Runway(a.Runway); r != nil && a.Grants[r.ID] == Takeoff && !a.Held {
 			// The crew does not roll at an aircraft it can see on the runway.
@@ -712,7 +797,9 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	}
 	if a.Held && a.Phase != Landing {
 		a.Speed = max(0, a.Speed-taxiBrake*dt)
-		s.advance(a, a.Speed*dt)
+		if d := a.Speed * dt; d > 0 {
+			s.advance(a, d, d)
+		}
 		return
 	}
 
@@ -721,6 +808,11 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	stop, reason, by := s.stopDistance(a)
 	if a.Phase == Landing && reason == "traffic" && s.otherExit(a, by) {
 		stop, reason, by = s.stopDistance(a)
+	}
+	nose := max(0, stop)
+	stop = nose + s.slack(a)
+	if d, c := s.touch(a); d < stop && a.Phase != Pushing && a.Phase != Landing {
+		stop, reason, by = d, "traffic", c
 	}
 	if reason != a.Blocked || by != a.BlockedBy {
 		a.Blocked, a.BlockedBy, a.BlockedSince = reason, by, s.Now
@@ -752,7 +844,11 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 		d = max(0, stop)
 		a.Speed = 0
 	}
-	s.advance(a, d)
+	if a.Phase == Landing && reason != "traffic" {
+		nose = d // it cannot stop for anything else
+	}
+	s.advance(a, d, nose)
+	s.releaseExcept(a, s.occupying(a))
 	if d == 0 && reason != "" {
 		s.stopped(a, reason, by)
 	} else if a.Phase == HoldShort && d > 0 {
@@ -778,7 +874,7 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 		// exit; the crew does not brake harder than it needs to.
 		v := exitSpeed
 		if e.Kind != facility.EdgeRunway {
-			return v
+			return min(v, max(s.bend(a), 6*knot))
 		}
 		for i := a.Leg + 1; i+1 < len(a.Path); i++ {
 			n := s.F.EdgeBetween(a.Path[i], a.Path[i+1])
@@ -799,13 +895,7 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 			v = sideways * 0.7 // turning out
 		}
 	}
-	if a.Leg+2 < len(a.Path) {
-		in, out := s.F.HeadingOn(a.Path[a.Leg], a.Path[a.Leg+1], e.Length), s.F.HeadingOn(a.Path[a.Leg+1], a.Path[a.Leg+2], 0)
-		if turn := math.Abs(math.Mod(out-in+540, 360) - 180); turn > 30 {
-			v = min(v, math.Sqrt(classOf(a.Type).turn*classOf(a.Type).turn+2*min(taxiBrake, classOf(a.Type).brake)*left))
-		}
-	}
-	return v
+	return min(v, max(s.bend(a), 4*knot))
 }
 
 // stopDistance returns how far the aircraft can go before it has to stop,
@@ -821,6 +911,7 @@ func (s *Surface) stopDistance(a *Aircraft) (dist float64, reason, by string) {
 	i := a.Leg
 	for ; i+1 < len(a.Path) && d < horizon; i++ {
 		if i > a.Leg || a.Along == 0 {
+			// Not when its nose has gone over the line already.
 			if why, who := s.mayEnter(a, a.Path[i], a.Path[i+1]); why != "" {
 				dist, reason, by = d, why, who
 				break
@@ -906,7 +997,7 @@ func (s *Surface) otherExit(a *Aircraft, by string) bool {
 		}
 		c := math.Abs(x.Dist - gone)
 		if a.Toward != "" {
-			t, err := FindRoute(s.F, x.Hold, a.Toward, Options{})
+			t, err := FindRoute(s.F, x.Hold, a.Toward, Options{Behind: x.Node})
 			if err != nil {
 				continue
 			}
@@ -942,6 +1033,8 @@ func (s *Surface) otherExit(a *Aircraft, by string) bool {
 		a.Along = s.F.EdgeBetween(end, a.Path[a.Leg]).Length - a.Along
 	}
 	a.Path, a.Leg = append(path, best.Hold), 0
+	s.find(a)
+	s.turnaround(a)
 	s.notify("surface.turns_back", a, "taxiway", best.Taxiway, "for", by)
 	return true
 }
@@ -960,6 +1053,12 @@ func (s *Surface) minds(a, o *Aircraft) bool {
 	}
 	if s.inMovementArea(o) {
 		return true
+	}
+	if o.Phase == Pushing && o.Along > 0 && len(o.Tow) > 1 && !s.onRamp(a) {
+		return true
+	}
+	if o.Phase == Pushed && !s.onRamp(a) {
+		return true // it stands on or beside the taxiway
 	}
 	if !s.onRamp(o) || a.Around == o.Callsign || o.Phase == Pushing && o.Along == 0 || s.opposed(a, o) && o.AroundSide > -10 { // one that is led past another needs the whole width
 		return false
@@ -1013,6 +1112,15 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 			}
 		}
 		d := s.pathDistance(a, at, look, gap)
+		if o.Phase == Pushing && o.Along > 0 && len(o.Tow) > 1 {
+			// It needs all that it is going to be pushed over.
+			length := lengthOf(o.Tow)
+			for q := o.Along / s.F.EdgeBetween(o.Node(), o.next()).Length * length; q < length+40; q += 40 {
+				if e := s.pathDistance(a, along(o.Tow, min(q, length)), look, gap); e >= 0 && (d < 0 || e < d) {
+					d = e
+				}
+			}
+		}
 		if d < 0 || d >= best {
 			continue
 		}
@@ -1032,7 +1140,7 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		if o == a || !s.inMovementArea(o) || a.P.Dist(o.P) > look || o.Speed == 0 && o.Phase != Taxiing || o.Held {
 			continue
 		}
-		if s.headOn(a, o) {
+		if s.headOn(a, o) || s.letsOut(o, a) {
 			continue // see oneWay
 		}
 		if m := s.meet(a, o); m >= 0 && s.yields(a, o, m) && m-followGap < best {
@@ -1041,7 +1149,7 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 	}
 	for _, c := range s.order {
 		o := s.aircraft[c]
-		if o == a || o.Phase == AtStand || o.Phase == Pushing || o.Phase == Landing || o.External {
+		if o == a || o.Phase == AtStand || o.Phase == Pushing || o.Phase == Landing || o.External || s.letsOut(o, a) {
 			continue
 		}
 		if d := s.oneWay(a, o); d < best {
@@ -1185,6 +1293,9 @@ func (s *Surface) yields(a, o *Aircraft, m float64) bool {
 			break
 		}
 	}
+	if x, y := slices.Contains(a.Boxes, n), slices.Contains(o.Boxes, n); x != y && s.isBox(n) {
+		return y // that one has the junction
+	}
 	od := s.toNode(o, slices.Index(o.Path, n))
 	if stop, why, _ := s.stopAtRunway(o); why != "" && stop < od {
 		return false // o stops before it gets there
@@ -1234,12 +1345,16 @@ func (s *Surface) stopped(a *Aircraft, reason, by string) {
 	}
 }
 
-// advance moves the aircraft d feet along its path, passing nodes and taking
-// and releasing runway tokens on the way.
-func (s *Surface) advance(a *Aircraft, d float64) {
+// advance rolls the aircraft d feet, with its nose going no more than most feet
+// on, passing nodes and taking runway tokens on the way.
+func (s *Surface) advance(a *Aircraft, d, most float64) {
 	if d > 0 {
 		a.warned = false
 	}
+	if a.Phase != Pushing {
+		d = s.follow(a, d, most)
+	}
+	gone := d
 	for d > 0 && a.next() != "" {
 		e := s.F.EdgeBetween(a.Path[a.Leg], a.next())
 		if a.Along == 0 {
@@ -1257,7 +1372,7 @@ func (s *Surface) advance(a *Aircraft, d float64) {
 		}
 		if left := e.Length - a.Along; d < left {
 			a.Along += d
-			s.releaseExcept(a, e.Protects)
+			d = 0
 			break
 		} else {
 			d -= left
@@ -1265,11 +1380,47 @@ func (s *Surface) advance(a *Aircraft, d float64) {
 		a.Leg, a.Along = a.Leg+1, 0
 		s.notify("surface.passed", a, "node", a.Node(), "taxiway", e.Name)
 	}
-	s.place(a)
-	if a.Along == 0 {
+	if a.Phase == Pushing {
+		s.towed(a, gone)
+		if a.next() == "" {
+			s.arrived(a)
+		}
+		return
+	}
+	a.Lag += gone - d
+}
+
+// finish brings an aircraft whose nose has come to the end of its way to
+// where it stops: clear of the runway it left, in line with the one it takes
+// off from, or on its stand.
+func (s *Surface) finish(a *Aircraft, dt float64) {
+	left := a.Lag - s.lag(a)
+	if left > .5 {
+		c := classOf(a.Type)
+		v := min(max(a.Speed, 5*knot), c.turn, s.bend(a), math.Sqrt(2*taxiBrake*left)+1)
+		if a.Speed < v {
+			v = min(v, a.Speed+c.accel*dt)
+		}
+		// Not into somebody who stands there.
+		for _, o := range s.All() {
+			if o == a || o.External || o.Phase == AtStand || o.Phase == Pushing && o.Along == 0 {
+				continue
+			}
+			if o.P.Dist(a.P) < Nose(a.Type)+Nose(o.Type)+30 && s.ahead(a, o.P) {
+				a.Speed = 0
+				if a.Blocked != "traffic" || a.BlockedBy != o.Callsign {
+					a.Blocked, a.BlockedBy, a.BlockedSince = "traffic", o.Callsign, s.Now
+				}
+				return
+			}
+		}
+		a.Blocked, a.BlockedBy = "", ""
+		a.Speed = v
+		s.track(a, min(v*dt, left))
 		s.releaseExcept(a, s.occupying(a))
 	}
-	if a.next() == "" {
+	if s.settled(a) {
+		s.releaseExcept(a, s.occupying(a))
 		s.arrived(a)
 	}
 }
@@ -1279,14 +1430,14 @@ func (s *Surface) arrived(a *Aircraft) {
 	a.Speed = 0
 	switch n := s.F.Node(a.Node()); {
 	case a.Phase == Pushing:
-		a.Stand = ""
+		a.Stand, a.Lag = "", 0
 		s.setPhase(a, Pushed)
-		s.swing(a)
 	case a.Phase == Landing:
 		s.setPhase(a, OffRunway)
 	case n.Kind == facility.KindParking:
 		s.setPhase(a, AtStand)
-		a.Path, a.Leg = nil, 0
+		a.Path, a.Leg, a.Lag, a.Boxes, a.Around, a.Aside, a.AroundSide = nil, 0, 0, nil, "", 0, 0
+		a.P, a.Heading = n.P, s.F.Facing(n.ID)
 	case n.Kind == facility.KindRunway:
 		if r, end := s.F.Runway(a.Runway); r != nil && end >= 0 {
 			a.Heading = r.Ends[end].TrueHdg
@@ -1367,10 +1518,14 @@ func (s *Surface) Exits(end string) []Exit {
 		slices.Reverse(nodes)
 	}
 	var exits []Exit
-	for _, n := range nodes[1:] {
+	for i, n := range nodes[1:] {
+		was := nodes[i]
 		d := s.F.Node(nodes[0]).P.Dist(s.F.Node(n).P)
 		for _, a := range s.F.Arcs(n) {
 			if a.Edge.Kind == facility.EdgeProtected && s.F.Node(a.To).Kind == facility.KindHold {
+				if c := s.F.Corner(was, n, a.To); math.Abs(c.Turn) > 110 && len(s.F.Pavement) > 0 {
+					continue // that curve is for those who land the other way
+				}
 				exits = append(exits, Exit{n, a.To, a.Edge.Name, d})
 			}
 		}
@@ -1394,7 +1549,7 @@ func (s *Surface) Touchdown(callsign, typ, cwt, end, toward string, speed float6
 	a.Grants[r.ID] = Land
 	a.Toward = toward
 	s.planExit(a, toward)
-	s.place(a)
+	s.settle(a)
 	s.take(r.ID, a, Land)
 	s.notify("surface.touchdown", a, "runway", end)
 	return a, nil
@@ -1416,8 +1571,20 @@ func (s *Surface) planExit(a *Aircraft, toward string) {
 	}
 	exits := s.Exits(a.Runway)
 	best, bestCost := exits[len(exits)-1], math.Inf(1)
+	leads := false
 	for _, x := range exits {
-		if x.Dist < need || s.closed[x.Taxiway] != "" {
+		if s.closed[x.Taxiway] != "" {
+			continue
+		}
+		if x.Dist < need {
+			// The last one that leads to its parking is better than none.
+			if toward != "" && math.IsInf(bestCost, 1) && x.Dist > gone {
+				if _, err := FindRoute(s.F, x.Hold, toward, Options{Behind: x.Node}); err == nil {
+					best, leads = x, true
+				} else if !leads {
+					best = x
+				}
+			}
 			continue
 		}
 		cost := x.Dist - gone
@@ -1427,7 +1594,7 @@ func (s *Surface) planExit(a *Aircraft, toward string) {
 		if x.Taxiway == a.ExitVia {
 			cost = -1
 		} else if toward != "" {
-			t, err := FindRoute(s.F, x.Hold, toward, Options{})
+			t, err := FindRoute(s.F, x.Hold, toward, Options{Behind: x.Node})
 			if err != nil {
 				continue
 			}

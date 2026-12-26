@@ -104,28 +104,41 @@ func (f *Facility) Paved(p Point, within float64) bool {
 			return true
 		}
 	}
-	return f.inside(f.Pavement, p) || f.edge(f.Pavement, p) <= within
+	return f.inside(f.paving, p) || f.edge(f.paving, p) <= within
 }
 
 // Built reports whether a point is on a building, or nearer than some feet.
 func (f *Facility) Built(p Point, within float64) bool {
-	return f.inside(f.Buildings, p) || within > 0 && f.edge(f.Buildings, p) < within
+	return f.inside(f.walls, p) || within > 0 && f.edge(f.walls, p) < within
 }
 
-func (f *Facility) ring(r []LatLon) []Point {
+// shape is an outline, with the box around it.
+type shape struct {
+	pts    []Point
+	lo, hi Point
+}
+
+func (f *Facility) outline(r []LatLon) shape {
 	pts := make([]Point, 0, len(r)+1)
 	for _, v := range r {
 		pts = append(pts, f.Project(v[0], v[1]))
 	}
-	return append(pts, pts[0])
+	s := shape{pts: append(pts, pts[0]), lo: pts[0], hi: pts[0]}
+	for _, p := range pts {
+		s.lo, s.hi = Point{min(s.lo.X, p.X), min(s.lo.Y, p.Y)}, Point{max(s.hi.X, p.X), max(s.hi.Y, p.Y)}
+	}
+	return s
 }
 
 // inside counts how often a ray crosses the outlines; islands are outlines
 // too.
-func (f *Facility) inside(shapes [][]LatLon, p Point) bool {
+func (f *Facility) inside(shapes []shape, p Point) bool {
 	in := false
-	for _, s := range shapes {
-		r := f.ring(s)
+	for _, o := range shapes {
+		if p.Y < o.lo.Y || p.Y > o.hi.Y || p.X > o.hi.X {
+			continue
+		}
+		r := o.pts
 		for i := range r[1:] {
 			a, b := r[i], r[i+1]
 			if (a.Y > p.Y) != (b.Y > p.Y) && p.X < a.X+(p.Y-a.Y)/(b.Y-a.Y)*(b.X-a.X) {
@@ -136,10 +149,12 @@ func (f *Facility) inside(shapes [][]LatLon, p Point) bool {
 	return in
 }
 
-func (f *Facility) edge(shapes [][]LatLon, p Point) float64 {
+func (f *Facility) edge(shapes []shape, p Point) float64 {
 	least := math.Inf(1)
-	for _, s := range shapes {
-		least = min(least, near(p, f.ring(s)))
+	for _, o := range shapes {
+		if math.Hypot(max(o.lo.X-p.X, p.X-o.hi.X, 0), max(o.lo.Y-p.Y, p.Y-o.hi.Y, 0)) < least {
+			least = min(least, near(p, o.pts))
+		}
 	}
 	return least
 }
@@ -157,4 +172,15 @@ func near(p Point, line []Point) float64 {
 		least = min(least, p.Dist(a.Lerp(b, t)))
 	}
 	return least
+}
+
+// Memo returns what make says about a key, which it is asked only once: for
+// what follows from the map alone and takes long to work out.
+func (f *Facility) Memo(key any, make func() any) any {
+	if v, ok := f.corners.Load(key); ok {
+		return v
+	}
+	v := make()
+	f.corners.Store(key, v)
+	return v
 }

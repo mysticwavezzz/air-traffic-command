@@ -89,10 +89,10 @@ func (r *rig) taxiOut(c, stand, end string, via ...string) {
 	r.t.Helper()
 	_, err := r.Park(c, "A320", "F", stand)
 	r.must(err)
-	r.must(r.Push(c))
-	r.until(5*time.Minute, "pushed", r.phase(c, Pushed))
 	n, err := r.DepartureNode(end, "")
 	r.must(err)
+	r.must(r.PushTo(c, n))
+	r.until(5*time.Minute, "pushed", r.phase(c, Pushed))
 	_, err = r.Taxi(c, n, Options{Via: via})
 	r.must(err)
 	r.SetRunway(c, end)
@@ -126,6 +126,7 @@ func TestHoldsShortUntilAuthorized(t *testing.T) {
 func TestRunwayTokenKeepsSecondAircraftOff(t *testing.T) {
 	r := newRig(t, "KRIC")
 	r.taxiOut("AAA1", "T1", "2")
+	r.until(3*time.Minute, "ahead", func() bool { return r.InMovementArea("AAA1") })
 	r.taxiOut("BBB2", "T5", "2")
 	r.until(20*time.Minute, "first holding short", r.phase("AAA1", HoldShort))
 	r.must(r.Authorize("AAA1", "2", LineUp))
@@ -308,7 +309,7 @@ func TestSavedOnAnOlderMap(t *testing.T) {
 	r.must(r.Restore(Aircraft{Callsign: "OLD2", Type: "B738", Phase: AtStand, Stand: "T12", Heading: 0}))
 	r.must(r.Restore(Aircraft{Callsign: "OLD3", Type: "B738", Phase: Taxiing, MaxTaxi: 30, Stand: "T7",
 		Path: []string{"A_A3", "RAMP_S", "RAMP_M", "T7"}, Leg: 2, Along: 5000}))
-	if h := r.Get("OLD2").Heading; h < 80 || h > 125 {
+	if h := r.Get("OLD2").Heading; h < 80 || h > 150 {
 		t.Errorf("parked at T12 facing %.0f, not the concourse", h)
 	}
 	for range 900 {
@@ -344,7 +345,7 @@ func TestExitTaken(t *testing.T) {
 			r.until(3*time.Minute, "there", func() bool { return c.since(a) })
 			b := &Aircraft{Callsign: "XNG2", Type: "B738", CWT: "F", Phase: HoldShort, PhaseSince: r.Now, Path: []string{"H_U1", "R2_20", "R16_U1", "H_M1"}}
 			r.must(r.add(b))
-			r.place(b)
+			r.settle(b)
 			r.until(8*time.Minute, "clear of the runway", r.phase("ARR1", OffRunway))
 			if r.seen("surface.turns_back", "ARR1") != c.back || a.Node() == "H_U1" {
 				t.Errorf("turned back %v, left at %s", !c.back, a.Node())

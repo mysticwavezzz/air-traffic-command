@@ -36,8 +36,8 @@ func TestLinesStayOnPavement(t *testing.T) {
 					t.Errorf("%s %s-%s leaves the pavement after %.0f of %.0f ft", e.Name, e.From, e.To, d, e.Length)
 					break
 				}
-				if !f.Paved(p, -margin) && f.edge(f.Pavement, p) < margin {
-					t.Errorf("%s %s-%s is %.0f ft from the edge after %.0f ft", e.Name, e.From, e.To, f.edge(f.Pavement, p), d)
+				if !f.Paved(p, -margin) && f.edge(f.paving, p) < margin {
+					t.Errorf("%s %s-%s is %.0f ft from the edge after %.0f ft", e.Name, e.From, e.To, f.edge(f.paving, p), d)
 					break
 				}
 				if f.Built(p, margin) {
