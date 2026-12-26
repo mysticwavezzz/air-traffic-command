@@ -536,18 +536,55 @@ func (s *Session) answersAir(who, pos string) bool {
 				o = order.Order{Kind: order.Radar, Text: cmd}
 			}
 		}
-		if s.advise != nil {
-			s.advise.Kind, s.advise.Callsign, s.advise.Orders = DoInstruct, c.Callsign, []order.Order{o}
-			s.advise.Text = order.Written.Transmission(CallName(t.Callsign, t.Telephony), s.advise.Orders)
-			return true
+		if c.Request == pilot.NeedHigher || c.Request == pilot.NeedOnCourse {
+			o = s.grants(c)
 		}
 		text := order.Written.Transmission(CallName(t.Callsign, t.Telephony), []order.Order{o})
+		if o.Kind == order.Radar {
+			// The commands are not what is said.
+			w, ok := s.Air.(interface {
+				Words(callsign, commands string) (string, error)
+			})
+			if !ok {
+				continue
+			}
+			said, err := w.Words(c.Callsign, o.Text)
+			if err != nil {
+				continue
+			}
+			text = said
+		}
+		if s.advise != nil {
+			s.advise.Kind, s.advise.Callsign, s.advise.Orders, s.advise.Text = DoInstruct, c.Callsign, []order.Order{o}, text
+			return true
+		}
 		if _, err := s.Instruct(who, policy.RoleController, c.Callsign, []order.Order{o}, text); err == nil {
 			s.aiBusy[who] = s.Now().Add(radio.Duration(text) + 2*time.Second)
 			return true
 		}
 	}
 	return false
+}
+
+// grants is what a crew gets that asks for a higher altitude or to go on
+// course: that, if nobody is in the way, and otherwise the reason.
+func (s *Session) grants(c *Cockpit) order.Order {
+	var try []string
+	if c.Request == pilot.NeedOnCourse {
+		for _, fix := range c.Deck.Route[:min(3, len(c.Deck.Route))] {
+			try = append(try, "D"+fix)
+		}
+	} else {
+		for up := 4000; up >= 2000; up -= 1000 {
+			try = append(try, "C"+strconv.Itoa((c.Deck.Altitude+up+500)/1000*10))
+		}
+	}
+	for _, cmd := range try {
+		if s.Air.Check(c.Callsign, cmd) {
+			return order.Order{Kind: order.Radar, Text: cmd}
+		}
+	}
+	return order.Order{Kind: order.Unable, Text: "traffic"}
 }
 
 // slip decides how a crew gets a radar instruction wrong, if it does: by
@@ -660,7 +697,7 @@ func (s *Session) notifies(who, pos string) bool {
 		if at != pos {
 			continue
 		}
-		o := order.Order{Kind: order.PilotDeviation, Position: s.F.Position(pos).RadioName}
+		o := order.Order{Kind: order.PilotDeviation, Position: s.F.Position(pos).RadioName, Text: order.Number}
 		if f := s.flights[d.Callsign]; f != nil && at != s.radarOf(d.Callsign) {
 			return s.tell(who, f, o)
 		}
@@ -677,14 +714,8 @@ func (s *Session) notifies(who, pos string) bool {
 	return false
 }
 
-// notified has a crew take note that it is to call.
-func (s *Session) notified(t radio.Transmission) bool {
-	if len(t.Orders) == 0 || t.Orders[0].Kind != order.PilotDeviation {
-		return false
-	}
-	if t.Blocked {
-		return true
-	}
+// notified has a crew take note that it is to call, and returns what it says.
+func (s *Session) notified(t radio.Transmission, o order.Order) string {
 	for _, d := range s.Deviations {
 		if d.Callsign == t.To && !d.Notified {
 			d.Notified = true
@@ -692,15 +723,10 @@ func (s *Session) notified(t radio.Transmission) bool {
 				map[string]string{"deviation": strconv.Itoa(d.ID), "position": t.From})
 		}
 	}
-	name := t.To
-	if x, ok := s.Air.Target(t.To); ok {
-		name = CallName(x.Callsign, x.Telephony)
-	} else if f := s.flights[t.To]; f != nil {
-		name = f.said()
+	if o.Text == "" {
+		return "roger, ready to copy the number"
 	}
-	s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: "roger, copied the number, we'll call, " + name,
-		NotUntil: s.Now().Add(2*time.Second - s.ago)})
-	return true
+	return "roger, " + o.Text + ", we'll call"
 }
 
 // unstable says why a crew would not land from where it is, or "".

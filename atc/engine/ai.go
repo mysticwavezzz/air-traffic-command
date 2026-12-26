@@ -531,7 +531,7 @@ func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool 
 		})
 	}
 	tw := s.position("tower")
-	if tw == "" || strings.HasPrefix(s.Board.Staff(tw), AI) && strings.HasPrefix(who, AI) {
+	if tw == "" || s.Board.Staff(tw) == who || strings.HasPrefix(s.Board.Staff(tw), AI) && strings.HasPrefix(who, AI) {
 		return safe() && give()
 	}
 	for _, c := range s.Board.Calls {

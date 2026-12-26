@@ -233,91 +233,62 @@ func (s *Session) notes(t *surveil.Track) {
 // knows which it is.
 func (s *Session) Seen(callsign string) *surveil.Track { return s.Eyes.Find(callsign) }
 
-// transpond has a crew set its transponder as it was told to. It returns false
-// if the transmission was about something else.
-func (s *Session) transpond(t radio.Transmission) bool {
-	if len(t.Orders) == 0 || t.Orders[0].Kind != order.Transponder {
-		return false
+// sets has a crew set its transponder as it was told to, and returns what it
+// says.
+func (s *Session) sets(callsign string, o order.Order) (said []string) {
+	v := s.Eyes.Avionics[callsign]
+	if v == nil {
+		return nil
 	}
-	f := s.flights[t.To]
-	var cl *order.Clearance
-	if f != nil {
-		cl = f.clearance(t.Ref)
+	s.told[callsign] = true
+	for _, need := range []string{"code", "wrong", "altitude"} {
+		s.asked2[callsign+need] = s.Now()
 	}
-	v := s.Eyes.Avionics[t.To]
-	if t.Blocked || v == nil || f != nil && s.Now().Before(f.LostTill) {
-		if cl != nil {
-			cl.Exec, cl.Readback, cl.Reason = order.Lost, order.ReadbackNone, "not heard"
+	if o.Squawk != "" {
+		set := o.Squawk
+		if s.Cfg.ErrorRate > 0 && s.rng.Float64() < 0.006*s.Cfg.ErrorRate {
+			set = swapped(set)
 		}
-		return true
+		v.Code, v.Assigned = set, o.Squawk
+		said = append(said, "squawk "+o.Squawk)
 	}
-	name := CallName(t.To, "")
-	if x, ok := s.Air.Target(t.To); ok {
-		name = CallName(t.To, x.Telephony)
-	}
-	if f != nil {
-		name = f.said()
-	}
-	var said []string
-	for _, o := range t.Orders {
-		if o.Kind != order.Transponder {
-			continue
+	switch o.Text {
+	case "ident":
+		if v.Transmits() {
+			v.Ident = s.Now().Add(16 * time.Second)
 		}
-		s.told[t.To] = true
-		for _, need := range []string{"code", "wrong", "altitude"} {
-			s.asked2[t.To+need] = s.Now()
+		said = append(said, "ident")
+	case "reset":
+		v.Reset()
+		said = append(said, "resetting the transponder")
+		if v.Failed {
+			said = append(said, "it doesn't seem to come back")
 		}
-		if o.Squawk != "" {
-			set := o.Squawk
-			if s.Cfg.ErrorRate > 0 && s.rng.Float64() < 0.006*s.Cfg.ErrorRate {
-				set = swapped(set)
-			}
-			v.Code, v.Assigned = set, o.Squawk
-			said = append(said, "squawk "+o.Squawk)
+	case "standby":
+		v.Mode = surveil.Standby
+		said = append(said, "transponder to standby")
+	case "altitude":
+		if v.Mode != surveil.NoTransponder {
+			v.Mode = surveil.Altitude
 		}
-		switch o.Text {
-		case "ident":
-			if v.Transmits() {
-				v.Ident = s.Now().Add(16 * time.Second)
-			}
-			said = append(said, "ident")
-		case "reset":
-			v.Reset()
-			said = append(said, "resetting the transponder")
-			if v.Failed {
-				said = append(said, "it doesn't seem to come back")
-			}
-		case "standby":
-			v.Mode = surveil.Standby
-			said = append(said, "transponder to standby")
-		case "altitude":
-			if v.Mode != surveil.NoTransponder {
-				v.Mode = surveil.Altitude
-			}
-			said = append(said, "transponder is on with altitude")
-			if !v.Encoder {
-				said[len(said)-1] = "we have altitude on, it may be failed"
-			}
-		case "say altitude", "verify altitude":
-			x, ok := s.Air.Target(t.To)
-			if !ok {
-				said = append(said, "on the ground")
-			} else {
-				said = append(said, feetSaid(x.Altitude))
-			}
-		case "":
-			if v.Mode != surveil.NoTransponder {
-				v.Mode = surveil.Altitude
-			}
+		said = append(said, "transponder is on with altitude")
+		if !v.Encoder {
+			said[len(said)-1] = "we have altitude on, it may be failed"
+		}
+	case "say altitude", "verify altitude":
+		x, ok := s.Air.Target(callsign)
+		if !ok {
+			said = append(said, "on the ground")
+		} else {
+			said = append(said, feetSaid(x.Altitude))
+		}
+	case "":
+		if v.Mode != surveil.NoTransponder {
+			v.Mode = surveil.Altitude
 		}
 	}
-	if cl != nil {
-		cl.Exec, cl.Readback = order.Active, order.ReadbackOK
-	}
-	s.log("avionics.set", event.SourceSim, "", t.To, map[string]string{"code": v.Code, "mode": string(v.Mode), "assigned": v.Assigned})
-	s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: strings.Join(said, ", ") + ", " + name,
-		NotUntil: s.Now().Add(2*time.Second - s.ago)})
-	return true
+	s.log("avionics.set", event.SourceSim, "", callsign, map[string]string{"code": v.Code, "mode": string(v.Mode), "assigned": v.Assigned})
+	return said
 }
 
 func feetSaid(alt float64) string {

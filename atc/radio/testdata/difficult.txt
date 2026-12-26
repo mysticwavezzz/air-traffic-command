@@ -5,7 +5,7 @@
 delta twelve forty runway two correction runway two zero taxi via alpha | DAL1240 taxi 20 A
 delta twelve forty runway two zero taxi via alpha correction via echo | DAL1240 taxi 20 E
 delta twelve forty contact tower one two one point niner correction one two one point one | DAL1240 contact tower 121.1
-delta twelve forty disregard | ?
+delta twelve forty disregard | DAL1240 disregard
 # Fillers and hesitation.
 uh delta twelve forty uh pushback approved | DAL1240 push
 okay delta twelve forty um hold position | DAL1240 hold_position

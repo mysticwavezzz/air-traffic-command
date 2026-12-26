@@ -1,0 +1,226 @@
+# What is said after the callsign | what it means
+
+# Readbacks
+readback correct | readback_correct
+read back correct | readback_correct
+that's correct | readback_correct
+that is correct, contact ground when ready to push | readback_correct; contact ground
+affirmative | readback_correct [affirmative]
+readback incorrect | readback_incorrect
+read back incorrect | readback_incorrect
+that's incorrect | readback_incorrect
+negative | readback_incorrect [negative]
+negative, that is incorrect | readback_incorrect
+readback incorrect, hold short of runway one six | readback_incorrect short 16
+negative, hold short of runway one six | readback_incorrect short 16 [negative]
+negative, squawk four two three one | readback_incorrect sq 4231 [negative]
+readback incorrect, squawk is four two three one | readback_incorrect sq 4231
+readback incorrect, i say again, squawk four two three one | readback_incorrect sq 4231
+negative, four two three one | readback_incorrect sq 4231 [negative]
+negative, one two one point one | readback_incorrect 121.1 [negative]
+readback incorrect, departure frequency one two six point four | readback_incorrect 126.4
+readback incorrect, maintain five thousand | readback_incorrect alt 5000
+negative, runway two not two zero | readback_incorrect 2 [negative]
+that's incorrect, runway one six | readback_incorrect 16
+readback incorrect, taxi via alpha, charlie | readback_incorrect via A,C
+negative, via alpha hold short of runway one six | readback_incorrect via A short 16 [negative]
+negative, hold position | hold_position
+negative, contact tower one two one point one | contact tower 121.1
+negative, runway two, taxi via alpha, hold short of runway one six | taxi 2 via A short 16
+readback incorrect, runway two, taxi via alpha, hold short of runway one six | taxi 2 via A short 16
+negative, stand by | stand_by
+verify hold short of runway one six | read_back short 16
+verify you will hold short of runway one six | read_back short 16
+confirm holding short of runway one six | read_back short 16
+verify squawk four two three one | read_back sq 4231
+confirm runway one six | read_back 16
+read back hold short instructions | read_back [hold short]
+read back all hold short instructions | read_back [hold short]
+read back the squawk | read_back [squawk]
+read back your clearance | read_back [everything]
+i need a full read back | read_back [everything]
+you missed the squawk | read_back [squawk]
+you didn't read back the hold short | read_back [hold short]
+i didn't get the runway | read_back [runway]
+say again your squawk | read_back [squawk]
+say again your readback | read_back [everything]
+say again | say_again
+say again please | say_again
+disregard | disregard
+disregard my last | disregard
+
+# Delivery
+advise ready to copy | say [copy]
+are you ready to copy your clearance | say [copy]
+cleared to atlanta airport, kalli seven departure, then as filed, maintain five thousand, departure frequency one two six point four, squawk four two three one | clear_ifr alt 5000 sq 4231 126.4
+stand by for your clearance | stand_by
+say your request | say [request]
+go ahead | say [request]
+expect clearance in five minutes | stand_by [expect 5 minutes]
+verify you have information bravo | information [B]
+
+# Ground: pushing and taxiing
+pushback approved | push
+you can push whenever you're ready | push
+go ahead and push, tail north | push tail north
+cleared to push | push
+push and start approved, tail south | push tail south
+pushback approved, expect runway two | push
+advise when ready to push | report [ready to push]
+call me when ready to taxi | report [ready to taxi]
+let me know when you're ready to taxi | report [ready to taxi]
+runway two, taxi via alpha | taxi 2 via A
+taxi to runway two via alpha | taxi 2 via A
+go ahead and taxi out to runway two via alpha | taxi 2 via A
+you're cleared to taxi to runway two via alpha | taxi 2 via A
+when able taxi to runway two via alpha | taxi 2 via A
+runway two, taxi via alpha, hold short of runway one six | taxi 2 via A short 16
+runway two, taxi via alpha, hold short of charlie | taxi 2 via A; hold_short @C
+runway two, taxi via alpha, short of one six | taxi 2 via A short 16
+runway two, taxi via alpha, cross runway one six | taxi 2 via A cross 16
+cross runway one six | cross 16
+you're cleared to cross runway one six | cross 16
+cross runway one six without delay | cross 16; expedite
+hold short of runway one six | hold_short 16
+hold short of taxiway bravo | hold_short @B
+hold short of alpha three | hold_short @A3
+hold position | hold_position
+stop | hold_position
+hold there | hold_position
+just hold there for a second | hold_position
+hold your position | hold_position
+continue taxi | continue_taxi
+give way to the regional jet on your right | give_way [give way] <regional jet on your right>
+give way to the american regional jet, then continue taxi | continue_taxi; give_way [give way] <american regional jet>
+follow the delta seven thirty seven | give_way [follow] <delta 737>
+follow the delta 737 off your left, taxi to runway two via alpha | taxi 2 via A; give_way [follow] <delta 737 off your left>
+behind the 737, taxi to runway two via alpha | taxi 2 via A; give_way [follow] <737>
+taxi to runway two via alpha, give way to the american regional jet | taxi 2 via A; give_way [give way] <american regional jet>
+yield to the citation | give_way [give way] <citation>
+let the southwest go by | give_way [give way] <southwest go by>
+you're number three for departure | stand_by #3
+give me two minutes | stand_by [expect 2 minutes]
+expedite | expedite
+no delay | expedite
+expedite your taxi | expedite
+taxi back to the gate | taxi_park
+return to the gate via alpha | taxi_park via A
+taxi to parking via alpha, charlie | taxi_park via A,C
+say your position | say [position]
+where are you | say [position]
+what gate are you going to | say [gate]
+how long until you're ready | say [ready]
+are you ready to taxi | say [ready]
+can you take runway one six | say 16 [able]
+are you able to accept an intersection departure at bravo | say @B [able]
+progressive taxi, turn right next taxiway | exit tail right
+
+# Tower
+runway two, line up and wait | line_up_and_wait 2
+runway two, line up and wait, traffic is a dash eight on a two mile final | line_up_and_wait 2 <traffic is a dash 8 on a 2 mile final>
+runway two, cleared for takeoff | takeoff 2
+runway two, cleared for takeoff, caution wake turbulence | takeoff 2; remark [caution wake turbulence]
+runway two, cleared for takeoff, caution wake turbulence from the departing heavy boeing 767 | takeoff 2; remark [caution wake turbulence from the departing heavy boeing 767]
+caution wake turbulence, heavy boeing 767 departing, runway two, line up and wait | line_up_and_wait 2; remark [caution wake turbulence heavy boeing 767 departing]
+runway two, cleared for immediate takeoff | takeoff 2; expedite
+runway two, cleared for takeoff, no delay | takeoff 2; expedite
+wind three four zero at eight, runway two, cleared for takeoff | takeoff 2
+runway two at alpha three, cleared for takeoff | takeoff 2 @A3
+fly runway heading, runway two, cleared for takeoff | takeoff 2 [runway heading]
+turn left heading three four zero, runway two, cleared for takeoff | takeoff 2 hdg 340
+cancel takeoff clearance | cancel_takeoff
+cancel takeoff clearance, hold position | cancel_takeoff; hold_position
+are you ready for an immediate departure | say [ready]
+can you accept an immediate departure | say [able]
+runway two, cleared to land | land 2
+number two, runway two, cleared to land | land 2 #2
+runway two, cleared to land, traffic is a cessna on a two mile final | land 2 <traffic is a cessna on a 2 mile final>
+cleared for the option, runway two | land 2 [option]
+runway two, cleared touch and go | land 2 [touch and go]
+runway two, cleared low approach | land 2 [low approach]
+continue | continue_approach
+continue approach, number two | continue_approach
+go around | go_around
+go around, traffic on the runway | go_around <traffic on the runway>
+traffic is a dash eight on a two mile final | traffic <traffic is a dash 8 on a 2 mile final>
+traffic, cessna on short final, do you have the traffic in sight | traffic <traffic cessna on short final>
+do you have the traffic in sight | traffic
+turn left at alpha three | exit @A3
+exit at charlie, contact ground point niner | exit @C; contact ground 121.9
+turn left next taxiway, contact ground | exit tail left; contact ground
+turn right next taxiway | exit tail right
+exit left at the next taxiway, contact ground point niner | exit tail left; contact ground 121.9
+exit when able | exit
+clear the runway | exit
+say reason for the go around | say [reason]
+contact departure | contact departure
+contact departure, good day | contact departure
+monitor tower one two one point one | contact tower 121.1
+frequency change approved | remark [frequency change approved]
+
+# To anybody
+radio check | radio_check
+how do you hear me | radio_check
+loud and clear | remark [loud and clear]
+stand by | stand_by
+unable | unable
+roger | roger
+good morning | remark [good morning]
+thank you | remark [thanks]
+have a good flight | remark [thanks]
+say souls on board and fuel remaining | say [souls]; say [fuel]
+say fuel remaining and souls on board | say [fuel]; say [souls]
+say your callsign | say [callsign]
+say aircraft type | say [type]
+say intentions | say [intentions]
+do you require assistance | say [trouble]
+squawk ident | transponder [ident]
+squawk four two three one, contact departure | transponder sq 4231; contact departure
+altimeter two niner niner two | information alt 29.92
+how's the ride | say [ride]
+any weather deviations needed | say [deviation]
+deviation right of course approved, advise when able direct | approve
+low altitude alert, check your altitude immediately | say [check altitude]
+radar contact | remark [radar contact]
+radar contact, five miles west of richmond | remark [radar contact 5 miles west of richmond]
+report clear of the runway | report [clear of the runway]
+
+# Possible pilot deviation
+possible pilot deviation, advise you contact richmond tower at eight zero four, five five five, zero one four two | pilot_deviation Richmond Tower [804-555-0142]
+possible pilot deviation, advise you contact Potomac approach at eight zero four, five five five, zero one four two | pilot_deviation Potomac Approach [804-555-0142]
+possible pilot deviation, contact the tower by phone | pilot_deviation
+possible pilot deviation, i have a phone number for you when you're ready to copy | pilot_deviation
+contact richmond tower at eight zero four five five five zero one four two | pilot_deviation Richmond Tower [804-555-0142]
+
+# To all
+all aircraft, information delta is current | all: information [D]
+everyone stand by | all: stand_by
+attention all aircraft, altimeter two niner niner two | all: information alt 29.92
+all aircraft, runway two is closed | all: 
+all aircraft, taxi to runway two via alpha | ?
+aircraft calling ground, say again | all: say_again
+station calling, say again | all: say_again
+who was that | all: say_again
+
+# What must not be taken for something else
+square dance | ?
+runway two, cleared for | ?
+taxi to | ?
+runway two, cleared for takeoff, hold short of runway two | ?
+cross runway one six, hold short of runway one six | cross 16; hold_short 16
+verify | ?
+
+# Met in the sessions at each position
+amendment to your clearance, maintain four thousand | read_back alt 4000
+hold for release, expect further clearance in one zero minutes | stand_by [expect 10 minutes]
+verify you have the current ATIS | say [atis]
+traffic no factor | remark [no factor]
+stop altitude squawk | remark [stop altitude squawk]
+make short approach | remark [short approach]
+reduce to final approach speed | remark [final approach speed]
+do you have the runway in sight | say [field]
+deviate left as needed | approve
+go around, fly runway heading, climb and maintain three thousand | go_around alt 3000
+are you able to accept an intersection departure | say [able]
+cleared ILS runway two approach | ? cleared for what?
+cleared direct flat rock | ? cleared for what?

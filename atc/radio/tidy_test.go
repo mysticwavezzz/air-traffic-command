@@ -104,7 +104,10 @@ func TestNothingGraveIsLost(t *testing.T) {
 	if r.Status == OK && (len(r.Orders) != 1 || len(r.Orders[0].HoldShort) != 1) {
 		t.Errorf("%+v", r)
 	}
-	for _, s := range []string{"Brickyard 3150, Runway 16, taxi via Charlie Echo, bowl short of runway 20", "Brickyard 3150, fly heading 1", "Brickyard 3150, turn right heading way"} {
+	if r := Parse("Brickyard 3150, Runway 16, taxi via Charlie Echo, bowl short of runway 20", c); r.Status == OK && (len(r.Orders) != 1 || len(r.Orders[0].HoldShort) != 1) {
+		t.Errorf("%+v", r)
+	}
+	for _, s := range []string{"Brickyard 3150, fly heading 1", "Brickyard 3150, turn right heading way"} {
 		if r := Parse(Tidy(s), c); r.Status == OK {
 			t.Errorf("%q: %+v", s, r)
 		}

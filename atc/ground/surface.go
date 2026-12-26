@@ -70,6 +70,13 @@ type Aircraft struct {
 	Heading  float64  `json:"heading_true"`
 	Held     bool     `json:"held,omitempty"` // told to hold position
 
+	// Yield is the aircraft that it was told to wait for or to follow, and
+	// HoldAt the taxiway that it was told to hold short of.
+	Yield      string    `json:"yield,omitempty"`
+	YieldSince time.Time `json:"yield_since,omitzero"`
+	HoldAt     string    `json:"hold_at,omitempty"`
+	Hurry      bool      `json:"hurry,omitempty"` // told to expedite
+
 	// MaxTaxi is how fast the crew taxis, in feet per second.
 	MaxTaxi float64 `json:"max_taxi_fps"`
 	// Grants holds the runways the aircraft may enter, and why.
@@ -401,7 +408,7 @@ func (s *Surface) Taxi(callsign, to string, opt Options) (Route, error) {
 	} else {
 		a.Path, a.Along = r.Nodes, 0
 	}
-	a.Leg, a.Held = 0, false
+	a.Leg, a.Held, a.Yield, a.HoldAt, a.Hurry = 0, false, "", "", false
 	clear(a.Grants)
 	for _, rwy := range s.occupying(a) {
 		a.Grants[rwy] = Vacate // it is on one already and may leave it
@@ -458,7 +465,9 @@ func (s *Surface) HoldPosition(callsign string, hold bool) error {
 	}
 	switch a.Phase {
 	case Taxiing, HoldShort, Pushing, LinedUp:
-		a.Held = hold
+		if a.Held = hold; !hold {
+			a.HoldAt = ""
+		}
 		return nil
 	}
 	return ErrWrongPhase
@@ -781,6 +790,9 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 		return math.Sqrt(v*v + 2*0.8*landingBrake*max(0, left))
 	}
 	v := a.MaxTaxi
+	if a.Hurry {
+		v *= 1.25
+	}
 	if e.Kind == facility.EdgeRamp {
 		v = rampSpeed
 		if a.Around != "" && math.Abs(a.AroundSide-a.Aside) > 20 {
@@ -834,7 +846,13 @@ func (s *Surface) stopDistance(a *Aircraft) (dist float64, reason, by string) {
 		return dist, reason, by
 	}
 	if gap, who := s.traffic(a); gap < dist {
-		return gap, "traffic", who
+		dist, reason, by = gap, "traffic", who
+	}
+	if gap := s.shortOfTaxiway(a); gap < dist {
+		dist, reason, by = gap, "told", a.HoldAt
+	}
+	if gap := s.waits(a); gap < dist {
+		dist, reason, by = gap, "traffic", a.Yield
 	}
 	return dist, reason, by
 }
@@ -1155,6 +1173,9 @@ func (s *Surface) toNode(o *Aircraft, j int) float64 {
 // yields reports whether a gives way to o where their paths meet, m feet
 // ahead of a.
 func (s *Surface) yields(a, o *Aircraft, m float64) bool {
+	if a.Yield == o.Callsign || o.Yield == a.Callsign {
+		return a.Yield == o.Callsign // somebody has said who goes first
+	}
 	n := a.Path[a.Leg+1]
 	d := -a.Along
 	for i := a.Leg; i+1 < len(a.Path); i++ {

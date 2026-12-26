@@ -29,6 +29,7 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 			}
 			continue
 		}
+		traffic := o.Traffic
 		o.Wind, o.Traffic, o.Sequence = "", "", 0
 		switch o.Kind {
 		case order.ReadbackCorrect:
@@ -43,8 +44,21 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 			parts = append(parts, pick(r, "holding position", "hold position"))
 		case order.GoAround:
 			parts = append(parts, pick(r, "going around", "go around"))
+			if o.Altitude > 0 {
+				parts = append(parts, order.Written.Phrase(order.Order{Kind: order.GoAround, Altitude: o.Altitude})[len("go around, "):])
+			}
 		case order.Push:
 			parts = append(parts, pick(r, "pushback approved", "push approved"))
+		case order.GiveWay:
+			parts = append(parts, map[bool]string{true: "follow", false: "give way to"}[o.Text == "follow"]+" the "+traffic)
+		case order.Expedite:
+			parts = append(parts, pick(r, "expediting", "no delay"))
+		case order.Exit:
+			if o.At == "" {
+				parts = append(parts, pick(r, "next taxiway", "next one off")+map[bool]string{true: " on the " + o.Tail}[o.Tail != ""])
+			} else {
+				parts = append(parts, order.Written.Phrase(o))
+			}
 		case order.Unable, order.Approve, order.Roger:
 			parts = append(parts, "roger")
 		case order.Information:
@@ -68,7 +82,11 @@ func (c *Crew) Readback(name string, orders []order.Order, r *rand.Rand) string 
 					to = o.Frequency
 				}
 			}
-			parts = append(parts, strings.TrimSpace(pick(r, "over to ", "")+to))
+			over := pick(r, "over to ", "")
+			if o.Frequency == "" {
+				over = "over to " // the bare name says nothing
+			}
+			parts = append(parts, strings.TrimSpace(over+to))
 			if r.Float64() < 0.25+0.4*c.Traits.Chatty {
 				bye = pick(r, "good day", "so long", "have a good one")
 			}

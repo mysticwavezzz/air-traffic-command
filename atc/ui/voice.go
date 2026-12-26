@@ -413,19 +413,7 @@ func (s *Server) onPhone(id int, text string) (bool, string) {
 	case c.State != coord.Talking:
 		return false, "that call is " + string(c.State)
 	}
-	said := " " + strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return r < 'a' || r > 'z' }), " ") + " "
-	has := func(words ...string) bool {
-		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(said, " "+w+" ") })
-	}
-	outcome := ""
-	switch {
-	case has("unable", "denied", "disapproved", "not approved", "negative"):
-		outcome = "denied"
-	case has("approved", "approve"):
-		outcome = "approved"
-	case has("roger", "noted"):
-		outcome = "noted"
-	}
+	outcome := engine.OnPhone(text)
 	// Only the position that was called decides.
 	if outcome != "noted" && g.Board.Staff(g.Board.Working(c.To)) != g.Player {
 		outcome = ""

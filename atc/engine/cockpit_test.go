@@ -240,13 +240,13 @@ func TestSlips(t *testing.T) {
 				continue
 			}
 			told++
-			if _, _, err := s.Say("player", policy.RoleController, "American one twenty three, possible pilot deviation, advise you contact Potomac approach", 1); err != nil {
+			if _, _, err := s.Say("player", policy.RoleController, "American one twenty three, possible pilot deviation, advise you contact Potomac approach at eight zero four, five five five, zero one four two", 1); err != nil {
 				t.Fatal(err)
 			}
-			for range 20 {
+			for range 40 {
 				s.Step()
 			}
-			if !d.Notified || !said(s, "copied the number") {
+			if !d.Notified || !said(s, "804-555-0142, we'll call") {
 				t.Errorf("seed %d: the crew was not told", seed)
 			}
 		}

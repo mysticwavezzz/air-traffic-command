@@ -23,6 +23,8 @@ const (
 
 // Result is the interpretation of one transmission.
 type Result struct {
+	// Ask is what the crew asks if it is not only to be said again.
+	Ask        string        `json:"ask,omitempty"`
 	Status     Status        `json:"status"`
 	Callsign   string        `json:"callsign,omitempty"`
 	Orders     []order.Order `json:"orders,omitempty"`
@@ -32,6 +34,8 @@ type Result struct {
 	// Rest is what was said after the callsign, for another interpreter to
 	// try if this one did not understand it.
 	Rest string `json:"rest,omitempty"`
+	// Skipped are the words that nothing was made of.
+	Skipped []string `json:"-"`
 }
 
 // Context is what the listener knows that helps to understand a call.
@@ -65,6 +69,15 @@ type parser struct {
 	at       string
 	seq      int
 	roger    bool
+
+	// Of a transmission about a readback: what was to be put right, whether
+	// any value for it was said, and where the words begin.
+	fix    *order.Order
+	fixed  bool
+	from   int
+	shorts []string // taxiways that a taxi clearance says to hold short of
+	polite bool     // "good morning", "thank you"
+	yes    bool     // "affirmative"
 }
 
 // Parse interprets a controller's transmission.
@@ -102,7 +115,7 @@ func Parse(s string, ctx Context) Result {
 		return r
 	}
 
-	p := parser{ws: ws[m.used:], ctx: ctx}
+	p := parser{ws: joined(ws[m.used:]), ctx: ctx}
 	if i := slices.IndexFunc(p.ws, func(w word) bool { return w.text == "correction" }); i > 0 {
 		if whole := mend(p.ws, i); whole != nil {
 			p.ws = whole
@@ -114,14 +127,31 @@ func Parse(s string, ctx Context) Result {
 		case "correction":
 			p.i = i + 1
 		case "disregard":
-			if i == len(p.ws)-1 || p.has(i, "disregard", "that") {
+			if i > 0 && (i == len(p.ws)-1 || p.has(i, "disregard", "that")) {
 				r.Status, r.Reason = Cancel, "disregarded"
 				return r
 			}
 		}
 	}
 	corrected := p.i > 0 || len(p.ws) > 0 && (p.ws[0].text == "negative")
+	p.from = p.i
 	p.run()
+	corrected = corrected || p.fix != nil && p.fix.Kind == order.ReadbackIncorrect
+	r.Skipped = p.skipped
+	if len(p.orders) == 0 && len(p.skipped) == 0 && p.err == "" {
+		switch {
+		case p.yes:
+			p.orders = []order.Order{{Kind: order.ReadbackCorrect, Text: "affirmative"}}
+		case p.polite:
+			said := "thanks"
+			for _, w := range []string{"morning", "afternoon", "evening"} {
+				if strings.HasPrefix(strings.Join(text(p.ws[p.from:]), " "), "good "+w) {
+					said = "good " + w
+				}
+			}
+			p.orders = []order.Order{{Kind: order.Remark, Text: said}}
+		}
+	}
 	if p.roger && len(p.orders) == 0 && len(p.skipped) == 0 && p.err == "" {
 		p.orders = []order.Order{{Kind: order.Roger}}
 	}
@@ -191,6 +221,9 @@ var grave = []string{"short", "hold", "cross", "stop", "cancel", "not", "negativ
 // goesOn are the words that may come after a "continue" that stands alone.
 var goesOn = []string{"runway", "inbound", "number", "traffic", "wind", "expect", "straight", "caution", "you", "for"}
 
+// onto are the words before a runway that somebody else is on.
+var onto = []string{"on", "the", "departing", "crossing", "clearing", "vacating", "of", "from"}
+
 // contradiction returns why the orders of one transmission cannot all be
 // meant.
 func contradiction(os []order.Order) string {
@@ -229,15 +262,45 @@ func (p *parser) has(i int, seq ...string) bool {
 	return true
 }
 
-// take consumes one of the given phrases if it comes next.
+// joined writes "read back" as one word, as it is in every phrase here.
+func joined(ws []word) []word {
+	var out []word
+	for i := 0; i < len(ws); i++ {
+		if i+1 < len(ws) && ws[i].text == "read" && ws[i+1].text == "back" {
+			out = append(out, word{text: "readback"})
+			i++
+			continue
+		}
+		out = append(out, ws[i])
+	}
+	return out
+}
+
+// take consumes one of the given phrases if it comes next, the longest one.
 func (p *parser) take(phrases ...string) bool {
+	most := 0
 	for _, ph := range phrases {
-		if f := strings.Fields(ph); p.has(p.i, f...) {
-			p.i += len(f)
+		if len(ph) > most && p.starts(ph) {
+			if n := strings.Count(ph, " ") + 1; n > most {
+				most = n
+			}
+		}
+	}
+	p.i += most
+	return most > 0
+}
+
+// starts reports whether a phrase comes next.
+func (p *parser) starts(ph string) bool {
+	for i := p.i; ; i++ {
+		w, rest, more := strings.Cut(ph, " ")
+		if i >= len(p.ws) || p.ws[i].text != w {
+			return false
+		}
+		if ph = rest; !more {
 			return true
 		}
 	}
-	return false
 }
 
 func (p *parser) skipFiller() {
@@ -349,8 +412,13 @@ func (p *parser) route(o *order.Order) {
 			if r, ok := p.runwayID(); ok {
 				o.Cross = append(o.Cross, r)
 			}
-		case p.take("hold short of runway", "hold short runway", "holding short of runway", "hold short of"):
-			if r, ok := p.runwayID(); ok {
+		case p.take("hold short of runway", "hold short runway", "holding short of runway", "hold short of", "hold short", "short of runway", "short runway", "short of"):
+			p.take("taxiway")
+			if p.i < len(p.ws) && p.ws[p.i].letter != "" {
+				if t := p.taxiway(); t != "" {
+					p.shorts = append(p.shorts, t)
+				}
+			} else if r, ok := p.runwayID(); ok {
 				o.HoldShort = append(o.HoldShort, r)
 			}
 		case p.ws[p.i].text == "a" && p.i+1 < len(p.ws) && !p.ws[p.i+1].digit && p.ws[p.i+1].letter == "" && !filler[p.ws[p.i+1].text] && len(o.Via) > 0:
@@ -360,6 +428,8 @@ func (p *parser) route(o *order.Order) {
 				o.Via = append(o.Via, t)
 			}
 		case p.take("via", "taxiway", "taxiways", "and", "then", "on"):
+		case !filler[p.ws[p.i].text] && (p.has(p.i+1, "short", "of") || p.has(p.i+1, "short", "runway")): // "bowl short of runway two zero"
+			p.i++
 		default:
 			if len(o.Via) == 0 && !p.instructionNext() && !filler[p.ws[p.i].text] {
 				p.fail("the route was not heard")
@@ -437,11 +507,14 @@ func (p *parser) altitude() int {
 func (p *parser) run() {
 	for p.i < len(p.ws) && p.err == "" {
 		switch {
-		case p.take("possible pilot deviation"):
-			p.add(order.Order{Kind: order.PilotDeviation})
-			p.i = len(p.ws)
-		case p.take("approved as requested", "deviation approved", "deviations approved", "deviation right approved", "deviation left approved",
-			"request approved", "cleared to deviate", "approved"):
+		case p.take("possible pilot deviation", "possible deviation", "pilot deviation"):
+			p.brasher()
+		case p.i == p.from && (p.has(p.i, "i", "have", "a", "number") || p.has(p.i, "i", "have", "a", "phone")):
+			p.brasher()
+		case p.extra():
+		case p.take("approved as requested", "deviation approved", "deviations approved", "deviation right approved", "deviation left approved", "deviation right of course approved", "deviation left of course approved", "deviation left and right of course approved", "deviations right of course approved", "deviations left of course approved", "deviation right and left of course approved", "deviations left and right approved",
+			"deviate left as needed", "deviate right as needed", "deviate as needed", "deviate as necessary", "deviations approved as needed", "deviate left and right as needed", "deviate right of course as needed", "deviate left of course as needed",
+			"deviate left of course", "deviate right of course", "deviate left", "deviate right", "request approved", "cleared to deviate", "approved"):
 			p.add(order.Order{Kind: order.Approve})
 			p.i = len(p.ws) // how far and until when is up to the crew
 		case p.take("expect"):
@@ -458,7 +531,9 @@ func (p *parser) run() {
 			}
 		case p.take("roger"):
 			p.roger = true
-		case p.take("negative", "affirmative", "correction"):
+		case p.take("affirmative"):
+			p.yes = true
+		case p.take("negative", "correction"):
 		case p.take("disregard"):
 		case p.take("wind"):
 			start := p.i
@@ -470,7 +545,7 @@ func (p *parser) run() {
 		case p.take("traffic"):
 			// Anything up to the next instruction describes the traffic.
 			start := p.i
-			for p.i < len(p.ws) && !p.instructionNext() {
+			for p.i < len(p.ws) && (!p.instructionNext() || p.has(p.i, "runway") && p.i > start && slices.Contains(onto, p.ws[p.i-1].text)) {
 				p.i++
 			}
 			p.traffic = "traffic " + strings.Join(text(p.ws[start:p.i]), " ")
@@ -490,7 +565,8 @@ func (p *parser) run() {
 			p.add(order.Order{Kind: order.Push, Tail: p.tail()})
 		case p.take("cancel takeoff clearance", "cancel take off clearance", "cancel takeoff", "abort takeoff"):
 			p.add(order.Order{Kind: order.CancelTakeoff})
-		case p.take("cleared for takeoff", "cleared for take off", "clear for takeoff", "cleared takeoff", "cleared for the takeoff"):
+		case p.take("cleared for immediate takeoff", "cleared for an immediate takeoff", "cleared immediate takeoff", "cleared for immediate take off", "cleared for takeoff", "cleared for take off", "cleared for departure", "clear for takeoff", "cleared takeoff", "cleared for the takeoff"):
+			quick := p.ws[p.i-2].text == "immediate"
 			r, at := p.useRunway("takeoff clearance")
 			o := order.Order{Kind: order.Takeoff, Runway: r, At: at, Wind: p.wind}
 			if n := len(p.orders); n > 0 && p.orders[n-1].Kind == order.Radar {
@@ -502,6 +578,9 @@ func (p *parser) run() {
 			}
 			p.add(o)
 			p.wind = ""
+			if quick {
+				p.add(order.Order{Kind: order.Expedite})
+			}
 		case p.take("line up and wait", "lineup and wait", "line up wait", "position and hold"):
 			r, at := p.useRunway("line up")
 			if p.traffic == "" {
@@ -510,7 +589,7 @@ func (p *parser) run() {
 					p.i++
 				}
 				if strings.Contains(strings.Join(text(p.ws[start:p.i]), " "), "final") {
-					p.traffic = "traffic " + strings.Join(text(p.ws[start:p.i]), " ")
+					p.traffic = "traffic " + strings.TrimPrefix(strings.Join(text(p.ws[start:p.i]), " "), "traffic ")
 				} else {
 					p.i = start
 				}
@@ -527,6 +606,11 @@ func (p *parser) run() {
 			p.clearance()
 		case p.take("go around"):
 			p.add(order.Order{Kind: order.GoAround})
+		case len(p.orders) > 0 && p.orders[len(p.orders)-1].Kind == order.GoAround && p.take("climb and maintain", "climb maintain", "climb to", "maintain", "climb"):
+			// The altitude goes with it: "go around, climb and maintain two thousand".
+			if a := p.altitude(); a > 0 {
+				p.orders[len(p.orders)-1].Altitude = a
+			}
 		case p.take("fly runway heading", "runway heading"):
 			p.straight = true
 		case p.take("fly heading", "turn left heading", "turn right heading"):
@@ -552,6 +636,7 @@ func (p *parser) run() {
 			p.add(order.Order{Kind: order.ContinueApch})
 		case p.take("taxi"):
 			p.skipFiller()
+			p.take("out", "over", "back", "out to", "over to", "down to", "back to", "out to the", "over to the")
 			if p.take("runway") {
 				p.runwayName()
 			}
@@ -564,11 +649,8 @@ func (p *parser) run() {
 			p.add(o)
 		case p.take("hold position", "stop"):
 			p.add(order.Order{Kind: order.HoldPosition})
-		case p.take("hold short of runway", "hold short runway", "hold short of", "hold short"):
-			p.skipFiller()
-			if r, ok := p.runwayID(); ok {
-				p.add(order.Order{Kind: order.HoldShort, Runway: r})
-			}
+		case p.take("hold short of runway", "hold short runway", "hold short of", "hold short", "short of runway", "short of"):
+			p.shortOf()
 		case p.take("cross runway", "cross"):
 			if r, ok := p.runwayID(); ok {
 				o := order.Order{Kind: order.Cross, Runway: r}
@@ -578,7 +660,7 @@ func (p *parser) run() {
 				p.add(o)
 			}
 		case p.take("turn left at", "turn right at", "turn left on", "turn right on", "exit at", "exit on", "exit left at",
-			"exit right at", "next left at", "turn left", "turn right", "exit"):
+			"exit right at", "next left at", "turn left", "turn right", "exit left on", "exit right on", "exit left", "exit right", "exit", "left on", "right on", "left at", "right at"):
 			p.take("taxiway")
 			if t := p.taxiway(); t != "" {
 				p.add(order.Order{Kind: order.Exit, At: t})
@@ -661,6 +743,19 @@ func (p *parser) run() {
 			p.i++
 		}
 	}
+	p.puts()
+	for _, t := range p.shorts {
+		p.add(order.Order{Kind: order.HoldShort, At: t})
+	}
+	if p.traffic != "" && p.err == "" {
+		if n := len(p.orders); n > 0 {
+			p.orders[n-1].Traffic = p.traffic
+		} else {
+			p.add(order.Order{Kind: order.Traffic, Traffic: p.traffic})
+		}
+	}
+	// Whom to wait for comes after where to go, and how fast after both.
+	slices.SortStableFunc(p.orders, func(a, b order.Order) int { return later(a) - later(b) })
 	if p.seq > 0 && p.err == "" {
 		// A place in the sequence is something to wait for. With a landing
 		// clearance it is part of that.
@@ -676,6 +771,18 @@ func (p *parser) run() {
 	if p.runway != "" && p.err == "" && len(p.orders) == 0 {
 		p.fail("runway %s, and then what?", p.runway)
 	}
+}
+
+func later(o order.Order) int {
+	switch o.Kind {
+	case order.GiveWay:
+		return 1
+	case order.Expedite, order.Report:
+		return 2
+	case order.Remark:
+		return 3
+	}
+	return 0
 }
 
 func windText(ws []word) string {
@@ -697,8 +804,22 @@ func windText(ws []word) string {
 	return strings.Join(out, " ")
 }
 
+// shortOf reads what is to be held short of: a runway or a taxiway.
+func (p *parser) shortOf() {
+	p.skipFiller()
+	if p.i < len(p.ws) && p.ws[p.i].letter != "" {
+		if t := p.taxiway(); t != "" {
+			p.add(order.Order{Kind: order.HoldShort, At: t})
+		}
+	} else if r, ok := p.runwayID(); ok {
+		p.add(order.Order{Kind: order.HoldShort, Runway: r})
+	}
+}
+
 func (p *parser) instructionNext() bool {
-	for _, s := range [][]string{{"runway"}, {"line", "up"}, {"cleared"}, {"hold"}, {"cross"}, {"contact"}, {"taxi"}, {"go", "around"}, {"wind"}, {"number"}, {"stand", "by"}, {"standby"}, {"expect"}} {
+	for _, s := range [][]string{{"runway"}, {"line", "up"}, {"cleared"}, {"hold"}, {"cross"}, {"contact"}, {"taxi"}, {"go", "around"}, {"wind"}, {"number"}, {"stand", "by"}, {"standby"}, {"expect"},
+		{"give", "way"}, {"follow"}, {"behind"}, {"caution"}, {"continue"}, {"monitor"}, {"squawk"}, {"altimeter"}, {"fly"}, {"turn"}, {"advise"}, {"report"}, {"expedite"}, {"do", "you"},
+		{"readback"}, {"push"}, {"pushback"}, {"exit"}, {"say"}, {"no", "delay"}, {"have", "a"}, {"thanks"}, {"thank"}} {
 		if p.has(p.i, s...) {
 			return true
 		}
@@ -707,6 +828,16 @@ func (p *parser) instructionNext() bool {
 }
 
 func (p *parser) contact() {
+	was := p.i // a telephone number has more digits than a frequency
+	if st := p.station(); st != "" {
+		p.i += len(strings.Fields(st))
+		if n := p.deviation(); n != "" {
+			p.i = len(p.ws)
+			p.add(order.Order{Kind: order.PilotDeviation, Position: st, Text: n})
+			return
+		}
+	}
+	p.i = was
 	o := order.Order{Kind: order.Contact}
 	names := []struct{ said, pos string }{{"ground", "ground"}, {"tower", "tower"}, {"departure", "departure"}, {"approach", "approach"},
 		{"clearance delivery", "clearance"}, {"clearance", "clearance"}, {"center", "center"}, {"potomac", "departure"}}
@@ -768,7 +899,11 @@ func (p *parser) clearance() {
 	o := order.Order{Kind: order.ClearIFR}
 	var dest []string
 	// "Cleared for kickoff" is a takeoff clearance that was not heard well.
-	if p.has(p.i, "for") || p.runway != "" {
+	// An approach is the radar controller's to clear for.
+	if p.has(p.i, "for") || p.has(p.i, "direct") || p.runway != "" || len(p.ws) > p.i && p.ws[p.i].text != "to" && slices.ContainsFunc(p.ws[p.i:], func(w word) bool { return w.text == "approach" }) &&
+		slices.ContainsFunc(p.ws[p.i:min(p.i+2, len(p.ws))], func(w word) bool {
+			return slices.Contains([]string{"ils", "visual", "rnav", "rnp", "gps", "localizer", "vor", "i", "r", "straight", "approach", "contact"}, w.text)
+		}) {
 		p.fail("cleared for what?")
 		return
 	}

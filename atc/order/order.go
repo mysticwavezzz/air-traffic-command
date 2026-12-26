@@ -13,6 +13,10 @@ import (
 
 type Kind string
 
+// Number is the telephone of every facility. It is one of those set aside for
+// fiction.
+const Number = "804-555-0142"
+
 // RunwayHeading is the text of a takeoff clearance that says so.
 const RunwayHeading = "runway heading"
 
@@ -46,6 +50,20 @@ const (
 	Information     Kind = "information"     // Text is the letter of the ATIS that is current; Altimeter alone gives only that
 	PilotDeviation  Kind = "pilot_deviation" // tells the crew to call the facility
 	Radar           Kind = "radar"           // Text holds a command for the airborne simulation
+
+	// About a readback. ReadbackIncorrect has the values that were wrong or
+	// missing, if they were said, and ReadBack asks for it once more: Text is
+	// the part that is wanted.
+	ReadbackIncorrect Kind = "readback_incorrect"
+	ReadBack          Kind = "read_back"
+	Disregard         Kind = "disregard" // what was said last
+
+	GiveWay    Kind = "give_way" // Text is "give way" or "follow", and Traffic who to
+	Traffic    Kind = "traffic"  // tells of Traffic and nothing else
+	Report     Kind = "report"   // the crew is to call when Text
+	Expedite   Kind = "expedite"
+	RadioCheck Kind = "radio_check"
+	Remark     Kind = "remark" // Text is something that needs no more than an answer
 )
 
 // Order is one instruction to one aircraft. Only the fields its kind uses
@@ -64,7 +82,7 @@ type Order struct {
 	Position   string   `json:"position,omitempty"` // the position to contact: ground, tower, ...
 	Heading    int      `json:"heading,omitempty"`
 	Procedure  string   `json:"procedure,omitempty"` // SID
-	Tail       string   `json:"tail,omitempty"`      // where it points after a pushback
+	Tail       string   `json:"tail,omitempty"`      // where it points after a pushback, or the side of an exit
 	Text       string   `json:"text,omitempty"`
 	Altimeter  string   `json:"altimeter,omitempty"`
 	Wind       string   `json:"wind,omitempty"`
@@ -75,7 +93,85 @@ type Order struct {
 }
 
 // Asks are the questions to a crew, as they are said.
-var Asks = map[string]string{"fuel": "fuel remaining", "souls": "souls on board", "intentions": "intentions", "conditions": "flight conditions", "gate": "gate number", "atis": "which information you have"}
+var Asks = map[string]string{"fuel": "fuel remaining", "souls": "souls on board", "intentions": "intentions", "conditions": "flight conditions", "gate": "gate number", "atis": "which information you have",
+	"position": "position", "copy": "when ready to copy", "ready": "when ready", "able": "if able", "ride": "ride conditions", "deviation": "if you need to deviate", "destination": "destination",
+	"type": "type aircraft", "callsign": "callsign", "heading": "heading", "speed": "airspeed", "trouble": "nature of the emergency", "reason": "reason", "request": "request", "check altitude": "altitude, low altitude alert"}
+
+// Aside reports whether an order changes nothing that the crew was told to do
+// before.
+func (o Order) Aside() bool {
+	switch o.Kind {
+	case ReadbackCorrect, ReadbackIncorrect, ReadBack, Disregard, SayAgain, Say, StandBy, Unable, Approve, Roger, Transponder, Information, PilotDeviation,
+		GiveWay, Traffic, Report, Expedite, RadioCheck, Remark:
+		return true
+	}
+	return false
+}
+
+// Items reports whether an order about a readback has any of the values.
+func (o Order) Items() bool {
+	return o.Runway != "" || o.Squawk != "" || o.Frequency != "" || o.Altitude > 0 || o.Procedure != "" || len(o.Via)+len(o.HoldShort)+len(o.Cross) > 0
+}
+
+// Amend puts the values of a correction into an order that they belong to, and
+// returns those that are left.
+func (o *Order) Amend(fix Order) Order {
+	o.Via, o.HoldShort, o.Cross = slices.Clone(o.Via), slices.Clone(o.HoldShort), slices.Clone(o.Cross)
+	switch o.Kind {
+	case ClearIFR, ClearVFR:
+		if fix.Squawk != "" {
+			o.Squawk, fix.Squawk = fix.Squawk, ""
+		}
+		if fix.Frequency != "" {
+			o.Frequency, fix.Frequency = fix.Frequency, ""
+		}
+		if fix.Altitude > 0 {
+			o.Altitude, fix.Altitude = fix.Altitude, 0
+		}
+		if fix.Procedure != "" {
+			o.Procedure, fix.Procedure = fix.Procedure, ""
+		}
+	case Contact:
+		if fix.Frequency != "" {
+			o.Frequency, fix.Frequency = fix.Frequency, ""
+		}
+	case Transponder:
+		if fix.Squawk != "" {
+			o.Squawk, fix.Squawk = fix.Squawk, ""
+		}
+	case Taxi, TaxiPark:
+		if len(fix.Via) > 0 {
+			o.Via, fix.Via = fix.Via, nil
+		}
+		for _, r := range fix.HoldShort {
+			if !slices.Contains(o.HoldShort, r) {
+				o.HoldShort = append(o.HoldShort, r)
+			}
+			o.Cross = slices.DeleteFunc(o.Cross, func(x string) bool { return x == r })
+		}
+		for _, r := range fix.Cross {
+			if !slices.Contains(o.Cross, r) {
+				o.Cross = append(o.Cross, r)
+			}
+			o.HoldShort = slices.DeleteFunc(o.HoldShort, func(x string) bool { return x == r })
+		}
+		fix.HoldShort, fix.Cross = nil, nil
+		if fix.Runway != "" && o.Kind == Taxi {
+			o.Runway, o.At, fix.Runway, fix.At = fix.Runway, fix.At, "", ""
+		}
+	case Takeoff, LineUp, Land, Cross:
+		if fix.Runway != "" {
+			o.Runway, fix.Runway = fix.Runway, ""
+		}
+	case HoldShort:
+		if fix.Runway != "" {
+			o.Runway, fix.Runway = fix.Runway, ""
+		} else if len(fix.HoldShort) > 0 {
+			o.Runway, fix.HoldShort = fix.HoldShort[0], fix.HoldShort[1:]
+		}
+	}
+	return fix
+}
 
 // Safety reports whether an order has to be read back: anything about a
 // runway, and the items of a clearance.
@@ -203,6 +299,9 @@ func (st Style) runway(r string) string {
 }
 
 func (st Style) runwayAt(o Order) string {
+	if o.Runway == "" {
+		return "" // left out of a readback
+	}
 	s := st.runway(o.Runway)
 	if o.At != "" {
 		s += " at " + st.spell(o.At)
@@ -213,7 +312,11 @@ func (st Style) runwayAt(o Order) string {
 // Phrase puts an order into the words a controller uses.
 func (st Style) Phrase(o Order) string {
 	var p []string
-	add := func(format string, a ...any) { p = append(p, fmt.Sprintf(format, a...)) }
+	add := func(format string, a ...any) {
+		if s := fmt.Sprintf(format, a...); s != "" {
+			p = append(p, s)
+		}
+	}
 	route := func() {
 		if len(o.Via) > 0 {
 			add("via %s", st.list(o.Via))
@@ -287,7 +390,11 @@ func (st Style) Phrase(o Order) string {
 	case Continue:
 		add("continue taxi")
 	case HoldShort:
-		add("hold short of %s", st.runway(o.Runway))
+		if o.Runway == "" {
+			add("hold short of taxiway %s", st.spell(o.At))
+		} else {
+			add("hold short of %s", st.runway(o.Runway))
+		}
 	case Cross:
 		add("cross %s", st.runwayAt(o))
 	case LineUp:
@@ -313,20 +420,74 @@ func (st Style) Phrase(o Order) string {
 		if o.Wind != "" {
 			add("wind %s", o.Wind)
 		}
-		add("%s", st.runway(o.Runway))
+		if o.Runway != "" {
+			add("%s", st.runway(o.Runway))
+		}
 		add("cleared to land")
 	case ContinueApch:
 		add("continue")
 	case GoAround:
 		add("go around")
+		if o.Altitude > 0 {
+			add("climb and maintain %s", st.altitude(o.Altitude))
+		}
 	case Exit:
-		add("exit at %s", st.spell(o.At))
+		switch {
+		case o.At != "":
+			add("exit at %s", st.spell(o.At))
+		case o.Tail != "":
+			add("next taxiway on the %s", o.Tail)
+		default:
+			add("next taxiway")
+		}
 	case Contact:
 		if o.Frequency != "" {
 			add("contact %s %s", o.Position, st.spell(o.Frequency))
 		} else {
 			add("contact %s", o.Position)
 		}
+	case ReadbackIncorrect, ReadBack:
+		if o.Kind == ReadbackIncorrect {
+			add("negative")
+		} else if !o.Items() {
+			add("read back %s", map[bool]string{true: "all of it", false: o.Text}[o.Text == "" || o.Text == "everything"])
+		} else {
+			add("verify")
+		}
+		if o.Runway != "" {
+			add("%s", st.runwayAt(o))
+		}
+		if o.Procedure != "" {
+			add("%s departure", o.Procedure)
+		}
+		route()
+		if o.Altitude > 0 {
+			add("maintain %s", st.altitude(o.Altitude))
+		}
+		if o.Frequency != "" {
+			add("frequency %s", st.spell(o.Frequency))
+		}
+		if o.Squawk != "" {
+			add("squawk %s", st.spell(o.Squawk))
+		}
+	case Disregard:
+		add("disregard")
+	case GiveWay:
+		if o.Text == "follow" {
+			add("follow the %s", o.Traffic)
+		} else {
+			add("give way to the %s", o.Traffic)
+		}
+		o.Traffic = ""
+	case Traffic:
+	case Report:
+		add("advise when %s", o.Text)
+	case Expedite:
+		add("expedite")
+	case RadioCheck:
+		add("how do you hear")
+	case Remark:
+		add("%s", o.Text)
 	case SayAgain:
 		add("say again")
 	case Say:
@@ -375,8 +536,10 @@ func (st Style) Phrase(o Order) string {
 	case Roger:
 		add("roger")
 	case PilotDeviation:
-		// The number is one of those set aside for fiction.
-		add("possible pilot deviation, advise you contact %s at 804-555-0142", o.Position)
+		if o.Text == "" {
+			o.Text = Number
+		}
+		add("possible pilot deviation, advise you contact %s at %s", o.Position, o.Text)
 	case Unable:
 		add("unable")
 		if o.Text != "" {

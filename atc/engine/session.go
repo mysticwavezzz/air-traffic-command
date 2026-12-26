@@ -118,7 +118,11 @@ type Flight struct {
 	// wrong is a clearance whose readback was wrong and not corrected.
 	wrong   *order.Clearance
 	wrongAt time.Time
-	missed  string // what they got wrong
+	missed  string        // what they got wrong
+	omitted bool          // they have it right, and only did not say it
+	read    []order.Order // what they read back
+	asks    time.Time     // when they asked what was wrong with it
+	around  string        // why they last went around
 }
 
 // Said is what the flight is called on the radio, as written in a transcript.
@@ -142,7 +146,7 @@ func CallName(callsign, telephony string) string {
 // outside of it.
 // Behavior is raised whenever sessions run differently than before with the
 // same inputs. A shift in progress can only go on with the one it began with.
-const Behavior = 4
+const Behavior = 5
 
 type World interface {
 	// Tick is called at the start of every second.

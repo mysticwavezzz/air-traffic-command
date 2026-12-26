@@ -20,7 +20,7 @@ import (
 // scope lists the orders each kind of position gives.
 var scope = map[string][]order.Kind{
 	"delivery": {order.ClearIFR, order.ClearVFR, order.ReadbackCorrect},
-	"ground": {order.Push, order.Taxi, order.TaxiPark, order.HoldPosition, order.Continue, order.HoldShort, order.Cross,
+	"ground": {order.Exit, order.Push, order.Taxi, order.TaxiPark, order.HoldPosition, order.Continue, order.HoldShort, order.Cross,
 		order.ReadbackCorrect},
 	"tower": {order.LineUp, order.Takeoff, order.CancelTakeoff, order.Land, order.ContinueApch, order.GoAround, order.Exit,
 		order.HoldShort, order.HoldPosition, order.Cross, order.Continue, order.Taxi, order.ReadbackCorrect},
@@ -34,8 +34,7 @@ func (s *Session) inScope(kind string, k order.Kind) bool {
 	if kind == "ground" && s.position("delivery") == "" && (k == order.ClearIFR || k == order.ClearVFR) {
 		return true
 	}
-	switch k {
-	case order.Contact, order.SayAgain, order.Say, order.StandBy, order.Unable, order.Approve, order.Roger, order.PilotDeviation, order.Transponder, order.Information:
+	if k == order.Contact || (order.Order{Kind: k}).Aside() {
 		return true
 	}
 	return slices.Contains(scope[kind], k)
@@ -69,6 +68,9 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if r := s.forLocal(who, text); r != nil {
 		return *r
 	}
+	if r, all := radio.Everybody(text, radio.Context{Taxiways: s.F.Taxiways(), Runways: s.runwayEnds()}); all {
+		return r
+	}
 	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
 	if r.Status == radio.OK {
 		s.sense(&r)
@@ -87,7 +89,8 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		return r
 	}
 	// Not for the surface: the airborne simulation knows radar phraseology.
-	text = radio.TidyFor(text, s.inTheAir(who))
+	ours := s.inTheAir(who)
+	text = radio.TidyFor(radio.Plain(text, ours), ours)
 	if why := radio.Doubt(text, s.inTheAir(who)); why != "" {
 		r.Status, r.Reason, r.Orders = radio.Clarify, why, nil
 		return r
@@ -102,6 +105,33 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 		unsure = !radio.Spoken(text, cs, t.Telephony, cmds)
 	}
 	if unsure || cs == "" || cmds == "" {
+		// It was to one of ours, and it is not a radar instruction.
+		q := radio.Parse(text, radio.Context{Stations: ours, Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
+		if q.Status == radio.OK && !slices.ContainsFunc(q.Orders, func(o order.Order) bool { return !toAnyone(o.Kind) }) {
+			return q
+		}
+		x, flies := s.Air.Target(q.Callsign)
+		if flies && q.Status == radio.OK && q.Orders[0].Kind == order.Contact && len(q.Skipped) == 0 && s.flights[q.Callsign] == nil {
+			// The simulation does not know every name that a facility goes by.
+			if o := s.toSector(who, q.Callsign, text); o != nil {
+				q.Orders = []order.Order{*o}
+			} else {
+				q.Orders = []order.Order{{Kind: order.Radar, Text: map[bool]string{true: "TO", false: "FC"}[q.Orders[0].Position == "tower"]}}
+			}
+			return q
+		}
+		if way, to := radio.Level(text); flies && to > 0 && (way == "climb" && float64(to) < x.Altitude-200 || way == "descend" && float64(to) > x.Altitude+200) {
+			r.Callsign, r.Reason = q.Callsign, fmt.Sprintf("it is at %s and cannot %s to %s", feetSaid(x.Altitude), way, feetSaid(float64(to)))
+			r.Ask = fmt.Sprintf("we're at %s, say again the altitude, ", feetSaid(x.Altitude))
+			r.Status, r.Orders = radio.Clarify, nil
+			return r
+		}
+		if q.Callsign != "" && r.Callsign == "" {
+			r.Callsign, r.Reason = q.Callsign, "not understood"
+			if len(q.Skipped) > 0 {
+				r.Reason += ": " + strings.Join(q.Skipped, " ")
+			}
+		}
 		if r.Reason == "" {
 			r.Reason = "not understood"
 		}
@@ -136,8 +166,14 @@ func (s *Session) sense(r *radio.Result) {
 // air, or returns nil if it is not one.
 func (s *Session) airReply(who, text string, heard float64) *radio.Result {
 	r := radio.Parse(text, radio.Context{Stations: s.inTheAir(who), Heard: heard})
-	if r.Status != radio.OK || len(r.Orders) != 1 || !isAnswer(r.Orders[0].Kind) && !toAnyone(r.Orders[0].Kind) {
-		return nil
+	if r.Status != radio.OK || len(r.Skipped) > 0 {
+		return nil // the airborne simulation may know it
+	}
+	for _, o := range r.Orders {
+		if !toAnyone(o.Kind) || o.Items() && (o.Kind == order.ReadBack || o.Kind == order.ReadbackIncorrect) ||
+			o.Kind == order.Traffic || o.Kind == order.GiveWay || o.Kind == order.Expedite || o.Kind == order.Report && strings.Contains(o.Text, "sight") {
+			return nil // it knows these better
+		}
 	}
 	return &r
 }
@@ -188,6 +224,10 @@ func (s *Session) Say(who string, role policy.Role, text string, heard float64) 
 		return r, nil, nil
 	case radio.Cancel:
 		return r, nil, nil
+	}
+	if r.Callsign == "" { // to all who listen
+		cl := s.broadcast(who, text, r)
+		return r, cl, nil
 	}
 	s.sure = heard
 	cl, err := s.Instruct(who, role, r.Callsign, r.Orders, text)
@@ -246,6 +286,7 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	name := callsign
 	if f != nil {
 		name = f.said()
+		orders = s.puts(f, orders)
 		s.complete(f, orders)
 	}
 	if text == "" {
@@ -345,8 +386,15 @@ func (s *Session) query(who string, r radio.Result) {
 	cs, ask := r.Callsign, "say again for "
 	if len(r.Candidates) > 0 {
 		cs, ask = r.Candidates[0], "was that for "
+	} else if r.Ask != "" {
+		ask = r.Ask
 	}
 	f := s.flights[cs]
+	if t, ok := s.Air.Target(cs); ok && f == nil && s.Board.Staff(s.radarOf(cs)) == who {
+		s.Channels[s.radarOf(cs)].Add(radio.Transmission{Speaker: radio.PilotReadback, From: cs, To: s.radarOf(cs), Text: ask + CallName(cs, t.Telephony),
+			NotUntil: s.Now().Add(2*time.Second - s.ago)})
+		return
+	}
 	if f == nil || s.Board.Staff(s.Board.Owners[cs]) != who || s.Now().Before(f.LostTill) {
 		return
 	}
@@ -519,7 +567,9 @@ func (s *Session) heard(t radio.Transmission) {
 		return
 	}
 	if t.Speaker == radio.Controller {
-		s.toCrew(t)
+		if t.To != "" { // else it was to all, see broadcast
+			s.toCrew(t)
+		}
 		return
 	}
 	f := s.flights[t.From]
@@ -568,80 +618,7 @@ func (s *Session) heard(t radio.Transmission) {
 
 // toAnyone are what any controller can say to an aircraft, wherever it is.
 func toAnyone(k order.Kind) bool {
-	return k == order.PilotDeviation || k == order.Say || k == order.Transponder
-}
-
-// asked has a crew answer a question from what it knows of its flight.
-func (s *Session) asked(t radio.Transmission) bool {
-	if len(t.Orders) != 1 || t.Orders[0].Kind != order.Say {
-		return false
-	}
-	f, c := s.flights[t.To], s.cockpits[t.To]
-	if f != nil && f.clearance(t.Ref) != nil {
-		cl := f.clearance(t.Ref)
-		cl.Exec, cl.Readback = order.Active, order.ReadbackOK
-		if t.Blocked {
-			cl.Exec, cl.Readback = order.Lost, order.ReadbackNone
-		}
-	}
-	x, inAir := s.Air.Target(t.To)
-	if t.Blocked || f == nil && !inAir || f != nil && s.Now().Before(f.LostTill) {
-		return true
-	}
-	name, typ := "", x.Type
-	if inAir {
-		name = CallName(x.Callsign, x.Telephony)
-	}
-	if f != nil {
-		name, typ = f.said(), f.Type
-	}
-	var text string
-	switch what := t.Orders[0].Text; what {
-	case "fuel":
-		// What is left before the reserve, and the reserve of 45 minutes.
-		left := 180 + int(s.stable(t.To, "fuel")%12)*5
-		if c != nil && x.Dest == s.F.ID {
-			left = max(10, int(c.Fuel)+45)
-		}
-		text = fmt.Sprintf("%d hours %d minutes of fuel", left/60, left/5*5%60)
-		if left < 60 {
-			text = fmt.Sprintf("%d minutes of fuel", left)
-		}
-	case "souls":
-		text = fmt.Sprintf("%d souls on board", souls(typ, s.stable(t.To, "souls")))
-	case "intentions":
-		text = "we'd like to continue as filed"
-		if c != nil && c.Deck.Intention != "" {
-			text = "we intend to " + c.Deck.Intention
-		} else if f != nil && f.Request != "" {
-			text = "we'd like to continue, " + strings.ReplaceAll(string(f.Request), "_", " ")
-		}
-	case "conditions":
-		w := s.Air.Weather()
-		text = "in the clear"
-		if c != nil && c.Weather != "" {
-			text = "in the clear, buildups " + c.Weather
-		} else if inAir && w.CeilingFt > 0 && x.Altitude > float64(w.CeilingFt)+s.F.ElevationFt && x.Altitude < float64(w.CeilingFt)+4000 {
-			text = "in the clouds"
-		}
-	case "atis":
-		text = "we don't have the ATIS yet"
-		if f != nil && f.Crew.ATIS != "" && f.Crew.ATIS != "none" {
-			text, f.Crew.SaidATIS = "we have information "+f.Crew.ATIS, f.Crew.ATIS
-		}
-	case "gate":
-		text = "we don't have a gate yet"
-		if f != nil && f.Stand != "" {
-			text = "we park at " + f.Stand
-			if n := s.F.Node(f.Stand); n != nil && n.Label != "" {
-				text = "gate " + n.Label
-			}
-		}
-	}
-	s.log("pilot.answered", event.SourceSim, "", t.To, map[string]string{"need": "question", "answer": text})
-	s.Channels[t.Channel].Add(radio.Transmission{Speaker: radio.PilotReadback, From: t.To, To: t.From, Text: text + ", " + name,
-		NotUntil: s.Now().Add(2*time.Second - s.ago)})
-	return true
+	return (order.Order{Kind: k}).Aside()
 }
 
 // souls is how many people are on board, by the size of the type.
@@ -665,7 +642,11 @@ func (s *Session) toCrew(t radio.Transmission) {
 	if f != nil && f.asked && !t.Blocked && slices.ContainsFunc(t.Orders, func(o order.Order) bool { return o.Squawk == f.Filed.Squawk && o.Squawk != "" }) {
 		f.Crew.Confirmed = true // that was all it wanted to know about its digital clearance
 	}
-	if s.asked(t) || s.transpond(t) || s.notified(t) || s.airAnswer(t) || f == nil && s.changes(t) {
+	if s.airAnswer(t) {
+		return
+	}
+	also, done := s.chats(&t)
+	if done || f == nil && s.changes(t) {
 		return
 	}
 	if f == nil || t.Orders[0].Kind == order.Radar {
@@ -679,7 +660,7 @@ func (s *Session) toCrew(t radio.Transmission) {
 		}
 		return
 	}
-	if !slices.ContainsFunc(t.Orders, func(o order.Order) bool { return o.Kind != order.Information }) {
+	if len(also) == 0 && !slices.ContainsFunc(t.Orders, func(o order.Order) bool { return o.Kind != order.Information }) {
 		// Information alone takes nothing back that was said before.
 		cl.Exec, cl.Readback = order.Active, order.ReadbackOK
 		text := f.Crew.Readback(f.said(), t.Orders, s.rng)
@@ -715,26 +696,37 @@ func (s *Session) toCrew(t radio.Transmission) {
 		}
 		s.log("clearance.refused", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "reason": a.Unable})
 	default:
-		reply.Text = f.Crew.Readback(f.said(), a.Orders, s.rng)
+		reply.Text = f.Crew.Readback(f.said(), a.Says(), s.rng)
 		if a.Orders[0].Kind == order.Push {
 			if ws := waitsFor[s.heldAtGate(f)]; ws != nil {
 				reply.Text += ", " + ws[int(s.of(f.Callsign, "says why")*float64(len(ws)))]
 			}
 		}
-		if k := a.Orders[0].Kind; k == order.StandBy || k == order.ContinueApch || k == order.Roger {
+		if !slices.ContainsFunc(a.Orders, func(o order.Order) bool {
+			return !o.Aside() && o.Kind != order.ContinueApch || o.Kind == order.Unable || o.Kind == order.Approve || o.Kind == order.ReadbackCorrect
+		}) {
 			f.Request = was // it has been heard, and still stands
 		}
-		if f.dueCl != nil {
-			f.dueCl.Exec = order.Superseded
+		if len(also) > 0 {
+			reply.Text = strings.Join(also, ", ") + ", " + reply.Text
+		}
+		if f.dueCl != nil && slices.ContainsFunc(a.Orders, replaces) {
+			f.dueCl.Exec, f.due = order.Superseded, nil
+		} else if f.dueCl != nil {
+			f.dueCl.Exec = order.Active // it does both
 		}
 		f.Version++
 		cl.Version = f.Version
 		cl.Readback = order.ReadbackOK
-		f.due, f.dueCl = a.Orders, cl
+		f.due, f.dueCl = append(slices.Clone(f.due), a.Orders...), cl
 		f.dueAt = s.Now().Add(time.Minute) // until the readback has been said
-		f.wrong = nil
+		s.settles(f, t)
+		if f.wrong == nil {
+			f.read, f.omitted = a.Orders, a.Left
+		}
 		if a.Wrong != "" {
 			s.metrics.Misheard++
+			f.read, f.omitted = a.Orders, a.Left
 			cl.Readback, f.wrong, f.wrongAt, f.missed = order.ReadbackWrong, cl, s.Now().Add(radio.Duration(cl.Text)), a.Wrong
 			s.log("radio.readback_error", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "what": a.Wrong})
 		}
@@ -742,6 +734,35 @@ func (s *Session) toCrew(t radio.Transmission) {
 			"version": strconv.Itoa(f.Version), "readback": string(cl.Readback)})
 	}
 	s.Channels[t.Channel].Add(reply)
+}
+
+// replaces reports whether an order takes the place of what a crew has read
+// back and not done yet. The others are done as well.
+func replaces(o order.Order) bool {
+	switch o.Kind {
+	case order.Taxi, order.TaxiPark, order.HoldPosition, order.CancelTakeoff, order.GoAround, order.LineUp, order.Takeoff, order.Land, order.ClearIFR, order.ClearVFR, order.Push:
+		return true
+	}
+	return false
+}
+
+// settles ends the matter of a wrong readback if this transmission says the
+// same again, or says that it was right, which is the controller's mistake.
+func (s *Session) settles(f *Flight, t radio.Transmission) {
+	if f.wrong == nil {
+		return
+	}
+	for _, o := range t.Orders {
+		if o.Kind == order.ReadbackCorrect {
+			s.find(policy.Finding{Rule: "readback", Severity: policy.Minor, Text: "a wrong readback was called correct: " + f.missed}, s.Board.Staff(t.From), t.From, f.Callsign, uint64(t.ID))
+			f.wrong = nil
+			return
+		}
+		if slices.ContainsFunc(f.wrong.Orders, func(w order.Order) bool { return w.Kind == o.Kind }) || replaces(o) || o.Kind == order.HoldShort {
+			f.wrong = nil
+			return
+		}
+	}
 }
 
 // radar passes radar instructions to the airborne simulation.
@@ -857,6 +878,9 @@ func (s *Session) view(f *Flight) pilot.View {
 		return v
 	}
 	v.Phase = string(a.Phase)
+	if n := len(a.Path); n > 0 && s.F.Node(a.Path[n-1]).Kind == facility.KindParking && a.Phase != ground.Pushed {
+		v.Back = "" // it is on its way back already
+	}
 	v.Alone = a.Phase == ground.AtStand && s.alone(f)
 	v.Approved = !f.Approved.IsZero()
 	v.Onto = ""

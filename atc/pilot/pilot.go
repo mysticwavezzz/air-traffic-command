@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -478,6 +479,16 @@ type Answer struct {
 	Again  bool          // it did not catch the call
 	Missed bool          // nor notice that it was for them
 	Wrong  string        // what was misheard, for the record; the crew does not know
+	Left   bool          // it was not misheard, only left out of the readback
+	said   []order.Order // the readback, if something is left out of it
+}
+
+// Says is what the crew reads back.
+func (a Answer) Says() []order.Order {
+	if a.said != nil {
+		return a.said
+	}
+	return a.Orders
 }
 
 // errorRate is how often a crew mishears an item, which depends on how busy
@@ -524,6 +535,12 @@ func (c *Crew) Hear(orders []order.Order, v View, check Check, rate float64, r *
 		}
 		a.Orders = append(a.Orders, o)
 	}
+	// Crews also hear everything and do not say all of it.
+	if a.Wrong == "" && r.Float64() < 1.2*p {
+		if said, what := leavesOut(a.Orders, r); what != "" {
+			a.said, a.Wrong, a.Left = said, what+" not read back", true
+		}
+	}
 	for _, o := range a.Orders {
 		c.follow(o, v.Now)
 	}
@@ -569,6 +586,46 @@ func (c *Crew) follow(o order.Order, now time.Time) {
 	case order.HoldShort, order.HoldPosition:
 		c.HoldUntil = now.Add(2 * time.Minute)
 	}
+}
+
+// leavesOut takes one item that has to be read back out of a readback.
+func leavesOut(orders []order.Order, r *rand.Rand) ([]order.Order, string) {
+	out := slices.Clone(orders)
+	for i := range out {
+		o := &out[i]
+		switch o.Kind {
+		case order.ClearIFR, order.ClearVFR:
+			switch n := r.IntN(3); {
+			case n == 0 && o.Squawk != "":
+				o.Squawk = ""
+				return out, "squawk " + orders[i].Squawk
+			case n == 1 && o.Frequency != "":
+				o.Frequency = ""
+				return out, "frequency " + orders[i].Frequency
+			case o.Altitude > 0:
+				o.Altitude = 0
+				return out, "altitude " + strconv.Itoa(orders[i].Altitude)
+			}
+		case order.Taxi:
+			if len(o.HoldShort) > 0 {
+				o.HoldShort = nil
+				return out, "hold short of runway " + strings.Join(orders[i].HoldShort, ", ")
+			}
+			if o.Runway != "" && len(o.Via) > 0 {
+				o.Runway, o.At = "", ""
+				return out, "runway " + orders[i].Runway
+			}
+		case order.HoldShort:
+			if o.Runway != "" {
+				*o = order.Order{Kind: order.Roger}
+				return out, "hold short of runway " + orders[i].Runway
+			}
+		case order.LineUp, order.Takeoff, order.Land:
+			o.Runway, o.At = "", ""
+			return out, "runway " + orders[i].Runway
+		}
+	}
+	return orders, ""
 }
 
 // mishear changes one item of an order and says what, or returns "" if it has

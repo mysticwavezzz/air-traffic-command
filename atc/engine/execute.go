@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -122,7 +123,20 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		if !is(ground.Taxiing, ground.HoldShort, ground.Pushing) {
 			return "we have no taxi clearance"
 		}
+	case order.GiveWay:
+		if a != nil && s.trafficNamed(f, o.Traffic) == nil {
+			return "we don't see that traffic"
+		}
 	case order.HoldShort:
+		if f.Phase == Final {
+			return "we can't land and hold short"
+		}
+		if o.Runway == "" {
+			if a == nil || !is(ground.Taxiing, ground.HoldShort, ground.Pushed) {
+				return "we're not taxiing"
+			}
+			return ""
+		}
 		if r, _ := s.F.Runway(o.Runway); a == nil || r == nil || slices.ContainsFunc(s.Surf.Occupants(r.ID),
 			func(t ground.Token) bool { return t.Callsign == f.Callsign }) {
 			return "we're already on the runway"
@@ -165,6 +179,9 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 			return "we're already rolling"
 		}
 	case order.Land:
+		if o.Text == "low approach" {
+			return "we need a full stop"
+		}
 		if f.Phase != Final {
 			return "we're not on final"
 		}
@@ -373,7 +390,18 @@ func (s *Session) do(f *Flight, o order.Order) error {
 		return s.Surf.HoldPosition(cs, true)
 	case order.Continue:
 		return s.Surf.HoldPosition(cs, false)
+	case order.GiveWay:
+		return s.goesBehind(f, o)
+	case order.Expedite:
+		s.Surf.Expedite(cs)
+		return nil
 	case order.HoldShort:
+		if o.Runway == "" {
+			if err := s.Surf.HoldShortOf(cs, o.At); err != nil {
+				return fmt.Errorf("we don't come to taxiway %s", o.At)
+			}
+			return nil
+		}
 		_ = s.Surf.HoldPosition(cs, false)
 		return s.Surf.Revoke(cs, o.Runway)
 	case order.Cross:
@@ -387,14 +415,18 @@ func (s *Session) do(f *Flight, o order.Order) error {
 	case order.CancelTakeoff:
 		return s.Surf.Revoke(cs, f.Runway)
 	case order.GoAround:
-		return s.goAround(f, "instructed")
+		if err := s.goAround(f, "instructed"); err != nil || o.Altitude == 0 {
+			return err
+		}
+		_, _ = s.Air.Radar(cs, "C"+strconv.Itoa(o.Altitude/100)) // else it climbs to what is published
+		return nil
 	case order.Exit:
 		a := s.Surf.Get(cs)
 		if a == nil {
 			return nil // still in the air; it is looked at again on landing
 		}
-		if a.Phase == ground.OffRunway {
-			return nil
+		if a.Phase == ground.OffRunway || o.At == "" {
+			return nil // it takes the first one that it can
 		}
 		return s.Surf.AssignExit(cs, o.At, f.Stand)
 	case order.Contact:
@@ -464,6 +496,7 @@ func (s *Session) goAround(f *Flight, why string) error {
 	}
 	f.Crew.Landing = false
 	f.GoArounds++
+	f.around = why
 	s.metrics.GoArounds++
 	s.log("flight.go_around", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "runway": f.Runway, "reason": why})
 	s.stopReleases(f)

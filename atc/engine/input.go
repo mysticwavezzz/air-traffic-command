@@ -173,6 +173,9 @@ func (s *Session) do2(in Input) (out Output, err error) {
 		if s.Board.Staff(in.From) != in.Who && !manager {
 			return out, fmt.Errorf("%w: you do not work %s", coord.ErrNotOwner, in.From)
 		}
+		if s.Board.Staff(s.Board.Working(in.To)) == in.Who {
+			return out, fmt.Errorf("you are working %s yourself", in.To)
+		}
 		out.Call, err = s.Board.Ring(in.From, in.To, in.Topic, in.Callsign, in.Text, now)
 	case DoAnswer:
 		err = s.Board.Answer(in.ID, in.Who, now)

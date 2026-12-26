@@ -47,6 +47,9 @@ func Doubt(s string, roster []Station) string {
 				return "a heading has three digits"
 			}
 		case at(i, "maintain"), at(i, "direct"), at(i, "speed"), at(i, "level"):
+			if i > 0 && slices.Contains([]string{"able", "normal", "forward", "approach", "published", "your", "minimum", "maximum", "best", "say", "assigned", "that", "indicated"}, ws[i-1].text) && ws[i].text != "maintain" {
+				continue // "when able direct", "resume normal speed"
+			}
 			if i == len(ws)-1 {
 				return "cut off after " + ws[i].text
 			}

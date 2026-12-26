@@ -154,6 +154,19 @@ func address(ws []word, roster []Station) Match {
 		used  int
 	}
 	var cs []cand
+	// "JetBlue 5029, four miles from KAYLA": the distance is no part of the
+	// number, though nothing that is heard divides them.
+	for i := 2; i < len(ws) && i < 9; i++ {
+		if (ws[i].text == "miles" || ws[i].text == "mile") && ws[i-1].digit && ws[i-2].digit {
+			n := i - 1
+			if ws[n].text == "0" && n > 2 {
+				n-- // "one zero miles"
+			}
+			if m := address(ws[:n], roster); m.Callsign != "" && m.Confidence > 0.9 {
+				return m
+			}
+		}
+	}
 	for _, st := range roster {
 		if score, used := matchStation(ws, st); score > 0 {
 			cs = append(cs, cand{st.Callsign, score, used})

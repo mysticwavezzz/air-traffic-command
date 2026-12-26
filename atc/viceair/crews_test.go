@@ -93,14 +93,27 @@ func TestCrewsMishearAI(t *testing.T) {
 			t.Log(f.At.Format("15:04:05"), f.Text)
 		}
 	}
-	wrong := 0
+	wrong, ground, repeated, open := 0, 0, 0, map[string]bool{}
 	for _, e := range s.Log.All() {
-		if e.Type == "radio.readback_error" {
+		switch {
+		case e.Type == "radio.readback_error" && e.Data["id"] == "":
 			wrong++
+		case e.Type == "radio.readback_error": // on the ground
+			open[e.Entity] = true
+			ground++
+		case e.Type == "radio.readback_missed", e.Type == "clearance.issued":
+			if open[e.Entity] && e.Type == "clearance.issued" {
+				repeated++
+			}
+			delete(open, e.Entity)
 		}
 		if strings.Contains(e.Data["what"], " corrected: ") {
 			fixed++
 		}
+	}
+	// Those who work the field do not hear every mistake, but most of them.
+	if t.Logf("%d of %d on the ground were told again", repeated, ground); ground < 3 || repeated < ground*6/10 {
+		t.Error("mistakes on the ground are not made, or not put right")
 	}
 	m := s.Metrics()
 	t.Logf("%d misheard, %d put right, %d major, %d departures, %d arrivals", wrong, fixed, major, m.Departures, m.Arrivals)
