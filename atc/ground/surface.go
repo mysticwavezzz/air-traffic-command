@@ -1162,8 +1162,10 @@ func (s *Surface) traffic(a *Aircraft) (float64, string) {
 		if s.headOn(a, o) || s.letsOut(o, a) {
 			continue // see oneWay
 		}
-		if m := s.meet(a, o); m >= 0 && s.yields(a, o, m) && m-followGap < best {
-			best, who = m-followGap, o.Callsign
+		if m := s.meet(a, o); m >= 0 && m-1100 < best && s.yields(a, o, m) {
+			if d := m - max(followGap, s.merging(a, m)); d < best {
+				best, who = d, o.Callsign
+			}
 		}
 	}
 	for _, c := range s.order {

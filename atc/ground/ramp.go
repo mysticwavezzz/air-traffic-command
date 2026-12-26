@@ -129,6 +129,44 @@ func (s *Surface) opposed(a, o *Aircraft) bool {
 	return false
 }
 
+// merging is how far before the place that is m feet ahead an aircraft that
+// leaves a ramp there comes within a wing's reach of the taxiway, or 0 if that
+// is not a way out of a ramp. Some run next to the taxiway for a while.
+func (s *Surface) merging(a *Aircraft, m float64) float64 {
+	i := a.Leg
+	d := s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length - a.Along
+	for d < m-.5 && i+2 < len(a.Path) {
+		i++
+		d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
+	}
+	return s.closeBy(a.Path[i], a.Path[i+1], a.Type)
+}
+
+func (s *Surface) closeBy(n, m, typ string) float64 {
+	e := s.F.EdgeBetween(n, m)
+	if e.Kind != facility.EdgeRamp || !s.movement(m) {
+		return 0
+	}
+	type key struct {
+		n, m string
+		span float64
+	}
+	return s.F.Memo(key{n, m, classOf(typ).span}, func() any {
+		room := classOf(typ).span/2 + 60 + 15
+		for back := 40.0; back < min(700, e.Length-40); back += 20 {
+			if s.toTaxiway(s.F.On(n, m, e.Length-back)) > room {
+				return back + classOf(typ).length/2
+			}
+		}
+		return max(0, min(700, e.Length-40))
+	}).(float64)
+}
+
+// movement reports whether a place is on a taxiway.
+func (s *Surface) movement(n string) bool {
+	return slices.ContainsFunc(s.F.Arcs(n), func(a facility.Arc) bool { return a.Edge.Kind == facility.EdgeTaxiway })
+}
+
 // alongside reports whether an aircraft on a taxiway is within a wing's reach of
 // a way out of the ramp.
 func (s *Surface) alongside(o *Aircraft, n, m, typ string) bool {
@@ -768,7 +806,7 @@ func (s *Surface) armOf(n, other string) float64 {
 // place waits for the one that has it: not in the way of one that turns onto
 // a stand or backs off it.
 func (s *Surface) before(who, n, from string) float64 {
-	stop := s.arm(n, from)
+	stop := max(s.arm(n, from), s.closeBy(from, n, "B738"))
 	if st := s.standAt(s.aircraft[who], n); st != "" {
 		for far := min(600, s.F.EdgeBetween(n, from).Length-100); stop < far && s.lead(s.F.On(n, from, stop), st, n) < leadRoom; {
 			stop += 10

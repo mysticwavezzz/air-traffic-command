@@ -41,12 +41,15 @@ func (s *Surface) untie() {
 	}
 	for _, c := range s.order {
 		a := s.aircraft[c]
-		if a.External || a.Phase != Taxiing || !s.circle(a, callTug) || !s.first(a) {
+		if a.External || a.Phase != Taxiing || !s.circle(a, callTug) {
 			continue
 		}
 		var all []*Aircraft
 		for o := a; !slices.Contains(all, o); o = s.aircraft[o.BlockedBy] {
 			all = append(all, o)
+		}
+		if slices.ContainsFunc(all, func(o *Aircraft) bool { return o.Callsign < a.Callsign || o.Around != "" || o.Back > 0 }) {
+			continue // one of them speaks for all, and nobody is being moved yet
 		}
 		var who, for_ *Aircraft
 		least := math.Inf(1)

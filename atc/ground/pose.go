@@ -418,6 +418,10 @@ func (s *Surface) behindTail(a *Aircraft, to string, tow []facility.Point) strin
 		if o.P.Dist(s.F.Node(to).P) > 1200 {
 			continue
 		}
+		if d := s.toNode(o, slices.Index(o.Path, to)); o.Phase == Taxiing && slices.Index(o.Path, to) > o.Leg && !s.onRamp(o) && d < 1500 &&
+			o.Speed > 0 && s.movement(to) {
+			return o.Callsign // it comes along the taxiway
+		}
 		pts := []facility.Point{o.P}
 		if o.Speed > 0 && o.Phase == Taxiing {
 			for t := 5.0; t <= 25; t += 5 {

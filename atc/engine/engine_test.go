@@ -176,6 +176,11 @@ func TestManySeeds(t *testing.T) {
 						t.Logf("%s %s at %s+%.0f aside %.0f around %q boxes %v P %.0f,%.0f blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Along, a.Aside, a.Around, a.Boxes, a.P.X, a.P.Y, a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
 					}
 				}
+				for _, e := range s.Log.All() {
+					if e.Type == "surface.pushed_back_by_tug" || e.Type == "surface.gridlock" {
+						t.Log("TUG", e.Time.Format("15:04:05"), e.Type, e.Entity, e.Data)
+					}
+				}
 				n := 0
 				for _, e := range s.Log.All() {
 					if strings.Contains(fmt.Sprint(e.Data, e.Actor), "GND") {
