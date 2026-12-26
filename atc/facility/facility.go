@@ -16,7 +16,7 @@ import (
 type Point struct{ X, Y float64 }
 
 func (p Point) Sub(o Point) Point    { return Point{p.X - o.X, p.Y - o.Y} }
-func (p Point) Dist(o Point) float64 { return math.Hypot(p.X-o.X, p.Y-o.Y) }
+func (p Point) Dist(o Point) float64 { return math.Sqrt((p.X-o.X)*(p.X-o.X) + (p.Y-o.Y)*(p.Y-o.Y)) }
 func (p Point) Lerp(o Point, t float64) Point {
 	return Point{p.X + (o.X-p.X)*t, p.Y + (o.Y-p.Y)*t}
 }
@@ -90,6 +90,7 @@ type Edge struct {
 
 	Length float64 `json:"-"`
 	line   []Point
+	parts  []float64 // the lengths of its parts
 }
 
 type RunwayEnd struct {

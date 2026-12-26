@@ -390,21 +390,11 @@ func (s *Session) grounds(who, pos string) bool {
 	return false
 }
 
-// clearBehind reports whether the ramp a flight pushes onto is free.
+// clearBehind reports whether there is room behind a flight for its pushback:
+// nobody stands on, is about to be on or is being pushed over the pavement
+// that it needs.
 func (s *Session) clearBehind(f *Flight) bool {
-	n := s.F.Node(f.Stand)
-	if n == nil {
-		return false
-	}
-	for _, arc := range s.F.Arcs(f.Stand) {
-		p := s.F.Node(arc.To).P
-		for _, o := range s.Surf.All() {
-			if o.Callsign != f.Callsign && o.Phase != ground.AtStand && o.P.Dist(p) < 350 {
-				return false
-			}
-		}
-	}
-	return true
+	return s.Surf.PushBlockedBy(f.Callsign, f.tail, s.outTo(f)) == ""
 }
 
 // plan finds taxiways to a place that do not lead head-on into anybody. ok
@@ -581,7 +571,8 @@ func (s *Session) resolved(id int) {
 
 // untangle reroutes an aircraft that has been stopped by traffic for long.
 func (s *Session) untangle(who string, f *Flight, a *ground.Aircraft) bool {
-	if len(a.Path) == 0 || a.Blocked != "traffic" || s.Now().Sub(f.lastTold()) < time.Minute {
+	if len(a.Path) == 0 || a.Blocked != "traffic" || s.Now().Sub(f.lastTold()) < time.Minute ||
+		s.Now().Sub(a.BlockedSince) < 30*time.Second || (s.Now().Unix()+int64(s.stable(f.Callsign, "untangle")))%10 != 0 {
 		return false
 	}
 	to := a.Path[len(a.Path)-1]

@@ -318,13 +318,23 @@ func (s *Surface) StandFree(stand string) bool {
 }
 
 // FreeStand returns the first free stand in an area, or "".
-func (s *Surface) FreeStand(area string) string {
+func (s *Surface) FreeStand(area string) string { return s.FreeStandFor("", area) }
+
+// FreeStandFor returns the first free stand in an area that an aircraft of a
+// type has room on, or the first free one if none does.
+func (s *Surface) FreeStandFor(typ, area string) string {
+	any := ""
 	for _, n := range s.F.Parking() {
 		if (area == "" || n.Area == area) && s.StandFree(n.ID) {
-			return n.ID
+			if typ == "" || s.Fits(n.ID, typ) {
+				return n.ID
+			}
+			if any == "" {
+				any = n.ID
+			}
 		}
 	}
-	return ""
+	return any
 }
 
 // Park adds an aircraft at a stand.
@@ -1370,12 +1380,12 @@ func (s *Surface) advance(a *Aircraft, d, most float64) {
 				s.take(r, a, use)
 			}
 		}
-		if left := e.Length - a.Along; d < left {
+		if left := e.Length - a.Along; d < left-.01 {
 			a.Along += d
 			d = 0
 			break
 		} else {
-			d -= left
+			d = max(0, d-left)
 		}
 		a.Leg, a.Along = a.Leg+1, 0
 		s.notify("surface.passed", a, "node", a.Node(), "taxiway", e.Name)

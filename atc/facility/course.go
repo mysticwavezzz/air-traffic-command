@@ -41,9 +41,8 @@ func (f *Facility) On(from, to string, d float64) Point {
 	}
 	last := len(e.line) - 1
 	for i := 0; i < last; i++ {
-		p, q := e.line[i], e.line[i+1]
-		if n := p.Dist(q); d <= n || i+1 == last {
-			return p.Lerp(q, max(0, min(1, d/n)))
+		if n := e.parts[i]; d <= n || i+1 == last {
+			return e.line[i].Lerp(e.line[i+1], max(0, min(1, d/n)))
 		} else {
 			d -= n
 		}
@@ -83,6 +82,10 @@ func (f *Facility) measure(e *Edge, a, b Point) {
 		e.line = append(e.line, f.Project(v[0], v[1]))
 	}
 	e.line = append(e.line, b)
+	e.parts = make([]float64, len(e.line)-1)
+	for i := range e.parts {
+		e.parts[i] = e.line[i].Dist(e.line[i+1])
+	}
 	e.Length = 0
 	for i := range e.line[1:] {
 		e.Length += e.line[i].Dist(e.line[i+1])
@@ -169,9 +172,10 @@ func near(p Point, line []Point) float64 {
 		if n > 0 {
 			t = max(0, min(1, ((p.X-a.X)*(b.X-a.X)+(p.Y-a.Y)*(b.Y-a.Y))/n))
 		}
-		least = min(least, p.Dist(a.Lerp(b, t)))
+		x, y := a.X+t*(b.X-a.X)-p.X, a.Y+t*(b.Y-a.Y)-p.Y
+		least = min(least, x*x+y*y)
 	}
-	return least
+	return math.Sqrt(least)
 }
 
 // Memo returns what make says about a key, which it is asked only once: for

@@ -2,6 +2,7 @@ package ground
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/mmp/vice/atc/facility"
@@ -80,6 +81,16 @@ var compass = []string{"north", "northeast", "east", "southeast", "south", "sout
 // Compass is a direction in words.
 func Compass(heading float64) string {
 	return compass[int(math.Mod(heading+22.5+720, 360)/45)]
+}
+
+// Apart returns the angle between a direction in words and a heading, or 0 if
+// it is not one.
+func Apart(direction string, heading float64) float64 {
+	i := slices.IndexFunc(compass, func(c string) bool { return strings.EqualFold(c, direction) })
+	if i < 0 {
+		return 0
+	}
+	return math.Abs(facility.Turned(float64(i)*45, heading))
 }
 
 // class is what an aircraft's size makes of its taxiing. The numbers are the

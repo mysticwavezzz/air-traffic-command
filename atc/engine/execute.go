@@ -82,6 +82,12 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		if !f.Crew.Cleared {
 			return "we don't have our clearance yet"
 		}
+		if o.Tail != "" {
+			// Not every gate leaves room to turn the aircraft that way.
+			if nose, ok := s.Surf.NoseAfter(f.Callsign, o.Tail, s.outTo(f)); ok && ground.Apart(o.Tail, nose+180) > 100 {
+				return "the tug can't put our tail to the " + o.Tail + " from here, it can go " + ground.Compass(nose+180)
+			}
+		}
 	case order.Taxi:
 		if is(ground.AtStand, ground.Pushing) {
 			return "we haven't pushed yet"

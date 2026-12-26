@@ -49,14 +49,14 @@ func (s *Session) stableFor(what string) uint32 {
 // its part of the airport.
 func (s *Session) gateFor(f *Flight) string {
 	if s.Cfg.World == nil {
-		return s.freeStand(f.Area)
+		return s.freeStand(f.Type, f.Area)
 	}
 	for _, g := range s.gates(f) {
-		if s.Surf.StandFree(g) {
+		if s.Surf.StandFree(g) && s.Surf.Fits(g, f.Type) {
 			return g
 		}
 	}
-	return s.freeStand(f.Area)
+	return s.freeStand(f.Type, f.Area)
 }
 
 // conflict says which gate an arrival is to have although somebody is still

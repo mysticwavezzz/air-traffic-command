@@ -744,8 +744,8 @@ func (s *Session) ramp(f *Flight) {
 
 // freeStand finds a stand in an area, or anywhere if it is full. When the
 // whole airport is, the aircraft that has been parked longest is towed away.
-func (s *Session) freeStand(area string) string {
-	if st := s.Surf.FreeStand(area); st != "" {
+func (s *Session) freeStand(typ, area string) string {
+	if st := s.Surf.FreeStandFor(typ, area); st != "" {
 		return st
 	}
 	var oldest *Flight
@@ -759,7 +759,7 @@ func (s *Session) freeStand(area string) string {
 		s.removeFlight(oldest, "towed to remote parking")
 		return st
 	}
-	return s.Surf.FreeStand("")
+	return s.Surf.FreeStandFor(typ, "")
 }
 
 func must(err error) {

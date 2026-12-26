@@ -85,8 +85,10 @@ var waitsFor = map[string][]string{
 func (s *Session) pushes(f *Flight) bool {
 	why := s.heldAtGate(f)
 	if why == "" {
-		if err := s.Surf.Push(f.Callsign); err != nil {
-			why = behind
+		a := s.Surf.Get(f.Callsign)
+		a.Tail = f.tail
+		if err := s.Surf.PushTo(f.Callsign, s.outTo(f)); err != nil {
+			a.Tail, why = "", behind
 		}
 	}
 	if why != "" {
@@ -102,7 +104,6 @@ func (s *Session) pushes(f *Flight) bool {
 	if f.Approved.IsZero() {
 		s.log("ramp.pushed", event.SourceSim, "", f.Callsign, map[string]string{"stand": f.Stand})
 	}
-	s.Surf.Get(f.Callsign).Tail = f.tail
 	f.Waits, f.Approved, f.tail = "", time.Time{}, ""
 	return true
 }
@@ -170,7 +171,7 @@ func (s *Session) standFor(f *Flight) error {
 	if f.Back == "" || f.Stand != "" && s.Surf.StandFree(f.Stand) {
 		return nil
 	}
-	if f.Stand = s.freeStand(f.Area); f.Stand == "" {
+	if f.Stand = s.freeStand(f.Type, f.Area); f.Stand == "" {
 		return errors.New("there is no gate free")
 	}
 	return nil
@@ -179,19 +180,23 @@ func (s *Session) standFor(f *Flight) error {
 // tailFor is where ground wants the tail of a pushback that ends on a
 // taxiway: away from where the flight taxies next.
 func (s *Session) tailFor(f *Flight) string {
-	arcs := s.F.Arcs(f.Stand)
-	if ground.PushOnto(s.F, f.Stand) == "" || len(arcs) == 0 {
+	if ground.PushOnto(s.F, f.Stand) == "" {
 		return ""
 	}
+	nose, ok := s.Surf.NoseAfter(f.Callsign, "", s.outTo(f))
+	if !ok {
+		return ""
+	}
+	return ground.Compass(nose + 180)
+}
+
+// outTo is the place a departure is going to taxi to, or "".
+func (s *Session) outTo(f *Flight) string {
 	node, err := s.Surf.DepartureNode(f.Runway, "")
 	if err != nil {
 		return ""
 	}
-	r, err := ground.FindRoute(s.F, arcs[0].To, node, ground.Options{})
-	if err != nil || len(r.Nodes) < 2 {
-		return ""
-	}
-	return ground.Compass(s.F.HeadingOn(r.Nodes[0], r.Nodes[1], 0) + 180)
+	return node
 }
 
 // controlPushes begins or ends ground's approval of all pushbacks.

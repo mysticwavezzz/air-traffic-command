@@ -1,6 +1,7 @@
 package ground
 
 import (
+	"errors"
 	"math"
 	"slices"
 	"strings"
@@ -342,32 +343,56 @@ func (s *Surface) PushTo(callsign, toward string) error {
 	if a.Phase != AtStand {
 		return ErrWrongPhase
 	}
+	to, tow, err := s.choose(a, toward)
+	if err != nil {
+		return err
+	}
+	a.Path, a.Leg, a.Along, a.Speed, a.Lag, a.Tow = []string{a.Stand, to}, 0, 0, 0, 0, tow
+	s.setPhase(a, Pushing)
+	return nil
+}
+
+// choose finds the way to push an aircraft back.
+func (s *Surface) choose(a *Aircraft, toward string) (to string, tow []facility.Point, err error) {
 	arcs := s.F.Arcs(a.Stand)
 	if len(arcs) == 0 {
-		return ErrNoRoute
+		return "", nil, ErrNoRoute
 	}
-	to := arcs[0].To
+	to = arcs[0].To
 	ways := s.ways(a, to, toward)
-	var tow []facility.Point
 	blocked := ""
 	for _, w := range ways {
 		if w.cost > ways[0].cost+60 {
 			break // better to wait
 		}
 		if blocked = s.behindTail(a, to, w.tow); blocked == "" {
-			tow = w.tow
-			break
+			return to, w.tow, nil
 		}
 	}
 	if blocked != "" {
-		return &Blocking{blocked}
+		return "", nil, &Blocking{blocked}
 	}
-	if len(ways) == 0 && classOf(a.Type).span > 60 {
-		return ErrNoRoute
+	if classOf(a.Type).span > 60 {
+		return "", nil, ErrNoRoute
 	}
-	a.Path, a.Leg, a.Along, a.Speed, a.Lag, a.Tow = []string{a.Stand, to}, 0, 0, 0, 0, tow
-	s.setPhase(a, Pushing)
-	return nil
+	return to, nil, nil
+}
+
+// PushBlockedBy returns who is in the way of a pushback, or "" if it could
+// begin now.
+func (s *Surface) PushBlockedBy(callsign, tail, toward string) string {
+	a := s.aircraft[callsign]
+	if a == nil || a.Phase != AtStand {
+		return ""
+	}
+	b := *a
+	b.Tail = tail
+	_, _, err := s.choose(&b, toward)
+	var by *Blocking
+	if errors.As(err, &by) {
+		return by.Callsign
+	}
+	return ""
 }
 
 // Blocking is the error for a pushback with somebody behind it.
@@ -385,6 +410,9 @@ func (s *Surface) behindTail(a *Aircraft, to string, tow []facility.Point) strin
 		}
 		if o.Phase == Pushing && len(o.Path) > 1 && o.Path[1] == to {
 			return o.Callsign
+		}
+		if s.comesTo(o, a, to) {
+			return o.Callsign // it is about to go by
 		}
 		room := (classOf(a.Type).span+classOf(o.Type).span)/2 + 15
 		if o.P.Dist(s.F.Node(to).P) > 1200 {
@@ -428,12 +456,15 @@ func (s *Surface) NoseAfter(callsign, tail, toward string) (float64, bool) {
 // ways lists how an aircraft can be pushed back so that it can go on from the
 // place its stand leads to, the best way first.
 func (s *Surface) ways(a *Aircraft, at, toward string) []faces {
-	first := ""
-	if toward != "" {
-		if r, err := FindRoute(s.F, at, toward, Options{}); err == nil && len(r.Nodes) > 1 {
-			first = r.Nodes[1]
+	type leg struct{ at, toward string }
+	first := s.F.Memo(leg{at, toward}, func() any {
+		if toward != "" {
+			if r, err := FindRoute(s.F, at, toward, Options{}); err == nil && len(r.Nodes) > 1 {
+				return r.Nodes[1]
+			}
 		}
-	}
+		return ""
+	}).(string)
 	type key struct {
 		stand, first, tail string
 		size               class

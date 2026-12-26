@@ -171,14 +171,41 @@ lane T15 RAMP_W -3290,1640 -3370,1670 -3385,1720 -3340,1930
 fixed T16 -3372,1475
 lane T16 RAMP_W -3410,1560 -3385,1720 -3340,1930
 
-# the lanes south of the terminal
-fixed RAMP_F -3388,-500
-line RAMP_S RAMP_F -3024,300 -3060,120 -3110,-80 -3170,-230 -3255,-257 -3330,-290 -3355,-360
-line RAMP_SW RAMP_F -3700,-60 -3640,-150 -3560,-187 -3430,-220 -3370,-255 -3352,-310 -3357,-370
-line RAMP_F T_F -3420,-620 -3440,-690 -3510,-737 -3580,-722 -3630,-750
-line RAMP_F A_A4 -3420,-620 -3410,-700 -3340,-775
+# the lanes south of the terminal: two that run north and south, a straight
+# one along the south side from the freight ramp to taxiway A, and one along
+# the north side that goes on to taxiway A as well
+new RAMP_FN junction
+new RAMP_FW junction
+new A_RF junction
+drop A_A3 A_A4
+add A_A3 A_RF taxiway A
+add A_RF A_A4 taxiway A
+drop RAMP_S RAMP_F
+drop RAMP_SW RAMP_F
+drop RAMP_F T_F
+drop RAMP_AF RAMP_F
+add RAMP_S RAMP_FN ramp
+add RAMP_SW RAMP_FN ramp
+add RAMP_FN A_RF ramp
+add RAMP_FN RAMP_F ramp
+add RAMP_SW RAMP_FW ramp
+add RAMP_FW T_F ramp
+add RAMP_FW RAMP_F ramp
+add RAMP_AF RAMP_FW ramp
+fixed RAMP_FN -3350,-240
+fixed RAMP_F -3424,-762
+fixed RAMP_FW -3662,-704
+fixed A_RF -3062,-310
+line RAMP_S RAMP_FN -3024,300 -3060,120 -3110,-80 -3170,-230 -3255,-257
+line RAMP_SW RAMP_FN -3700,-60 -3640,-150 -3560,-187 -3430,-220
+line RAMP_FN A_RF -3250,-265 -3160,-287
+line RAMP_FN RAMP_F -3355,-370 -3388,-500 -3412,-630
+line RAMP_SW RAMP_FW -3700,-60 -3640,-150 -3602,-240 -3598,-320 -3630,-450 -3655,-560 -3661,-640
+line RAMP_FW T_F -3664,-750
+line RAMP_FW RAMP_F -3560,-728
+line RAMP_F A_A4 -3360,-777 -3280,-797
 fixed RAMP_AF -4060,-603
-line RAMP_AF RAMP_F -4000,-625 -3720,-690 -3600,-718 -3500,-738 -3435,-690 -3420,-620
+line RAMP_AF RAMP_FW -4000,-625 -3800,-672 -3720,-690
 fixed AF1 -4130,-430
 lane AF1 RAMP_AF -4155,-520 -4130,-570
 fixed AF2 -4305,-390

@@ -122,11 +122,48 @@ func (s *Surface) opposed(a, o *Aircraft) bool {
 	for i := from(a); i+1 < len(a.Path); i++ {
 		for j := from(o); s.spine(a.Path, i) && j+1 < len(o.Path); j++ {
 			if o.Path[j] == a.Path[i+1] && o.Path[j+1] == a.Path[i] {
-				return true
+				return s.passable(a, o, a.Path[i], a.Path[i+1])
 			}
 		}
 	}
 	return false
+}
+
+// passable reports whether two aircraft can pass each other on the part of a
+// ramp between n and m, which a uses from n and o from m.
+func (s *Surface) passable(a, o *Aircraft, n, m string) bool {
+	need := (classOf(a.Type).span+classOf(o.Type).span)/2 + 8
+	return s.laneRoom(n, m, a.Type)+s.laneRoom(m, n, o.Type) >= need
+}
+
+// laneRoom returns how far to the right of the line from one place on a ramp
+// to the next an aircraft can be and stay clear of taxiways beside it, of the
+// stands and of the buildings.
+func (s *Surface) laneRoom(n, m, typ string) float64 {
+	c := classOf(typ)
+	type lane struct {
+		n, m string
+		span float64
+	}
+	return s.F.Memo(lane{n, m, c.span}, func() any {
+		length := s.F.EdgeBetween(n, m).Length
+		ends := min(150, length/3)
+		stands := s.F.Parking()
+		for most := 130.0; most > 0; most -= 10 {
+			ok := true
+			for d := ends; ok && d <= length-ends; d += 40 {
+				on := s.F.On(n, m, d)
+				p := on.Toward(s.F.HeadingOn(n, m, d)+90, most)
+				away := s.toTaxiway(p)
+				ok = (away >= c.span/2+roomSide || away >= s.toTaxiway(on)-1) && !s.F.Built(p, c.span/2+15) &&
+					!slices.ContainsFunc(stands, func(st *facility.Node) bool { return st.P.Dist(p) < c.span/2+75 })
+			}
+			if ok {
+				return most
+			}
+		}
+		return 0.0
+	}).(float64)
 }
 
 // steer has an aircraft on a ramp move over for those it passes.
@@ -138,11 +175,11 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 				// Half of the room that both need each, but one that stands
 				// does not move over any more.
 				need := (classOf(a.Type).span+classOf(o.Type).span)/2 + 8
-				theirs := s.sideRoom(o, need)
+				theirs := s.sideRoom(o)
 				if o.Speed < 3 {
 					theirs = max(0, o.Aside)
 				}
-				want = max(want, min(max(need/2, need-theirs), s.sideRoom(a, need)))
+				want = max(want, min(max(need/2, need-theirs), s.sideRoom(a)))
 			}
 		}
 		if o := s.aircraft[a.Around]; o != nil {
@@ -164,22 +201,15 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 	a.Aside += max(-most, min(most, want-a.Aside))
 }
 
-// sideRoom returns how far, but no more than most, an aircraft can move to the
-// right of its line on a ramp without getting in the way of those on a taxiway
-// beside it.
-func (s *Surface) sideRoom(a *Aircraft, most float64) float64 {
-	b := *a
-	b.Aside = 0
-	s.settle(&b)
-	from := s.toTaxiway(b.P)
-	for ; most > 0; most -= 12 {
-		b.Aside = most
-		s.settle(&b)
-		if d := s.toTaxiway(b.P); d >= classOf(a.Type).span/2+roomSide || d >= from-1 {
-			return most
+// sideRoom is laneRoom for the part of a ramp that an aircraft is on or comes
+// to next.
+func (s *Surface) sideRoom(a *Aircraft) float64 {
+	for i := a.Leg; i+1 < len(a.Path) && i <= a.Leg+1; i++ {
+		if s.spine(a.Path, i) {
+			return s.laneRoom(a.Path[i], a.Path[i+1], a.Type)
 		}
 	}
-	return 0
+	return passing
 }
 
 // passed reports whether an aircraft is being marshalled around o right now;
@@ -551,6 +581,18 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		if o == a || o.External || c == a.Around {
 			continue
 		}
+		if a.Phase == Taxiing {
+			// Somebody comes the other way, or may, where there is no room
+			// for two before a is off the ramp.
+			for i := slices.Index(a.Path, n); s.spine(a.Path, i); i++ {
+				if s.against(o, a.Path[i], a.Path[i+1]) && !s.passable(a, o, a.Path[i], a.Path[i+1]) {
+					return c
+				}
+			}
+		}
+		if a.Phase == Pushing && s.comesTo(o, a, n) {
+			return c
+		}
 		if s.leads(o, a) && slices.Contains(o.Path[o.Leg:], n) {
 			return c // it is ahead
 		}
@@ -571,6 +613,31 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		}
 	}
 	return ""
+}
+
+// against reports whether an aircraft uses the part of a ramp from m to n, has
+// what it needs for it, or was pushed onto m and may be about to.
+func (s *Surface) against(o *Aircraft, n, m string) bool {
+	if o.Phase == Pushed || o.Phase == Pushing && o.Along > 0 {
+		return o.Path[len(o.Path)-1] == m
+	}
+	j := slices.Index(o.Path, m)
+	return o.Phase == Taxiing && j >= o.Leg && j+1 < len(o.Path) && o.Path[j+1] == n && (j == o.Leg || slices.Contains(o.Boxes, m))
+}
+
+// comesTo reports whether an aircraft is on its way along a part of a ramp to
+// a place that another one is pushed onto, where they could not pass.
+func (s *Surface) comesTo(o, a *Aircraft, n string) bool {
+	j := slices.Index(o.Path, n) - 1
+	if o.Phase != Taxiing || j < o.Leg || !s.spine(o.Path, j) || s.passable(o, a, o.Path[j], n) {
+		return false
+	}
+	for ; s.spine(o.Path, j); j-- {
+		if j == o.Leg || slices.Contains(o.Boxes, o.Path[j]) {
+			return true
+		}
+	}
+	return false
 }
 
 // reserve has an aircraft give up the junctions it has left, and ask for
@@ -619,7 +686,12 @@ func (s *Surface) reserve(a *Aircraft) {
 // arm returns how far from a junction an aircraft on the way to or from
 // another place is clear of the other ways that meet there.
 func (s *Surface) arm(n, other string) float64 {
-	stop, far := boxStop, min(600, s.F.EdgeBetween(n, other).Length*0.8)
+	type arm struct{ n, other string }
+	return s.F.Memo(arm{n, other}, func() any { return s.armOf(n, other) }).(float64)
+}
+
+func (s *Surface) armOf(n, other string) float64 {
+	stop, far := boxStop, min(700, max(s.F.EdgeBetween(n, other).Length*0.8, s.F.EdgeBetween(n, other).Length-90))
 	for _, arc := range s.F.Arcs(n) {
 		if arc.To == other || s.F.Node(arc.To).Kind == facility.KindParking {
 			continue
