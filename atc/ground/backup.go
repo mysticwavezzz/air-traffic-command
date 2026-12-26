@@ -14,6 +14,7 @@ import (
 const (
 	callTug   = 75 * time.Second // that they stand like that before it comes
 	mostBack  = 2000.0           // feet
+	allTheWay = 8000.0           // it is no help to be pushed back along what the other one taxies next
 	backSpeed = 4.5 * knot
 )
 
@@ -101,7 +102,7 @@ func (s *Surface) backRoom(x, y *Aircraft) float64 {
 				return math.Inf(1)
 			}
 		}
-		if d >= 100 && s.pathDistance(y, b.P, 1500, followGap+20) < 0 {
+		if d >= 100 && s.pathDistance(y, b.P, allTheWay, followGap+20) < 0 {
 			return d
 		}
 	}

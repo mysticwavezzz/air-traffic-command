@@ -365,13 +365,16 @@ func (p *parser) runwayID() (string, bool) {
 		p.fail("runway number not heard")
 		return "", false
 	}
-	for side, ph := range map[string][]string{"L": {"left", "l"}, "R": {"right"}, "C": {"center"}} {
+	for side, ph := range map[string][]string{"L": {"left", "l"}, "R": {"right", "r"}, "C": {"center", "c"}} {
 		if slices.Contains(p.ctx.Runways, n+side) && p.take(ph...) {
 			n += side
 		}
 	}
 	if !slices.Contains(p.ctx.Runways, n) {
-		// "runway two zero" where only the first digit is a runway.
+		if slices.Contains(p.ctx.Runways, n+"L") && slices.Contains(p.ctx.Runways, n+"R") {
+			p.fail("runway %s left or right?", n)
+			return "", false
+		}
 		p.fail("no runway %s", n)
 		return "", false
 	}

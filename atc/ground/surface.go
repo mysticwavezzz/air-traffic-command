@@ -42,6 +42,7 @@ const (
 	taxiAccel    = 2.5     // ft/s^2
 	taxiBrake    = 3.5
 	landingBrake = 8.5
+	firmly       = 1.4 // times that, when there is a reason to
 	takeoffAccel = 6.5
 	exitSpeed    = 18 * knot
 	fastExit     = 30 * knot
@@ -76,6 +77,7 @@ type Aircraft struct {
 	YieldSince time.Time `json:"yield_since,omitzero"`
 	HoldAt     string    `json:"hold_at,omitempty"`
 	Hurry      bool      `json:"hurry,omitempty"` // told to expedite
+	Firm       bool      `json:"firm,omitempty"`  // it brakes firmly, to leave the runway before an exit that is taken
 
 	// MaxTaxi is how fast the crew taxis, in feet per second.
 	MaxTaxi float64 `json:"max_taxi_fps"`
@@ -840,13 +842,13 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	target := s.targetSpeed(a)
 	if a.Phase == Landing {
 		// Brake to make the exit, whose distance stop does not include.
-		if v := math.Sqrt(2 * 0.8 * landingBrake * max(0, stop)); reason == "traffic" && v < target {
+		if v := math.Sqrt(2 * 0.8 * a.brakes() * max(0, stop)); reason == "traffic" && v < target {
 			target = v
 		}
 		if a.Speed < min(target, exitSpeed) {
 			a.Speed = min(target, exitSpeed, a.Speed+taxiAccel*dt) // it had to wait
 		} else {
-			a.Speed = max(min(a.Speed, target), a.Speed-landingBrake*dt)
+			a.Speed = max(min(a.Speed, target), a.Speed-a.brakes()*dt)
 		}
 	} else {
 		if v := math.Sqrt(2 * taxiBrake * max(0, stop)); v < target {
@@ -878,6 +880,14 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	}
 }
 
+// brakes is how hard an aircraft slows after landing, in ft/s².
+func (a *Aircraft) brakes() float64 {
+	if a.Firm {
+		return landingBrake * firmly
+	}
+	return landingBrake
+}
+
 // targetSpeed is how fast the aircraft would go if nothing were in the way.
 func (s *Surface) targetSpeed(a *Aircraft) float64 {
 	if a.Phase == Pushing {
@@ -902,7 +912,7 @@ func (s *Surface) targetSpeed(a *Aircraft) float64 {
 			}
 			left += n.Length
 		}
-		return math.Sqrt(v*v + 2*0.8*landingBrake*max(0, left))
+		return math.Sqrt(v*v + 2*0.8*a.brakes()*max(0, left))
 	}
 	v := a.MaxTaxi
 	if a.Hurry {
@@ -982,6 +992,12 @@ func (s *Surface) exitTaken(a *Aircraft) (float64, string) {
 	return math.Inf(1), ""
 }
 
+// noseIn reports whether a departure is at a hold line to go onto the runway,
+// or is going to be there before somebody who lands now has left it.
+func (s *Surface) noseIn(o *Aircraft, hold string) bool {
+	return !o.External && (o.Phase == Taxiing || o.Phase == HoldShort) && s.facesRunway(o, hold) && s.toNode(o, slices.Index(o.Path, hold)) < 2500
+}
+
 // facesRunway reports whether an aircraft is at a hold line to go onto the
 // runway, and not one that has just left it.
 func (s *Surface) facesRunway(o *Aircraft, hold string) bool {
@@ -1006,7 +1022,7 @@ func (s *Surface) otherExit(a *Aircraft, by string) bool {
 	}
 	r, i := s.F.Runway(a.Runway)
 	gone := r.Ends[i].P.Dist(a.P)
-	need := gone + (a.Speed*a.Speed-exitSpeed*exitSpeed)/(2*0.8*landingBrake)
+	need := gone + (a.Speed*a.Speed-exitSpeed*exitSpeed)/(2*0.8*landingBrake*firmly)
 	var best Exit
 	cost := math.Inf(1)
 	for _, x := range s.Exits(a.Runway) {
@@ -1040,7 +1056,7 @@ func (s *Surface) otherExit(a *Aircraft, by string) bool {
 	a.ExitVia = ""
 	if k >= at && !off {
 		a.Path = append(nodes[:k+1:k+1], best.Hold)
-		a.Leg = at
+		a.Leg, a.Firm = at, true
 		return true
 	}
 	path := slices.Clone(nodes[min(k, at) : max(k, at)+1])
@@ -1212,6 +1228,12 @@ func (s *Surface) oneWay(a, o *Aircraft) float64 {
 		od := -1.0 // it is on it
 		if j >= o.Leg && !(j == o.Leg && o.Along > 0) {
 			od = s.toNode(o, j)
+		}
+		if od > 0 && o.Yield == a.Callsign {
+			return free // it has been told to let this one by
+		}
+		if a.Yield == o.Callsign {
+			return max(0, d-followGap)
 		}
 		if od > near || od > d || od == d && o.Callsign > a.Callsign {
 			return free
@@ -1593,8 +1615,9 @@ func (s *Surface) planExit(a *Aircraft, toward string) {
 	}
 	// Touching down takes about a thousand feet before braking starts.
 	need := gone + (a.Speed*a.Speed-exitSpeed*exitSpeed)/(2*0.8*landingBrake)
+	firm := gone + (need-gone)/firmly
 	if gone < 1000 {
-		need += 1000 - gone
+		need, firm = need+1000-gone, firm+1000-gone
 	}
 	exits := s.Exits(a.Runway)
 	best, bestCost := exits[len(exits)-1], math.Inf(1)
@@ -1618,6 +1641,9 @@ func (s *Surface) planExit(a *Aircraft, toward string) {
 		if slices.ContainsFunc(s.order, func(c string) bool { return s.aircraft[c] != a && s.waitsAt(s.aircraft[c], x.Hold) }) {
 			cost += 6000 // only if there is no other
 		}
+		if slices.ContainsFunc(s.order, func(c string) bool { return s.noseIn(s.aircraft[c], x.Hold) }) {
+			cost += 20000 // that one does not move on
+		}
 		if x.Taxiway == a.ExitVia {
 			cost = -1
 		} else if toward != "" {
@@ -1629,6 +1655,22 @@ func (s *Surface) planExit(a *Aircraft, toward string) {
 		}
 		if cost < bestCost {
 			best, bestCost = x, cost
+		}
+	}
+	taken := func(x Exit) bool {
+		return slices.ContainsFunc(s.order, func(c string) bool {
+			return s.aircraft[c] != a && s.noseIn(s.aircraft[c], x.Hold)
+		})
+	}
+	if a.Firm = false; taken(best) && best.Taxiway != a.ExitVia {
+		// Rather brake firmly for one before it.
+		for _, x := range slices.Backward(exits) {
+			if x.Dist >= firm && x.Dist < best.Dist && s.closed[x.Taxiway] == "" && !taken(x) {
+				if _, err := FindRoute(s.F, x.Hold, cmp.Or(toward, x.Hold), Options{Behind: x.Node}); err == nil {
+					best, a.Firm = x, true
+					break
+				}
+			}
 		}
 	}
 	nodes := slices.Clone(r.Nodes)

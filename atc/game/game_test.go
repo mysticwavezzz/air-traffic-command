@@ -57,7 +57,10 @@ func begin(t testing.TB, o Options) (*Game, *time.Time) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	o.ID, o.Name, o.Player, o.Seed, o.Start = "a", "Test", "Pat", 11, time.Date(2025, 10, 6, 13, 0, 0, 0, time.UTC)
+	if o.Seed == 0 {
+		o.Seed = 11
+	}
+	o.ID, o.Name, o.Player, o.Start = "a", "Test", "Pat", time.Date(2025, 10, 6, 13, 0, 0, 0, time.UTC)
 	g, err := Create(e, st, o)
 	if err != nil {
 		t.Fatal(err)

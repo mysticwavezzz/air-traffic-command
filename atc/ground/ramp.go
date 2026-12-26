@@ -699,6 +699,10 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 				gone += s.F.EdgeBetween(x, y).Length
 			}
 		}
+		if i := slices.Index(a.Path, n); a.Phase == Taxiing && o.Phase == Taxiing && s.onRamp(a) && s.inMovementArea(o) && !s.enters(a, i) &&
+			o.Yield != a.Callsign && s.oneWay(a, o) < s.toNode(a, i) {
+			return c // it would come out against somebody on that taxiway
+		}
 		if j := slices.Index(o.Path, n); a.Phase == Taxiing && j > 0 && s.inMovementArea(o) && s.onRamp(a) && o.Phase == Taxiing && !s.enters(o, j) {
 			// It leaves the ramp where somebody goes by who is there already.
 			if j > o.Leg && s.toNode(o, j) < followGap-20 && !(o.Speed == 0 && o.BlockedBy == a.Callsign) && !s.heldFor(o, a) || o.Leg == j && o.Along < followGap/2 {
@@ -865,7 +869,7 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 					if s.F.EdgeBetween(a.Path[j-1], a.Path[j]).Kind == facility.EdgeRamp || back > 500 {
 						break
 					}
-					if back-stop < classOf(a.Type).length+80 && s.comesBy(a, who, a.Path[j]) {
+					if (back-stop < classOf(a.Type).length+80 || s.F.EdgeBetween(a.Path[j], a.Path[j+1]).Kind != facility.EdgeRamp && s.uses(who, a.Path[j+1], a.Path[j])) && s.comesBy(a, who, a.Path[j]) {
 						stop = max(stop, back+followGap)
 					}
 				}
@@ -883,10 +887,22 @@ func (s *Surface) letsOut(o, a *Aircraft) bool {
 	for i := o.Leg + 1; i+1 < len(o.Path) && i <= o.Leg+2; i++ {
 		if n := o.Path[i]; slices.Contains(a.Boxes, n) && !slices.Contains(o.Boxes, n) && s.enters(o, i) {
 			j := slices.Index(a.Path, n)
-			return !s.enters(a, j) && !(j+1 < len(a.Path) && a.Path[j+1] == o.Path[i-1])
+			// If it comes out against o, o has to be short of that taxiway still.
+			return !s.enters(a, j) && !(j+1 < len(a.Path) && a.Path[j+1] == o.Path[i-1] && i-1 <= o.Leg)
 		}
 	}
 	return false
+}
+
+// uses reports whether an aircraft is going to taxi from one place straight
+// to another.
+func (s *Surface) uses(callsign, from, to string) bool {
+	o := s.aircraft[callsign]
+	if o == nil {
+		return false
+	}
+	j := slices.Index(o.Path, from)
+	return j >= o.Leg && j+1 < len(o.Path) && o.Path[j+1] == to
 }
 
 // comesOut returns who is on a ramp and is going to leave it where another

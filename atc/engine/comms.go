@@ -424,6 +424,8 @@ func (s *Session) query(who string, r radio.Result) {
 		cs, ask, tail = r.Candidates[0], "was that for ", "?"
 	} else if r.Ask != "" {
 		ask = r.Ask
+	} else if side, ok := strings.CutSuffix(r.Reason, " left or right?"); ok {
+		ask, tail = side+", left or right, ", "?"
 	} else if w := s.wonders(r); w != "" {
 		ask, tail = w+", ", "?"
 	}

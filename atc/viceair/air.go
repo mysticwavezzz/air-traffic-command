@@ -124,7 +124,7 @@ func tables(logDir string) (*scenario.Tables, *log.Logger, error) {
 // Air is VICE's airspace as the engine sees it.
 type Air struct {
 	named map[string][]place // the fixes around by name
-	Sim *sim.Sim
+	Sim   *sim.Sim
 
 	cfg     Config
 	airport av.ICAOAirportCode

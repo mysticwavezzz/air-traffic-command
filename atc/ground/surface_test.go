@@ -91,7 +91,11 @@ func (r *rig) taxiOut(c, stand, end string, via ...string) {
 	r.must(err)
 	n, err := r.DepartureNode(end, "")
 	r.must(err)
-	r.must(r.PushTo(c, n))
+	r.until(3*time.Minute, "room behind it", func() bool { // whoever left before may be there still
+		err = r.PushTo(c, n)
+		return !errors.Is(err, ErrBlockedPush)
+	})
+	r.must(err)
 	r.until(5*time.Minute, "pushed", r.phase(c, Pushed))
 	_, err = r.Taxi(c, n, Options{Via: via})
 	r.must(err)
