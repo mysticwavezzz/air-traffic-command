@@ -271,6 +271,9 @@ func (s *Session) gapFor(v *Vehicle) time.Duration {
 			gap = min(gap, seconds(f.Seconds))
 		}
 	}
+	if s.patternClose(v.Runway) != "" {
+		gap = min(gap, 45*time.Second)
+	}
 	return gap
 }
 

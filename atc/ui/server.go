@@ -66,6 +66,10 @@ type Server struct {
 	subs    map[chan []byte]bool
 	last    []byte
 
+	samples []sample // see diagnostics.go
+	sampled time.Time
+	slowest time.Duration
+
 	voice speech
 	load  func() (Models, error)
 	setup setup
@@ -159,14 +163,17 @@ func (s *Server) run(ctx context.Context) {
 			continue
 		}
 		owed += dt * float64(s.rate)
-		stepped := false
+		stepped, took := false, time.Duration(0)
 		for owed >= 1 && time.Since(now) < 200*time.Millisecond {
+			t := time.Now()
 			s.g.Shift.Step()
+			took = max(took, time.Since(t))
 			owed--
 			stepped = true
 		}
 		owed = min(owed, 1) // a slow computer slows time down
 		if stepped {
+			s.watch(took)
 			s.prepare()
 		}
 		if stepped && time.Since(sent) >= 200*time.Millisecond {
@@ -218,6 +225,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /api/state", s.current)
 	mux.HandleFunc("GET /api/contract", func(w http.ResponseWriter, _ *http.Request) { reply(w, http.StatusOK, contract()) })
+	mux.HandleFunc("GET /api/diagnostics", s.diagnostics)
 	mux.HandleFunc("POST /api/{verb}", s.call)
 	mux.HandleFunc("POST /api/radio", s.transmit)
 	mux.HandleFunc("POST /api/keep", s.keyHeld)

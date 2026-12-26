@@ -64,6 +64,9 @@ func (w *World) after(t *Trouble) {
 	if bad := n.late + n.cancelled + n.diverted; !t.Major && (bad < 8 && !w.covers(t, w.Net.Home) || !w.followed(t) && bad < 30) {
 		return
 	}
+	if !t.Major && w.again("over", t.Text) {
+		return
+	}
 	e := w.log("event.closed", t.ID, map[string]string{"text": t.Text, "delayed": fmt.Sprint(n.late), "cancelled": fmt.Sprint(n.cancelled), "diverted": fmt.Sprint(n.diverted)}, t.Event)
 	w.post("Over: "+t.Text, w.ends(t, n), w.scope(t), e.Seq, t.Event)
 }

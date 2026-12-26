@@ -9,7 +9,7 @@ import (
 // RuleSet is the version of the rules and of how they are checked. It goes
 // into every shift, so that a review can say what somebody was held to. It
 // changes when a rule, its source or a check does.
-const RuleSet = "2026-12-25.3"
+const RuleSet = "2026-12-26.1"
 
 // Observability is how much of a rule the simulation can see.
 type Observability string
@@ -25,6 +25,8 @@ const (
 type check struct{ sees, test string }
 
 var checks = map[string]check{
+	"vehicle-runway":      {"who is on the runway and the next arrival when a vehicle is sent, and whether the tower agreed", "TestPlayerWorksAVehicle"},
+	"flow-time":           {"the time of the takeoff clearance against the time that was assigned", ""},
 	"taxi-route":          {"whether a taxi clearance has a route", ""},
 	"cross-explicit":      {"the runways a crew may cross; without a clearance it stops", "TestFixtureHoldUntilAuthorized"},
 	"cross-traffic":       {"arrivals by their time to the runway, and departures on their roll", "TestRunwayChecks"},

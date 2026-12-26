@@ -146,6 +146,7 @@
     "positions": [
      "string"
     ],
+    "quiet": "boolean",
     "rate": "integer",
     "relief": "boolean",
     "role": "string",
@@ -527,6 +528,7 @@
        "landing?": "boolean",
        "lost?": "boolean",
        "miles": "number",
+       "no_gate?": "boolean",
        "owner?": "string",
        "pending?": "string",
        "phase": "string",
@@ -537,6 +539,7 @@
        "said": "string",
        "seconds?": "number",
        "sid?": "string",
+       "slot?": "time",
        "sq?": "string",
        "stand?": "string",
        "stand_id?": "string",

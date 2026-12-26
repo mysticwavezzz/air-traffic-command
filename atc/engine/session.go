@@ -211,6 +211,7 @@ type Session struct {
 	promised map[string]promise
 
 	vehicles   []*Vehicle
+	locals     []*Local
 	newsOf     map[string]bool
 	turned     time.Time            // when the runways in use were last changed
 	fieldAfter time.Time            // no vehicle comes before that
@@ -467,6 +468,7 @@ func (s *Session) Step() {
 	}
 	s.rampWork()
 	s.field()
+	s.pattern()
 	s.crews()
 	s.Board.ExpireAfter(90*time.Second, s.Now())
 	s.Board.ExpireCalls(s.Now())

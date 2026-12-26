@@ -66,6 +66,9 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if r := s.forVehicle(who, text); r != nil {
 		return *r
 	}
+	if r := s.forLocal(who, text); r != nil {
+		return *r
+	}
 	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
 	if r.Status == radio.OK {
 		s.sense(&r)
@@ -177,7 +180,7 @@ func (s *Session) Say(who string, role policy.Role, text string, heard float64) 
 			s.query(who, r)
 		}
 		s.metrics.Clarified++
-		data := map[string]string{"text": text, "reason": r.Reason, "confidence": strconv.FormatFloat(r.Confidence, 'f', 2, 64)}
+		data := map[string]string{"text": text, "reason": r.Reason, "confidence": strconv.FormatFloat(r.Confidence, 'f', 2, 64), "heard": strconv.FormatFloat(heard, 'f', 2, 64)}
 		if s.second != "" {
 			data["second"] = s.second
 		}
@@ -208,6 +211,9 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	}
 	if v := s.vehicle(callsign); v != nil && orders[0].Kind == order.Vehicle {
 		return s.instructVehicle(who, v, orders[0], text)
+	}
+	if l := s.local(callsign); l != nil && orders[0].Kind == order.Vehicle {
+		return s.instructLocal(who, l, orders[0], text)
 	}
 	f := s.flights[callsign]
 	pos := s.radarOf(callsign)
@@ -467,6 +473,16 @@ func (s *Session) heard(t radio.Transmission) {
 
 	if v := s.vehicle(t.To); v != nil && t.Speaker == radio.Controller {
 		s.toDriver(v, t)
+		return
+	}
+	if l := s.local(t.To); l != nil && t.Speaker == radio.Controller {
+		s.toLocal(l, t)
+		return
+	}
+	if l := s.local(t.From); l != nil {
+		if t.Blocked && !l.Told {
+			l.Asked = s.Now().Add(-time.Minute)
+		}
 		return
 	}
 	if v := s.vehicle(t.From); v != nil {

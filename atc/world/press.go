@@ -100,7 +100,7 @@ func (w *World) tally(t *Trouble, from, to time.Time) tally {
 		case l.Diverted != "":
 			n.diverted++
 		case l.Delay() >= 15*time.Minute:
-			if n.late++; n.worst == nil || l.Delay() > n.worst.Delay() {
+			if n.late++; n.worst == nil || l.Delay() > n.worst.Delay() || l.Delay() == n.worst.Delay() && l.ID < n.worst.ID {
 				n.worst = l
 			}
 		}

@@ -58,6 +58,16 @@ func (w *World) followed(t *Trouble) bool {
 	return slices.ContainsFunc(w.Told, func(x told) bool { return x.ID == t.ID })
 }
 
+// again reports whether something of a kind was in the bulletin of late, and
+// notes it if not.
+func (w *World) again(kind, place string) bool {
+	if slices.ContainsFunc(w.Told, func(x told) bool { return x.Kind == kind && x.Place == place && w.Now.Sub(x.At) < pause }) {
+		return true
+	}
+	w.Told = append(w.Told, told{w.Now, kind, place, ""})
+	return false
+}
+
 // held reports on a flow program that is over, if it held up enough flights
 // for anybody to notice.
 func (w *World) held(p *Program, seq uint64) {
@@ -80,7 +90,7 @@ func (w *World) held(p *Program, seq uint64) {
 			}
 		}
 	}
-	if n < 4 || p.Airport != w.Net.Home && here == 0 && n < 10 {
+	if n < 4 || p.Airport != w.Net.Home && here == 0 && n < 10 || w.again("flow", p.Airport) {
 		return
 	}
 	name := w.Net.Airports[p.Airport].Name

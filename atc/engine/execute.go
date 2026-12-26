@@ -703,6 +703,11 @@ func (s *Session) runwayState(end, callsign string) policy.Runway {
 			st.Occupied = append(st.Occupied, v.ID)
 		}
 	}
+	for _, l := range s.locals {
+		if l.Leg == "runway" && l.Callsign != callsign && s.pair(l.Runway) == pair {
+			st.Occupied = append(st.Occupied, l.Callsign)
+		}
+	}
 	// What has just been said counts as well, although nobody moves yet.
 	for _, f := range s.Flights() {
 		n := len(f.Clearances)

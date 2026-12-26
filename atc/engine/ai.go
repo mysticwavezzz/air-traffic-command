@@ -58,7 +58,7 @@ func (s *Session) controllers() {
 			case "ground":
 				acted = s.answersVehicles(who, pos) || s.position("delivery") == "" && s.delivers(who, pos) || s.grounds(who, pos)
 			case "tower":
-				acted = s.answersVehicles(who, pos) || s.towers(who, pos)
+				acted = s.answersVehicles(who, pos) || s.worksPattern(who, pos) || s.towers(who, pos)
 			case "approach":
 				acted = s.answersAir(who, pos) || s.passes(who, pos)
 			}
@@ -666,7 +666,7 @@ func (s *Session) towers(who, pos string) bool {
 			continue
 		}
 		st := s.runwayState(f.Runway, f.Callsign)
-		if s.gap(st) < s.toRoll(a) || s.inTheWay() != "" {
+		if s.gap(st) < s.toRoll(a) || s.inTheWay() != "" || s.patternClose(s.pair(f.Runway)) != "" {
 			continue
 		}
 		if !s.Stopped() && !s.elsewhere(f) && !s.waitsForSlot(f) && len(policy.CheckTakeoff(st, f.CWT, policy.SRS(f.SRS))) == 0 {
@@ -704,7 +704,7 @@ func (s *Session) towers(who, pos string) bool {
 			}
 			continue
 		}
-		if s.Stopped() || s.waitsForSlot(f) || s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.windOut(f.Type, f.Runway) != "" {
+		if s.Stopped() || s.waitsForSlot(f) || s.Surf.Closed(s.pair(f.Runway)) != "" || low != "" || s.patternClose(s.pair(f.Runway)) != "" || s.windOut(f.Type, f.Runway) != "" {
 			continue
 		}
 		at := ""

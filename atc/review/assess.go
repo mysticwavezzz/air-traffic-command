@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -59,7 +60,8 @@ type Report struct {
 	Answer       time.Duration `json:"answer"` // median
 	Major        int           `json:"major"`
 	Minor        int           `json:"minor"`
-	Noted        int           `json:"noted,omitempty"` // that nobody is held to
+	Noted        int           `json:"noted,omitempty"`    // that nobody is held to
+	Misheard     int           `json:"misheard,omitempty"` // by the recognizer
 	// Rules is what applied on the day.
 	Rules policy.Snapshot `json:"rules,omitzero"`
 }
@@ -69,6 +71,7 @@ var lessonFor = map[string]string{
 	"taxi-route": "ground", "cross-explicit": "ground", "cross-traffic": "ground", "readback-hold-short": "radio", "readback": "radio",
 	"luaw": "tower", "same-runway-dep": "tower", "same-runway-arr": "tower", "wake-dep": "tower", "landing-clearance": "tower", "takeoff-phrase": "tower",
 	"handoff": "coordination", "relief": "coordination", "ifr-clearance": "clearance", "radar-separation": "radar",
+	"vehicle-runway": "ground", "flow-time": "coordination",
 }
 
 // LessonFor returns the lesson that covers a rule, or "".
@@ -94,7 +97,7 @@ func Assess(events []event.Event, who string) Report {
 	}
 	asked := map[string]ask{}
 	var waits []time.Duration
-	var slow, unclear, errs, missed, rings, answered, expired []uint64
+	var slow, misheard, unclear, errs, missed, rings, answered, expired []uint64
 	var findings []event.Event
 	issued := map[string]string{} // clearance -> who
 	ringing := map[string]time.Time{}
@@ -134,8 +137,16 @@ func Assess(events []event.Event, who string) Report {
 		case "flight.ended", "ownership.transferred":
 			delete(asked, e.Entity)
 		case "radio.unclear":
-			if e.Actor == who {
+			// What the recognizer itself was not sure of is not the player's
+			// mistake, and is told apart.
+			if h, err := strconv.ParseFloat(e.Data["heard"], 64); e.Actor == who && err == nil && h > 0 && h < unsure {
+				misheard = append(misheard, e.Seq)
+			} else if e.Actor == who {
 				unclear = append(unclear, e.Seq)
+			}
+		case "radio.unheard":
+			if e.Actor == who {
+				misheard = append(misheard, e.Seq)
 			}
 		case "radio.readback_error":
 			if issued[e.Data["id"]] == who {
@@ -222,6 +233,11 @@ func Assess(events []event.Event, who string) Report {
 		if len(errs) > 0 && len(missed) == 0 {
 			r.Advice = append(r.Advice, Advice{Text: "Wrong readbacks were caught.", Nature: Craft, Good: true, Evidence: errs})
 		}
+	}
+
+	if len(misheard) > 1 {
+		r.Misheard = len(misheard)
+		r.Advice = append(r.Advice, Advice{Text: fmt.Sprintf("The speech recognizer missed or was unsure of %d transmissions. They are not counted. If it happens often, check the microphone and hold the key a moment longer.", len(misheard)), Nature: Uncertain, Evidence: misheard})
 	}
 
 	// Service.

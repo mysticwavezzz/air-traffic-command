@@ -520,6 +520,12 @@ func (s *Server) targets(v *shift) {
 			v.Unseen = append(v.Unseen, t.Callsign) // talks here, and is on no display
 		}
 	}
+	for _, l := range g.Locals() { // on the tower's display and in its windows
+		lat, lon := g.F.Unproject(l.P)
+		alt := int(l.Altitude/100) * 100
+		v.Targets = append(v.Targets, target{Callsign: l.Callsign, Said: l.Callsign, Type: l.Type, Lat: round(lat, 5), Lon: round(lon, 5), Alt: &alt, Up: &alt, Speed: 90,
+			Heading: int(math.Round(math.Mod(l.Course+g.F.MagVarWest+360, 360))), Code: "1200", State: "associated", VFR: true, Tower: true, Seen: true, Runway: l.Runway})
+	}
 	// Aircraft that are close or about to be, as far as anybody can tell.
 	for i := range v.Targets {
 		a := &v.Targets[i]

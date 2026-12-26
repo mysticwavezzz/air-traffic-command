@@ -37,7 +37,7 @@ import (
 )
 
 // App is what saves are marked with.
-const App = "atc 0.2-alpha.2b"
+const App = "atc 0.2-alpha.2c"
 
 // Env is what does not belong to a save.
 type Env struct {
@@ -818,6 +818,16 @@ func (g *Game) End() (*Record, error) {
 	if len(pos) > 0 {
 		g.Profile.Log(entry)
 		g.Profile.Learn(s.ID, learned(r.Report, ks))
+		// What keeps coming up is said as such, with what to do about it.
+		for i := range r.Report.Advice {
+			a := &r.Report.Advice[i]
+			if a.Good || a.Lesson == "" {
+				continue
+			}
+			if sk := g.Profile.Skills[a.Lesson]; sk != nil && len(sk.Last) >= 3 && sk.Faults >= 1.5 {
+				a.Text = strings.TrimSuffix(a.Text, ".") + fmt.Sprintf(". This subject has come up in %d of your recent shifts; a practice shift with less traffic is a good place for it.", len(sk.Last))
+			}
+		}
 	}
 	switch {
 	case s.Kind == Exam:

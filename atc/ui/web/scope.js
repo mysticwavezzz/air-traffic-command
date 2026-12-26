@@ -186,11 +186,11 @@ export class Scope extends View {
     if (a.cs[0] === '#' && !a.vfr) return [a.code || '----', FL(a.alt)];
     const trend = ['↓', '', '↑'][(a.trend ?? 0) + 1], to = (a.departure ? a.exit || a.to : a.to || '').replace(/^K(?=...$)/, '');
     if (this.look === 'center') {
-      if (!own) return a.vfr ? [FL(a.alt)] : [a.cs, FL(a.alt) + trend];
+      if (!own) return a.vfr && !a.tower ? [FL(a.alt)] : [a.cs, FL(a.alt) + trend];
       const at = a.assigned_ft || 0, level = !at || a.alt != null && Math.abs(at - a.alt) < 250 ? FL(at || a.alt) + 'C' : FL(at) + (at > a.alt ? '↑' : '↓') + FL(a.alt);
       return [a.cs, level, (a.offered || a.toMe ? 'H-IN' : a.handing ? 'H-' + a.handing : a.type) + ' ' + a.kt, to || '---'];
     }
-    if (a.vfr) return [FL(a.alt)];
+    if (a.vfr && !a.tower) return [FL(a.alt)];
     if (!own) return this.look === 'tower' ? [a.cs, FL(a.alt) + trend + ' ' + Math.round(a.kt / 10)] : [a.cs, FL(a.alt) + trend];
     if (this.look === 'tower') return [a.cs, FL(a.alt) + ' ' + Math.round(a.kt / 10) + ' ' + a.type];
     // Two readings take turns: how high and fast, and what it is and where to.
