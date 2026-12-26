@@ -33,7 +33,7 @@ func TestSpokenShift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	say, err := Synthesizer(log.New(false, "error", t.TempDir()), voice.Rate, true)
+	say, err := Kokoro(log.New(false, "error", t.TempDir()), voice.Rate, true)
 	if err != nil {
 		t.Fatal(err)
 	}

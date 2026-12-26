@@ -68,6 +68,7 @@ atc/models/models.go.
 | kissfft | BSD-3-Clause | built by sherpa-onnx |
 | Eigen | MPL-2.0 | built by sherpa-onnx |
 | JSON for Modern C++ | MIT | built by sherpa-onnx |
+| Pocket TTS, English (model and voices), by Kyutai | CC-BY-4.0, voices also CC0; its program `atc-voice` is in THIRD_PARTY_NOTICES_VOICES.md | downloaded by `get-speech` |
 | Kokoro 82M v1.0 (model of the voices), by hexgrad, converted to ONNX by the sherpa-onnx project | Apache-2.0 | downloaded by `get-speech` |
 | Parakeet TDT 0.6B v2 (model that recognizes speech), by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), converted to ONNX and to 8 bits by the sherpa-onnx project | CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/) | downloaded by `get-speech` |
 | Whisper base.en (model to fall back on), by OpenAI, converted to ONNX by the sherpa-onnx project | MIT | downloaded by `get-speech all` |

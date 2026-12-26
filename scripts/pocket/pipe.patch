@@ -1,0 +1,60 @@
+--- a/rust/src/main.rs	2026-12-18 16:20:11.000000000 +0000
++++ b/rust/src/main.rs	2026-12-26 00:05:16.312119482 +0000
+@@ -7,6 +7,7 @@
+ mod download;
+ mod logging;
+ mod model;
++mod pipe;
+ mod rng;
+ mod server;
+ mod text;
+@@ -41,6 +42,8 @@
+     Serve(ServeArgs),
+     /// Generate speech using Kyutai Pocket TTS.
+     Generate(GenerateArgs),
++    /// Speak for another program, over stdin and stdout.
++    Pipe(PipeArgs),
+     /// Convert and save audio to .safetensors file
+     ExportVoice(ExportVoiceArgs),
+ }
+@@ -136,6 +139,15 @@
+ }
+ 
+ #[derive(Args)]
++struct PipeArgs {
++    /// Path to the model's .yaml file
++    #[arg(long)]
++    config: String,
++    #[command(flatten)]
++    quantize: QuantizeFlag,
++}
++
++#[derive(Args)]
+ struct ExportVoiceArgs {
+     /// Audio file or directory to convert and export
+     audio_path: String,
+@@ -164,6 +176,7 @@
+     let result = match cli.command {
+         Command::Serve(args) => serve(args),
+         Command::Generate(args) => generate(args),
++        Command::Pipe(args) => pipe(args),
+         Command::ExportVoice(args) => export_voice(args),
+     };
+     match result {
+@@ -308,6 +321,16 @@
+     runtime.block_on(server::serve(model, default_voice, &args.host, args.port))
+ }
+ 
++fn pipe(args: PipeArgs) -> Result<ExitCode> {
++    logging::init(true);
++    with_backend!(args.quantize.quantize, Q => pipe::run::<Q>(load_model(
++        None,
++        Some(&args.config),
++        &LoadOptions::default(),
++    )?))?;
++    Ok(ExitCode::SUCCESS)
++}
++
+ fn export_voice(args: ExportVoiceArgs) -> Result<ExitCode> {
+     logging::init(args.quiet);
+     let model: TtsModel<xn::Unquantized<f32, xn::CpuDevice>> = load_model(

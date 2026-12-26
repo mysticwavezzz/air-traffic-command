@@ -8,7 +8,7 @@ send the list back with the output of `atc.exe bench`.
 | **1. Start (10 min)** | | |
 | 1.1 | Unpack into a new folder, not under Program Files. Open a command window there: `atc.exe selftest` | it says that the shift, the save and the replay are the same |
 | 1.2 | `atc.exe bench` | write down the table |
-| 1.3 | `get-speech.bat` | it ends without an error (about 800 MB) |
+| 1.3 | `get-speech.bat` | it ends without an error (about 1.1 GB) |
 | 1.4 | `atc.exe` | the browser opens; Windows may warn that the program is not signed |
 | **2. Microphone and speech (10 min)** | | |
 | 2.1 | `atc.exe speechtest` | you hear a voice, and the text comes back |

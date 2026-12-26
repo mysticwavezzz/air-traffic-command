@@ -2,6 +2,41 @@
 
 ## Who speaks
 
+Two sets of voices are used. Nobody famous and nobody from the real frequencies
+is imitated, and nothing is sent anywhere.
+
+**Pocket TTS** (Kyutai, model CC BY 4.0, program MIT) speaks. It is a program of
+its own, `atc-voice`, that the game starts and talks to through pipes. It has 19
+voices that may be used for any purpose. Kyutai made them from recordings that
+people gave for such use; `THIRD_PARTY_NOTICES_VOICES.md` names them. Two more
+that are not for commercial use are left out.
+
+- It hands over sound while it is still speaking (`speech/tts/live.go`): pauses
+  are cut to a breath, the pace is brought to that of a radio, and the radio is
+  laid over it, all as it comes.
+- The voices speak at different paces of their own. `PocketVoices` evens that out.
+- A station keeps its voice while the program runs. One that is new does not
+  get a voice that was heard in the last ten minutes while another is free.
+  After a restart it may get another one.
+
+Measured on 4 virtual processors without a graphics card:
+
+| | Pocket TTS | Kokoro |
+|---|---|---|
+| From letting go of the key to the first sound, ordinary calls, median / 95 % | 0.51 / 0.67 s | 0.81 / 0.99 s |
+| the same, long clearances | 0.80 / 0.96 s | 0.97 / 1.00 s |
+| the same, two processors busy with something else | 1.07 / 1.27 s | 1.57 / 2.00 s |
+
+The recognizer understood every voice (`TestPocketVoices`: 161 of 1197 words
+written differently, most of them numbers written another way). Of 456 names of
+airlines, 24 by 19 voices, it wrote 432 as they are (`TestPocketNames`). For the
+four names that failed most a spelling was found with which the voices that had
+failed say them well; the others failed with one or two voices each.
+
+**Kokoro 82M v1.0** speaks if Pocket TTS is not installed, does not start or
+fails; one transmission is then a few seconds late, because it is loaded only
+when it is needed. What follows is about it.
+
 The voices are those of Kokoro 82M v1.0 (Apache-2.0), run by sherpa-onnx on the
 processor. No voice is a copy of a certain person's, and nothing is sent
 anywhere.
@@ -39,7 +74,7 @@ no graphics card), with the same nine transmissions
 (`TestCompare`, in `atc/voice/native/compare_test.go`). Pocket TTS 4.0.1 was
 built from its source and used with its English model, 8-bit.
 
-| | Kokoro 82M (in use) | Pocket TTS |
+| | Kokoro 82M | Pocket TTS |
 |---|---|---|
 | First sound, median | 1.06 s for a whole transmission | 0.11 s |
 | First sound, 95 % | 2.75 s | 0.14 s |
@@ -61,10 +96,5 @@ the first sound of the answer was 1.0 s in the median and 1.2 s at most on the
 same computer (`TestLatency`): 0.2 s to understand and 0.8 s to begin to speak.
 A crew's own moment before it answers comes on top and is counted separately.
 
-**What follows.** By these numbers Pocket TTS is quicker to begin, needs less
-work, and is as clear. It has fewer voices that may be used, no control of
-pace, took nearly twice as long for some of the same calls, and needs a Windows
-build that has not been made or tested. The owner listened to both and finds
-that Pocket TTS sounds more like real people. So it is to become the first
-engine, with Kokoro as what it falls back to. That is the next step and not in
-this version.
+These numbers are of the bare models. The owner listened to both and finds that
+Pocket TTS sounds more like real people, so it speaks since alpha 2B.1.

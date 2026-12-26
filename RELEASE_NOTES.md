@@ -1,6 +1,16 @@
-# Private alpha 2B
+# Private alpha 2B.1
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
+
+## New in alpha 2B.1: voices that sound like people
+
+- **Pilots and controllers speak with the voices of Kyutai's Pocket TTS.** The owner compared both and chose these. There are 19, each at a normal radio pace. A station keeps its voice, and two that you heard in the last ten minutes do not share one unless there are more than 19.
+- **They answer sooner.** The first sound comes about 0.5 s after you let go of the key instead of 0.8 s, on the computer that was used for tests.
+- Kokoro is still there. It speaks if the new voices are not installed or fail, and on processors without AVX2 (older than about 2013).
+- `atc-voice.exe` beside `atc.exe` is the new voice program. The game starts and ends it. It has no window and uses no network. If a virus scanner stops it, the old voices speak.
+- **To get them**, run `get-speech.bat` once more (339 MB more), or press the button in *Settings, Speech*. Without that everything goes on with the old voices.
+- To have the old voices only, set the environment variable `ATC_VOICES=kokoro`.
+- After a restart of the program a station may get another voice than before.
 
 ## New in alpha 2B
 

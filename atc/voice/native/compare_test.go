@@ -32,7 +32,7 @@ func TestCompare(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	syn, err := Synthesizer(log.New(false, "error", t.TempDir()), OutputRate, false)
+	syn, err := Kokoro(log.New(false, "error", t.TempDir()), OutputRate, false)
 	if err != nil {
 		t.Skip(err)
 	}

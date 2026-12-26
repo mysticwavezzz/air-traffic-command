@@ -1,0 +1,7 @@
+    latency_test.go:148: cold: 4.1 s from nothing loaded to the first sound, of which the call took 0.47 s
+    latency_test.go:186: ordinary, 100 calls, seconds from letting go: recognized p50 0.20 p95 0.25 p99 0.28; first sound p50 0.51 p95 0.67 p99 0.74; last sound p50 1.62 p95 1.98 p99 2.30; synthesis takes 0.54 of the time it plays
+    latency_test.go:186: long clearances, 15 calls, seconds from letting go: recognized p50 0.44 p95 0.57 p99 0.59; first sound p50 0.80 p95 0.96 p99 0.97; last sound p50 4.92 p95 5.98 p99 6.18; synthesis takes 0.49 of the time it plays
+    latency_test.go:186: with two cores busy, 15 calls, seconds from letting go: recognized p50 0.37 p95 0.57 p99 0.60; first sound p50 1.07 p95 1.27 p99 1.28; last sound p50 3.09 p95 3.78 p99 4.35; synthesis takes 1.01 of the time it plays
+    latency_test.go:212: VmHWM: 994692 kB
+    latency_test.go:212: VmRSS: 993636 kB
+    latency_test.go:216: 4 processors, linux/amd64; no graphics card is used

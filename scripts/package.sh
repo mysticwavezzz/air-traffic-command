@@ -9,7 +9,8 @@
 # the speech models: get-speech in the package downloads them.
 #
 # The program that hears and speaks is built by scripts/build_speech.sh: for
-# Linux, VICE's speech libraries must have been built with build.sh.
+# Linux, VICE's speech libraries must have been built with build.sh. The voices of
+# Pocket TTS are a program beside it, from scripts/build_pocket.sh.
 set -e
 cd "$(dirname "$0")/.."
 export TZ=UTC
@@ -17,7 +18,7 @@ stamp=$(git log -1 --format=%ct)
 rm -rf dist/stage
 mkdir -p dist/stage/resources/briefs
 stage=$PWD/dist/stage
-for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md DATA_MANIFEST.json README.md; do cp "$f" "$stage/"; done
+for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md THIRD_PARTY_NOTICES_VOICES.md DATA_MANIFEST.json README.md; do cp "$f" "$stage/"; done
 {
 	find resources -maxdepth 1 -type f
 	find resources/audio resources/configurations resources/openscope* resources/traffic/timetables resources/wx/metar resources/wx/precip -type f
@@ -45,8 +46,11 @@ pack() {
 		cp scripts/package/get-speech.sh "dist/$os/$name/"
 	fi
 	scripts/build_speech.sh "$os" "dist/$os/$name/$exe"
+	voices=atc-voice
+	[ "$os" = windows ] && voices=atc-voice.exe
+	cp "dist/$voices" "dist/$os/$name/$voices"
 	find "dist/$os/$name" -type d -exec chmod 755 {} +
-	find "dist/$os/$name" -type f ! -name "$exe" ! -name get-speech.sh -exec chmod 644 {} +
+	find "dist/$os/$name" -type f ! -name "$exe" ! -name "$voices" ! -name get-speech.sh -exec chmod 644 {} +
 	[ "$os" = windows ] || chmod 755 "dist/$os/$name/get-speech.sh"
 	find "dist/$os/$name" -exec touch -h -d "@$stamp" {} +
 	if [ "$os" = windows ]; then
@@ -59,6 +63,12 @@ pack() {
 	fi
 	(cd dist && sha256sum "$out" | tee "$out.sha256")
 }
+# One after the other: both are built from the same sources.
+for os in ${*:-linux windows}; do
+	x=atc-voice
+	[ "$os" = windows ] && x=atc-voice.exe
+	scripts/build_pocket.sh "$os" "dist/$x"
+done
 for os in ${*:-linux windows}; do pack "$os" & pids="$pids $!"; done
 for p in $pids; do wait "$p"; done
 rm -rf "$stage"

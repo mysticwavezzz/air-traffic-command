@@ -81,3 +81,49 @@ func TestGet(t *testing.T) {
 		t.Error("a cancelled download succeeded")
 	}
 }
+
+func TestGetFiles(t *testing.T) {
+	files := map[string]string{"/v1/a.bin": strings.Repeat("a", 3000), "/v1/voices/b.bin": "bb"}
+	asked := map[string]int{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+		http.ServeContent(w, r, "x", time.Time{}, strings.NewReader(files[r.URL.Path]))
+	}))
+	defer s.Close()
+	Retry = time.Millisecond
+	file := func(p string) File {
+		h := sha256.Sum256([]byte(files["/v1/"+p]))
+		return File{p, hex.EncodeToString(h[:]), int64(len(files["/v1/"+p]))}
+	}
+	dir := t.TempDir()
+	m := Model{Folder: "m", Title: "test", URL: s.URL + "/v1/", Size: 3002, Files: []File{file("a.bin"), file("voices/b.bin")}}
+	good := m.Files[1].SHA256
+	m.Files[1].SHA256 = strings.Repeat("0", 64)
+	if err := Get(t.Context(), dir, m, nil); err == nil || !strings.Contains(err.Error(), "damaged") || Installed(dir, m) {
+		t.Fatalf("a damaged file: %v", err)
+	}
+	m.Files[1].SHA256 = good
+	var seen int64
+	if err := Get(t.Context(), dir, m, func(_ Model, n int64) { seen = n }); err != nil {
+		t.Fatal(err)
+	}
+	if !Installed(dir, m) || seen != m.Size || asked["/v1/a.bin"] != 1 {
+		t.Errorf("installed %v, %d bytes, the good file was got %d times", Installed(dir, m), seen, asked["/v1/a.bin"])
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 1 {
+		t.Errorf("something was left behind: %v", es)
+	}
+}
+
+// What the list says a model takes is what its files take.
+func TestSizes(t *testing.T) {
+	for _, m := range All {
+		var n int64
+		for _, f := range m.Files {
+			n += f.Size
+		}
+		if len(m.Files) > 0 && n != m.Size {
+			t.Errorf("%s: %d bytes, not %d", m.Title, n, m.Size)
+		}
+	}
+}

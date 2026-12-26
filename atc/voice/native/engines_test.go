@@ -22,7 +22,7 @@ func TestEngines(t *testing.T) {
 		t.Skip("set ATC_ENGINES=1 to compare the recognizers")
 	}
 	t.Chdir("../../..")
-	say, err := Synthesizer(log.New(false, "error", t.TempDir()), voice.Rate, true)
+	say, err := Kokoro(log.New(false, "error", t.TempDir()), voice.Rate, true)
 	if err != nil {
 		t.Fatal(err)
 	}

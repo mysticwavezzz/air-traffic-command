@@ -117,10 +117,24 @@ type synthesizer struct {
 	plain bool
 }
 
-// Synthesizer loads the speech synthesis model. With plain set it leaves out
-// the sound of a radio. rate is that of the audio it makes; the first call
-// decides it.
+// Synthesizer loads the voices: those of Pocket TTS, with those of Kokoro
+// behind them, or only the latter. ATC_VOICES names the one to use alone.
 func Synthesizer(lg *log.Logger, rate int, plain bool) (voice.Synthesizer, error) {
+	want := os.Getenv("ATC_VOICES")
+	if want == "kokoro" {
+		return Kokoro(lg, rate, plain)
+	}
+	p, err := newPocket(lg, rate, plain, want != "pocket")
+	if err != nil && want != "pocket" {
+		lg.Warnf("the voices of Pocket TTS are not used: %v", err)
+		return Kokoro(lg, rate, plain)
+	}
+	return p, err
+}
+
+// Kokoro loads the voices of Kokoro. With plain set it leaves out the sound of
+// a radio. rate is that of the audio it makes; the first call decides it.
+func Kokoro(lg *log.Logger, rate int, plain bool) (voice.Synthesizer, error) {
 	tts.PreloadTTSModel(lg, nil, rate)
 	for began := time.Now(); time.Since(began) < time.Minute; time.Sleep(50 * time.Millisecond) {
 		if err, done := tts.CheckTTSLoadError(); done {
@@ -139,6 +153,10 @@ func (s *synthesizer) Speak(text, voice string, seed uint32) ([]int16, error) {
 
 // Stream speaks a transmission part by part.
 func (s *synthesizer) Stream(parts []string, st voice.Style, emit func([]int16) error) error {
-	return tts.SynthesizeStream(parts, tts.Style{Voice: st.Voice, Speed: st.Speed, Pitch: st.Pitch, Seed: st.Seed, Plain: s.plain || st.Plain, Low: st.Low,
-		Phone: st.Phone, Blocked: st.Blocked, Effect: st.Effect, Level: st.Level, Breath: st.Breath}, emit)
+	return tts.SynthesizeStream(parts, style(st, s.plain), emit)
+}
+
+func style(st voice.Style, plain bool) tts.Style {
+	return tts.Style{Voice: st.Voice, Speed: st.Speed, Pitch: st.Pitch, Seed: st.Seed, Plain: plain || st.Plain, Low: st.Low,
+		Phone: st.Phone, Blocked: st.Blocked, Effect: st.Effect, Level: st.Level, Breath: st.Breath}
 }

@@ -36,7 +36,7 @@ export function speechSetup(stopped) {
     const s = await attempt(() => api('speech'));
     if (!s || stopped()) return;
     const v = app.state.voice || {}, need = s.models.filter(m => !m.installed && !m.optional), size = need.reduce((n, m) => n + m.bytes, 0);
-    box.replaceChildren(...[h('h2', 'Speech'), h('p', v.loading ? 'Speech is being loaded.' : v.listens && v.speaks ? 'Speech recognition and voices work. Both run on this computer; nothing you say leaves it.'
+    box.replaceChildren(...[h('h2', 'Speech'), h('p', v.loading ? 'Speech is being loaded.' : v.listens && v.speaks ? 'Speech recognition and voices work. Both run on this computer; nothing you say leaves it.' + (need.length ? ` Not all of it is here yet: ${need.map(m => m.title).join('; ')}, ${mb(size)}.` : '')
       : !s.built ? 'This copy of the program was built without speech.' : need.length ? `You talk to pilots with a microphone. For that, the program needs ${need.length === 1 ? 'one speech model' : need.length + ' speech models'}, ${mb(size)} to download, once.` : 'The speech models are here but did not load: ' + (v.why || 'no reason was given') + '.'),
     s.getting ? h('div', h('progress', { max: s.total || 1, value: String(s.got), 'aria-label': 'Download' }), h('p', `${s.model}: ${mb(s.got)} of ${mb(s.total)}`), h('button', { type: 'button', 'data-key': 'stop-speech', onclick: () => attempt(() => api('stop_speech')) }, 'Stop')) : null,
     s.error ? h('p.bad', { role: 'alert' }, `The download did not finish: ${s.error}. What has been downloaded is kept, and the next try goes on from there.`) : null,

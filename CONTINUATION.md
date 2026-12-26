@@ -15,4 +15,4 @@ In this order:
 3. **Center.** A split into three sectors, metering, sector altitudes from a source instead of practice values.
 4. **Ground.** ILS hold lines, at Norfolk and Richmond. Three in a thousand made-up busy ramps still bring two aircraft within about 30 feet.
 5. **The world.** Cancellations are rarer than in the records.
-6. **Voices, next.** The owner prefers the sound of Pocket TTS. Make it the first engine and Kokoro the one behind it ([docs/VOICES.md](docs/VOICES.md)): Windows build, voices with a clear license, a quicker pace, and the tests for names and numbers again.
+6. **Voices.** Pocket TTS speaks since alpha 2B.1. More voices with a clear license could be made from the recordings that Kyutai collected (CC0).

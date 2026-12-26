@@ -2840,7 +2840,7 @@
    "id": "vice-models",
    "title": "Speech models",
    "source": "https://github.com/k2-fsa/sherpa-onnx/releases, with hashes in atc/models/models.go",
-   "license": "Kokoro: Apache-2.0; Parakeet TDT 0.6B v2: CC-BY-4.0, NVIDIA; Whisper base.en: MIT",
+   "license": "Pocket TTS: CC-BY-4.0, by Kyutai, from its page on Hugging Face, voices also CC0; Kokoro: Apache-2.0; Parakeet TDT 0.6B v2: CC-BY-4.0, NVIDIA; Whisper base.en: MIT",
    "status": "optional; not included in packages, downloaded by get-speech",
    "synthetic": false
   },

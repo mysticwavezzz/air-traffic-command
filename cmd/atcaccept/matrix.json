@@ -540,6 +540,38 @@
     "show": true
    },
    {
+    "claim": "every voice of Pocket TTS is understood; stations keep theirs and share only when there are too many",
+    "pkgs": [
+     "./atc/voice/native"
+    ],
+    "test": "TestPocketVoices, TestPocketCast",
+    "needs": [
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
+     "resources/models/pocket-tts-english-2026-10/model.safetensors",
+     "dist/atc-voice"
+    ],
+    "show": true
+   },
+   {
+    "claim": "if the program with the voices dies it starts again, and otherwise Kokoro speaks",
+    "pkgs": [
+     "./atc/voice/native"
+    ],
+    "test": "TestPocketFails",
+    "needs": [
+     "resources/models/pocket-tts-english-2026-10/model.safetensors",
+     "dist/atc-voice",
+     "resources/models/kokoro-multi-lang-v1_0/model.onnx"
+    ]
+   },
+   {
+    "claim": "pauses are cut and the pace is set while a voice still speaks",
+    "pkgs": [
+     "./speech/tts"
+    ],
+    "test": "TestStretcherInPieces, TestGateShortensPauses, TestLiveIsOneTransmission"
+   },
+   {
     "claim": "mixed voices have a place of their own and leave the others as they are",
     "pkgs": [
      "./speech/tts"
@@ -549,7 +581,7 @@
   ],
   "skipped": [
    "a person speaking into a real microphone: there is none here",
-   "how natural the voices sound to a person: nobody has listened to them blind"
+   "how natural the voices sound to a person: the owner chose them from samples, but nobody has listened blind"
   ]
  },
  {

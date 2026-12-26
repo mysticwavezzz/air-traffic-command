@@ -83,7 +83,7 @@ func speechtest(logs, phrase string) error {
 // line names a file and, after a tab, what to say into it: 16 bit samples at
 // the microphone's rate.
 func synthesize(logs string) error {
-	say, err := native.Synthesizer(log.New(false, "warn", logs), voice.Rate, true)
+	say, err := native.Kokoro(log.New(false, "warn", logs), voice.Rate, true)
 	if err != nil {
 		return missing(err)
 	}
@@ -118,7 +118,7 @@ func measureNames(env *game.Env, logs, file string, codes []string) error {
 	if err != nil {
 		return missing(err)
 	}
-	say, err := native.Synthesizer(log.New(false, "warn", logs), voice.Rate, true)
+	say, err := native.Kokoro(log.New(false, "warn", logs), voice.Rate, true)
 	if err != nil {
 		return missing(err)
 	}
