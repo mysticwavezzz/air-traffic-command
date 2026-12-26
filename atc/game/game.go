@@ -979,6 +979,10 @@ func (g *Game) Debrief(id string) (*Debrief, error) {
 		return nil, err
 	}
 	d.Timeline = replay.Timeline(d.Tape.Start, d.Events, "")
+	if len(d.Tape.Frames) > 0 { // what was before the shift is nobody's business
+		first := d.Tape.Frames[0].Tick
+		d.Timeline = slices.DeleteFunc(d.Timeline, func(m replay.Moment) bool { return m.Tick < first })
+	}
 	d.Player = &replay.Player{Inputs: r.Inputs, Ticks: r.Ticks, Make: func() (engine.Config, error) {
 		var w *world.World
 		if r.Setup.Kind == Work {

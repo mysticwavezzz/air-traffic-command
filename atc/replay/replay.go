@@ -67,7 +67,9 @@ type Recording struct {
 func (r *Recording) Record(s *engine.Session) {
 	tick := s.Metrics().Ticks
 	if len(r.Frames) == 0 {
-		r.Start = s.Start
+		// Ticks count from when the session was made, which can be some minutes
+		// before the shift that is recorded.
+		r.Start = s.Now().Add(-time.Duration(s.Metrics().Ticks) * time.Second)
 	} else if tick < r.Frames[len(r.Frames)-1].Tick+Every {
 		return
 	}

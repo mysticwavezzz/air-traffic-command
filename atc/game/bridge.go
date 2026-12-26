@@ -325,8 +325,9 @@ func (b *bridge) Parked(f *engine.Flight, now time.Time) {
 // steady is made-up traffic for practice: so many flights an hour, half of
 // them arrivals.
 // They come in waves, with quiet minutes in between, and not one like the other.
-// quiet leaves out those that would be there at the start.
-func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int, seed uint64, quiet bool) viceair.Traffic {
+// quiet leaves out those that would be there at the start, and even leaves out
+// the waves: checks and scenarios are as busy as they say all the time.
+func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int, seed uint64, quiet, even bool) viceair.Traffic {
 	var t viceair.Traffic
 	r := rand.New(rand.NewPCG(seed, 0x57ead))
 	used := map[string]bool{}
@@ -346,6 +347,9 @@ func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int,
 	flights := func(from time.Time, phase float64, add func(time.Time)) {
 		for at := from; ; {
 			busy := 1 + 0.55*math.Sin(2*math.Pi*(float64(at.Sub(start))/float64(wave)-phase))
+			if even {
+				busy = 1
+			}
 			at = at.Add(time.Duration(float64(mean) / busy * (0.35 + 1.3*r.Float64())))
 			if !at.Before(start.Add(length)) {
 				return

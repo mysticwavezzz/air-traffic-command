@@ -104,6 +104,8 @@ func Assess(events []event.Event, who string) Report {
 	var pickup []time.Duration
 	for _, e := range events {
 		switch e.Type {
+		case "shift.begins":
+			r.From = e.Time
 		case "position.opened":
 			mine[e.Entity] = e.Data["staff"] == who
 		case "position.combined":

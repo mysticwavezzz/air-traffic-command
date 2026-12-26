@@ -89,7 +89,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	var b *bridge
 	air, err := viceair.Open(cfg, func(c *viceair.Catalog) viceair.Traffic {
 		if u.Kind != Work {
-			return steady(c, from, u.Warm+u.Length+10*time.Minute, u.Rate, u.Seed, u.Quiet)
+			return steady(c, from, u.Warm+u.Length+10*time.Minute, u.Rate, u.Seed, u.Quiet, u.Kind == Exam || u.Scenario != "")
 		}
 		b = &bridge{w: w, cat: c, legs: map[string]string{}, entry: map[string]time.Time{}, skipped: map[string]bool{}, flights: map[string]*engine.Flight{}}
 		return b.traffic(from, from.Add(-viceair.Warmup+time.Second))

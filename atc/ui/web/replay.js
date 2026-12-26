@@ -39,7 +39,7 @@ export async function debriefing(page) {
     fill();
     setTimeout(() => at(0));
     const rated = r.rated;
-    const marks = h('div.marks', { 'aria-hidden': 'true' }, d.timeline.filter(m => m.kind === 'finding').slice(0, 80).map(m => h('i', { style: `left:${Math.min(100, m.tick / Math.max(1, tape.frames.at(-1)?.t || 1) * 100)}%` })));
+    const marks = h('div.marks', { 'aria-hidden': 'true' }, d.timeline.filter(m => m.kind === 'finding').slice(0, 80).map(m => h('i', { style: `left:${Math.max(0, Math.min(100, (m.tick - (tape.frames[0]?.t || 0)) / Math.max(1, (tape.frames.at(-1)?.t || 1) - (tape.frames[0]?.t || 0)) * 100))}%` })));
     page.name = 'Shift ' + d.setup.id;
     return h('div.debrief', h('div.verdict', h('div.score' + (rated ? r.score >= 75 ? '.good' : '.fair' : ''), h('b', rated ? r.score : '–'), h('span', rated ? 'of 100' : 'not rated')),
       h('div', h('h2', page.names(d.setup.positions) || 'Watching'), h('p', `${when(d.setup.start)} · ${Math.round(d.ticks / 60)} minutes · ${d.setup.kind === 'shift' ? 'career shift' : d.setup.kind}`),
