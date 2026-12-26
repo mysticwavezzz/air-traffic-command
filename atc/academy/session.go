@@ -89,6 +89,7 @@ type Session struct {
 	Stopped  bool         `json:"stopped,omitempty"` // the voice was interrupted
 	Lines    []Line       `json:"lines"`
 	Spans    []Span       `json:"spans,omitempty"`
+	Did      []string     `json:"did,omitempty"` // the changes of plans that the instructor made: callsign and number
 	Points   []Checkpoint `json:"checkpoints,omitempty"`
 	Ended    string       `json:"ended,omitempty"`
 	Parent   string       `json:"parent,omitempty"`

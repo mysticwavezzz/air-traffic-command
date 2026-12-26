@@ -179,3 +179,46 @@ func TestAsSaid(t *testing.T) {
 		}
 	}
 }
+
+// A beginner needs a minute before talking. The task stays, whatever else comes
+// up, and the answer is looked at afterwards.
+func TestWaitsForASlowStudent(t *testing.T) {
+	g, _ := start(t, policy.Sandbox)
+	g.Academy.Held = append(g.Academy.Held, academy.Held{Award: "sim-obs"})
+	l := teach(t, g, "del-plan", academy.Demonstration)
+	turn := func() bool {
+		w := l.walk
+		return w != nil && w.yours && w.state == yields && w.steps[w.at].name == "Say it" && w.task == "clear"
+	}
+	for range 3 {
+		follows(t, g, 14*time.Minute, turn)
+		if !turn() {
+			t.Fatal("no clearance to give")
+		}
+		w := l.walk
+		for range 100 {
+			g.Shift.Step()
+			l.Tick()
+		}
+		if l.walk != w || !turn() {
+			t.Fatalf("it was taken away: %+v", l.Walk)
+		}
+		if _, err := g.Shift.Act(w.in); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 90 && l.walk == w && w.state != holds; i++ {
+			g.Shift.Step()
+			l.Tick()
+		}
+		if l.walk != w || w.steps[w.at].name != "Check the answer" {
+			t.Fatalf("the answer is not looked at: %+v", l.Walk)
+		}
+		l.Forward()
+	}
+	if len(l.Did) == 0 {
+		t.Error("what the instructor changed is not known")
+	}
+	for _, d := range l.Did {
+		t.Log("the instructor changed ", d)
+	}
+}

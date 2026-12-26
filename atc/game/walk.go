@@ -229,12 +229,24 @@ func (l *Lesson) Watch() {
 	switch w.state {
 	case acts:
 		x := in()
+		if x != nil && x.Callsign != w.in.Callsign && w.waits() {
+			x = &w.in // something else has come up, but this one was explained and is still to be done
+		}
 		if alike(x, &w.in) {
 			if x.Kind == engine.DoAmend {
 				x.Outcome = st.draft["why"]
 			}
+			before := 0
+			if f := s.Flight(x.Callsign); f != nil {
+				before = len(f.Amended)
+			}
 			if _, err := s.Act(*x); err == nil {
 				w.in = *x
+				if f := s.Flight(x.Callsign); f != nil {
+					for i := before; i < len(f.Amended); i++ {
+						l.Did = append(l.Did, fmt.Sprint(f.Callsign, " ", i))
+					}
+				}
 				w.state, w.since = runs, now
 				l.sees()
 				if st.until == nil {
@@ -265,7 +277,7 @@ func (l *Lesson) Watch() {
 		if !st.runs {
 			return
 		}
-		if x := in(); w.in.Kind != engine.DoAmend && !alike(x, &w.in) && l.quietAir() && now.Sub(w.since) > 20*time.Second {
+		if w.in.Kind != engine.DoAmend && l.overtaken(in(), now) {
 			l.closes(false) // it has been overtaken
 			return
 		}
@@ -274,6 +286,36 @@ func (l *Lesson) Watch() {
 			l.speaks(st.help, "")
 		}
 	}
+}
+
+// waits reports whether a task can be done later just as well, so that what is
+// more urgent does not take it out of the student's hands.
+func (w *walk) waits() bool {
+	return w.task == "clear" || w.task == "confirm" || w.in.Kind == engine.DoAmend
+}
+
+// overtaken reports whether what the student is to say no longer has to be said.
+// That something else is more urgent now is not enough: a beginner takes a while.
+func (l *Lesson) overtaken(x *engine.Input, now time.Time) bool {
+	w, s := l.walk, l.g.Shift
+	if alike(x, &w.in) || !l.quietAir() || now.Sub(w.since) <= 20*time.Second {
+		return false
+	}
+	for i := len(s.Radio) - 1; i >= 0 && !s.Radio[i].Start.Before(w.since); i-- {
+		if t := &s.Radio[i]; t.Speaker == radio.Controller && t.To == w.in.Callsign && now.Sub(t.End) < 5*time.Second {
+			return false // it is being said
+		}
+	}
+	if x == nil || x.Callsign == w.in.Callsign {
+		return true
+	}
+	if f := s.Flight(w.in.Callsign); f == nil || w.task == "clear" && f.Given != nil {
+		return true
+	}
+	if w.waits() {
+		return now.Sub(w.since) > 3*time.Minute
+	}
+	return now.Sub(w.since) > 45*time.Second
 }
 
 // quietAir reports whether nobody speaks on the student's frequencies.
