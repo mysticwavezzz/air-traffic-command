@@ -53,3 +53,28 @@ func TestMangledName(t *testing.T) {
 		}
 	}
 }
+
+// One of two equal digits that is lost does not matter, unless somebody else
+// could be meant.
+func TestSwallowedDigit(t *testing.T) {
+	n := func(cs string) Station { return Station{cs, "november"} }
+	for _, c := range []struct {
+		said   string
+		roster []Station
+		want   string
+	}{
+		{"november three six six, readback correct", []Station{n("N3666"), n("N52"), {"DAL366", "delta"}}, "N3666"},
+		{"november three six six, readback correct", []Station{n("N3666"), n("N366")}, "N366"},
+		{"november three six six, readback correct", []Station{n("N3666"), n("N3366")}, ""},
+		{"november three six six, readback correct", []Station{n("N3666"), n("N367")}, ""},
+		{"november three six five, readback correct", []Station{n("N3666")}, ""},
+	} {
+		r := Parse(c.said, Context{Stations: c.roster})
+		if r.Status == Clarify {
+			r.Callsign = ""
+		}
+		if r.Callsign != c.want {
+			t.Errorf("%q with %v: %+v, want %q", c.said, c.roster, r, c.want)
+		}
+	}
+}

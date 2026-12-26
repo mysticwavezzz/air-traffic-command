@@ -1,6 +1,7 @@
 package voice
 
 import (
+	"context"
 	"errors"
 	"math"
 	"slices"
@@ -289,5 +290,52 @@ func TestTones(t *testing.T) {
 		if st.Voice != calm.Voice || st.Seed != calm.Seed {
 			t.Errorf("another voice: %+v and %+v", calm, st)
 		}
+	}
+}
+
+// slow makes a second of sound at a time until it is told that nobody
+// listens.
+type slow struct{ made chan int }
+
+func (s slow) Speak(string, string, uint32) ([]int16, error) { return nil, nil }
+func (s slow) Stream(_ []string, _ Style, emit func([]int16) error) error {
+	for i := range 1000 {
+		if err := emit(make([]int16, 10)); err != nil {
+			s.made <- i
+			return err
+		}
+		time.Sleep(time.Millisecond)
+	}
+	s.made <- 1000
+	return nil
+}
+
+// TestUnheard: a voice stops being made when the last listener has gone, and
+// is made anew for the next one.
+func TestUnheard(t *testing.T) {
+	syn := slow{make(chan int, 2)}
+	s := NewSpeaker(syn)
+	defer s.Close()
+	a, err := s.StreamAs("AAL1", "hello", Calm, Sound{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, leave := context.WithCancel(t.Context())
+	two, last := context.WithCancel(t.Context())
+	a.Join(one)
+	a.Join(two)
+	leave()
+	time.Sleep(20 * time.Millisecond)
+	if pcm, err := a.Next(0); err != nil || len(pcm) == 0 {
+		t.Fatal("it stopped for one who still listens", err)
+	}
+	last()
+	if n := <-syn.made; n >= 1000 {
+		t.Error("it was made to the end for nobody")
+	}
+	b, _ := s.StreamAs("AAL1", "hello", Calm, Sound{})
+	b.Join(t.Context())
+	if pcm, err := b.Next(0); err != nil || len(pcm) == 0 {
+		t.Error("the next listener hears nothing:", err)
 	}
 }

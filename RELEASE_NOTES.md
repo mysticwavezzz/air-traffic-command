@@ -1,6 +1,24 @@
-# Private alpha 2C
+# Private alpha 3
 
-**Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication. What it was measured with, what is missing and what is assumed: [ALPHA2C_REPORT.md](ALPHA2C_REPORT.md).
+**Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication. What was measured, what is missing and what is assumed: [ALPHA3_REPORT.md](ALPHA3_REPORT.md).
+
+## New in alpha 3: the academy
+
+- **Instructors.** *Academy* in the office has a next session, always. An instructor talks with you, opens the real charts of Raleigh-Durham, points at things on the chart, the map, the radar and the flight plan, and asks questions.
+- **Hold I to ask them something.** It never goes out on the radio. The radio key, Esc or another question makes them stop.
+- **Watch, then do.** In a demonstration the instructor works the position. *Take over* gives it to you at once. Then you practise with help, and then alone.
+- **Go back.** A practice session can go back to an earlier moment. The first attempt is kept.
+- **A flight plan editor at Delivery.** Correct departure procedures, routes, altitudes and equipment; send clearances by data link; make plans for VFR flights.
+- **From observer to center**, in the steps of the virtual network, with written, oral and practical examinations. The examiner is somebody who did not teach you, and gives no help.
+- **A debriefing with evidence.** Each remark has its time, aircraft and rule. What went wrong chooses your next session. You can ask about it.
+- **Raleigh-Durham (KRDU)** can be worked, for the lessons.
+- **The virtual network** has pilots who only write (`/r`), beginners, and once a month an event with more traffic.
+- **A language model is optional**: see [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md).
+- **Fixed:** a registration with two equal digits in a row, such as N3666, was not understood if the recognizer heard only one of them.
+
+It awards no real rating, and it is not connected with VATSIM, VATUSA or the FAA. Your careers from before are kept; the professional career has not changed.
+
+**Before you upgrade, finish or drop a shift in progress.** See *Upgrade, and going back* below.
 
 ## New in alpha 2C: the airport is alive when you arrive
 

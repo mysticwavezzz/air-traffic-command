@@ -249,7 +249,7 @@
     "to": "KRIC",
     "type": "CRJ9",
     "wants": "landing",
-    "wants_at": "2025-09-15T12:33:24Z",
+    "wants_at": "2025-09-15T12:33:26Z",
     "works": "RIC_TWR"
    },
    {
@@ -1247,8 +1247,8 @@
     "from": "GJS265",
     "id": 0,
     "pilot": true,
-    "speech": "Richmond Tower, Lindbergh 265, just checking on our taxi",
-    "text": "Richmond Tower, Lindbergh 265, just checking on our taxi",
+    "speech": "Richmond Tower, Lindbergh 265, still waiting for our taxi",
+    "text": "Richmond Tower, Lindbergh 265, still waiting for our taxi",
     "to": "RIC_TWR",
     "who": "Lindbergh 265"
    },
@@ -1317,12 +1317,12 @@
    {
     "at": "2025-09-15T12:22:38Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:22:42Z",
+    "end": "2025-09-15T12:22:42.6Z",
     "from": "GJS265",
     "id": 0,
     "pilot": true,
-    "speech": "Richmond Tower, Lindbergh 265, just checking on our taxi",
-    "text": "Richmond Tower, Lindbergh 265, just checking on our taxi",
+    "speech": "Richmond Tower, Lindbergh 265, any idea when we'll get our taxi?",
+    "text": "Richmond Tower, Lindbergh 265, any idea when we'll get our taxi?",
     "to": "RIC_TWR",
     "who": "Lindbergh 265"
    },
@@ -1645,12 +1645,12 @@
    {
     "at": "2025-09-15T12:25:46Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:25:50Z",
+    "end": "2025-09-15T12:25:49.1Z",
     "from": "GJS265",
     "id": 0,
     "pilot": true,
-    "speech": "Richmond Tower, Lindbergh 265, just checking on our taxi",
-    "text": "Richmond Tower, Lindbergh 265, just checking on our taxi",
+    "speech": "Richmond Tower, Lindbergh 265, radio check",
+    "text": "Richmond Tower, Lindbergh 265, radio check",
     "to": "RIC_TWR",
     "who": "Lindbergh 265"
    },
@@ -1679,9 +1679,9 @@
     "who": "Potomac Approach"
    },
    {
-    "at": "2025-09-15T12:26:22Z",
+    "at": "2025-09-15T12:26:21Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:26:27.5Z",
+    "end": "2025-09-15T12:26:26.5Z",
     "from": "PDT3874",
     "id": 0,
     "pilot": true,
@@ -2019,9 +2019,21 @@
     "who": "Richmond Ground"
    },
    {
-    "at": "2025-09-15T12:28:29Z",
+    "at": "2025-09-15T12:28:34Z",
+    "ch": "RIC_GND",
+    "end": "2025-09-15T12:28:36.8Z",
+    "from": "NKS489",
+    "id": 0,
+    "pilot": true,
+    "speech": "Spirit Wings 489, push approved",
+    "text": "Spirit Wings 489, push approved",
+    "to": "RIC_GND",
+    "who": "Spirit Wings 489"
+   },
+   {
+    "at": "2025-09-15T12:28:58Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:28:33Z",
+    "end": "2025-09-15T12:29:02Z",
     "from": "GJS265",
     "id": 0,
     "pilot": true,
@@ -2029,18 +2041,6 @@
     "text": "Richmond Tower, Lindbergh 265, just checking on our taxi",
     "to": "RIC_TWR",
     "who": "Lindbergh 265"
-   },
-   {
-    "at": "2025-09-15T12:28:34Z",
-    "ch": "RIC_GND",
-    "end": "2025-09-15T12:28:36.8Z",
-    "from": "NKS489",
-    "id": 0,
-    "pilot": true,
-    "speech": "pushback approved, Spirit Wings 489",
-    "text": "pushback approved, Spirit Wings 489",
-    "to": "RIC_GND",
-    "who": "Spirit Wings 489"
    },
    {
     "at": "2025-09-15T12:29:07Z",
@@ -2122,8 +2122,8 @@
     "from": "NKS3071",
     "id": 0,
     "pilot": true,
-    "speech": "Richmond Tower, Spirit Wings 3071, just checking on our taxi",
-    "text": "Richmond Tower, Spirit Wings 3071, just checking on our taxi",
+    "speech": "Richmond Tower, Spirit Wings 3071, still waiting for our taxi",
+    "text": "Richmond Tower, Spirit Wings 3071, still waiting for our taxi",
     "to": "RIC_TWR",
     "who": "Spirit Wings 3071"
    },
@@ -2598,23 +2598,11 @@
     "who": "Brickyard 2806"
    },
    {
-    "at": "2025-09-15T12:31:36Z",
-    "ch": "RIC_TWR",
-    "end": "2025-09-15T12:31:40Z",
-    "from": "GJS265",
-    "id": 0,
-    "pilot": true,
-    "speech": "Richmond Tower, Lindbergh 265, just checking on our taxi",
-    "text": "Richmond Tower, Lindbergh 265, just checking on our taxi",
-    "to": "RIC_TWR",
-    "who": "Lindbergh 265"
-   },
-   {
     "at": "2025-09-15T12:31:40Z",
     "ch": "RIC_DEL",
     "end": "2025-09-15T12:31:51.2Z",
     "from": "RIC_DEL",
-    "id": 814,
+    "id": 813,
     "pilot": false,
     "speech": "Brickyard 2806, cleared to LaGuardia airport, LUCYL6 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 3132",
     "text": "Brickyard 2806, cleared to LaGuardia airport, LUCYL6 departure, then as filed, maintain 5000, departure frequency 126.75, squawk 3132",
@@ -2671,9 +2659,9 @@
     "who": "JetBlue 4848"
    },
    {
-    "at": "2025-09-15T12:31:53Z",
+    "at": "2025-09-15T12:31:54Z",
     "ch": "RIC_DEL",
-    "end": "2025-09-15T12:32:04.2Z",
+    "end": "2025-09-15T12:32:05.2Z",
     "from": "RPA2806",
     "id": 0,
     "pilot": true,
@@ -2699,7 +2687,7 @@
     "ch": "RIC_DEL",
     "end": "2025-09-15T12:32:12.9Z",
     "from": "RIC_DEL",
-    "id": 820,
+    "id": 819,
     "pilot": false,
     "speech": "Brickyard 2806, readback correct, contact ground 121.9",
     "text": "Brickyard 2806, readback correct, contact ground 121.9",
@@ -2732,14 +2720,14 @@
     "who": "American 2013"
    },
    {
-    "at": "2025-09-15T12:32:14Z",
+    "at": "2025-09-15T12:32:15Z",
     "ch": "RIC_DEL",
-    "end": "2025-09-15T12:32:18.9Z",
+    "end": "2025-09-15T12:32:19.3Z",
     "from": "RPA2806",
     "id": 0,
     "pilot": true,
-    "speech": "thanks, ground 121.9, Brickyard 2806, good day",
-    "text": "thanks, ground 121.9, Brickyard 2806, good day",
+    "speech": "thanks, ground 121.9, Brickyard 2806",
+    "text": "thanks, ground 121.9, Brickyard 2806",
     "to": "RIC_DEL",
     "who": "Brickyard 2806"
    },
@@ -2782,12 +2770,12 @@
    {
     "at": "2025-09-15T12:32:32Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:32:36.6Z",
+    "end": "2025-09-15T12:32:37.2Z",
     "from": "NKS3071",
     "id": 0,
     "pilot": true,
-    "speech": "Richmond Tower, Spirit Wings 3071, just checking on our taxi",
-    "text": "Richmond Tower, Spirit Wings 3071, just checking on our taxi",
+    "speech": "Richmond Tower, Spirit Wings 3071, any idea when we'll get our taxi?",
+    "text": "Richmond Tower, Spirit Wings 3071, any idea when we'll get our taxi?",
     "to": "RIC_TWR",
     "who": "Spirit Wings 3071"
    },
@@ -2796,13 +2784,25 @@
     "ch": "RIC_GND",
     "end": "2025-09-15T12:32:36.8Z",
     "from": "RIC_GND",
-    "id": 834,
+    "id": 833,
     "pilot": false,
     "speech": "Brickyard 2806, pushback approved",
     "text": "Brickyard 2806, pushback approved",
     "to": "RPA2806",
     "voice": "ai:RIC_GND",
     "who": "Richmond Ground"
+   },
+   {
+    "at": "2025-09-15T12:32:38Z",
+    "ch": "RIC_GND",
+    "end": "2025-09-15T12:32:40.8Z",
+    "from": "RPA2806",
+    "id": 0,
+    "pilot": true,
+    "speech": "push approved, Brickyard 2806",
+    "text": "push approved, Brickyard 2806",
+    "to": "RIC_GND",
+    "who": "Brickyard 2806"
    },
    {
     "at": "2025-09-15T12:32:38Z",
@@ -2815,18 +2815,6 @@
     "text": "JetBlue 4848, fly heading 085",
     "to": "JBU4848",
     "who": "Potomac Approach"
-   },
-   {
-    "at": "2025-09-15T12:32:39Z",
-    "ch": "RIC_GND",
-    "end": "2025-09-15T12:32:41.8Z",
-    "from": "RPA2806",
-    "id": 0,
-    "pilot": true,
-    "speech": "Brickyard 2806, pushback approved",
-    "text": "Brickyard 2806, pushback approved",
-    "to": "RIC_GND",
-    "who": "Brickyard 2806"
    },
    {
     "at": "2025-09-15T12:32:42Z",
@@ -2853,9 +2841,9 @@
     "who": "Potomac Approach"
    },
    {
-    "at": "2025-09-15T12:32:46Z",
+    "at": "2025-09-15T12:32:47Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:32:50.3Z",
+    "end": "2025-09-15T12:32:51.3Z",
     "from": "RPA1524",
     "id": 0,
     "pilot": true,
@@ -2889,18 +2877,6 @@
     "who": "Potomac Approach"
    },
    {
-    "at": "2025-09-15T12:33:11Z",
-    "ch": "RIC_TWR",
-    "end": "2025-09-15T12:33:15.6Z",
-    "from": "AAY943",
-    "id": 0,
-    "pilot": true,
-    "speech": "Richmond Tower, Allegiant 943, runway 2, three mile final",
-    "text": "Richmond Tower, Allegiant 943, runway 2, three mile final",
-    "to": "RIC_TWR",
-    "who": "Allegiant 943"
-   },
-   {
     "at": "2025-09-15T12:33:12.6Z",
     "ch": "PCT_RIC",
     "end": "2025-09-15T12:33:16.7Z",
@@ -2913,11 +2889,23 @@
     "who": "Lindbergh 3715"
    },
    {
+    "at": "2025-09-15T12:33:13Z",
+    "ch": "RIC_TWR",
+    "end": "2025-09-15T12:33:17.6Z",
+    "from": "AAY943",
+    "id": 0,
+    "pilot": true,
+    "speech": "Richmond Tower, Allegiant 943, runway 2, three mile final",
+    "text": "Richmond Tower, Allegiant 943, runway 2, three mile final",
+    "to": "RIC_TWR",
+    "who": "Allegiant 943"
+   },
+   {
     "at": "2025-09-15T12:33:16Z",
     "ch": "RIC_GND",
     "end": "2025-09-15T12:33:20.9Z",
     "from": "RIC_GND",
-    "id": 849,
+    "id": 847,
     "pilot": false,
     "speech": "Spirit Wings 489, contact tower 121.1, so long",
     "text": "Spirit Wings 489, contact tower 121.1, so long",
@@ -2938,9 +2926,9 @@
     "who": "Potomac Approach"
    },
    {
-    "at": "2025-09-15T12:33:18Z",
+    "at": "2025-09-15T12:33:20Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:33:23.2Z",
+    "end": "2025-09-15T12:33:25.2Z",
     "from": "GJS3715",
     "id": 0,
     "pilot": true,
@@ -2974,16 +2962,16 @@
     "who": "Spirit Wings 489"
    },
    {
-    "at": "2025-09-15T12:33:37Z",
+    "at": "2025-09-15T12:33:35Z",
     "ch": "RIC_TWR",
-    "end": "2025-09-15T12:33:42.2Z",
-    "from": "AAY943",
+    "end": "2025-09-15T12:33:39Z",
+    "from": "GJS265",
     "id": 0,
     "pilot": true,
-    "speech": "Richmond Tower, Allegiant 943, short final, runway 2, confirm cleared to land?",
-    "text": "Richmond Tower, Allegiant 943, short final, runway 2, confirm cleared to land?",
+    "speech": "Richmond Tower, Lindbergh 265, still waiting for our taxi",
+    "text": "Richmond Tower, Lindbergh 265, still waiting for our taxi",
     "to": "RIC_TWR",
-    "who": "Allegiant 943"
+    "who": "Lindbergh 265"
    },
    {
     "at": "2025-09-15T12:33:37Z",
@@ -2996,6 +2984,18 @@
     "text": "American 2013, fly heading 100",
     "to": "AAL2013",
     "who": "Potomac Approach"
+   },
+   {
+    "at": "2025-09-15T12:33:41Z",
+    "ch": "RIC_TWR",
+    "end": "2025-09-15T12:33:46.2Z",
+    "from": "AAY943",
+    "id": 0,
+    "pilot": true,
+    "speech": "Richmond Tower, Allegiant 943, short final, runway 2, confirm cleared to land?",
+    "text": "Richmond Tower, Allegiant 943, short final, runway 2, confirm cleared to land?",
+    "to": "RIC_TWR",
+    "who": "Allegiant 943"
    },
    {
     "at": "2025-09-15T12:33:41Z",

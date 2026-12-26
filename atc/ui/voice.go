@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -493,7 +494,11 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 	a, err := speaker.StreamAs(q.Who, q.Text, q.Tone, voice.Sound{Clear: q.Clear, Phone: q.Phone, Blocked: q.Blocked, Effect: min(max(q.Effect, 0), 1)})
 	var pcm []int16
 	if err == nil {
+		a.Join(r.Context())
 		pcm, err = a.Next(0)
+	}
+	if errors.Is(err, voice.ErrUnheard) {
+		return
 	}
 	if err != nil {
 		refuse(w, http.StatusUnprocessableEntity, "failed", err)

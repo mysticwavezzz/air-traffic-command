@@ -175,7 +175,7 @@ func address(ws []word, roster []Station) Match {
 	// Another station nearly as good makes the call ambiguous.
 	var close []string
 	for _, c := range cs {
-		if c.score > best.score-0.15 {
+		if c.score > best.score-0.15 || best.score < 0.69 && c.score > 0.4 {
 			close = append(close, c.cs)
 		}
 	}
@@ -291,6 +291,20 @@ func misheard(ws []word, roster []Station) Match {
 	return m
 }
 
+// swallowed reports whether a number is what was said but for one of two equal
+// digits in a row, which a recognizer runs together: 366 for 3666.
+func swallowed(said, number string) bool {
+	if len(said) < 3 || len(said) != len(number)-1 {
+		return false
+	}
+	for i := 1; i < len(number); i++ {
+		if number[i] == number[i-1] && number[:i]+number[i+1:] == said {
+			return true
+		}
+	}
+	return false
+}
+
 // matchStation scores how well the first words of a transmission call a
 // station, and says how many of them do.
 func matchStation(ws []word, st Station) (float64, int) {
@@ -362,6 +376,8 @@ func matchStation(ws []word, st Station) (float64, int) {
 		return 0.4 + 0.6*op, n
 	case op > 0 && len(said) >= 2 && strings.HasSuffix(number, said) && !extra:
 		return 0.7 * op, n // abbreviated to the last digits
+	case op >= 0.95 && !extra && swallowed(said, number):
+		return 0.66 * op, n
 	case op > 0 && hamming(said, number) <= 1:
 		return 0.45 * op, n
 	case op > 0:

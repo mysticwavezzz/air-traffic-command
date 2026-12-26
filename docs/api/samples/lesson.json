@@ -1,0 +1,871 @@
+{
+ "lesson": {
+  "attempt": "T0001",
+  "brief": "One plan after another has a departure procedure that is out of date or goes elsewhere.",
+  "checkpoints": [
+   {
+    "at": "2026-12-22T15:00:00Z",
+    "id": "C1",
+    "title": "The beginning"
+   }
+  ],
+  "control": "instructor",
+  "desk": {},
+  "exercise": "del-chart-demo",
+  "goal": "Take a plan with an old or a wrong procedure, find the right one on the charts, and correct it.",
+  "id": "S0001",
+  "limits": "The lesson is set on December 22, for which real weather is on file. The charts are of the FAA's cycle from December 24, 2026 to January 21, 2027.",
+  "lines": [
+   {
+    "at": "2026-12-22T15:00:00Z",
+    "by": "script",
+    "kind": "control",
+    "n": 1,
+    "text": "Devon Marsh has the controls",
+    "who": "system"
+   },
+   {
+    "at": "2026-12-22T15:00:00Z",
+    "by": "script",
+    "kind": "say",
+    "n": 3,
+    "text": "I'll work the position now and tell you what I look at. Your controls are off. Take them back whenever you like. One plan after another has a departure procedure that is out of date or goes elsewhere.",
+    "who": "instructor"
+   }
+  ],
+  "marks": [],
+  "mode": "demonstration",
+  "model": "off",
+  "module": "del-chart",
+  "paused": false,
+  "revision": 6,
+  "step": 0,
+  "steps": 8,
+  "title": "A wrong procedure, shown",
+  "with": "Devon Marsh"
+ },
+ "office": 2,
+ "rate": 0,
+ "save": "test",
+ "shift": {
+  "arrivals": 0,
+  "atis": {
+   "approach": "visual",
+   "at": "2026-12-22T15:00:00Z",
+   "departing": [
+    "5L",
+    "5R"
+   ],
+   "landing": [
+    "5L",
+    "5R"
+   ],
+   "letter": "H",
+   "made_up": true,
+   "observed": "2026-12-22T15:00:00Z",
+   "text": "Raleigh airport information hotel, 1500 zulu, weather observation not available, wind calm, altimeter 29.92, visual approaches in use, landing runway 5L and runway 5R, departing runway 5L and runway 5R, advise on initial contact you have information hotel",
+   "weather": {
+    "fallback": true,
+    "metar": "no report",
+    "visibility_sm": 10,
+    "wind_dir_true": 0,
+    "wind_kt": 0
+   },
+   "why": "first"
+  },
+  "calls": [],
+  "closed": [],
+  "departures": 0,
+  "elapsed_s": 600,
+  "facility": "KRDU",
+  "findings": [],
+  "flights": [
+   {
+    "alt": 6000,
+    "atis": "H",
+    "cruise": 31000,
+    "cs": "AAL3302",
+    "cwt": "F",
+    "dep": true,
+    "exit": "CARML",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "AAL3302 B38M/L DEP KRDU\nOXFRD4 CARML BBDOL PAATS4 KPHL\nCLIMB AND MAINTAIN 6000\nEXPECT 31000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 3327\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "132.35"
+     ],
+     "route": "CARML BBDOL PAATS4",
+     "rules": "IFR",
+     "sid": "OXFRD4",
+     "stale": []
+    },
+    "ready": "2026-12-22T14:51:35Z",
+    "route": "OXFRD4 CARML BBDOL PAATS4",
+    "rwy": "5L",
+    "said": "American 3302",
+    "sid": "OXFRD4",
+    "sq": "3327",
+    "stand": "Terminal 2 stand 1",
+    "stand_id": "C1",
+    "to": "KPHL",
+    "to_name": "Philadelphia",
+    "type": "B38M",
+    "wants": "clearance",
+    "wants_at": "2026-12-22T15:00:26Z",
+    "works": "RDU_DEL"
+   },
+   {
+    "alt": 6000,
+    "atis": "H",
+    "cruise": 34000,
+    "cs": "DAL2514",
+    "cwt": "B",
+    "dep": true,
+    "exit": "DANCO",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "DAL2514 A332/L DEP KRDU\nLWOOD5 DANCO HVQ FWA GIJ KAMMA KKILR4 KMSP\nCLIMB AND MAINTAIN 6000\nEXPECT 34000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 4117\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "132.35"
+     ],
+     "route": "DANCO HVQ FWA GIJ KAMMA KKILR4",
+     "rules": "IFR",
+     "sid": "LWOOD5",
+     "stale": []
+    },
+    "ready": "2026-12-22T15:05:43Z",
+    "route": "LWOOD5 LWOOD5 DANCO HVQ FWA GIJ KAMMA KKILR4",
+    "rwy": "5L",
+    "said": "Delta 2514",
+    "sid": "LWOOD5",
+    "sq": "4117",
+    "stand": "Terminal 2 stand 5",
+    "stand_id": "C5",
+    "to": "KMSP",
+    "to_name": "Minneapolis–Saint Paul",
+    "type": "A332",
+    "wants": "clearance",
+    "wants_at": "2026-12-22T15:06:03Z",
+    "works": "RDU_DEL"
+   },
+   {
+    "alt": 6000,
+    "atis": "H",
+    "cruise": 30000,
+    "cs": "DAL2556",
+    "cwt": "G",
+    "dep": true,
+    "exit": "DANCO",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "DAL2556 CRJ2/L DEP KRDU\nROZBO5 DANCO HVQ FWA GIJ KAMMA KKILR4 KMSP\nCLIMB AND MAINTAIN 6000\nEXPECT 30000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 4526\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "125.3"
+     ],
+     "route": "DANCO HVQ FWA GIJ KAMMA KKILR4",
+     "rules": "IFR",
+     "sid": "ROZBO5",
+     "stale": []
+    },
+    "ready": "2026-12-22T14:59:21Z",
+    "route": "ROZBO5 DANCO HVQ FWA GIJ KAMMA KKILR4",
+    "rwy": "5L",
+    "said": "Delta 2556",
+    "sid": "ROZBO5",
+    "sq": "4526",
+    "stand": "Terminal 2 stand 2",
+    "stand_id": "C2",
+    "to": "KMSP",
+    "to_name": "Minneapolis–Saint Paul",
+    "type": "CRJ2",
+    "wants": "clearance",
+    "wants_at": "2026-12-22T15:00:10Z",
+    "works": "RDU_DEL"
+   },
+   {
+    "alt": 6000,
+    "atis": "H",
+    "cruise": 19000,
+    "cs": "EDV2074",
+    "cwt": "G",
+    "dep": true,
+    "exit": "BOUSY",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "EDV2074 CRJ7/L DEP KRDU\nBEXGO5 BOUSY WAVES CAPSS4 KDCA\nCLIMB AND MAINTAIN 6000\nEXPECT 19000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 7215\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "132.35"
+     ],
+     "route": "BOUSY WAVES CAPSS4",
+     "rules": "IFR",
+     "sid": "BEXGO5",
+     "stale": []
+    },
+    "ready": "2026-12-22T14:57:39Z",
+    "route": "BEXGO5 BEXGO5 BOUSY WAVES CAPSS4",
+    "rwy": "5L",
+    "said": "Endeavor 2074",
+    "sid": "BEXGO5",
+    "sq": "7215",
+    "stand": "Terminal 2 stand 3",
+    "stand_id": "C3",
+    "to": "KDCA",
+    "to_name": "Ronald Reagan Washington National",
+    "type": "CRJ7",
+    "wants": "clearance",
+    "wants_at": "2026-12-22T15:00:42Z",
+    "works": "RDU_DEL"
+   },
+   {
+    "alt": 6000,
+    "cruise": 33000,
+    "cs": "EDV4335",
+    "cwt": "G",
+    "dep": true,
+    "exit": "FEBEL",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "EDV4335 CRJ7/L DEP KRDU\nHURIC4 FEBEL GUILD SAWED Q97 BYSEL RADDS SIE CAMRN5 KJFK\nCLIMB AND MAINTAIN 6000\nEXPECT 33000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 5527\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "125.3"
+     ],
+     "route": "FEBEL GUILD SAWED Q97 BYSEL RADDS SIE CAMRN5",
+     "rules": "IFR",
+     "sid": "HURIC4",
+     "stale": []
+    },
+    "ready": "2026-12-22T15:10:14Z",
+    "route": "HURIC4 HURIC4 FEBEL GUILD SAWED Q97 BYSEL RADDS SIE CAMRN5",
+    "rwy": "5L",
+    "said": "Endeavor 4335",
+    "sid": "HURIC4",
+    "sq": "5527",
+    "stand": "Terminal 2 stand 6",
+    "stand_id": "C6",
+    "to": "KJFK",
+    "to_name": "John F. Kennedy",
+    "type": "CRJ7",
+    "works": "RDU_DEL"
+   },
+   {
+    "alt": 6000,
+    "atis": "H",
+    "cruise": 37000,
+    "cs": "FFT959",
+    "cwt": "F",
+    "dep": true,
+    "exit": "FEBEL",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "FFT959 A319/L DEP KRDU\nHURIC4 FEBEL GUILD JAMIE CONFR Q133 JFK ROBUC3 KBOS\nCLIMB AND MAINTAIN 6000\nEXPECT 37000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 1655\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "125.3"
+     ],
+     "route": "FEBEL GUILD JAMIE CONFR Q133 JFK ROBUC3",
+     "rules": "IFR",
+     "sid": "HURIC4",
+     "stale": []
+    },
+    "ready": "2026-12-22T15:01:00Z",
+    "route": "HURIC4 HURIC4 FEBEL GUILD JAMIE CONFR Q133 JFK ROBUC3",
+    "rwy": "5L",
+    "said": "Frontier Flight 959",
+    "sid": "HURIC4",
+    "sq": "1655",
+    "stand": "Terminal 2 stand 4",
+    "stand_id": "C4",
+    "to": "KBOS",
+    "to_name": "Boston Logan",
+    "type": "A319",
+    "wants": "clearance",
+    "wants_at": "2026-12-22T15:01:10Z",
+    "works": "RDU_DEL"
+   },
+   {
+    "alt": 6000,
+    "cruise": 36000,
+    "cs": "MXY1121",
+    "cwt": "F",
+    "dep": true,
+    "exit": "SHPRD",
+    "from": "KRDU",
+    "ground": "at_stand",
+    "miles": 0,
+    "owner": "RDU_DEL",
+    "phase": "preflight",
+    "plan": {
+     "amended": [],
+     "digital": "MXY1121 E190/L DEP KRDU\nSHPRD4 SHPRD BURGG Q22 CATLN SJI MNSTR2 KMSY\nCLIMB AND MAINTAIN 6000\nEXPECT 36000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 4643\nCONTACT GROUND WHEN READY TO PUSH",
+     "equip": "L",
+     "freqs": [
+      "124.95",
+      "124.95",
+      "132.35"
+     ],
+     "route": "SHPRD BURGG Q22 CATLN SJI MNSTR2",
+     "rules": "IFR",
+     "sid": "SHPRD4",
+     "stale": []
+    },
+    "ready": "2026-12-22T15:13:04Z",
+    "route": "SHPRD4 SHPRD4 SHPRD BURGG Q22 CATLN SJI MNSTR2",
+    "rwy": "5L",
+    "said": "Moxy 1121",
+    "sid": "SHPRD4",
+    "sq": "4643",
+    "stand": "Terminal 2 stand 7",
+    "stand_id": "C7",
+    "to": "KMSY",
+    "to_name": "Louis Armstrong New Orleans",
+    "type": "E190",
+    "works": "RDU_DEL"
+   }
+  ],
+  "flow": "northeast",
+  "handoffs": [],
+  "id": "S0001",
+  "kind": "practice",
+  "length_s": 900,
+  "now": "2026-12-22T15:10:00Z",
+  "offered": [],
+  "player": "player",
+  "positions": [
+   {
+    "freq": "120.1",
+    "id": "RDU_DEL",
+    "kind": "delivery",
+    "mine": true,
+    "name": "Raleigh Clearance",
+    "open": true,
+    "staff": "player",
+    "who": "You"
+   },
+   {
+    "freq": "121.9",
+    "id": "RDU_GND",
+    "kind": "ground",
+    "mine": false,
+    "name": "Raleigh Ground",
+    "open": false,
+    "staff": "ai:RDU_GND",
+    "who": "Computer"
+   },
+   {
+    "freq": "127.45",
+    "id": "RDU_TWR",
+    "kind": "tower",
+    "mine": false,
+    "name": "Raleigh Tower",
+    "open": false,
+    "staff": "ai:RDU_TWR",
+    "who": "Computer"
+   },
+   {
+    "freq": "124.95",
+    "id": "RDU_APP",
+    "kind": "approach",
+    "mine": false,
+    "name": "Raleigh Approach",
+    "open": false,
+    "staff": "ai:RDU_APP",
+    "who": "Computer"
+   },
+   {
+    "id": "CTR",
+    "kind": "center",
+    "mine": false,
+    "name": "Washington Center",
+    "open": false,
+    "staff": "ai:CTR",
+    "who": "Computer"
+   }
+  ],
+  "push_control": true,
+  "radio": [
+   {
+    "at": "2026-12-22T15:00:03Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:00:09.4Z",
+    "from": "DAL2556",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2556, at terminal 2 stand 2, IFR clearance with information hotel",
+    "text": "Raleigh Clearance, Delta 2556, at terminal 2 stand 2, IFR clearance with information hotel",
+    "to": "RDU_DEL",
+    "who": "Delta 2556"
+   },
+   {
+    "at": "2026-12-22T15:00:19Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:00:25.4Z",
+    "from": "AAL3302",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, American 3302, at terminal 2 stand 1, IFR clearance with information hotel",
+    "text": "Raleigh Clearance, American 3302, at terminal 2 stand 1, IFR clearance with information hotel",
+    "to": "RDU_DEL",
+    "who": "American 3302"
+   },
+   {
+    "at": "2026-12-22T15:00:35Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:00:41.4Z",
+    "from": "EDV2074",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Endeavor 2074, at terminal 2 stand 3, IFR clearance with information hotel",
+    "text": "Raleigh Clearance, Endeavor 2074, at terminal 2 stand 3, IFR clearance with information hotel",
+    "to": "RDU_DEL",
+    "who": "Endeavor 2074"
+   },
+   {
+    "at": "2026-12-22T15:01:03Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:01:09.4Z",
+    "from": "FFT959",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Frontier Flight 959, at terminal 2 stand 4, IFR clearance with information hotel",
+    "text": "Raleigh Clearance, Frontier Flight 959, at terminal 2 stand 4, IFR clearance with information hotel",
+    "to": "RDU_DEL",
+    "who": "Frontier Flight 959"
+   },
+   {
+    "at": "2026-12-22T15:01:19Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:01:26.3Z",
+    "from": "EDV2074",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Endeavor 2074, at terminal 2 stand 3, did you get our call for the clearance?",
+    "text": "Raleigh Clearance, Endeavor 2074, at terminal 2 stand 3, did you get our call for the clearance?",
+    "to": "RDU_DEL",
+    "who": "Endeavor 2074"
+   },
+   {
+    "at": "2026-12-22T15:01:36Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:01:43.3Z",
+    "from": "DAL2556",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2556, at terminal 2 stand 2, did you get our call for the clearance?",
+    "text": "Raleigh Clearance, Delta 2556, at terminal 2 stand 2, did you get our call for the clearance?",
+    "to": "RDU_DEL",
+    "who": "Delta 2556"
+   },
+   {
+    "at": "2026-12-22T15:02:06Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:02:13.3Z",
+    "from": "AAL3302",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, American 3302, at terminal 2 stand 1, did you get our call for the clearance?",
+    "text": "Raleigh Clearance, American 3302, at terminal 2 stand 1, did you get our call for the clearance?",
+    "to": "RDU_DEL",
+    "who": "American 3302"
+   },
+   {
+    "at": "2026-12-22T15:02:23Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:02:30.3Z",
+    "from": "FFT959",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Frontier Flight 959, at terminal 2 stand 4, did you get our call for the clearance?",
+    "text": "Raleigh Clearance, Frontier Flight 959, at terminal 2 stand 4, did you get our call for the clearance?",
+    "to": "RDU_DEL",
+    "who": "Frontier Flight 959"
+   },
+   {
+    "at": "2026-12-22T15:02:53Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:02:57.3Z",
+    "from": "EDV2074",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Endeavor 2074, just checking on our clearance",
+    "text": "Raleigh Clearance, Endeavor 2074, just checking on our clearance",
+    "to": "RDU_DEL",
+    "who": "Endeavor 2074"
+   },
+   {
+    "at": "2026-12-22T15:03:07Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:03:11.3Z",
+    "from": "DAL2556",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2556, just checking on our clearance",
+    "text": "Raleigh Clearance, Delta 2556, just checking on our clearance",
+    "to": "RDU_DEL",
+    "who": "Delta 2556"
+   },
+   {
+    "at": "2026-12-22T15:03:35Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:03:39.3Z",
+    "from": "FFT959",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Frontier Flight 959, just checking on our clearance",
+    "text": "Raleigh Clearance, Frontier Flight 959, just checking on our clearance",
+    "to": "RDU_DEL",
+    "who": "Frontier Flight 959"
+   },
+   {
+    "at": "2026-12-22T15:04:03Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:04:07.3Z",
+    "from": "AAL3302",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, American 3302, just checking on our clearance",
+    "text": "Raleigh Clearance, American 3302, just checking on our clearance",
+    "to": "RDU_DEL",
+    "who": "American 3302"
+   },
+   {
+    "at": "2026-12-22T15:04:47Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:04:51.3Z",
+    "from": "EDV2074",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Endeavor 2074, still waiting for our clearance",
+    "text": "Raleigh Clearance, Endeavor 2074, still waiting for our clearance",
+    "to": "RDU_DEL",
+    "who": "Endeavor 2074"
+   },
+   {
+    "at": "2026-12-22T15:05:14Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:05:18.3Z",
+    "from": "DAL2556",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2556, still waiting for our clearance",
+    "text": "Raleigh Clearance, Delta 2556, still waiting for our clearance",
+    "to": "RDU_DEL",
+    "who": "Delta 2556"
+   },
+   {
+    "at": "2026-12-22T15:05:42Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:05:46.3Z",
+    "from": "FFT959",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Frontier Flight 959, still waiting for our clearance",
+    "text": "Raleigh Clearance, Frontier Flight 959, still waiting for our clearance",
+    "to": "RDU_DEL",
+    "who": "Frontier Flight 959"
+   },
+   {
+    "at": "2026-12-22T15:05:56Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:06:02.4Z",
+    "from": "DAL2514",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2514, at terminal 2 stand 5, IFR clearance with information hotel",
+    "text": "Raleigh Clearance, Delta 2514, at terminal 2 stand 5, IFR clearance with information hotel",
+    "to": "RDU_DEL",
+    "who": "Delta 2514"
+   },
+   {
+    "at": "2026-12-22T15:06:25Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:06:29.3Z",
+    "from": "AAL3302",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, American 3302, still waiting for our clearance",
+    "text": "Raleigh Clearance, American 3302, still waiting for our clearance",
+    "to": "RDU_DEL",
+    "who": "American 3302"
+   },
+   {
+    "at": "2026-12-22T15:06:52Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:06:59.3Z",
+    "from": "DAL2514",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2514, at terminal 2 stand 5, did you get our call for the clearance?",
+    "text": "Raleigh Clearance, Delta 2514, at terminal 2 stand 5, did you get our call for the clearance?",
+    "to": "RDU_DEL",
+    "who": "Delta 2514"
+   },
+   {
+    "at": "2026-12-22T15:07:22Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:07:26.9Z",
+    "from": "EDV2074",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Endeavor 2074, any idea when we'll get our clearance?",
+    "text": "Raleigh Clearance, Endeavor 2074, any idea when we'll get our clearance?",
+    "to": "RDU_DEL",
+    "who": "Endeavor 2074"
+   },
+   {
+    "at": "2026-12-22T15:07:58Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:08:02.9Z",
+    "from": "DAL2556",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2556, any idea when we'll get our clearance?",
+    "text": "Raleigh Clearance, Delta 2556, any idea when we'll get our clearance?",
+    "to": "RDU_DEL",
+    "who": "Delta 2556"
+   },
+   {
+    "at": "2026-12-22T15:08:12Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:08:16.9Z",
+    "from": "FFT959",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Frontier Flight 959, any idea when we'll get our clearance?",
+    "text": "Raleigh Clearance, Frontier Flight 959, any idea when we'll get our clearance?",
+    "to": "RDU_DEL",
+    "who": "Frontier Flight 959"
+   },
+   {
+    "at": "2026-12-22T15:08:39Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:08:43.3Z",
+    "from": "DAL2514",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, Delta 2514, just checking on our clearance",
+    "text": "Raleigh Clearance, Delta 2514, just checking on our clearance",
+    "to": "RDU_DEL",
+    "who": "Delta 2514"
+   },
+   {
+    "at": "2026-12-22T15:09:15Z",
+    "ch": "RDU_DEL",
+    "end": "2026-12-22T15:09:19.9Z",
+    "from": "AAL3302",
+    "id": 0,
+    "pilot": true,
+    "speech": "Raleigh Clearance, American 3302, any idea when we'll get our clearance?",
+    "text": "Raleigh Clearance, American 3302, any idea when we'll get our clearance?",
+    "to": "RDU_DEL",
+    "who": "American 3302"
+   }
+  ],
+  "reliefs": [],
+  "role": "controller",
+  "runways": [
+   {
+    "id": "5L/23R",
+    "occupied": [],
+    "use": [
+     "5L"
+    ]
+   },
+   {
+    "id": "5R/23L",
+    "occupied": [],
+    "use": [
+     "5R"
+    ]
+   },
+   {
+    "id": "14/32",
+    "occupied": [],
+    "use": null
+   }
+  ],
+  "storms": [],
+  "surface": [
+   {
+    "cs": "AAL3302",
+    "cwt": "F",
+    "dep": true,
+    "eyes": true,
+    "hdg": 136,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 1,
+    "type": "B38M",
+    "x": -2659.9,
+    "y": -857.5
+   },
+   {
+    "cs": "DAL2514",
+    "cwt": "B",
+    "dep": true,
+    "eyes": true,
+    "hdg": 136,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 5,
+    "type": "A332",
+    "x": -2053,
+    "y": -249.9
+   },
+   {
+    "cs": "DAL2556",
+    "cwt": "G",
+    "dep": true,
+    "eyes": true,
+    "hdg": 134,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 2,
+    "type": "CRJ2",
+    "x": -2529.9,
+    "y": -727.1
+   },
+   {
+    "cs": "EDV2074",
+    "cwt": "G",
+    "dep": true,
+    "eyes": true,
+    "hdg": 136,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 3,
+    "type": "CRJ7",
+    "x": -2347.3,
+    "y": -545.1
+   },
+   {
+    "cs": "EDV4335",
+    "cwt": "G",
+    "dep": true,
+    "eyes": true,
+    "hdg": 134,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 6,
+    "type": "CRJ7",
+    "x": -1921.9,
+    "y": -119.5
+   },
+   {
+    "cs": "FFT959",
+    "cwt": "F",
+    "dep": true,
+    "eyes": true,
+    "hdg": 134,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 4,
+    "type": "A319",
+    "x": -2217.3,
+    "y": -414.7
+   },
+   {
+    "cs": "MXY1121",
+    "cwt": "F",
+    "dep": true,
+    "eyes": true,
+    "hdg": 136,
+    "kt": 0,
+    "notes": [
+     "limited"
+    ],
+    "phase": "at_stand",
+    "seen": true,
+    "track": 7,
+    "type": "E190",
+    "x": -1749,
+    "y": 53.9
+   }
+  ],
+  "targets": [],
+  "unseen": [],
+  "weather": {
+   "fallback": true,
+   "metar": "no report",
+   "visibility_sm": 10,
+   "wind_dir_true": 0,
+   "wind_kt": 0
+  },
+  "wind": "calm"
+ },
+ "version": 2,
+ "voice": {
+  "listens": false,
+  "speaks": false
+ }
+}

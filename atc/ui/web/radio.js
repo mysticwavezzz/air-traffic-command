@@ -145,9 +145,10 @@ export class Radio {
     this.played.add(key);
     if (this.played.size > 400) this.played.delete(this.played.values().next().value);
     if (this.down) return; // one cannot listen while transmitting
-    q.clips.push(fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(what) })
-      .then(r => r.ok ? { rate: +r.headers.get('X-Rate'), body: r.body.getReader() } : null).catch(() => null));
-    while (q.clips.length > WAITING) q.clips.shift();
+    const off = new AbortController();
+    q.clips.push(Object.assign(fetch('/api/speak', { signal: off.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(what) })
+      .then(r => r.ok ? { rate: +r.headers.get('X-Rate'), body: r.body.getReader() } : null).catch(() => null), { off }));
+    while (q.clips.length > WAITING) q.clips.shift().off.abort();
     this.play(q);
   }
 
@@ -157,7 +158,9 @@ export class Radio {
     for (let i = 0; q === this.aside && this.air.playing && i < 150 && q.clips.length; i++) await new Promise(r => setTimeout(r, 100));
     this.levels(this.low);
     while (q.clips.length && !this.closed) {
-      const clip = await q.clips.shift();
+      const next = q.clips.shift();
+      q.off = next.off;
+      const clip = await next;
       if (!clip || this.down) continue;
       if (!this.out) {
         this.out = new AudioContext();
@@ -230,7 +233,10 @@ export class Radio {
   }
 }
 
-function stop(q) {
+function stop(q) { // what is still being made is not wanted either
+  for (const c of q.clips) c.off.abort();
+  q.off?.abort();
+  q.off = null;
   q.clips.length = 0;
   const playing = q.sources;
   q.sources = null;

@@ -186,12 +186,18 @@ func TestEvents(t *testing.T) {
 func TestSamples(t *testing.T) {
 	dir := filepath.Join("..", "..", "docs", "api")
 	write := os.Getenv("ATC_SAMPLES") != ""
-	for name, positions := range map[string]string{"tower": `"RIC_TWR"`, "approach": `"PCT_RIC"`} {
+	for name, positions := range map[string]string{"tower": `"RIC_TWR"`, "approach": `"PCT_RIC"`, "lesson": ""} {
 		path := filepath.Join(dir, "samples", name+".json")
 		if write {
 			w := open(t)
-			w.begin(positions)
-			w.state(1200)
+			if positions != "" {
+				w.begin(positions)
+				w.state(1200)
+			} else {
+				w.do("create", `{"name":"Test","mode":"sandbox","seed":7}`)
+				w.do("teach", `{"module":"del-chart","mode":"demonstration"}`)
+				w.state(600)
+			}
 			_, body := w.get("/api/v2/state")
 			_ = os.MkdirAll(filepath.Dir(path), 0o755)
 			var v any
@@ -212,6 +218,8 @@ func TestSamples(t *testing.T) {
 			t.Errorf("%s does not fit the state any more: %v", path, err)
 		} else if v.Version != APIVersion || len(v.Shift.Flights) == 0 || len(v.Shift.Radio) == 0 {
 			t.Errorf("%s shows nothing", path)
+		} else if positions == "" && v.Lesson == nil {
+			t.Errorf("%s shows no lesson", path)
 		}
 	}
 	b, _ := json.MarshalIndent(contract(), "", " ")

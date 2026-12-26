@@ -357,12 +357,40 @@ type Audio struct {
 	pcm  []int16
 	done bool
 	err  error
+
+	ears int  // who listens to it
+	left bool // everybody who listened has gone before the end
 }
+
+// ErrUnheard ends a voice that nobody listens to any more.
+var ErrUnheard = errors.New("nobody listens any more")
+
+// Join says that somebody listens, until ctx is over. Once all who did are
+// gone, what is not said yet is not made.
+func (a *Audio) Join(ctx context.Context) {
+	a.mu.Lock()
+	a.ears++
+	a.mu.Unlock()
+	context.AfterFunc(ctx, func() {
+		a.mu.Lock()
+		if a.ears--; a.ears == 0 && !a.done {
+			a.left = true
+		}
+		a.mu.Unlock()
+		a.more.Broadcast()
+	})
+}
+
+func (a *Audio) gone() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.left }
 
 func newAudio() *Audio { a := &Audio{}; a.more = sync.NewCond(&a.mu); return a }
 
 func (a *Audio) add(pcm []int16) error {
 	a.mu.Lock()
+	if a.left {
+		a.mu.Unlock()
+		return ErrUnheard
+	}
 	a.pcm = append(a.pcm, pcm...)
 	a.mu.Unlock()
 	a.more.Broadcast()
@@ -381,8 +409,11 @@ func (a *Audio) finish(err error) {
 func (a *Audio) Next(from int) ([]int16, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for len(a.pcm) <= from && !a.done {
+	for len(a.pcm) <= from && !a.done && !a.left {
 		a.more.Wait()
+	}
+	if a.left && !a.done {
+		return nil, ErrUnheard
 	}
 	return a.pcm[min(from, len(a.pcm)):len(a.pcm):len(a.pcm)], a.err
 }
@@ -589,7 +620,7 @@ func (s *Speaker) make(who, words string, st Style) (*Audio, error) {
 	key := fmt.Sprint(who, "|", st.Seed, "|", text, "|", st.Speed, st.Pitch, st.Plain, st.Phone, st.Blocked, st.Effect)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if a := s.cache[key]; a != nil {
+	if a := s.cache[key]; a != nil && !a.gone() {
 		return a, nil
 	}
 	a := newAudio()

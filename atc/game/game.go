@@ -38,7 +38,7 @@ import (
 )
 
 // App is what saves are marked with.
-const App = "atc 0.2-alpha.2c"
+const App = "atc 0.3-alpha.3"
 
 // Env is what does not belong to a save.
 type Env struct {

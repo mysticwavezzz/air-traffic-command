@@ -506,6 +506,7 @@ func (s *Server) targets(v *shift) {
 		}
 		shown[k.Callsign] = true
 		x.Type, x.CWT, x.Said, x.From, x.To = t.Type, t.CWT, engine.CallName(t.Callsign, t.Telephony), t.Origin, t.Dest
+		x.Types = g.Types(t.Callsign)
 		x.VFR, x.Ours, x.Tower, x.Runway, x.Track = t.VFR, t.Ours, t.OnTower, t.Runway, tracks[t.Callsign]
 		if t.Runway != "" {
 			x.Final = round(s.toThreshold(k, t.Runway), 1)

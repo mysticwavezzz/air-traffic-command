@@ -1,7 +1,7 @@
 # Air Traffic Command
 
 An offline simulator of air traffic control for learning and for fun. You work clearance delivery, ground, tower or approach at Richmond,
-Virginia (KRIC), or a sector of Washington Center, by talking to pilots who answer on the radio, colleagues on the telephone, and a world that goes on when the shift is over.
+Virginia (KRIC), or a sector of Washington Center, and learn it at Raleigh-Durham (KRDU), by talking to pilots who answer on the radio, colleagues on the telephone, and a world that goes on when the shift is over.
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** Nothing in it is connected to any network, agency, airline or
 person. All people, incidents and messages in the game are fictional. It is not affiliated with or endorsed by the FAA or VATSIM.
@@ -97,10 +97,34 @@ Instructions are understood in standard phraseology, digits said singly or not. 
 If a call could be for two aircraft, or something is missing, the answer is "say again", and nothing happens. Recognition runs on your computer; audio is wiped once
 it is recognized, and is never stored or sent.
 
+## The academy
+
+*Academy* in the office is a school with instructors, in the order of the virtual network: observer, S1 (delivery and ground), S2 (tower), S3 (radar), C1 (center).
+Lessons are at Raleigh-Durham, with the FAA's charts, and at one sector of Washington Center.
+
+- *Classroom*: the instructor talks, opens charts and points at things. Hold **I** and ask; **Esc** or the radio key makes them stop.
+- *Demonstration*: they work the position and say why. *Take over* gives it to you at once.
+- *Guided practice*: you work, they help when you ask or get stuck. *Independent practice*: nobody helps, and this is what counts.
+- *Examinations*: written, oral and practical, with an examiner who did not teach you, and without any help.
+
+A session is judged by fixed rules from what happened, each remark with its time, its aircraft and the rule. A language model has no part in that. Your notes, what was drawn
+and every attempt are kept in the career, on this computer; *Academy, Notes* saves a copy or deletes it. What is taught, and by what it is judged, is in
+[docs/ACADEMY_COVERAGE.md](docs/ACADEMY_COVERAGE.md). **It gives no rating of anybody and is not connected with VATSIM, VATUSA or the FAA.**
+
 ## A language model, if you like
 
-`atc -llm http://127.0.0.1:8080/v2/chat/completions play` lets a model on your own computer reword feedback, debriefings and explanations. Other addresses are refused. It
-never gives instructions, and if it is missing, slow or wrong, the built-in text is used.
+Everything works without one: questions to the instructor are then answered from the rules and lessons on file. With one, answers are more like a conversation. It has to
+run on your own computer and speak the chat completions interface, as [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` or Ollama do:
+
+    llama-server -m Qwen2.5-7B-Instruct-Q4_K_M.gguf -c 8192 -ngl 99 --port 8080
+    atc -llm http://127.0.0.1:8080/v1/chat/completions
+
+Take a model with 7 billion parameters or more, on a graphics card. Smaller ones said wrong things in our trial, and a processor alone takes 20 to 45 seconds for an answer
+([docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md)). Whatever comes back has to name a rule or chart that is on file, or the written answer is used. It cannot give an instruction, change
+anything in the simulation, or grade. `-llm-timeout` sets how long to wait (10 s).
+
+A server elsewhere is refused, unless you add `-llm-cloud`; then what you ask and what is on the screen goes there, and it may cost money. Its key is read from the environment variable
+`ATC_LLM_KEY` and is never stored or logged.
 
 ## Saves
 

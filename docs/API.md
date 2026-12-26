@@ -71,6 +71,29 @@ Raw 16 bit little-endian mono samples at 16 kHz.
 
 `go test ./atc/ui` drives all of this without a display. `atc play` takes the same instructions as typed commands, for tests.
 
+## The academy
+
+Added in alpha 3. `state.lesson` is there while a session with an instructor or an examiner goes on, in the classroom without `state.shift`; `docs/api/samples/lesson.json` shows one.
+
+| Request | What it does |
+|---|---|
+| `academy`, `academy_module`, `attempt`, `rule_card` | the overview with the next session, a lesson, one attempt with its evidence, a rule with its source |
+| `teach` `{module, mode}` | begins a session: `classroom`, `demonstration`, `guided`, `independent` |
+| `instructor` `{do, …, revision}` | everything in a session: `shown` (with the `revision` that is drawn) `next` `back` `repeat` `answer` (`option`) `hint` `take` `give` `hush` `pause` `resume` `draw` (`mark`) `erase` (`id`) `chart` `rewind` (`checkpoint`) `end` |
+| `ask` (in writing, or with sound to `POST /api/ask`) | a question to the instructor. It never reaches a frequency |
+| `paper`, `hand_in`, `module_quiz` | a written examination, without its answers until it is handed in |
+| `check` `{course, exercise}` | a practical examination |
+| `amend`, `digital` in `act` | the flight plan editor, and a clearance by data link |
+| `charts`, `GET /charts/{airport}/{id}` | the list of charts, with their cycle; the picture of one |
+| `book`, `endorse`, `keep_note`, `forget`, `academy_export`, `discuss` | appointments, endorsements, notes, deletion, a copy, questions about a debriefing |
+
+**The order of things.** An instruction to show something comes with a new `revision`. The page draws it and answers `shown`; only then is the sentence spoken. `lesson.marks` are what is drawn: on a
+`chart` in parts of the page from 0 to 1, on the `map` or `scope` in degrees or by callsign, on the `screen` by the name of an element (`data-teach`).
+
+**In an examination** `lesson` has no steps, marks or hints, and what would be help is refused with `examination`.
+
+`typed` in an entry of `radio`, and `types` in a flight, are for pilots who listen but answer in writing.
+
 ## Added 2026-12-25
 
 `releases_stopped` in a shift is true while departures may not leave after a go-around (virtual career, Richmond). The tower asks for them with a call to approach on the topic `release`.

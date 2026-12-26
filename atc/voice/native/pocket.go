@@ -211,7 +211,11 @@ func (r *speaking) answer(take func([]float32) error) error {
 		for i := range s {
 			s[i] = float32(int16(binary.LittleEndian.Uint16(b[2*i:]))) / 32768
 		}
-		taking = take(s)
+		if taking = take(s); taking != nil {
+			if _, err := io.WriteString(r.in, "stop\n"); err != nil {
+				return err
+			}
+		}
 	}
 }
 
@@ -234,6 +238,9 @@ func (p *pocket) Stream(parts []string, st voice.Style, emit func([]int16) error
 		p.low.Lock()
 		defer p.low.Unlock()
 	}
+	if err := emit(nil); err != nil {
+		return err
+	}
 	sent := false
 	take := func(s []int16) error { sent = true; return emit(s) }
 	name := p.part(st)
@@ -253,9 +260,13 @@ func (p *pocket) Stream(parts []string, st voice.Style, emit func([]int16) error
 	var err error
 	for range 2 { // starting it again takes less time than loading Kokoro
 		p.busy.Lock()
+		if err = emit(nil); err != nil { // nobody waited for it
+			p.busy.Unlock()
+			return err
+		}
 		err = p.stream(pocketSpell(strings.Join(parts, " ")), PocketVoices[i], st, take)
 		var no refused
-		if err != nil && !errors.As(err, &no) && p.run != nil {
+		if err != nil && !errors.As(err, &no) && !errors.Is(err, voice.ErrUnheard) && p.run != nil {
 			p.run.stop()
 			p.run = nil
 		}

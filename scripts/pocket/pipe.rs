@@ -5,12 +5,14 @@
 //! mono 16-bit samples at 24 kHz, sent as it is made. No bytes end an answer. The number
 //! 0xffffffff comes before an error, which has a number and a text of its own and ends the answer
 //! too. An empty answer is sent once at the start, when the model is ready.
+//! The line `stop` ends the answer that is being given.
 
 use crate::model::{CpuBackend, TtsModel, VoiceState};
 use anyhow::Result;
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
 
 #[derive(serde::Deserialize)]
 struct Request {
@@ -28,8 +30,25 @@ pub fn run<Q: CpuBackend>(model: TtsModel<Q>) -> Result<()> {
     let mut out = std::io::stdout();
     let mut voices: HashMap<String, VoiceState<Q>> = HashMap::new();
     send(&mut out, &[])?;
-    for line in std::io::stdin().lock().lines() {
-        match speak(&model, &mut voices, &line?, &mut out) {
+    let stop = Arc::new(AtomicBool::new(false));
+    let (lines, requests) = mpsc::channel();
+    let stopped = stop.clone();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            match line {
+                Ok(l) if l == "stop" => stopped.store(true, Ordering::Relaxed),
+                Ok(l) => {
+                    if lines.send(l).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    for line in requests {
+        stop.store(false, Ordering::Relaxed); // one that came too late for the answer before
+        match speak(&model, &mut voices, &line, &stop, &mut out) {
             Ok(()) => send(&mut out, &[])?,
             Err(e) => {
                 out.write_all(&u32::MAX.to_le_bytes())?;
@@ -44,6 +63,7 @@ fn speak<Q: CpuBackend>(
     model: &TtsModel<Q>,
     voices: &mut HashMap<String, VoiceState<Q>>,
     line: &str,
+    stop: &AtomicBool,
     out: &mut (dyn Write + Send),
 ) -> Result<()> {
     let request: Request = serde_json::from_str(line)?;
@@ -69,7 +89,7 @@ fn speak<Q: CpuBackend>(
         &request.text,
         crate::defaults::MAX_TOKEN_PER_CHUNK,
         None,
-        &AtomicBool::new(false),
+        stop,
         &mut on_chunk,
     )
 }

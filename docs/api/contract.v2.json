@@ -16,8 +16,154 @@
   "reopen",
   "identify",
   "push_control",
-  "runways"
+  "runways",
+  "amend",
+  "digital"
  ],
+ "ask": {
+  "about": "the same in writing",
+  "answer": {
+   "answered_ms?": "integer",
+   "by?": "string",
+   "done?": {
+    "attempt": {
+     "abandoned?": "string",
+     "at": "time",
+     "exercise": "string",
+     "id": "string",
+     "judged?": {
+      "critical?": "boolean",
+      "deficient?": [
+       "string"
+      ],
+      "items": [
+       {
+        "at?": "time",
+        "callsign?": "string",
+        "cite?": "string",
+        "competency": "string",
+        "events?": [
+         "integer"
+        ],
+        "rule?": "string",
+        "severity?": "string",
+        "status": "string",
+        "text": "string"
+       }
+      ],
+      "outcome": "string",
+      "priorities?": [
+       {
+        "competency": "string",
+        "count": "integer",
+        "module": "string",
+        "title": "string",
+        "why": "string"
+       }
+      ],
+      "report": {
+       "advice": [
+        {
+         "evidence?": [
+          "integer"
+         ],
+         "good?": "boolean",
+         "lesson?": "string",
+         "nature": "string",
+         "rule?": "string",
+         "text": "string"
+        }
+       ],
+       "aircraft": "integer",
+       "answer": "nanoseconds",
+       "from": "time",
+       "instructions": "integer",
+       "major": "integer",
+       "minor": "integer",
+       "misheard?": "integer",
+       "noted?": "integer",
+       "parts": [
+        {
+         "evidence?": [
+          "integer"
+         ],
+         "name": "string",
+         "score": "integer",
+         "text": "string",
+         "weight": "integer"
+        }
+       ],
+       "rated": "boolean",
+       "requests": "integer",
+       "rules?": {
+        "facility": "string",
+        "from": "time",
+        "graded": [
+         "string"
+        ],
+        "mode": "string",
+        "on": "time",
+        "revision": "string",
+        "ungraded": [
+         {
+          "rule": "string",
+          "why": "string"
+         }
+        ]
+       },
+       "score": "integer",
+       "to": "time",
+       "who": "string"
+      },
+      "score": "integer"
+     },
+     "minutes": "integer",
+     "mode": "string",
+     "module": "string",
+     "parent?": "string",
+     "session?": "string",
+     "spans?": [
+      {
+       "from": "time",
+       "to": "time",
+       "what": "string"
+      }
+     ],
+     "with": "string"
+    },
+    "awards?": [
+     "string"
+    ],
+    "quiz?": [
+     "string"
+    ],
+    "sitting?": {
+     "at": "time",
+     "attempt?": "string",
+     "exam": "string",
+     "examiner?": "string",
+     "id": "string",
+     "kind": "string",
+     "passed": "boolean",
+     "percent": "integer",
+     "void?": "string",
+     "wrong?": [
+      "string"
+     ]
+    },
+    "text": "string"
+   },
+   "heard": "string",
+   "ok": "boolean",
+   "recognized_ms": "integer",
+   "repaired?": "boolean",
+   "why?": "string"
+  },
+  "body": {
+   "text": "string"
+  },
+  "path": "POST /api/v2/ask"
+ },
  "audio": [
   {
    "about": "the key of the microphone is pressed, or let go without a word",
@@ -32,6 +178,147 @@
    "path": "POST /api/v2/keep?call="
   },
   {
+   "about": "what was said to the instructor while their own key was down, in the same form; it never reaches the radio",
+   "answer": {
+    "answered_ms?": "integer",
+    "by?": "string",
+    "done?": {
+     "attempt": {
+      "abandoned?": "string",
+      "at": "time",
+      "exercise": "string",
+      "id": "string",
+      "judged?": {
+       "critical?": "boolean",
+       "deficient?": [
+        "string"
+       ],
+       "items": [
+        {
+         "at?": "time",
+         "callsign?": "string",
+         "cite?": "string",
+         "competency": "string",
+         "events?": [
+          "integer"
+         ],
+         "rule?": "string",
+         "severity?": "string",
+         "status": "string",
+         "text": "string"
+        }
+       ],
+       "outcome": "string",
+       "priorities?": [
+        {
+         "competency": "string",
+         "count": "integer",
+         "module": "string",
+         "title": "string",
+         "why": "string"
+        }
+       ],
+       "report": {
+        "advice": [
+         {
+          "evidence?": [
+           "integer"
+          ],
+          "good?": "boolean",
+          "lesson?": "string",
+          "nature": "string",
+          "rule?": "string",
+          "text": "string"
+         }
+        ],
+        "aircraft": "integer",
+        "answer": "nanoseconds",
+        "from": "time",
+        "instructions": "integer",
+        "major": "integer",
+        "minor": "integer",
+        "misheard?": "integer",
+        "noted?": "integer",
+        "parts": [
+         {
+          "evidence?": [
+           "integer"
+          ],
+          "name": "string",
+          "score": "integer",
+          "text": "string",
+          "weight": "integer"
+         }
+        ],
+        "rated": "boolean",
+        "requests": "integer",
+        "rules?": {
+         "facility": "string",
+         "from": "time",
+         "graded": [
+          "string"
+         ],
+         "mode": "string",
+         "on": "time",
+         "revision": "string",
+         "ungraded": [
+          {
+           "rule": "string",
+           "why": "string"
+          }
+         ]
+        },
+        "score": "integer",
+        "to": "time",
+        "who": "string"
+       },
+       "score": "integer"
+      },
+      "minutes": "integer",
+      "mode": "string",
+      "module": "string",
+      "parent?": "string",
+      "session?": "string",
+      "spans?": [
+       {
+        "from": "time",
+        "to": "time",
+        "what": "string"
+       }
+      ],
+      "with": "string"
+     },
+     "awards?": [
+      "string"
+     ],
+     "quiz?": [
+      "string"
+     ],
+     "sitting?": {
+      "at": "time",
+      "attempt?": "string",
+      "exam": "string",
+      "examiner?": "string",
+      "id": "string",
+      "kind": "string",
+      "passed": "boolean",
+      "percent": "integer",
+      "void?": "string",
+      "wrong?": [
+       "string"
+      ]
+     },
+     "text": "string"
+    },
+    "heard": "string",
+    "ok": "boolean",
+    "recognized_ms": "integer",
+    "repaired?": "boolean",
+    "why?": "string"
+   },
+   "path": "POST /api/v2/instructor_voice?session="
+  },
+  {
    "about": "the voice for a caption, as 16 kHz samples while they are made",
    "body": {
     "text": "string",
@@ -40,18 +327,21 @@
    "path": "POST /api/v2/speak"
   }
  ],
+ "charts": "GET /charts/{facility}/{id}, as WebP",
  "errors": {
   "body": {
    "code": "string",
    "error": "string"
   },
   "codes": [
+   "examination",
    "failed",
    "forbidden",
    "hidden",
    "internal",
    "invalid",
    "locked",
+   "no_lesson",
    "no_save",
    "no_shift",
    "no_speech",
@@ -77,6 +367,29 @@
    "changes": true,
    "observer": false,
    "body": {}
+  },
+  {
+   "path": "POST /api/v2/academy",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v2/academy_export",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v2/academy_module",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
   },
   {
    "path": "POST /api/v2/accept",
@@ -122,6 +435,15 @@
    }
   },
   {
+   "path": "POST /api/v2/attempt",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
    "path": "POST /api/v2/away",
    "needs": "save",
    "changes": true,
@@ -155,6 +477,18 @@
    }
   },
   {
+   "path": "POST /api/v2/book",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "cancel": "integer",
+    "hours": "number",
+    "mode": "string",
+    "module": "string"
+   }
+  },
+  {
    "path": "POST /api/v2/bookmark",
    "needs": "save",
    "changes": true,
@@ -179,6 +513,25 @@
    "changes": false,
    "observer": true,
    "body": {}
+  },
+  {
+   "path": "POST /api/v2/charts",
+   "needs": "nothing",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v2/check",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "course": "string",
+    "exercise": "string"
+   }
   },
   {
    "path": "POST /api/v2/close",
@@ -215,11 +568,30 @@
    }
   },
   {
+   "path": "POST /api/v2/discuss",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "attempt": "string",
+    "text": "string"
+   }
+  },
+  {
    "path": "POST /api/v2/end",
    "needs": "save",
    "changes": true,
    "observer": false,
    "body": {}
+  },
+  {
+   "path": "POST /api/v2/endorse",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "kind": "string"
+   }
   },
   {
    "path": "POST /api/v2/facility",
@@ -229,11 +601,32 @@
    "body": {}
   },
   {
+   "path": "POST /api/v2/forget",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "id": "string",
+    "what": "string"
+   }
+  },
+  {
    "path": "POST /api/v2/get_speech",
    "needs": "nothing",
    "changes": true,
    "observer": false,
    "body": {}
+  },
+  {
+   "path": "POST /api/v2/hand_in",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "answers": [
+     "integer"
+    ]
+   }
   },
   {
    "path": "POST /api/v2/inquiry",
@@ -242,6 +635,50 @@
    "observer": false,
    "body": {
     "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v2/instructor",
+   "needs": "lesson",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "chart": "string",
+    "checkpoint": "string",
+    "do": "string",
+    "id": "integer",
+    "mark": {
+     "at": "time",
+     "by": "string",
+     "callsign?": "string",
+     "chart?": "string",
+     "element?": "string",
+     "h?": "number",
+     "id": "integer",
+     "label?": "string",
+     "lat?": "number",
+     "layer": "string",
+     "lon?": "number",
+     "points?": [
+      "number"
+     ],
+     "shape": "string",
+     "w?": "number",
+     "x?": "number",
+     "y?": "number"
+    },
+    "option": "integer",
+    "revision": "integer"
+   }
+  },
+  {
+   "path": "POST /api/v2/keep_note",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "marks": "boolean",
+    "text": "string"
    }
   },
   {
@@ -281,6 +718,18 @@
    "body": {}
   },
   {
+   "path": "POST /api/v2/module_quiz",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "answers": [
+     "integer"
+    ],
+    "module": "string"
+   }
+  },
+  {
    "path": "POST /api/v2/office",
    "needs": "save",
    "changes": false,
@@ -290,6 +739,15 @@
   {
    "path": "POST /api/v2/open",
    "needs": "nothing",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
+   "path": "POST /api/v2/paper",
+   "needs": "save",
    "changes": true,
    "observer": false,
    "body": {
@@ -318,6 +776,13 @@
   {
    "path": "POST /api/v2/prefs",
    "needs": "nothing",
+   "changes": false,
+   "observer": false,
+   "body": {}
+  },
+  {
+   "path": "POST /api/v2/procedures",
+   "needs": "shift",
    "changes": false,
    "observer": false,
    "body": {}
@@ -378,6 +843,15 @@
    "body": {}
   },
   {
+   "path": "POST /api/v2/rule_card",
+   "needs": "save",
+   "changes": false,
+   "observer": false,
+   "body": {
+    "id": "string"
+   }
+  },
+  {
    "path": "POST /api/v2/saves",
    "needs": "nothing",
    "changes": false,
@@ -424,6 +898,16 @@
    "changes": true,
    "observer": false,
    "body": {}
+  },
+  {
+   "path": "POST /api/v2/teach",
+   "needs": "save",
+   "changes": true,
+   "observer": false,
+   "body": {
+    "mode": "string",
+    "module": "string"
+   }
   }
  ],
  "state": "GET /api/v2/state",
@@ -431,6 +915,111 @@
   {
    "about": "the whole state after every change, as server-sent events",
    "data": {
+    "lesson?": {
+     "asked?": {
+      "id": "string",
+      "options?": [
+       "string"
+      ],
+      "text": "string"
+     },
+     "assisted?": "boolean",
+     "attempt": "string",
+     "brief?": "string",
+     "checkpoints": [
+      {
+       "at": "time",
+       "id": "string",
+       "title": "string"
+      }
+     ],
+     "control": "string",
+     "desk": {
+      "chart?": "string",
+      "flight?": "string",
+      "panel?": "string",
+      "rule?": "string",
+      "scroll?": "string"
+     },
+     "exercise?": "string",
+     "goal": "string",
+     "id": "string",
+     "limits?": "string",
+     "lines": [
+      {
+       "at": "time",
+       "by?": "string",
+       "cite?": [
+        "string"
+       ],
+       "kind": "string",
+       "n": "integer",
+       "text": "string",
+       "who": "string"
+      }
+     ],
+     "marks": [
+      {
+       "at": "time",
+       "by": "string",
+       "callsign?": "string",
+       "chart?": "string",
+       "element?": "string",
+       "h?": "number",
+       "id": "integer",
+       "label?": "string",
+       "lat?": "number",
+       "layer": "string",
+       "lon?": "number",
+       "points?": [
+        "number"
+       ],
+       "shape": "string",
+       "w?": "number",
+       "x?": "number",
+       "y?": "number"
+      }
+     ],
+     "mode": "string",
+     "model": "string",
+     "module": "string",
+     "over?": "boolean",
+     "paper?": {
+      "answered": "integer",
+      "id": "string",
+      "kind": "string",
+      "of": "integer",
+      "pass": "integer",
+      "questions": [
+       {
+        "id": "string",
+        "options?": [
+         "string"
+        ],
+        "text": "string"
+       }
+      ],
+      "title": "string"
+     },
+     "paused": "boolean",
+     "revision": "integer",
+     "saying?": {
+      "at": "time",
+      "by?": "string",
+      "cite?": [
+       "string"
+      ],
+      "kind": "string",
+      "n": "integer",
+      "text": "string",
+      "who": "string"
+     },
+     "step": "integer",
+     "steps": "integer",
+     "thinking?": "boolean",
+     "title": "string",
+     "with": "string"
+    },
     "office": "integer",
     "rate": "integer",
     "save?": "string",
@@ -532,6 +1121,50 @@
        "owner?": "string",
        "pending?": "string",
        "phase": "string",
+       "plan?": {
+        "amended": [
+         {
+          "at": "time",
+          "by": "string",
+          "field": "string",
+          "from": "string",
+          "to": "string",
+          "why?": "string"
+         }
+        ],
+        "digital?": "string",
+        "equip": "string",
+        "freqs": [
+         "string"
+        ],
+        "given?": {
+         "cruise": "integer",
+         "cs": "string",
+         "equip": "string",
+         "from": "string",
+         "initial": "integer",
+         "pattern?": "boolean",
+         "remarks?": "string",
+         "route": "string",
+         "rules": "string",
+         "sid": "string",
+         "sq": "string",
+         "to": "string",
+         "type": "string"
+        },
+        "pattern?": "boolean",
+        "remarks?": "string",
+        "route": "string",
+        "rules": "string",
+        "sid": "string",
+        "stale": [
+         {
+          "field": "string",
+          "from": "string",
+          "to": "string"
+         }
+        ]
+       },
        "readback?": "string",
        "ready?": "time",
        "route?": "string",
@@ -551,6 +1184,7 @@
        "told?": "string",
        "told_at?": "time",
        "type": "string",
+       "types?": "boolean",
        "wants?": "string",
        "wants_at?": "time",
        "works?": "string"
@@ -615,6 +1249,7 @@
        "text": "string",
        "to": "string",
        "tone?": "string",
+       "typed?": "boolean",
        "voice?": "string",
        "waiting?": "boolean",
        "who": "string"
@@ -739,6 +1374,7 @@
        "track": "integer",
        "tracker?": "string",
        "type": "string",
+       "types?": "boolean",
        "up?": "integer",
        "vfr?": "boolean"
       }

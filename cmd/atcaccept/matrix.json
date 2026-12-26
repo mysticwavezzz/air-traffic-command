@@ -1360,5 +1360,254 @@
   "skipped": [
    "real Windows, a real microphone, and a person who listens"
   ]
+ },
+ {
+  "area": "Alpha 3, the academy",
+  "checks": [
+   {
+    "claim": "the written basics open training and give no position; every rung needs its lessons, sessions, examinations and somebody who did not teach",
+    "ids": [
+     "A3-02",
+     "A3-17",
+     "A3-18"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestExamsKeepQuiet|TestLadder|TestSolo"
+   },
+   {
+    "claim": "the instructor opens the real chart and the flight plan editor, marks them, amends a plan, hands back, and the student does another one",
+    "ids": [
+     "A3-03",
+     "A3-11"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "teaching"
+    ],
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "dist/atc-speech"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "a plan is corrected by hand in the editor, and checked against the charts and the local procedures",
+    "ids": [
+     "A3-04"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "editing"
+    ],
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "dist/atc-speech"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "every exercise of every position, worked by the computer to the end, is passed",
+    "ids": [
+     "A3-04",
+     "A3-05",
+     "A3-06",
+     "A3-07",
+     "A3-08",
+     "A3-09"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestExercises",
+    "show": true
+   },
+   {
+    "claim": "every classroom lesson from beginning to end, with each picture that belongs to it",
+    "ids": [
+     "A3-14"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestLessons"
+   },
+   {
+    "claim": "an instructor acts only in a demonstration and hands back at once; what they do earns nothing",
+    "ids": [
+     "A3-10"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestDemonstrationAndPractice"
+   },
+   {
+    "claim": "a question to the instructor by voice, an interruption, and the radio key that silences the instructor; nothing said there is heard on the radio",
+    "ids": [
+     "A3-12"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "handover"
+    ],
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "resources/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
+     "dist/atc-speech"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "answers name the rule or chart they come from; what is not on file is said to be unknown; text in a question or a document gives no orders",
+    "ids": [
+     "A3-13"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestTalk|TestLibrary|TestTalkInExam"
+   },
+   {
+    "claim": "a model that is wrong, slow, gone or invents a source is not believed, and the written answer comes instead",
+    "ids": [
+     "A3-13",
+     "A3-14"
+    ],
+    "pkgs": [
+     "./atc/llm",
+     "./atc/game"
+    ],
+    "test": "TestInstruct|TestInjection|TestCloud|TestTalkWithModel"
+   },
+   {
+    "claim": "a wrong clearance is found, with its rule and time, and chooses the next lesson; two ways of sequencing pass; words that were not recognized cost nothing",
+    "ids": [
+     "A3-08",
+     "A3-16"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestWrongPlanCleared|TestTwoSolutions|TestWhoseMistake"
+   },
+   {
+    "claim": "a session is judged the same twice; a rewind keeps the first attempt and does not count as a first try",
+    "ids": [
+     "A3-16",
+     "A3-20"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestIndependent"
+   },
+   {
+    "claim": "a written, an oral and a practical examination without help, and the debrief",
+    "ids": [
+     "A3-17",
+     "A3-19"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "exams"
+    ],
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "dist/atc-speech"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "a session, its notes and what is drawn are there after a restart; the record can be saved and deleted",
+    "ids": [
+     "A3-19"
+    ],
+    "pkgs": [
+     "./atc/game",
+     "./atc/ui"
+    ],
+    "test": "TestLessonIsKept|TestTransfer|TestClassroomPage"
+   },
+   {
+    "claim": "pilots who write, newcomers, events and mail from the academy; none of it in the other careers",
+    "ids": [
+     "A3-21"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestStrangers|TestEvent|TestAcademyMail"
+   },
+   {
+    "claim": "the academy from the office to a lesson and back",
+    "ids": [
+     "A3-24"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "academy"
+    ],
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "dist/atc-speech"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "the academy in light and dark at 1280x720 and 2560x1440: nothing cut off, contrast",
+    "ids": [
+     "A3-24"
+    ],
+    "run": [
+     "node",
+     "scripts/ui_test.js",
+     "sizes"
+    ],
+    "env": [
+     "ATC_EXE=dist/atc-speech"
+    ],
+    "needs": [
+     "dist/atc-speech"
+    ],
+    "alone": true,
+    "show": true
+   },
+   {
+    "claim": "lessons, exercises and questions agree with each other, the charts and the procedures",
+    "ids": [
+     "A3-23"
+    ],
+    "pkgs": [
+     "./atc/academy"
+    ],
+    "test": "TestCurriculum"
+   }
+  ],
+  "skipped": [
+   "A3-15, a real language model: measured by hand, see ALPHA3_REPORT.md; a graphics card was not there",
+   "A3-22 and A3-24 on real Windows, with a person, a microphone and the owner's graphics card"
+  ]
  }
 ]

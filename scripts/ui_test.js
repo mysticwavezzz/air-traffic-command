@@ -3,12 +3,12 @@
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
-//        [academy] [handover] [editing] [teaching] [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
+//        [academy] [handover] [editing] [teaching] [exams] [sizes] [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
 //
 // All parts run, one after the other, if none is named; "dense" and
 // "frames", which measure drawing, go last. It needs Playwright with Chromium and dist/atc (or
 // ATC_EXE). The parts that talk need a program built with -tags speech and the
-// speech models; "academy", "editing", "teaching", "releases", "windows", "cab", "pages", "dense" and "frames" do not. Pictures go to the directory in
+// speech models; "academy", "editing", "teaching", "exams", "sizes", "releases", "windows", "cab", "pages", "dense" and "frames" do not. Pictures go to the directory in
 // ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
@@ -271,6 +271,29 @@ const parts = {
       await t.click('i-end'); await p.waitForSelector('.office-grid .reading');
     }
     return 'steps with marks: ' + seen.join(', ');
+  },
+  // The academy's pages, light and dark, on a small screen and on a large one.
+  async sizes(t) {
+    const p = t.page, go = h => p.evaluate(h => { location.hash = h; }, '#/office/' + h), wrong = [];
+    await enter(t);
+    const look = async (what, n) => { await sleep(500); for (const x of await p.evaluate(inspect)) wrong.push(what + ': ' + x); await t.shot(n); };
+    for (const theme of ['light', 'dark']) for (const [width, height] of [[1280, 720], [2560, 1440]]) {
+      await p.setViewportSize({ width, height });
+      await go('settings/appearance'); await t.click('theme' + theme);
+      for (const h of ['academy', 'courses', 'courses/del-chart', 'courses/s1-written', 'progress', 'notebook', 'library2/chart:AD']) { await go(h); await p.waitForSelector('.page'); await look(`${h}, ${theme}, ${width}x${height}`, `${h.replace(/\W/g, '-')}-${theme}-${width}`); }
+    }
+    for (const [width, height] of [[1280, 720], [2560, 1440]]) {
+      await p.setViewportSize({ width, height });
+      await go('courses/del-chart'); await t.click('go-classroom'); await p.waitForSelector('.desk .teacher', { timeout: 30000 });
+      for (let i = 0; i < 6; i++) { const l = (await t.state()).lesson; if (l.marks.some(m => m.layer === 'chart')) break; if (l.asked) { await t.click('opt0'); await sleep(200); } await t.click('i-next').catch(() => {}); await sleep(400); }
+      await look(`the lesson, ${width}x${height}`, `lesson-${width}`);
+      const b = await p.evaluate(() => [...document.querySelectorAll('.teacher, .chart-view:not([hidden])')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }));
+      must(b.every(r => r[0] >= -1 && r[1] >= -1 && r[2] <= width + 1 && r[3] <= height + 1), `out of the screen at ${width}x${height}: ` + JSON.stringify(b));
+      await t.click('i-end'); await p.waitForSelector('.office-grid .reading');
+    }
+    must(!wrong.length, wrong.slice(0, 16).join('\n  '));
+    must(!t.errors.length, t.errors.join('\n'));
+    return '7 pages and a lesson, light and dark, at 1280x720 and 2560x1440';
   },
   // Examinations in the student's own words and at the position, a session by
   // oneself, and what is said about it afterwards.

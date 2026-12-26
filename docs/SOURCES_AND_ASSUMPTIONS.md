@@ -1,6 +1,6 @@
 # What is from a source, and what is assumed
 
-Alpha 2C. *Read* means that the text was opened while this was made, and is paraphrased here. Everything else is the project's own guess. The rules by which a shift is judged are listed with their paragraphs in the game's library.
+Alpha 3. *Read* means that the text was opened while this was made, and is paraphrased here. Everything else is the project's own guess. The rules by which a shift is judged are listed with their paragraphs in the game's library.
 
 ## From a source
 
@@ -15,6 +15,21 @@ Alpha 2C. *Read* means that the text was opened while this was made, and is para
 | Positions, who works what from above when nobody is below, ratings by step | the virtual network's published policies for Washington (paraphrased; no text is copied) | the idea. People, times and names are invented and nobody is connected |
 | Runways, frequencies, airspace, procedures | FAA NASR and chart supplements of the cycle that is named in the library | as published |
 | Traffic by hour, weekday and month at Richmond | Bureau of Transportation Statistics, on-time records, 12 months | totals only. Single flights are made up |
+
+### The academy
+
+| What the game does | Source | How close |
+|---|---|---|
+| Runways, frequencies, taxiways, hot spots, departures, arrivals and approaches at Raleigh-Durham | FAA terminal procedures, cycle 2613 (24 December 2026 to 21 January 2027), with a hash for each page | the pages themselves; public domain in the United States |
+| Which procedure for which exit, first altitudes, departure frequencies, data link, VFR departures, runway and ramp rules at Raleigh-Durham | vZDC-RDU-P-01F, effective 21 January 2026 (read) | written again as data, with the paragraph. No text is copied |
+| Sectors, how they are combined, turns before a handoff | vZDC-ZDC-P-01J, effective 3 June 2026 (read in part) | for sector 32 and its neighbors |
+| Steps of training, examinations, solo endorsements, consolidation | vZDC-A-02G, vZDC-A-01H, VATSIM GCAP 2.0 (read) | the order and the conditions. Hours are fewer, and that is said in the game |
+| Phraseology and separation | FAA JO 7110.65CC, from 24 December 2026, and BB before | paraphrased, with paragraphs |
+
+**Not read, and therefore not taught or graded:** the procedures of Potomac approach outside of the James River area, agreements between facilities, VATUSA's own courses and examinations (closed to the public), FAA preferred routes (the site could not be reached).
+**Written by the project:** all lessons, questions and exercises. Nobody at vZDC, VATUSA or the FAA has looked at them.
+**Guesses:** 4 % of virtual pilots only write, 16 % are beginners, one event a month.
+**Dates:** lessons are set on 22 December 2026, for which real weather is on file, two days before the cycle of the charts begins. The lessons say so.
 
 ## Assumed
 
