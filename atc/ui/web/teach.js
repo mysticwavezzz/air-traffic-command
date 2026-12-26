@@ -109,7 +109,10 @@ export class Teacher {
     if (l.walk && d.panel === 'plan' && was.panel === 'charts') this.charts?.close_();
     if (d.flight && d.flight !== was.flight) this.o.select?.(d.flight);
     const w = l.walk, draft = JSON.stringify([w?.callsign, w?.yours ? null : w?.draft]);
-    if (w?.draft && !w.yours && draft !== this.wrote) this.o.write?.(w.callsign, w.draft);
+    const writes = w?.draft && !w.yours ? w.callsign : '';
+    if (this.wroteFor && this.wroteFor !== writes) this.o.write?.(this.wroteFor, null);
+    if (writes && draft !== this.wrote) this.o.write?.(writes, w.draft);
+    this.wroteFor = writes;
     this.wrote = draft;
     if (d.chart && d.chart !== was.chart) { this.charts = await this.o.charts?.(); await this.charts?.open(d.chart); }
     else if (d.chart && ['map', 'scope'].includes(d.panel) && !this.charts?.docked && l.marks.some(m => m.layer === 'map' && m.by === 'instructor')) this.charts?.aside();

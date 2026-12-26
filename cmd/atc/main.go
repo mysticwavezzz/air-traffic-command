@@ -317,8 +317,17 @@ func selftest(env *game.Env, dir string) error {
 			if err != nil {
 				return err
 			}
-			for range 300 {
-				g.Shift.Step()
+			// Somebody who presses Next at every step. The clock stands until then.
+			for range 3000 {
+				if len(l.Did) > 0 {
+					break
+				}
+				if l.Walk == nil || l.Walk.Waits == "next" {
+					l.Forward()
+				}
+				if p := l.Paused(); p == nil || !*p {
+					g.Shift.Step()
+				}
 				l.Tick()
 			}
 			if !slices.ContainsFunc(g.Shift.Flights(), func(f *engine.Flight) bool { return len(f.Amended) > 0 }) {

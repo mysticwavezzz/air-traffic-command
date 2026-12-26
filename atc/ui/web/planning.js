@@ -14,6 +14,7 @@ export const planning = {
   changes(f) { const d = this.drafts(f.cs); return Object.keys(d).filter(k => d[k].trim().toUpperCase() !== this.valueOf(f, k).toUpperCase()); },
   async localRules() { if (this.local === undefined) { this.local = null; this.local = await api('procedures').catch(() => null); if (!this.gone) { this.el.detail._sig = null; this.detail(); } } },
   editor(f, line, field) {
+    if (this.whyFor !== f.cs) { this.why = ''; this.whyFor = f.cs; }
     const d = this.drafts(f.cs), p = f.plan, vfr = (d.rules ?? p.rules) === 'VFR', may = this.mine, l = this.local, dep = this.changes(f);
     this.localRules();
     const mark = () => { const n = this.changes(f); for (const e of this.el.detail.querySelectorAll('[data-field]')) e.classList.toggle('changed', n.includes(e.dataset.field)); enter.disabled = !may || !n.length; this.teacher?.drafted(f.cs, d); undo.hidden = !n.length; enter.textContent = n.length ? `Amend ${n.length === 1 ? NAMES[n[0]].toLowerCase() : n.length + ' fields'}` : 'Amend'; };
@@ -53,10 +54,11 @@ export const planning = {
     queueMicrotask(mark);
     return out;
   },
-  /** Shows what the instructor writes into the editor. */
+  /** Shows what the instructor writes into the editor; without a draft, clears it. */
   writes(cs, draft) {
-    const d = this.drafts(cs), { why, ...fields } = draft;
-    Object.assign(d, fields); this.why = why || '';
+    const { why, ...fields } = draft || {};
+    if (draft) Object.assign(this.drafts(cs), fields); else delete this.draft?.[cs];
+    this.why = why || ''; this.whyFor = cs;
     if (this.selected === cs) this.redraw();
   },
   redraw() { this.el.detail._sig = null; this.detail(); },

@@ -260,6 +260,7 @@ const parts = {
     await wait('the instructor says that it is the wrong one', l => l.lines.at(-1).n > said && /Not that one/.test(l.lines.at(-1).text), 8);
     await p.selectOption('[data-key=fp-sid]', right);
     await wait('the next step', l => l.walk?.steps[l.walk.at - 1] === 'Reason, then Amend', 8);
+    must(await p.$eval('[data-key=fp-why]', e => e.value) === '', 'the reason of the instructor is still in the editor');
     await p.fill('[data-key=fp-why]', 'fits the route');
     await t.shot('turn-amend');
     await t.click('fp-amend');
