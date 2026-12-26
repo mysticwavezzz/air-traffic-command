@@ -1298,5 +1298,67 @@
   "skipped": [
    "D02, the Windows package on real Windows with a person, a microphone and headphones: there is none here. It is only run under Wine"
   ]
+ },
+ {
+  "area": "Alpha 2C",
+  "checks": [
+   {
+    "claim": "a shift begins at an airport that works already, and on the virtual network people come and go",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestShiftStartsWarm|TestNetworkComesAndGoes"
+   },
+   {
+    "claim": "crews who were told to wait do; an approved push happens; ramps keep moving",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestStandByIsRemembered|TestApprovedPushHappens|TestRampsKeepMoving"
+   },
+   {
+    "claim": "a landing aircraft whose exit is taken goes elsewhere",
+    "pkgs": [
+     "./atc/ground"
+    ],
+    "test": "TestExitTaken"
+   },
+   {
+    "claim": "vehicles, gates that are taken, departure times, rides, the traffic pattern",
+    "pkgs": [
+     "./atc/engine"
+    ],
+    "test": "TestVehiclesShareTheRunway|TestPlayerWorksAVehicle|TestGateConflict|TestDepartureTime|TestRideRequests|TestPatternAndAirlines|TestPlayerWorksThePattern"
+   },
+   {
+    "claim": "flow programs begin, change and end; the news is chosen",
+    "pkgs": [
+     "./atc/world"
+    ],
+    "test": "TestFlowPrograms|TestMissedSlot|TestEditor"
+   },
+   {
+    "claim": "the diagnostic file has what it should and no name",
+    "pkgs": [
+     "./atc/ui"
+    ],
+    "test": "TestDiagnostics"
+   },
+   {
+    "claim": "how nine hours by the computer went",
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestMeasure",
+    "env": [
+     "ATC_MEASURE=1"
+    ],
+    "alone": true,
+    "show": true
+   }
+  ],
+  "skipped": [
+   "real Windows, a real microphone, and a person who listens"
+  ]
  }
 ]
