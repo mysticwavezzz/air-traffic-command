@@ -52,8 +52,7 @@ func TestFrequencySpoken(t *testing.T) {
 	}{
 		{f: av.Frequency(127050), spokens: []string{"27 zero five", "one 27 point zero five",
 			"27 point zero five", "one two seven point zero five"}},
-		{f: av.Frequency(118075), spokens: []string{"18 zero seven", "one 18 point zero seven",
-			"18 point zero seven", "one one eight point zero seven"}},
+		{f: av.Frequency(118075), spokens: []string{"one 18 point zero seven five", "one one eight point zero seven five"}},
 		{f: av.Frequency(121900), spokens: []string{"21 90", "one 21 point 9", "21 point 9",
 			"one two one point niner"}},
 		{f: av.Frequency(133450), spokens: []string{"33 45", "one 33 point 45", "33 point 45",

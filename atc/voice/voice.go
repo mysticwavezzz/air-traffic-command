@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -467,6 +468,9 @@ func (s *Speaker) style(who string) Style {
 	s.mu.Lock()
 	id := s.ids[who]
 	s.mu.Unlock()
+	if id == "" { // not known: then it is the station that has a voice
+		id = who
+	}
 	return StyleOf(who, id)
 }
 
@@ -766,6 +770,10 @@ func Speakable(text string) string {
 	for i, w := range fields {
 		core := strings.TrimRight(w, ",.;:?!")
 		tail := w[len(core):]
+		if spelled(fields, i) {
+			out = append(out, w)
+			continue
+		}
 		prev := ""
 		if i > 0 {
 			prev = strings.ToLower(strings.Trim(fields[i-1], ",."))
@@ -797,7 +805,28 @@ func spokenName(name string) string {
 	return order.Spell(name)
 }
 
+// abbreviations are those that VICE writes with spaces between the letters. Such
+// letters are no taxiways.
+var abbreviations = []string{"DME", "FMS", "GLS", "GPS", "IFR", "ILS", "IMC", "LDeigh", "NDB", "RNP", "VFR", "VMC", "VOR"}
+
+// spelled reports whether a word is part of an abbreviation, like the L in "I
+// L S".
+func spelled(fields []string, i int) bool {
+	for from := max(0, i-2); from <= i && from+3 <= len(fields); from++ {
+		if slices.Contains(abbreviations, fields[from]+fields[from+1]+strings.TrimRight(fields[from+2], ",.;:?!")) && len(fields[from]) == 1 && len(fields[from+1]) == 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// grouped is a number written with a comma, like 11,000.
+var grouped = regexp.MustCompile(`^\d{1,3},\d{3}$`)
+
 func speak(w, prev string) string {
+	if grouped.MatchString(w) {
+		w = strings.Replace(w, ",", "", 1)
+	}
 	var digits, letters int
 	upper := true
 	for _, r := range w {
@@ -839,6 +868,9 @@ func speak(w, prev string) string {
 		return order.Spell(w)
 	case letters == 0 && upper && strings.Count(w, ".") == 1:
 		a, b, _ := strings.Cut(w, ".")
+		if prev == "altimeter" {
+			return order.Spell(a + b)
+		}
 		return order.Spell(a) + " point " + order.Spell(b)
 	case digits <= 2 && letters == 1 && w[len(w)-1] >= 'A': // a runway
 		side := map[byte]string{'L': "left", 'R': "right", 'C': "center"}[w[len(w)-1]]

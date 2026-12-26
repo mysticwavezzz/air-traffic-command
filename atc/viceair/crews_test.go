@@ -93,7 +93,7 @@ func TestCrewsMishearAI(t *testing.T) {
 			t.Log(f.At.Format("15:04:05"), f.Text)
 		}
 	}
-	wrong, ground, repeated, open := 0, 0, 0, map[string]bool{}
+	wrong, ground, repeated, unheard, open := 0, 0, 0, 0, map[string]bool{}
 	for _, e := range s.Log.All() {
 		switch {
 		case e.Type == "radio.readback_error" && e.Data["id"] == "":
@@ -104,6 +104,8 @@ func TestCrewsMishearAI(t *testing.T) {
 		case e.Type == "radio.readback_missed", e.Type == "clearance.issued":
 			if open[e.Entity] && e.Type == "clearance.issued" {
 				repeated++
+			} else if open[e.Entity] {
+				unheard++
 			}
 			delete(open, e.Entity)
 		}
@@ -111,8 +113,9 @@ func TestCrewsMishearAI(t *testing.T) {
 			fixed++
 		}
 	}
-	// Those who work the field do not hear every mistake, but most of them.
-	if t.Logf("%d of %d on the ground were told again", repeated, ground); ground < 3 || repeated < ground*6/10 {
+	// Those who work the field do not hear every mistake. What they hear they
+	// put right.
+	if t.Logf("%d on the ground: %d were told again, %d were not heard", ground, repeated, unheard); repeated < 3 || repeated < (ground-unheard)*9/10 {
 		t.Error("mistakes on the ground are not made, or not put right")
 	}
 	m := s.Metrics()

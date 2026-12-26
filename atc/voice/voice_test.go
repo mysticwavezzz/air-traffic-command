@@ -213,6 +213,11 @@ func TestSpeakable(t *testing.T) {
 		"GRACO":                                                                                     "golf romeo alfa charlie oscar",
 		"climb to 12500":                                                                            "climb to one two thousand five hundred",
 		"Sim 1, a B738 on a 5 mile final":                                                           "Sim one, a bravo seven three eight on a five mile final",
+		"cleared straight in I L S runway 2 approach":                                               "cleared straight in I L S runway two approach",
+		"cleared I L S, L D eigh, taxi via I, L, S":                                                 "cleared I L S, L D eigh, taxi via india, lima, sierra",
+		"climb and maintain 11,000":                                                                 "climb and maintain one one thousand",
+		"leaving 9,200 for 17,300":                                                                  "leaving niner thousand two hundred for one seven thousand three hundred",
+		"altimeter 30.13":                                                                           "altimeter three zero one three",
 		"runway 34L, wind 340 at 12":                                                                "runway three four left, wind three four zero at one two",
 	} {
 		if got := Speakable(in); got != want {
@@ -337,5 +342,32 @@ func TestUnheard(t *testing.T) {
 	b.Join(t.Context())
 	if pcm, err := b.Next(0); err != nil || len(pcm) == 0 {
 		t.Error("the next listener hears nothing:", err)
+	}
+}
+
+// TestStationsDiffer checks that stations nobody has told the speaker about do
+// not all sound like one person, and that each keeps its voice.
+func TestStationsDiffer(t *testing.T) {
+	x := &styled{}
+	s := NewSpeaker(x)
+	defer s.Close()
+	who := []string{"DAL265", "JBU4337", "UAL3019", "SWA2891", "AAL4158", "RPA4073", "UPS3116", "PCT_RIC"}
+	for range 2 {
+		for _, w := range who {
+			a, err := s.StreamAs(w, "good morning", Calm, Sound{})
+			if err == nil {
+				_, err = a.All()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	seeds := map[uint32]bool{}
+	for _, st := range x.as {
+		seeds[st.Seed] = true
+	}
+	if len(seeds) != len(who) {
+		t.Errorf("%d stations have %d voices", len(who), len(seeds))
 	}
 }

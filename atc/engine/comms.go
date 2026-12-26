@@ -59,6 +59,13 @@ func (s *Session) runwayEnds() []string {
 	return ends
 }
 
+// withTower reports whether an aircraft is with a controller of the field. One
+// that went around is with nobody of them any more.
+func (s *Session) withTower(callsign string) bool {
+	o := s.Board.Owners[callsign]
+	return s.flights[callsign] != nil && o != "" && o != s.radarPosition()
+}
+
 // Interpret says what a transmission by somebody would be taken to mean. It
 // changes nothing.
 func (s *Session) Interpret(who, text string, heard float64) radio.Result {
@@ -81,7 +88,7 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if a := s.airReply(who, text, heard); a != nil {
 		return *a
 	}
-	if f := s.flights[r.Callsign]; f != nil && s.Board.Owners[f.Callsign] != s.radarPosition() {
+	if s.withTower(r.Callsign) {
 		return r
 	}
 	if heard != 0 && heard < radio.MinConfidence {
@@ -260,8 +267,9 @@ func (s *Session) Instruct(who string, role policy.Role, callsign string, orders
 	if f != nil {
 		pos = s.Board.Owners[callsign]
 	}
-	air := orders[0].Kind == order.Radar || f == nil && (isAnswer(orders[0].Kind) || toAnyone(orders[0].Kind) || orders[0].Kind == order.Contact && s.sectored())
-	if air && (f == nil || pos == s.radarPosition()) {
+	back := f == nil || pos == "" // one that went around is with the radar controller again
+	air := orders[0].Kind == order.Radar || back && (isAnswer(orders[0].Kind) || toAnyone(orders[0].Kind) || orders[0].Kind == order.Contact && s.sectored())
+	if air && (back || pos == s.radarPosition()) {
 		pos = s.radarOf(callsign)
 		if pos == "" || s.Board.Staff(pos) != who {
 			return nil, fmt.Errorf("%s does not work %s", who, pos)
@@ -674,7 +682,7 @@ func (s *Session) toCrew(t radio.Transmission) {
 	v := s.view(f)
 	a := f.Crew.Hear(t.Orders, v, s.feasibility(f), s.Cfg.ErrorRate, s.rng)
 	was := f.Request
-	f.Request = pilot.NeedNothing
+	f.Request, f.again = pilot.NeedNothing, nil
 	reply := radio.Transmission{Speaker: radio.PilotReadback, From: f.Callsign, To: t.From, Ref: cl.ID, Orders: a.Orders,
 		NotUntil: s.Now().Add(f.Crew.Reply(v.Workload, s.rng) - s.ago)}
 	switch {
@@ -687,6 +695,7 @@ func (s *Session) toCrew(t radio.Transmission) {
 	case a.Again:
 		cl.Exec, cl.Readback, cl.Reason = order.Lost, order.ReadbackNone, "the crew asked to say again"
 		reply.Text = "say again for " + f.said()
+		f.Request, f.again = was, cl // it has not been answered
 	case a.Unable != "":
 		cl.Exec, cl.Readback, cl.Reason = order.Refused, order.ReadbackNone, a.Unable
 		reply.Text = "unable, " + a.Unable + ", " + f.said()

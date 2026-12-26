@@ -157,3 +157,28 @@ func TestPlayerWorksRadar(t *testing.T) {
 		t.Error("the replay came out differently")
 	}
 }
+
+// TestOneAtATime checks that the AI approach controller and the crews wait for
+// each other in heavy traffic, so that a voice can keep up with the words.
+func TestOneAtATime(t *testing.T) {
+	s := shift(t, Richmond(days["north"], 4), 25, engine.Config{Seed: 7})
+	a, seen, until := s.Air.(*Air), time.Time{}, time.Time{}
+	n := 0
+	for range 2400 {
+		s.Step()
+		for _, x := range a.Exchanges() {
+			if !x.At.After(seen) {
+				continue
+			}
+			seen = x.At
+			n++
+			if x.At.Before(until) {
+				t.Errorf("%s: %q begins %v before the last reply ends", x.At.Format("15:04:05"), x.Text, until.Sub(x.At))
+			}
+			until = x.At.Add(radio.Duration(x.Text) + time.Second + radio.Duration(x.Reply))
+		}
+	}
+	if n < 40 {
+		t.Errorf("only %d exchanges", n)
+	}
+}

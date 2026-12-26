@@ -654,7 +654,7 @@ func (FrequencySnippetFormatter) Written(arg any) (string, error) {
 		return "", err
 	}
 	// A last zero is not written: 121.1, not 121.10.
-	return fmt.Sprintf("%03d.%d%s", f/1000, (f%1000)/100, strings.TrimSuffix(strconv.Itoa(int(f%100)/10), "0")), nil
+	return fmt.Sprintf("%03d.%d%s", f/1000, (f%1000)/100, strings.TrimRight(fmt.Sprintf("%02d", f%100), "0")), nil
 }
 
 func (FrequencySnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {
@@ -665,6 +665,12 @@ func (FrequencySnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {
 	f := int(freq)
 	whole := (f / 1000) % 100
 	frac := (f % 1000) / 10 // Two digits after decimal
+	if f%10 != 0 {          // 121.875: all three are said, or it is another frequency
+		if r.Intn(2) == 0 {
+			return fmt.Sprintf("one %d point %s", whole, sayDigits(f%1000, 3)), nil
+		}
+		return sayDigits(f/1000, 3) + " point " + sayDigits(f%1000, 3), nil
+	}
 
 	switch r.Intn(4) {
 	case 0:

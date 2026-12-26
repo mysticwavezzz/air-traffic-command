@@ -241,7 +241,7 @@ func (s *Session) sets(callsign string, o order.Order) (said []string) {
 		return nil
 	}
 	s.told[callsign] = true
-	for _, need := range []string{"code", "wrong", "altitude"} {
+	for _, need := range []string{"code", "wrong", "altitude", "silent"} {
 		s.asked2[callsign+need] = s.Now()
 	}
 	if o.Squawk != "" {

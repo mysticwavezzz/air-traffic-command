@@ -95,7 +95,7 @@ func (s *Session) vectors(who string, in *Input) bool {
 	switch {
 	case h == nil:
 		return false
-	case !h.HandOff && s.flights[h.Callsign] != nil && s.Board.Owners[h.Callsign] != s.radarPosition():
+	case !h.HandOff && s.withTower(h.Callsign):
 		return false // the tower has yet to send it over
 	case h.HandOff:
 		in.Kind, in.Callsign, in.To = DoHandoff, h.Callsign, Center

@@ -117,6 +117,7 @@ type Flight struct {
 	dueCl *order.Clearance
 	// wrong is a clearance whose readback was wrong and not corrected.
 	wrong   *order.Clearance
+	again   *order.Clearance // what the crew asked to hear again
 	wrongAt time.Time
 	missed  string        // what they got wrong
 	omitted bool          // they have it right, and only did not say it

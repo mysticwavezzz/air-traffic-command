@@ -12,6 +12,8 @@ import (
 	vmath "github.com/mmp/vice/math"
 	"github.com/mmp/vice/sim"
 	"github.com/mmp/vice/util"
+
+	"github.com/mmp/vice/atc/radio"
 )
 
 // The AI radar controller. It accepts handoffs, brings arrivals to a fix on
@@ -104,7 +106,7 @@ func (r *radar) corrects() string {
 		}
 		reply, _ := r.a.Radar(x.callsign, x.commands)
 		text = strings.Replace(text, ", ", ", negative, ", 1)
-		r.use(text + " " + reply)
+		r.use(text, reply)
 		r.said = append(r.said, Exchange{r.a.Now(), x.callsign, text, reply})
 		return x.callsign + " corrected: " + x.commands
 	}
@@ -211,8 +213,14 @@ func (a *Air) SetLanding(runways []string) {
 	}
 }
 
-func (r *radar) use(text string) {
-	r.free = r.a.Now().Add(time.Second + time.Duration(len(strings.Fields(text)))*330*time.Millisecond)
+// use keeps the frequency for what is said one after the other.
+func (r *radar) use(texts ...string) {
+	r.free = r.a.Now()
+	for _, t := range texts {
+		if t != "" {
+			r.free = r.free.Add(radio.Duration(t) + time.Second)
+		}
+	}
 }
 
 func (r *radar) called(callsign string) {
@@ -262,7 +270,7 @@ func (r *radar) work() []string {
 		notes = *r.known[best.callsign]
 	}
 	*r.known[best.callsign] = notes // best.then keeps them
-	r.use("one two three four five six " + reply)
+	r.use(text, reply)
 	r.said = append(r.said, Exchange{now, best.callsign, text, reply})
 	r.said = r.said[max(0, len(r.said)-40):]
 	what := best.callsign + " " + cmds

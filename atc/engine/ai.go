@@ -177,9 +177,20 @@ func (s *Session) misspeaks(f *Flight, orders []order.Order) string {
 	return ""
 }
 
-// corrects repeats a clearance that was read back wrong.
+// corrects repeats a clearance that was read back wrong, or that the crew
+// asked to hear again.
 func (s *Session) corrects(who, pos string) bool {
 	for _, f := range s.Flights() {
+		if f.again != nil && s.Board.Owners[f.Callsign] == pos && !s.Now().Before(f.LostTill) {
+			can := s.feasibility(f)
+			os := slices.DeleteFunc(slices.Clone(f.again.Orders), func(o order.Order) bool { return can(o) != "" })
+			if s.advise == nil {
+				f.again = nil
+			}
+			if len(os) > 0 {
+				return s.tell(who, f, os...)
+			}
+		}
 		if f.wrong == nil || s.Board.Owners[f.Callsign] != pos || s.Now().Before(f.LostTill) {
 			continue
 		}
