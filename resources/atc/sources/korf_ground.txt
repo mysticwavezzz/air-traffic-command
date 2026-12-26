@@ -61,8 +61,8 @@ straight C_M C_G
 straight C_G C_N
 straight C_N C_E
 line C_E C_H 911,2030 1178,2511
-fixed H_C_N 2480,3735
-line C_H H_C_N 1555,2978 1755,3266 2133,3733 2215,3825 2290,3850 2360,3818
+fixed H_C_N 2479,3728
+line C_H H_C_N 1555,2978 1755,3266 2133,3733 2215,3825 2290,3850 2363,3810 2420,3768
 straight H_C_N R_23
 
 # between C and the runway

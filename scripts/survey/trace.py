@@ -188,6 +188,28 @@ def main(airport, at):
         d = math.dist(q, P[n])
         if d < 40: moved[n] = d; P[n] = tuple(q)
         else: print('left', n, 'where it was: its lines cross', round(d), 'ft away')
+    # A place that a line goes straight through is on that line: a hold line,
+    # a junction on an apron.
+    for n in P:
+        if kinds[n] in ('parking', 'runway'): continue
+        arms = []
+        for k in edges:
+            if n in k and traced(k):
+                l = curve(pts(k) if k[0] == n else pts(k)[::-1])
+                if len(l) > 6: arms.append(l)
+        best = None
+        for i, a in enumerate(arms):
+            for b in arms[i + 1:]:
+                u, v = a[min(len(a) - 1, 20)] - a[min(len(a) - 1, 8) // 2], b[min(len(b) - 1, 20)] - b[min(len(b) - 1, 8) // 2]
+                c = -(u @ v) / max(1e-9, np.hypot(*u) * np.hypot(*v))
+                if c > .9 and (best is None or c > best[0]): best = (c, a, b)
+        if best is None: continue
+        a, b = best[1][5:25], best[2][5:25]  # without the place itself
+        if len(a) < 5 or len(b) < 5: continue
+        l, s = paint.pull(resample(np.vstack([a[::-1], b])), (False, False))
+        i = int(np.hypot(*(l - P[n]).T).argmin())
+        d = math.dist(l[i], P[n])
+        if .5 < d < 28 and (s > 9).mean() > .6: moved[n] = d; P[n] = tuple(l[i])
     out, low = [], []
     for k, e in edges.items():
         c = curve(pts(k))
