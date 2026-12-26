@@ -1,6 +1,23 @@
-# Private alpha 2B.2
+# Private alpha 2C
 
-**Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication.
+**Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication. What it was measured with, what is missing and what is assumed: [ALPHA2C_REPORT.md](ALPHA2C_REPORT.md).
+
+## New in alpha 2C: the airport is alive when you arrive
+
+- **You join a working airport.** Aircraft are taxiing, landing and waiting when a shift starts, and not everybody calls at once. With a relief briefing you hear what is going on first. For practice there is *Start with an empty airport*.
+- **Crews remember.** "Stand by" or "you're number two" is enough: they wait, and later ask about that. They do not repeat the ATIS letter, do not talk into somebody's readback, and say why they cannot go.
+- **Things depend on each other.** Tugs, fuel, catering, cleaners, gates, crews and deicing trucks are shared. A late flight can keep the next one from its gate.
+- **Traffic management.** Delay programs and ground stops at other airports hold flights here. Their strips show `EDCT` and a time: from five minutes before to five after.
+- **Vehicles.** "Operations 1" and "Snow 1" ask for the runway. For example: *Operations one, proceed on runway two*, or *hold short of runway two*.
+- **A light aircraft in the pattern**, by day and in good weather, now and then.
+- **The virtual network has people on it**, all invented, who log on and off. You have what nobody below you works.
+- **News** is chosen: names instead of codes, no ordinary clouds, one article for one event.
+- **Reviews** keep apart what the recognizer got wrong. It costs you nothing.
+- **Less memory**, about 1 GB less in ordinary play.
+- **Settings, About, Save a diagnostic file** makes a file for a report of a problem. It has no sound and no name in it.
+- **Fixed:** approved pushes that ended in "unable", ramps that locked up, two aircraft nose to nose at a runway exit, delay programs that never ended, names of airlines that changed, processor use and memory that grew.
+
+**Before you upgrade, finish or drop a shift in progress.** The career itself opens, after a copy has been made next to it. See *Upgrade, and going back* below.
 
 ## New in alpha 2B.2: more voices, and pilots who differ
 
@@ -38,8 +55,8 @@
 1. Close the old version. Unpack this one into a **new folder**. Do not copy it over the old one.
 2. The speech models have not changed. Move the folder `resources\models` from the old version to the new one, or run `get-speech.bat` again.
 3. Start `atc.exe`. Your careers are found by themselves (they are not in the program's folder). Before the first change a copy is put next to them, named `saves.db.from-....bak`.
-4. **Finish or drop a shift in progress before you upgrade.** An unfinished shift of 2A cannot go on; the career itself does, and the unfinished shift is just dropped.
-5. To go back: close the program, put the new `saves.db` aside, rename the `.bak` copy to `saves.db`, and start the old version. What you did in 2B is then not in it. The files are in `%AppData%\AirTrafficCommand` (Windows) or `~/.config/AirTrafficCommand` (Linux).
+4. **Finish or drop a shift in progress before you upgrade.** An unfinished shift of an earlier version cannot go on; the career itself does, and the unfinished shift is just dropped.
+5. To go back: close the program, put the new `saves.db` aside, rename the `.bak` copy to `saves.db`, and start the old version. What you did since is then not in it. The files are in `%AppData%\AirTrafficCommand` (Windows) or `~/.config/AirTrafficCommand` (Linux).
 
 ## New in alpha 2A.1: the Tower Cab
 
