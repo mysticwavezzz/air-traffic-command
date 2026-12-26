@@ -159,7 +159,7 @@ func (w *World) airlines() {
 	}
 	for _, a := range slices.Sorted(maps.Keys(by)) {
 		s := by[a]
-		if s.flown < 15 || s.bad < 6 || s.bad*all.flown < 2*all.bad*s.flown || slices.ContainsFunc(w.Told, func(x told) bool { return x.Kind == "airline" && x.Place == a && w.Now.Sub(x.At) < 72*time.Hour }) {
+		if s.flown < 15 || s.bad < 6 || 5*s.bad*all.flown < 8*all.bad*s.flown || slices.ContainsFunc(w.Told, func(x told) bool { return x.Kind == "airline" && x.Place == a && w.Now.Sub(x.At) < 72*time.Hour }) {
 			continue
 		}
 		w.Told = append(w.Told, told{w.Now, "airline", a, ""})

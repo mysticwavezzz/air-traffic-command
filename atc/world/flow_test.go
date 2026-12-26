@@ -21,6 +21,9 @@ func TestFlowPrograms(t *testing.T) {
 					seen[p.ID] = true
 					kinds[p.Kind]++
 				}
+				if !p.Over && p.Until.Before(w.Now.Add(-time.Hour)) { // the time after a ground stop once went on for days
+					t.Errorf("%s goes on after its end, %+v", p.ID, p)
+				}
 			}
 			for id, l := range w.Legs {
 				if l.Snag != nil && l.Snag.Event != 0 && !seen[id] {

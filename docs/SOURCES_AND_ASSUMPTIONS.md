@@ -31,6 +31,7 @@ Nothing below is published for Richmond, or it was not found. It is chosen to be
 - Two aircraft that block each other for four minutes are led around each other by marshallers, on the ramp only.
 
 **Traffic management**
+- Which airports meter and get delay programs: the thirty that the FAA calls its Core 30, from memory of that list, seven of them more often than the others. Smaller ones only have ground stops.
 - How soon somebody decides on a program, how many flights an hour it lets through, and how wrong the first estimate is.
 - Richmond has no surface metering and no equipment of the FAA's terminal flight data program in the game. The tower hears of restrictions by telephone. Whether it has any in life was not looked up.
 

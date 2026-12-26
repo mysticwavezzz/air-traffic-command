@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -61,6 +62,20 @@ func (w *World) worst(airport string) *Trouble {
 	return w.Troubles[i]
 }
 
+// core are the large airports that the FAA counts as its Core 30. Flights to
+// them are metered and given times when the weather is poor. To the others
+// there are ground stops when nobody can land, and nothing else: they have
+// neither the traffic nor the equipment for more.
+var core = strings.Fields("KATL KBOS KBWI KCLT KDCA KDEN KDFW KDTW KEWR KFLL PHNL KIAD KIAH KJFK KLAS KLAX KLGA KMCO KMDW KMEM KMIA KMSP KORD KPHL KPHX KSAN KSEA KSFO KSLC KTPA")
+
+// tight are those of them that get delay programs most, by reputation; no
+// figures were looked up.
+var tight = strings.Fields("KEWR KLGA KJFK KPHL KBOS KSFO KORD")
+
+func metered(airport string) bool {
+	return airport[0] != 'K' || slices.Contains(core, airport) // the test world has other names
+}
+
 // flow begins, changes and ends programs as the airports' troubles do.
 func (w *World) flow() {
 	if w.Quiet {
@@ -70,7 +85,19 @@ func (w *World) flow() {
 		p, t := w.Program(id), w.worst(id)
 		level := 0
 		if t != nil {
-			level = t.Severity
+			switch level = t.Severity; {
+			case level < 3 && (!metered(id) || w.local(id, w.Now) < 6 || w.local(id, w.Now) > 22):
+				level = 0 // nor is there much to meter at night
+			case level == 2 && id[0] == 'K':
+				// Some airports have no room to spare; the others get by.
+				often := 0.2
+				if slices.Contains(tight, id) {
+					often = 0.6
+				}
+				if w.rand("needs", t.ID, id).Float64() > often {
+					level = 1
+				}
+			}
 			// Somebody has to see that it does not work before it is changed.
 			if lag := time.Duration(10+w.rand("lag", t.ID, id).IntN(25)) * time.Minute; w.Now.Sub(t.From) < lag && (p == nil || level > p.Level) {
 				continue
@@ -88,12 +115,15 @@ func (w *World) flow() {
 			}
 		case p.Kind == Stop && level < 3:
 			w.finish(p)
+			if !metered(id) {
+				break
+			}
 			// Everybody who waited wants to come at once, so they are metered.
 			n := w.program(id, max(level, 2), &Trouble{Text: "recovery from the ground stop: " + p.Reason, Event: p.Cause, To: w.Now.Add(recover)})
-			n.Level = level
+			n.Level = -1 // for as long as it takes, whatever the weather does, unless it gets that bad again
 			n.Until = w.Now.Add(recover)
 			w.revise(n)
-		case level == 0 && p.Until.After(w.Now) && p.Cause != 0 && p.Reason != "" && len(p.Reason) > 8 && p.Reason[:8] == "recovery":
+		case p.Level < 0 && level < 3 && p.Until.After(w.Now):
 		default:
 			w.finish(p)
 			if level > 0 {
@@ -181,7 +211,7 @@ func (w *World) control(l *Leg) {
 	case Metered:
 		slot = off.Add(time.Duration(r.IntN(55)) * time.Minute)
 	default:
-		if r.IntN(3) > 0 {
+		if r.IntN(4) > 0 {
 			return
 		}
 		slot = off.Add(time.Duration(3+r.IntN(14)) * time.Minute)
