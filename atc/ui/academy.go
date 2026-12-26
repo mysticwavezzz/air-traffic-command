@@ -719,7 +719,7 @@ func (s *Server) converse(w http.ResponseWriter, r *http.Request, words string, 
 	g := s.g
 	if s.asking != nil {
 		s.asking() // the question before is not waited for any more
-		s.asking = nil
+		s.asking, g.Lesson.Thinking = nil, false
 	}
 	o, d, err := g.Talk(words)
 	s.clockwork()
@@ -739,7 +739,7 @@ func (s *Server) converse(w http.ResponseWriter, r *http.Request, words string, 
 		return
 	}
 	// The model takes its time. Everything else goes on.
-	ctx, stop := context.WithTimeout(r.Context(), time.Minute)
+	ctx, stop := context.WithTimeout(context.WithoutCancel(r.Context()), time.Minute)
 	defer stop()
 	s.asking = stop
 	s.publish()
@@ -747,7 +747,7 @@ func (s *Server) converse(w http.ResponseWriter, r *http.Request, words string, 
 	a, err := o.Answer(ctx, s.env.LLM)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.g != g || ctx.Err() != nil {
+	if s.g != g || errors.Is(ctx.Err(), context.Canceled) {
 		out.OK, out.Why = false, "another question came first"
 		reply(w, http.StatusOK, out)
 		return

@@ -597,6 +597,9 @@ func (g *Game) Begin(o ShiftOptions) (*Shift, error) {
 	if u.Online == nil {
 		u.Online = g.online(&u, o)
 	}
+	if u.Mode == policy.Virtual && u.Kind == Work && u.Facility == "" {
+		u.Strangers, u.Event = true, g.World.FlyIn(u.Start)
+	}
 	if u.Academy == "" && u.Online != nil && !u.Relief && o.Role != policy.RoleObserver {
 		u.Positions = slices.Clone(o.Positions) // those below come along unless somebody is there
 	}
@@ -628,6 +631,9 @@ func (g *Game) online(u *Setup, o ShiftOptions) []engine.Login {
 	names := slices.Clone(virtualNames)
 	r.Shuffle(len(names), func(i, j int) { names[i], names[j] = names[j], names[i] })
 	like := map[string]float64{"tower": 0.6, "ground": 0.45, "delivery": 0.3}
+	if g.World.FlyIn(u.Start) != "" { // more come for an event
+		like = map[string]float64{"tower": 0.9, "ground": 0.85, "delivery": 0.7}
+	}
 	var ls []engine.Login
 	for _, p := range g.Env.Facility.Positions {
 		l := like[p.Kind]
@@ -795,8 +801,11 @@ func (g *Game) staff(u *Setup, o ShiftOptions) error {
 			q, _ := g.Env.Position(id)
 			k := q.Kind
 			a := g.Profile.May(k, g.World.Now)
+			_, solo := g.Profile.Solo[k]
 			switch {
 			case o.Kind == Practice || o.Kind == Exam: // open to all
+			case solo && a.Training && g.World.FlyIn(latest(o.At, g.World.Now)) != "" && !o.Override:
+				return fmt.Errorf("%w: a solo endorsement does not count at an event, and today is the %s", career.ErrLocked, g.World.FlyIn(latest(o.At, g.World.Now)))
 			case a.OK && a.Training && o.Role == policy.RoleInstructor || !a.OK && !o.Override:
 				why := a.Why
 				if a.OK {

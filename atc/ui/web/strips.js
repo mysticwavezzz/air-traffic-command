@@ -73,7 +73,7 @@ export const strips = {
       cell.replaceChildren(x); x.focus();
     };
     const id = h('button.id', { type: 'button', 'data-key': 's' + f.cs, 'aria-pressed': String(on), title: `“${f.said}”`, onclick: () => this.select(on && del ? null : f.cs), onkeydown: e => { if (e.altKey && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); this.reorder(bay, f.cs, this.sorted(bay).findIndex(x => x.cs === f.cs) + (e.key === 'ArrowUp' ? -1 : 1)); } } },
-      h('b', (del ? '' : f.dep ? '▲' : '▼') + f.cs), h('small', f.type + (f.cwt ? '/' + f.cwt : ''), f.dep && this.s.atis ? h('i.letter' + (f.atis && f.atis !== this.s.atis.letter ? '.old' : ''), { title: f.atis ? `It said it has information ${f.atis}${f.atis !== this.s.atis.letter ? `; ${this.s.atis.letter} is current` : ''}` : 'It has not said which information it has' }, f.atis || '–') : null));
+      h('b', (del ? '' : f.dep ? '▲' : '▼') + f.cs), f.types ? h('i.types', { title: 'Receives voice, answers in writing' }, '/r') : null, h('small', f.type + (f.cwt ? '/' + f.cwt : ''), f.dep && this.s.atis ? h('i.letter' + (f.atis && f.atis !== this.s.atis.letter ? '.old' : ''), { title: f.atis ? `It said it has information ${f.atis}${f.atis !== this.s.atis.letter ? `; ${this.s.atis.letter} is current` : ''}` : 'It has not said which information it has' }, f.atis || '–') : null));
     const boxes = n => h('span.notes', Array.from({ length: n }, (_, i) => h('button', { type: 'button', 'aria-label': `Box ${i + 1}: ${note_[i] || 'empty'}`, title: 'Write on the strip', onclick: write(i) }, note_[i] || '')));
     const state = h('span.state', h('span', where), tag ? h('em' + (tag[0] ? '.' + tag[0] : ''), tag[1], need && f.wants_at ? [' ', h('time', { 'data-since': new Date(f.wants_at).getTime() }, '')] : null) : null);
     const alts = [f.alt, f.cruise].map(a => a ? String(a / 100).padStart(3, '0') : '---');
@@ -99,7 +99,7 @@ export const strips = {
       if (!f) return [find, h('div.empty', h('b', 'No strip selected'), h('p', 'Select a strip to see its flight plan and what its clearance says.')), field];
       if (f.plan) return [find, this.editor(f, line, field)];
       const given = f.cleared, at = f.confirmed || f.owner && this.kindOf(f.owner) !== 'delivery' ? 4 : f.cleared ? 3 : f.wants ? 2 : 1;
-      return [h('header', h('h2', f.cs), h('span', `“${f.said}”`)), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}`),
+      return [h('header', h('h2', f.cs), h('span', `“${f.said}”`), f.types ? h('i.types', { title: 'Receives voice, answers in writing' }, '/r') : null), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}`),
         h('ol.steps', ['Filed', 'Requested', 'Cleared', 'Confirmed'].map((t, i) => h('li' + (i + 1 < at || at === 4 ? '.done' : i + 1 === at ? '.now' : ''), t))),
         h('h3', given ? 'Clearance issued' : 'Clearance to read'), h('dl.craft', line('Cleared to', f.to_name || bare(f.to), bare(f.to)), line('Route', f.sid ? f.sid : 'as filed', f.sid ? 'then as filed' : ''), line('Altitude', f.alt ? f.alt.toLocaleString('en-US') + ' ft' : '', 'initial'), line('Frequency', dep?.freq, 'departure'), line('Squawk', f.sq, '', true)),
         f.cleared && !f.confirmed ? h('p.flag', 'Check the readback and confirm or correct it, then send to ground ' + (gnd?.freq || '')) : f.lost ? h('p.flag.bad', 'No radio contact') : null,

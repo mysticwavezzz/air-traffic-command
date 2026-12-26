@@ -186,6 +186,9 @@ type Config struct {
 	Field bool
 	// Online is who works on a simulated network, and when.
 	Online []Login
+	// Strangers has the pilots of a simulated network: some are new to it, and
+	// a few can listen but only write back.
+	Strangers bool
 	// Flow is the runway configuration to begin with; "" goes by the wind.
 	Flow string
 	// InCharge has the player supervise the shift besides working in it.
@@ -330,7 +333,7 @@ func New(cfg Config) (*Session, error) {
 	var ps []coord.Position
 	for _, p := range s.F.Positions {
 		ps = append(ps, coord.Position{ID: p.ID, Kind: p.Kind, Staff: AI + p.ID})
-		s.Channels[p.ID] = &radio.Channel{Name: p.ID}
+		s.Channels[p.ID] = &radio.Channel{Name: p.ID, Types: s.Types}
 	}
 	s.Board = coord.New(ps, func(n coord.Notice) { s.log(n.Type, event.SourceSystem, "", n.Entity, n.Data) })
 	began := map[string]string{"seed": strconv.FormatUint(cfg.Seed, 10), "mode": string(cfg.Mode), "fictional": strconv.FormatBool(s.F.Fictional)}
@@ -417,6 +420,7 @@ func (s *Session) addFlight(f *Flight) {
 		f.Crew.ID, f.Crew.Traits = "C"+f.ID[1:], pilot.NewTraits(s.rng)
 	}
 	f.Crew.Callsign = f.Callsign
+	f.Crew.Traits = s.stranger(f.Callsign, f.Crew.Traits)
 	s.flights[f.Callsign] = f
 	i, _ := slices.BinarySearch(s.order, f.Callsign)
 	s.order = slices.Insert(s.order, i, f.Callsign)

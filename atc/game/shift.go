@@ -53,6 +53,9 @@ type Setup struct {
 	Warm   time.Duration  `json:"warm,omitempty"`
 	Quiet  bool           `json:"quiet,omitempty"`
 	Online []engine.Login `json:"online,omitempty"` // who is there on a simulated network
+	// Strangers are its pilots, and Event is what goes on there.
+	Strangers bool   `json:"strangers,omitempty"`
+	Event     string `json:"event,omitempty"`
 
 	Exercise string            `json:"exercise,omitempty"`
 	Qual     string            `json:"qualification,omitempty"` // that a check is for
@@ -80,7 +83,7 @@ func (u Setup) configure(e *Env, w *world.World) (engine.Config, *bridge, error)
 	cfg := viceair.ConfigFor(f, from, u.Seed)
 	cfg.Calm, cfg.LogDir = u.Calm, e.LogDir
 	ec := engine.Config{Facility: f, Seed: u.Seed, Mode: u.Mode, Rules: u.Rules, ErrorRate: u.ErrorRate, Player: u.Player, Role: u.Role, InCharge: u.InCharge,
-		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Field: u.Kind != Exam && u.Scenario == "", Plans: u.Plans, Flow: u.Runways,
+		Ramp: true, PushControl: u.Kind != Work, Online: u.Online, Strangers: u.Strangers, Field: u.Kind != Exam && u.Scenario == "", Plans: u.Plans, Flow: u.Runways,
 		Area: func(callsign string) string { return area(airlineOf(callsign)) }}
 	if !u.Relief && u.Warm == 0 {
 		ec.Positions = u.Positions

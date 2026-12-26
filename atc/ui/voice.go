@@ -146,7 +146,7 @@ func (s *Server) prepare() {
 		}
 		for _, t := range next {
 			key := t.From + "|" + t.Text
-			if t.Speaker != radio.Controller && t.Text != "" && !s.voice.queued[key] {
+			if t.Speaker != radio.Controller && !t.Typed && t.Text != "" && !s.voice.queued[key] {
 				if len(s.voice.queued) > 500 {
 					clear(s.voice.queued)
 				}

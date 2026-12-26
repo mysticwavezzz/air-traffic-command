@@ -34,7 +34,7 @@ export const planning = {
     const sid = this.valueOf(f, 'sid'), known = l?.sids || [], sids = [['', vfr ? 'none (VFR)' : 'none'], ...(sid && !known.some(s => s.id === sid) ? [[sid, sid + ' (as filed)']] : []), ...known.map(s => [s.id, `${s.id}  ${s.name}${s.rnav ? ', RNAV' : ''}`])];
     const now = known.find(s => s.id === (d.sid ?? sid)), at = f.confirmed || f.owner && this.kindOf(f.owner) !== 'delivery' ? 4 : f.cleared ? 3 : f.wants ? 2 : 1;
     const show = { cruise: v => v, initial: v => v }, kv = c => `${NAMES[c.field] || c.field} ${c.from || 'none'} → ${c.to || 'none'}`;
-    const out = [h('header', h('h2', f.cs), h('span', `“${f.said}”`)), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}${f.ready ? ' · P' + zulu(f.ready).replace(':', '') : ''}`),
+    const out = [h('header', h('h2', f.cs), h('span', `“${f.said}”`), f.types ? h('i.types', { title: 'Receives voice, answers in writing' }, '/r') : null), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}${f.ready ? ' · P' + zulu(f.ready).replace(':', '') : ''}`),
       h('ol.steps', ['Filed', 'Requested', 'Cleared', 'Confirmed'].map((t, i) => h('li' + (i + 1 < at || at === 4 ? '.done' : i + 1 === at ? '.now' : ''), t))),
       h('form.fp', { 'data-teach': 'plan', onsubmit: e => { e.preventDefault(); send(); } },
         wrap('rules', choose('rules', [['IFR', 'IFR'], ['VFR', 'VFR']])), wrap('type', text('type', { maxlength: 4 })), wrap('equip', h('span.pair-in', text('equip', { maxlength: 1 }), h('small', EQUIP[(d.equip ?? p.equip).toUpperCase()] || ''))),

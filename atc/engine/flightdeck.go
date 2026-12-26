@@ -113,7 +113,7 @@ func (s *Session) flightDecks() {
 			if f := s.flights[t.Callsign]; f != nil {
 				c.Traits = f.Crew.Traits
 			} else {
-				c.Traits = pilot.NewTraits(newRand(uint64(s.stable(t.Callsign, "crew"))))
+				c.Traits = s.stranger(t.Callsign, pilot.NewTraits(newRand(uint64(s.stable(t.Callsign, "crew")))))
 			}
 			if s.Cfg.ErrorRate > 0 && s.stable(t.Callsign, "trouble")%seldom == 0 {
 				c.Trouble = troubles[int(s.stable(t.Callsign, "which"))%len(troubles)]

@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
@@ -48,8 +49,9 @@ var (
 // Client rewords texts. A nil client, or one that is off, returns them as
 // they are.
 type Client struct {
-	cfg  Config
-	http *http.Client
+	cfg      Config
+	http     *http.Client
+	formless atomic.Bool // the server does not know forms
 }
 
 // New checks a configuration. Only addresses of this computer are allowed.
@@ -71,7 +73,7 @@ func New(c Config) (*Client, error) {
 		if u.Scheme != "https" {
 			return nil, fmt.Errorf("a language model elsewhere needs https: %s", u.Hostname())
 		}
-		return &Client{c, &http.Client{Timeout: c.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return ErrRemote }}}, nil
+		return &Client{cfg: c, http: &http.Client{Timeout: c.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return ErrRemote }}}, nil
 	}
 	c.Cloud, c.Key = false, ""
 	if u.Scheme != "http" || !here {
@@ -88,7 +90,7 @@ func New(c Config) (*Client, error) {
 		}
 		return conn, nil
 	}
-	return &Client{c, &http.Client{Timeout: c.Timeout, Transport: &http.Transport{DialContext: dial},
+	return &Client{cfg: c, http: &http.Client{Timeout: c.Timeout, Transport: &http.Transport{DialContext: dial},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return ErrRemote }}}, nil
 }
 
@@ -127,13 +129,30 @@ func (c *Client) ask(ctx context.Context, purpose, template string, facts []stri
 	return c.chat(ctx, []msg{
 		{"system", "You reword a text of an aviation simulation game for " + purpose + `. Answer with JSON of the form {"text": "..."} and nothing else. ` +
 			"Use only the facts given. Add no numbers, names, rules or instructions."},
-		{"user", "Text:\n" + limit(template, 2000) + "\n\nFacts:\n- " + limit(strings.Join(facts, "\n- "), 3000)}}, 400, 0.4)
+		{"user", "Text:\n" + limit(template, 2000) + "\n\nFacts:\n- " + limit(strings.Join(facts, "\n- "), 3000)}}, 400, 0.4, nil)
 }
 
-func (c *Client) chat(ctx context.Context, ms []msg, tokens int, temperature float64) ([]byte, error) {
+// errRefused is a server that does not take a request as it is.
+var errRefused = errors.New("the language model refused the request")
+
+// chat asks for an answer. If there is a form for it, and the server does not
+// know how to hold the model to one, it is asked again without.
+func (c *Client) chat(ctx context.Context, ms []msg, tokens int, temperature float64, form any) ([]byte, error) {
+	if form == nil || c.formless.Load() {
+		return c.send(ctx, ms, tokens, temperature, map[string]string{"type": "json_object"})
+	}
+	b, err := c.send(ctx, ms, tokens, temperature, map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "answer", "schema": form}})
+	if errors.Is(err, errRefused) {
+		c.formless.Store(true)
+		return c.send(ctx, ms, tokens, temperature, map[string]string{"type": "json_object"})
+	}
+	return b, err
+}
+
+func (c *Client) send(ctx context.Context, ms []msg, tokens int, temperature float64, format any) ([]byte, error) {
 	body, err := json.Marshal(map[string]any{
 		"model": c.cfg.Model, "temperature": temperature, "max_tokens": tokens,
-		"response_format": map[string]string{"type": "json_object"}, "messages": ms})
+		"response_format": format, "messages": ms})
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +169,9 @@ func (c *Client) chat(ctx context.Context, ms []msg, tokens int, temperature flo
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
+		return nil, errRefused
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("the language model answered %s", resp.Status)
 	}

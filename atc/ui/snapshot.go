@@ -96,6 +96,7 @@ type position struct {
 type flight struct {
 	Callsign  string    `json:"cs"`
 	Said      string    `json:"said"`
+	Types     bool      `json:"types,omitempty"` // listens, and answers in writing
 	Type      string    `json:"type"`
 	CWT       string    `json:"cwt,omitempty"`
 	From      string    `json:"from,omitempty"`
@@ -167,6 +168,7 @@ type target struct {
 	Type     string  `json:"type"`
 	CWT      string  `json:"cwt,omitempty"`
 	Said     string  `json:"said"`
+	Types    bool    `json:"types,omitempty"`
 	From     string  `json:"from,omitempty"`
 	To       string  `json:"to,omitempty"`
 	Lat      float64 `json:"lat"`
@@ -221,6 +223,7 @@ type caption struct {
 	End     time.Time `json:"end"`
 	Now     bool      `json:"now,omitempty"` // still being said
 	Blocked bool      `json:"blocked,omitempty"`
+	Typed   bool      `json:"typed,omitempty"`   // written by a pilot who cannot talk
 	Waiting bool      `json:"waiting,omitempty"` // for the frequency
 }
 
@@ -616,7 +619,10 @@ func (s *Server) captions(v *shift) {
 	}
 	add := func(t radio.Transmission, now bool) {
 		c := caption{ID: t.ID, Channel: t.Channel, Pilot: t.Speaker != radio.Controller, Who: who(t.From), From: t.From, To: t.To, Text: t.Text, Speech: t.Text,
-			At: t.Start, End: t.End, Now: now, Blocked: t.Blocked}
+			At: t.Start, End: t.End, Now: now, Blocked: t.Blocked, Typed: t.Typed}
+		if t.Typed {
+			c.Speech = ""
+		}
 		if a, ok := g.Air.(*viceair.Air); ok && c.Pilot {
 			c.Text = a.Written(c.Text)
 		}

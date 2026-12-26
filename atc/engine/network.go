@@ -7,6 +7,7 @@ import (
 
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
+	"github.com/mmp/vice/atc/pilot"
 	"github.com/mmp/vice/atc/policy"
 )
 
@@ -178,4 +179,30 @@ func (s *Session) begins() {
 // below, so that the player does not get it on signing on.
 func (s *Session) served(position string) bool {
 	return s.Cfg.Mode == policy.Virtual && slices.ContainsFunc(s.Cfg.Online, func(l Login) bool { return l.Position == position }) && s.logged(position) != nil
+}
+
+// The people who fly on a volunteer network do so for fun, with what they have
+// at home. The shares are the game's guesses.
+const (
+	typers = 4  // of a hundred pilots listen and write back
+	novice = 16 // of a hundred are new to it
+)
+
+// Types reports whether a pilot can only write. Somebody who does still hears
+// what the controller says.
+func (s *Session) Types(callsign string) bool {
+	return s.Cfg.Strangers && s.stable(callsign, "keyboard")%100 < typers
+}
+
+// stranger is how the pilot of a flight is on a simulated network. Somebody new
+// takes longer, asks more and slips more often, and is nothing worse than that.
+func (s *Session) stranger(callsign string, t pilot.Traits) pilot.Traits {
+	if s.Cfg.Strangers && s.stable(callsign, "beginner")%100 < novice {
+		t.Experience *= 0.35
+		t.Procedures = 0.3 + 0.3*t.Procedures
+		t.Familiar *= 0.3
+		t.Confident *= 0.5
+		t.Pace += 0.8
+	}
+	return t
 }

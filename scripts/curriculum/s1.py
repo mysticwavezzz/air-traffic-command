@@ -64,6 +64,7 @@ module("gnd-runways","s1","Crossing a runway",12,3,"gnd-runway coord-phone","cro
  S("Runways belong to the tower. You never move anybody onto one by yourself. That is the most important sentence of this course.",A("open_panel",panel="map"),A("annotate_map",runway="5R",label="The tower's"),A("show_reference_card",rule="cross-explicit")),
  S("Charlie crosses the east runway. Either you call the tower and get the crossing, or you taxi the aircraft to hold short and send it to the tower's frequency, which takes it across.",A("annotate_map",node="H_C1W",label="Holds short here"),A("show_reference_card",rule="vzdc-rdu-ground"),ask="s1-cross"),
  S("Hold short has to be read back, with the runway. If the crew says only roger, you ask again.",A("show_reference_card",rule="readback-hold-short"),ask="s1-holdshort"),
+ S("The chart supplement marks hot spots: places with a history of aircraft that went where they should not, or a layout that invites it. When a route leads through one, say the hold short clearly and look out of the window while they are there.",A("open_chart",chart="HOTSPOT")),
  S("One crossing at a time, and each runway by name. An aircraft that is behind another one does not come along on its clearance."),
 ],"KRDU","HOTSPOT",quiz="s1-cross s1-holdshort",exercise="gnd-cross-ex",limits=NOTE)
 def E(id,title,kind,brief,minutes,rate,shows,**k): ex(id,title,kind,brief,T,minutes,rate,shows,flow=k.pop("flow","northeast"),**k)

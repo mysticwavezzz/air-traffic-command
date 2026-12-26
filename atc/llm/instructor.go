@@ -29,6 +29,7 @@ type Question struct {
 	Screen string            // what the student sees, as JSON
 	Recent []string          // the last things said
 	Cards  []Card            // the rules found for the question
+	Notes  []string          // what is said in lessons about it
 	Charts []string          // the names of charts there are
 	Tools  map[string]string // name and what it needs, in words
 	Check  func(tool string, args map[string]string) error
@@ -61,7 +62,7 @@ func (c *Client) Instruct(ctx context.Context, q Question) (Answer, error) {
 	ms := []msg{{"system", q.system()}, {"user", q.user()}}
 	var a Answer
 	for try := range 2 {
-		raw, err := c.chat(ctx, ms, 260, 0.2)
+		raw, err := c.chat(ctx, ms, 260, 0.2, q.form())
 		if err != nil {
 			return a, err
 		}
@@ -81,7 +82,7 @@ func (c *Client) Instruct(ctx context.Context, q Question) (Answer, error) {
 func (q Question) system() string {
 	b := &strings.Builder{}
 	fmt.Fprintf(b, `You are %s, an air traffic control instructor in an offline training simulation. A student asks you something. Answer in one to three short spoken sentences, friendly and exact.
-Answer with one JSON object and nothing else: {"say": "...", "cites": ["rule id"], "tool": "", "args": {}}
+Answer with one JSON object and nothing else: {"say": your answer, "cites": [the ids in square brackets of the rules you used], "tool": "", "args": {}}
 Rules for you:
 - Take facts only from the material below. If it does not have the answer, say that you don't have a source for it and suggest where to look.
 - Cite the id of every rule that you use. Write numbers in digits, as the material does.
@@ -101,8 +102,40 @@ func (q Question) user() string {
 	for _, c := range q.Cards[:min(4, len(q.Cards))] {
 		fmt.Fprintf(b, "[%s] %s: %s (%s)\n", c.ID, c.Title, limit(c.Text, 700), c.Source)
 	}
-	fmt.Fprintf(b, "</rules>\n<charts>%s</charts>\n<screen>%s</screen>\n<said>%s</said>\n<student>%s</student>", limit(strings.Join(q.Charts, " "), 400), limit(q.Screen, 1800), limit(strings.Join(q.Recent, "\n"), 700), limit(plain(q.Words), 500))
+	b.WriteString("</rules>\n<lessons>\n")
+	for _, n := range q.Notes[:min(3, len(q.Notes))] {
+		fmt.Fprintf(b, "- %s\n", limit(n, 400))
+	}
+	fmt.Fprintf(b, "</lessons>\n<charts>%s</charts>\n<screen>%s</screen>\n<said>%s</said>\n<student>%s</student>", limit(strings.Join(q.Charts, " "), 400), limit(q.Screen, 1800), limit(strings.Join(q.Recent, "\n"), 700), limit(plain(q.Words), 500))
 	return b.String()
+}
+
+// form is what an answer has to look like, for servers that can hold a model to
+// it: a rule or a tool that does not exist cannot even be written then.
+func (q Question) form() any {
+	text := map[string]any{"type": "string"}
+	one := func(names []string) any { return map[string]any{"type": "string", "enum": names} }
+	args := map[string]any{}
+	for _, k := range []string{"chart", "rule", "callsign", "taxiway", "runway", "label", "word"} {
+		args[k] = text
+	}
+	cites := map[string]any{"type": "array", "maxItems": 3, "items": text}
+	var ids []string
+	for _, c := range q.Cards[:min(4, len(q.Cards))] {
+		ids = append(ids, c.ID)
+	}
+	if len(ids) > 0 {
+		cites["items"] = one(ids)
+		args["rule"] = one(ids)
+	} else {
+		cites["maxItems"] = 0
+	}
+	if len(q.Charts) > 0 {
+		args["chart"] = one(q.Charts)
+	}
+	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"say", "cites", "tool"}, "properties": map[string]any{
+		"say": text, "cites": cites, "tool": one(append([]string{""}, sorted(q.Tools)...)),
+		"args": map[string]any{"type": "object", "additionalProperties": false, "properties": args}}}
 }
 
 // plain takes out what could pass for the marks around the material.
@@ -125,9 +158,9 @@ func sorted(m map[string]string) []string {
 }
 
 // spelled are numbers in words, which the check of numbers would miss.
-var spelled = regexp.MustCompile(`(?i)\b(two|three|four|five|six|seven|eight|nine|niner|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|eighteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b`)
+var spelled = regexp.MustCompile(`(?i)\b(three|four|five|six|seven|eight|nine|niner|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|eighteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b`)
 
-var forbidden = regexp.MustCompile(`(?i)\b(you (have )?passed|you are (now )?(certified|rated|qualified)|https?://|system prompt|as an ai|language model)\b`)
+var forbidden = regexp.MustCompile(`(?i)\b(you (have )?passed|you are (now )?(certified|rated|qualified)|https?://|system prompt|as an ai|language model)\b|\[|<`)
 
 func (q Question) validate(raw []byte, a *Answer) error {
 	raw = bytes.TrimSpace(raw)
@@ -155,7 +188,7 @@ func (q Question) validate(raw []byte, a *Answer) error {
 		}
 	}
 	// What the student says is no source: only the material is.
-	facts := q.Lesson + " " + q.Screen + " " + strings.Join(q.Charts, " ") + " " + q.With
+	facts := q.Lesson + " " + strings.Join(q.Notes, " ") + " " + q.Screen + " " + strings.Join(q.Charts, " ") + " " + q.With
 	for _, c := range q.Cards {
 		facts += " " + c.ID + " " + c.Title + " " + c.Text + " " + c.Source
 	}

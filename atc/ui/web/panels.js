@@ -48,7 +48,7 @@ export const panels = {
   plan(el) {
     const t = this.selected && this.target(this.selected);
     mount(el, JSON.stringify(t && [t.cs, t.squawk, t.assigned_ft, t.assigned_heading, t.assigned_kt, t.expect, t.direct, t.cleared, t.handoff, Math.round(t.alt / 100), Math.round(t.kt / 10), t.code, t.notes, t.state]), () => !t ? h('p.none', 'Select an aircraft.') : [
-      h('p', h('b', t.cs), h('span', `${t.type}${t.cwt ? '/' + t.cwt : ''}`), h('span', (t.squawk || 'no code') + (t.code && t.squawk && t.code !== t.squawk ? ', sends ' + t.code : '')), h('span.said-as', `“${t.said}”`)),
+      h('p', h('b', t.cs), h('span', `${t.type}${t.cwt ? '/' + t.cwt : ''}`), h('span', (t.squawk || 'no code') + (t.code && t.squawk && t.code !== t.squawk ? ', sends ' + t.code : '')), h('span.said-as', `“${t.said}”${t.types ? ' /r: answers in writing' : ''}`)),
       doubts(t).length ? h('p.flag', doubts(t).join('. ')) : null,
       h('dl', [['Route', `${bare(t.from) || '?'} → ${t.exit ? t.exit + ' → ' : ''}${bare(t.to) || '?'}`], ['Cruise', t.cruise_ft ? FL(t.cruise_ft) : 'unknown'], ['Altitude', `${FL(t.alt)}${t.assigned_ft ? ', assigned ' + FL(t.assigned_ft) : ''}`], ['Heading', t.assigned_heading ? 'assigned ' + String(t.assigned_heading).padStart(3, '0') : t.direct ? 'direct ' + t.direct : 'own navigation'], ['Speed', `${t.kt}${t.assigned_kt ? ', assigned ' + t.assigned_kt : ''}`], ['Approach', t.cleared ? 'cleared ' + (t.expect || '') : t.expect ? 'expects ' + t.expect : '–']].map(([k, v]) => h('div', h('dt', k), h('dd', v))))]);
   },

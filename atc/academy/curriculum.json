@@ -1815,6 +1815,17 @@
      "ask": "s1-holdshort"
     },
     {
+     "say": "The chart supplement marks hot spots: places with a history of aircraft that went where they should not, or a layout that invites it. When a route leads through one, say the hold short clearly and look out of the window while they are there.",
+     "do": [
+      {
+       "tool": "open_chart",
+       "args": {
+        "chart": "HOTSPOT"
+       }
+      }
+     ]
+    },
+    {
      "say": "One crossing at a time, and each runway by name. An aircraft that is behind another one does not come along on its clearance."
     }
    ],

@@ -3,7 +3,6 @@ package game
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -649,7 +648,7 @@ func (l *Lesson) closing(a academy.Attempt) string {
 	case a.Mode == academy.Demonstration:
 		return "That was the demonstration. Next time it's you, with me beside you."
 	case j.Outcome == academy.Incomplete:
-		return t + "We stopped early, so there is no result. " + strings.Join(j.Deficient[:min(2, len(j.Deficient))], "; ")
+		return t + "We stopped early, so there is no result. What was open: " + strings.Join(j.Deficient[:min(2, len(j.Deficient))], "; ") + "."
 	case a.Mode == academy.Exam && j.Outcome == academy.Satisfactory:
 		return t + "You have passed this part."
 	case a.Mode == academy.Exam:
@@ -946,43 +945,6 @@ func (p *place) Rules(query string) []string {
 	}
 	return ids
 }
-
-// Lookup finds rules for a question in words. Those that do not apply at the
-// facility or the time are left out.
-func Lookup(query string, mode policy.Mode, facility string, at time.Time) []policy.Rule {
-	score := map[string]int{}
-	by := map[string]policy.Rule{}
-	for _, w := range strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') }) {
-		if len(w) < 3 || slices.Contains(plainWords, w) {
-			continue
-		}
-		w = strings.TrimSuffix(strings.TrimSuffix(w, "s"), "ing")
-		for _, r := range policy.Search(w, "", "", mode) {
-			if o := policy.SourceOf(r); o != nil && facility != "" && len(o.Facilities) > 0 && !slices.Contains(o.Facilities, facility) {
-				continue
-			}
-			if _, ok, _ := r.On(at); !ok {
-				continue
-			}
-			by[r.ID] = r
-			score[r.ID]++
-			if strings.Contains(strings.ToLower(r.Title), w) || strings.Contains(r.ID, w) {
-				score[r.ID] += 3
-			}
-		}
-	}
-	ids := slices.Sorted(maps.Keys(score))
-	slices.SortStableFunc(ids, func(a, b string) int { return score[b] - score[a] })
-	var rs []policy.Rule
-	for _, id := range ids[:min(5, len(ids))] {
-		if score[id] >= 3 || len(ids) < 4 {
-			rs = append(rs, by[id])
-		}
-	}
-	return rs
-}
-
-var plainWords = strings.Fields("the and for what when how why does should with this that from are was can you your have has who which where about into tell give show explain mean did not")
 
 // Flight finds the flight that a script talks about.
 func (p *place) Flight(ref string) string {

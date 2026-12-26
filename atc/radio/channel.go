@@ -34,6 +34,7 @@ type Transmission struct {
 	Blocked  bool          `json:"blocked,omitempty"` // another station transmitted at the same time
 	Tries    int           `json:"tries,omitempty"`
 	Urgency  Urgency       `json:"urgency,omitempty"` // how long a request can wait for a gap
+	Typed    bool          `json:"typed,omitempty"`   // it was written: nothing is heard, and the frequency stays free
 }
 
 // Urgency is what a pilot who has something to say gives way to.
@@ -72,6 +73,8 @@ type Channel struct {
 	// after a transmission, and Answer until when they leave the frequency to
 	// the controller for an answer to a call.
 	Breath, Answer time.Time
+	// Types reports whether a station can only write, on a simulated network.
+	Types func(from string) bool
 }
 
 // Pilots who have something new to say listen first. A call is given time to
@@ -100,7 +103,15 @@ const blockChance = 0.05
 // Add queues a transmission for when the frequency is free.
 func (c *Channel) Add(t Transmission) {
 	t.Channel = c.Name
+	if t.Speaker != Controller && c.Types != nil && c.Types(t.From) {
+		t.Typed, t.NotUntil = true, t.NotUntil.Add(typing(t.Text))
+	}
 	c.Queue = append(c.Queue, &t)
+}
+
+// typing is how long it takes to write something.
+func typing(text string) time.Duration {
+	return min(2*time.Second+time.Duration(len(text))*60*time.Millisecond, 9*time.Second)
 }
 
 // Key transmits without waiting, as a controller with the button pressed
@@ -178,13 +189,22 @@ func (c *Channel) Step(now time.Time, chance Chance) *Transmission {
 		c.BusyFor += done.End.Sub(done.Start)
 		c.ended(done)
 	}
+	if done == nil {
+		// What is written does not wait for the frequency.
+		if i := slices.IndexFunc(c.Queue, func(t *Transmission) bool { return t.Typed && !now.Before(t.NotUntil) }); i >= 0 {
+			t := c.Queue[i]
+			c.Queue = slices.Delete(c.Queue, i, i+1)
+			t.Start, t.End = now, now
+			return t
+		}
+	}
 	if c.Current != nil || c.Held {
 		return done
 	}
 	// Nobody new comes between an instruction and its readback.
-	taken := now.Before(c.Breath) || slices.ContainsFunc(c.Queue, func(t *Transmission) bool { return t.Speaker != PilotRequest })
+	taken := now.Before(c.Breath) || slices.ContainsFunc(c.Queue, func(t *Transmission) bool { return t.Speaker != PilotRequest && !t.Typed })
 	ready := func(t *Transmission) bool {
-		if now.Before(t.NotUntil) {
+		if t.Typed || now.Before(t.NotUntil) {
 			return false
 		}
 		return t.Speaker != PilotRequest || t.Urgency == Emergency || !taken && (t.Urgency == Pressing || !now.Before(c.Answer))

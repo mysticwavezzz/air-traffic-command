@@ -272,6 +272,52 @@ const parts = {
     }
     return 'steps with marks: ' + seen.join(', ');
   },
+  // Examinations in the student's own words and at the position, a session by
+  // oneself, and what is said about it afterwards.
+  async exams(t) {
+    const p = t.page, L = () => t.state().then(s => s.lesson), open = id => p.evaluate(id => { location.hash = '#/office/courses/' + id; }, id);
+    const quiet = async what => { for (const k of ['i-hint', 'i-give', 'i-take2', 'i-pen', 'i-rewind']) must(!await p.isVisible(`[data-key=${k}]`), `${k} is offered in ${what}`); };
+    await enter(t);
+    await open('s1-oral'); await t.click('take'); await p.waitForSelector('.says');
+    await quiet('an oral examination');
+    await t.shot('oral');
+    const of = (await L()).paper.of;
+    for (let i = 0; i < of; i++) {
+      must((await L()).paper.answered === i, 'the answers are not counted');
+      await p.fill('[data-key=i-words]', i ? 'read back the runway and hold short, then correct what was wrong' : 'what is the answer?'); await t.click('i-send');
+      for (let k = 0; k < 100 && (await L())?.paper?.answered === i; k++) await sleep(50);
+    }
+    await p.waitForSelector('.next h2');
+    must(/Passed|Not passed/.test(await p.textContent('.next h2')), 'the oral examination has no result');
+    // At the position: no coaching, nothing to look at, and no answers.
+    await open('s1-del-check'); await t.click('take'); await p.waitForSelector('.desk .teacher', { timeout: 30000 });
+    await quiet('a practical examination');
+    must(!(await L()).marks.length && !(await L()).desk.rule, 'something is pointed out');
+    must(!await p.isVisible('[data-key=i-words]'), 'the examiner can be asked');
+    await t.shot('practical');
+    must(!/\d+ (of 100|points|%)/i.test(await p.textContent('.teacher')), 'a score is shown');
+    await t.click('i-end'); await p.click('dialog button.main');
+    await p.waitForSelector('.debriefing', { timeout: 20000 });
+    await t.shot('practical-end');
+    // By oneself: nobody speaks unless asked, and help is written down.
+    await open('del-plan'); await t.click('go-independent'); await p.waitForSelector('.desk .teacher', { timeout: 30000 });
+    await p.click('.teacher .main').catch(() => {});
+    await t.until('the clock', s => s.elapsed_s > 5);
+    const said = (await L()).lines.length;
+    await sleep(4000);
+    must((await L()).lines.length <= said + 1, 'the instructor speaks unasked');
+    await p.fill('[data-key=i-words]', 'help'); await t.click('i-send');
+    for (let k = 0; k < 60 && !(await L()).assisted; k++) await sleep(50);
+    must((await L()).assisted, 'help is not written down');
+    await t.shot('independent');
+    await t.click('i-end'); await p.click('dialog button.main').catch(() => {});
+    await p.waitForSelector('.debriefing', { timeout: 20000 });
+    await p.fill('[data-key=discuss]', 'What should I practice?'); await p.keyboard.press('Enter');
+    await p.waitForSelector('.answers p:nth-child(2)'); must(/First /.test(await p.textContent('.answers')), 'no answer to what to practice');
+    await t.shot('debrief');
+    must(!t.errors.length, t.errors.join('\n'));
+    return `an oral examination of ${of} questions, a practical one, and a session alone`;
+  },
   // The academy without a position: a lesson in the classroom with its chart,
   // questions, an examination, notes, and what is kept.
   async academy(t) {

@@ -328,6 +328,19 @@ func (w *World) crew(airline, at string, start time.Time) *Crew {
 	return c
 }
 
+func (w *World) flyIn(t time.Time) bool {
+	return t.Weekday() == time.Saturday && (t.Day()-1)/7 == w.rand("flyin", t.Year(), int(t.Month())).IntN(4)
+}
+
+// FlyIn is the name of the made-up event that the home airport has at a time,
+// or "". A day goes from three in the morning to the next, by the local clock.
+func (w *World) FlyIn(at time.Time) string {
+	if w.Quiet || !w.flyIn(at.Add(-8*time.Hour)) {
+		return ""
+	}
+	return "Capital Skies Fly-In"
+}
+
 // calendar notes what is special about a day.
 func (w *World) calendar(d *Day) {
 	t := d.Start
@@ -370,7 +383,7 @@ func (w *World) calendar(d *Day) {
 		d.Factor *= map[time.Month]float64{1: 0.94, 2: 0.94, 3: 1.01, 6: 1.04, 7: 1.05, 8: 1.03, 9: 0.96}[t.Month()] + map[bool]float64{true: 0, false: 1}[slices.Contains([]time.Month{1, 2, 3, 6, 7, 8, 9}, t.Month())]
 	}
 	// A fly-in is planned for one Saturday a month.
-	if t.Weekday() == time.Saturday && (t.Day()-1)/7 == w.rand("flyin", t.Year(), int(t.Month())).IntN(4) {
+	if w.flyIn(t) {
 		d.FlyIn = true
 		d.Notes = append(d.Notes, "Capital Skies Fly-In at "+w.Net.Airports[w.Net.Home].Name)
 	}

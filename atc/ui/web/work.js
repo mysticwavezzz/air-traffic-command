@@ -390,7 +390,7 @@ export class Desk {
     const at = this.here, said = this.s.radio.filter(r => at.includes(r.ch)), list = said.slice(-40);
     if (!this.only) this.radio.hear(said, ch => this.mine && at.includes(ch));
     const el = this.el.captions, hidden = !el.clientHeight, low = this.unread || el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    if (mount(el, JSON.stringify(list.map(r => [r.waiting ? 0 : r.at, r.text, r.now, r.blocked, r.waiting])), () => list.length ? list.map(r => h('li' + (r.pilot ? '.pilot' : '.ctl') + (r.now ? '.now' : r.waiting ? '.waits' : ''), h('time', zulu(r.at, true)), h('b', r.who), h('span', r.blocked ? '(two stations transmitted at once; nothing could be understood)' : capital(r.text)), r.now ? h('i', 'on the air') : r.waiting ? h('i', 'waits for a gap') : null)) : h('li.none', `Nothing has been said on ${this.pos.freq || 'this frequency'} yet.`)) && low || this.unread && !hidden) el.scrollTop = el.scrollHeight;
+    if (mount(el, JSON.stringify(list.map(r => [r.waiting ? 0 : r.at, r.text, r.now, r.blocked, r.waiting, r.typed])), () => list.length ? list.map(r => h('li' + (r.pilot ? '.pilot' : '.ctl') + (r.now ? '.now' : r.waiting ? '.waits' : ''), h('time', zulu(r.at, true)), h('b', r.who), r.typed ? h('i.types', { title: 'Written, not said' }, 'text') : null, h('span', r.blocked ? '(two stations transmitted at once; nothing could be understood)' : capital(r.text)), r.now ? h('i', 'on the air') : r.waiting ? h('i', 'waits for a gap') : null)) : h('li.none', `Nothing has been said on ${this.pos.freq || 'this frequency'} yet.`)) && low || this.unread && !hidden) el.scrollTop = el.scrollHeight;
     this.unread = hidden; // it opens at what was said last
   }
   talking() {

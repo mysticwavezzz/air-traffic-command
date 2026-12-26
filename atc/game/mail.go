@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmp/vice/atc/academy"
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/world"
@@ -32,8 +33,10 @@ func (g *Game) mail() {
 	boss := g.supervisor("")
 	worked := slices.ContainsFunc(p.Shifts, func(s career.Shift) bool { return !s.Practice })
 
+	g.fromAcademy(say)
+
 	// The next step, from whoever teaches it.
-	if s := p.Next(); s != nil && len(p.Shifts) > 0 {
+	if s := p.Next(); !p.Academy && s != nil && len(p.Shifts) > 0 {
 		teacher := boss
 		for _, k := range s.Kinds {
 			if ms := w.Mentors(k); len(ms) > 0 {
@@ -128,6 +131,39 @@ func (g *Game) mail() {
 		}
 		say(fmt.Sprintf("shifts %d", m), boss, text)
 		break
+	}
+}
+
+// fromAcademy has the training department write: about an appointment that has
+// come, a session that is worth taking next, an endorsement that is about to
+// end, and an event. Nobody waits for an answer, and an appointment that was
+// not kept stays open.
+func (g *Game) fromAcademy(say func(key string, from *world.Person, text string)) {
+	p, w, r := g.Profile, g.World, g.Academy
+	if !p.Academy {
+		return
+	}
+	staff := func(name string) *world.Person { return &world.Person{Name: name} }
+	for _, b := range r.Booked {
+		if m := academy.The.Module(b.Module); b.State == "booked" && m != nil && !b.At.After(w.Now) {
+			say(fmt.Sprintf("booked %d", b.ID), staff(b.With), "I'm here for \""+m.Title+"\" whenever you are. There is no hurry; the appointment stays open.")
+		}
+	}
+	if s := r.ActiveSolo(w.Now); s != nil && s.Until.Sub(w.Now) < 5*24*time.Hour {
+		say("solo "+s.Kind+s.Until.Format(time.DateOnly), staff(academy.Staff[4].Name), fmt.Sprintf("Your solo endorsement for %s ends on %s. Take the check before that, or a session with a mentor to extend it.", s.Kind, s.Until.Format("January 2")))
+	}
+	if s := r.Suggest(); s != nil && len(r.Attempts) > 0 {
+		key, text := "next "+s.Module+s.Exam+string(s.Mode), "For the next time I suggest \""+s.Title+"\": "+s.Why+"."
+		if strings.HasPrefix(s.Why, "from your last session") {
+			key += r.Attempts[len(r.Attempts)-1].ID
+		}
+		say(key, staff(academy.Teacher(s.Course)), text)
+	}
+	for d := range 6 {
+		if at := w.Now.AddDate(0, 0, d); w.FlyIn(at) != "" && len(r.Held) > 0 {
+			say("event "+at.Format(time.DateOnly), staff(academy.Staff[4].Name), fmt.Sprintf("The %s is on %s. Expect many small aircraft and most positions open. Everybody with a full qualification is welcome; solo endorsements do not count at events.", w.FlyIn(at), at.Add(-8*time.Hour).Format("Monday, January 2")))
+			break
+		}
 	}
 }
 

@@ -135,7 +135,8 @@ func (g *Game) Talk(words string) (*Wondering, *Done, error) {
 		_, err := l.Answer(w, number(said), words)
 		return nil, nil, err
 	}
-	if has("help", "hint", "stuck", "what now", "what should i do", "what do i do", "what next", "who is next", "what do i say", "what should i say", "what would you do") {
+	general := has("if", "when", "about", "with", "for") // of what is done in a case, and not of now
+	if has("help", "hint", "stuck", "what now", "what next", "who is next") || !general && has("what should i do", "what do i do", "what do i say", "what should i say", "what would you do") {
 		note()
 		return nil, nil, l.Hint()
 	}
@@ -144,6 +145,9 @@ func (g *Game) Talk(words string) (*Wondering, *Done, error) {
 	}
 	if has("thank you", "thanks", "great", "cool", "ok", "okay", "got it") && short {
 		return reply("Good.")
+	}
+	if l.Control != "instructor" && has("tell", "call", "clear", "ask", "turn", "answer") && has("for me") {
+		return reply("I don't talk to anybody for you. If you want to see it done, say: show me how.")
 	}
 	charts := w.charts()
 	if has("chart", "diagram", "plate", "show me", "pull up", "open", "bring up") {
@@ -181,16 +185,33 @@ func (g *Game) Talk(words string) (*Wondering, *Done, error) {
 	if g.Shift != nil {
 		fac = g.Shift.F.ID
 	}
-	rs := Lookup(query, mode, fac, at)
+	found := Find(query, mode, fac, at)
+	told, best := taught(query, l.Module)
+	var rs []policy.Rule
+	for _, f := range found {
+		rs = append(rs, f.Rule)
+	}
 	o := &Wondering{session: l.ID, mode: l.Mode, Words: words}
-	if len(rs) == 0 {
-		o.Fallback = "I don't have a rule on file about that, so I won't guess. Try other words, or look in the reference library."
-	} else {
-		r := rs[0]
+	switch {
+	case len(found) > 0 && found[0].Share >= answers && found[0].Share >= best-0.15:
+		r := found[0].Rule
 		if as, ok, _ := r.On(at); ok {
 			r = as
 		}
 		o.Fallback, o.Cite = r.Summary+" That is from "+source(r)+".", []string{r.ID}
+	case best >= answers:
+		p := told[0]
+		o.Fallback = p.Text
+		if len(p.Rules) > 0 {
+			o.Cite = p.Rules[:1]
+		}
+	default:
+		o.Fallback = "I don't have anything on file that answers that, so I won't guess."
+		if len(found) > 0 {
+			o.Fallback += " The nearest I have is about this: " + strings.ToLower(found[0].Title[:1]) + found[0].Title[1:] + "."
+		} else {
+			o.Fallback += " Try other words, or look in the reference library."
+		}
 	}
 	if !g.Env.LLM.On() {
 		if len(o.Cite) > 0 {
@@ -200,8 +221,16 @@ func (g *Game) Talk(words string) (*Wondering, *Done, error) {
 	}
 	m := academy.The.Module(l.Module)
 	q := llm.Question{Words: words, With: l.With, Lesson: m.Title + ". " + m.Goal + " Mode: " + string(l.Mode) + ".", Tools: pointing, Check: func(tool string, args map[string]string) error {
+		for k := range args { // what does not belong to the tool does no harm
+			if !slices.Contains(points[tool], k) || args[k] == "" {
+				delete(args, k)
+			}
+		}
 		return academy.Valid(academy.Act{Tool: tool, Args: args})
 	}}
+	for _, p := range told {
+		q.Notes = append(q.Notes, p.Text)
+	}
 	if c := lastCited(l.Session); c != "" && !slices.ContainsFunc(rs, func(r policy.Rule) bool { return r.ID == c }) {
 		rs = append(rs, *policy.ByID(c))
 	}
@@ -236,6 +265,10 @@ var pointing = map[string]string{
 	"annotate_map":           `{"taxiway": "A"} or {"runway": "5L"} or {"callsign": "..."}, with "label": "a few words"`,
 	"highlight_chart_region": `{"chart": "a name from charts", "word": "a word that is printed on it"}`,
 }
+
+// points are what each of them can be told.
+var points = map[string][]string{"open_chart": {"chart"}, "show_reference_card": {"rule"}, "select_flight": {"callsign"},
+	"annotate_map": {"taxiway", "runway", "callsign", "label"}, "highlight_chart_region": {"chart", "word"}}
 
 // Answer asks the model, without the game's lock.
 func (o *Wondering) Answer(ctx context.Context, c *llm.Client) (llm.Answer, error) {
@@ -473,6 +506,18 @@ func (g *Game) Discuss(attempt, words string) (text string, cite []string, err e
 		return "", nil, fmt.Errorf("%w: attempt %s", errNone, attempt)
 	}
 	j, said := g.Academy.Attempts[i].Judged, spoken(words)
+	if strings.Contains(said, " practi") || strings.Contains(said, " improve ") || strings.Contains(said, " work on ") || strings.Contains(said, " next ") {
+		if len(j.Priorities) == 0 {
+			if s := g.Academy.Suggest(); s != nil {
+				return "Nothing of this session has to be repeated. Next is \"" + s.Title + "\": " + s.Why + ".", nil, nil
+			}
+			return "Nothing of this session has to be repeated.", nil, nil
+		}
+		for n, p := range j.Priorities[:min(3, len(j.Priorities))] {
+			text += map[int]string{0: "First ", 1: " Then ", 2: " And "}[n] + strings.ToLower(p.Title[:1]) + p.Title[1:] + ": " + strings.TrimSuffix(p.Why, ".") + "."
+		}
+		return text, nil, nil
+	}
 	best, most := -1, 0
 	for k, x := range j.Items {
 		n := 0
@@ -497,7 +542,7 @@ func (g *Game) Discuss(attempt, words string) (text string, cite []string, err e
 			return x.Competency == p.Competency && x.Status == academy.StudentError
 		})
 		if best < 0 {
-			return "The first thing to work on is " + strings.ToLower(p.Title) + ": " + p.Why + ".", nil, nil
+			return "The first thing to work on is " + strings.ToLower(p.Title[:1]) + p.Title[1:] + ": " + p.Why + ".", nil, nil
 		}
 	}
 	if best >= 0 {
