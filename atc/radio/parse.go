@@ -396,7 +396,12 @@ func (p *parser) frequency() string {
 		p.i = save
 		return ""
 	}
-	return a + "." + channel(p.number(3))
+	d := p.number(3)
+	if len(d) == 3 && d[1:] == "05" && p.digits() == 0 {
+		// There is no such channel. "Nine five" was heard as "nine oh five".
+		d = d[:1] + "5"
+	}
+	return a + "." + channel(d)
 }
 
 // channel is what follows the point of a frequency. A zero at the end means

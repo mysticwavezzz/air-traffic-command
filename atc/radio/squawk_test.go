@@ -53,3 +53,18 @@ func TestClearedForWhat(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// "Nine five" is heard as "nine oh five" now and then. There is no such channel.
+func TestNineOhFive(t *testing.T) {
+	roster := []Station{{"EDV3944", "endeavor"}}
+	for said, want := range map[string]string{"124.905": "124.95", "124.95": "124.95", "124.9": "124.9", "124.905 47": ""} {
+		r := Parse(Tidy("Endeavor 3944, cleared to Newark Liberty International Airport, Oscar X-Ray Foxtrot Romeo Delta 5 departure, then as filed, maintain 6000, expect flight level 31010 minutes after departure, departure frequency "+said+", squawk 4734."), Context{Stations: roster})
+		got := ""
+		if r.Status == OK && len(r.Orders) == 1 {
+			got = r.Orders[0].Frequency
+		}
+		if got != want {
+			t.Errorf("%q: %q, want %q (%+v)", said, got, want, r)
+		}
+	}
+}
