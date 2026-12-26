@@ -285,7 +285,7 @@ const parts = {
     await t.click('rate1');
     await t.select(a.cs);
     await t.talk(`${a.said}, turn left heading two seven zero.`);
-    await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 270);
+    await t.until('the heading', s => s.targets.find(x => x.cs === a.cs)?.assigned_heading === 270).catch(async e => { e.message += ' of ' + JSON.stringify((await t.state()).shift.targets.find(x => x.cs === a.cs)); throw e; });
     await t.talk(`${a.said}, descend and maintain four thousand.`);
     await t.until('the descent', s => s.targets.find(x => x.cs === a.cs)?.assigned_ft === 4000);
     await t.talk(`${a.said}, reduce speed to two one zero.`);
@@ -715,6 +715,9 @@ async function run(name) {
     must(!t.errors.length, 'in the browser: ' + t.errors.slice(0, 5).join('\n  '));
   } catch (e) {
     ok = false; result = e.message;
+    const at = /ui_test\.js:(\d+)/.exec(e.stack), said = await t?.state().then(s => s?.shift?.radio.slice(-8).map(r => `${r.from}: ${r.text}`)).catch(() => 0);
+    if (at) result += ` (line ${at[1]})`;
+    if (said) result += '\n  on the radio: ' + said.join('\n    ');
     if (t?.errors.length) result += '\n  in the browser: ' + t.errors.slice(0, 5).join('\n  ');
     if (t) await t.picture('failed').catch(() => {});
   }

@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -26,7 +27,7 @@ func (w *World) national() {
 		}
 		al := sorted(lines)
 		t.Kind, t.Airline = "airline", al[r.IntN(len(al))]
-		t.Text = []string{"a dispatch system outage", "a crew scheduling system outage", "a reservation system outage"}[r.IntN(3)] + " at " + t.Airline
+		t.Text = []string{"a dispatch system outage", "a crew scheduling system outage", "a reservation system outage"}[r.IntN(3)] + " at " + airlineName(t.Airline)
 		t.Severity = 2 + r.IntN(2)
 		t.To = from.Add(time.Duration(90+r.IntN(300)) * time.Minute)
 	case 2: // an enroute facility
@@ -61,14 +62,22 @@ func (w *World) national() {
 func (w *World) after(t *Trouble) {
 	n := w.tally(t, t.From, t.To.Add(2*time.Hour))
 	// What was not worth telling when it began is, if it did a lot of harm.
-	if bad := n.late + n.cancelled + n.diverted; !t.Major && (bad < 8 && !w.covers(t, w.Net.Home) || !w.followed(t) && bad < 30) {
+	home, harm := w.covers(t, w.Net.Home), 30
+	if home {
+		harm = 12
+	}
+	if bad := n.late + n.cancelled + n.diverted; !t.Major && (bad < 8 && !home || !w.followed(t) && bad < harm) {
 		return
 	}
 	if !t.Major && w.again("over", t.Text) {
 		return
 	}
 	e := w.log("event.closed", t.ID, map[string]string{"text": t.Text, "delayed": fmt.Sprint(n.late), "cancelled": fmt.Sprint(n.cancelled), "diverted": fmt.Sprint(n.diverted)}, t.Event)
-	w.post("Over: "+t.Text, w.ends(t, n), w.scope(t), e.Seq, t.Event)
+	title := "Over: " + t.Text
+	if a := w.Net.Airports[t.Airport]; a.Name != "" && !strings.Contains(t.Text, short(a.Name)) {
+		title += " at " + short(a.Name)
+	}
+	w.post(title, w.ends(t, n), w.scope(t), e.Seq, t.Event)
 }
 
 func (w *World) touches(t *Trouble, l *Leg) bool {

@@ -26,7 +26,7 @@ func TestEditor(t *testing.T) {
 				case strings.HasPrefix(it.Title, "Over: "):
 				case strings.Contains(it.Title, "torm") || strings.Contains(it.Title, "ceilings") || strings.Contains(it.Title, "snow"):
 					n++
-				case strings.HasPrefix(it.Title, "Ground "):
+				case strings.Contains(it.Title, "held on the ground"):
 					flow++
 				case strings.HasPrefix(it.Title, "A difficult day"):
 					airline++

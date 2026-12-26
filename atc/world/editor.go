@@ -44,6 +44,8 @@ func (w *World) worth(t *Trouble) bool {
 	if !t.Major {
 		n := w.tally(t, w.Now, t.To)
 		switch wx := t.Kind == "weather" || t.Kind == "observed"; {
+		case wx && t.Severity < 2: // it is only news if it turns out to have done harm
+			return false
 		case same, !near && n.legs < 12, wx && !near && weather >= columns, wx && near && weather > columns:
 			return false
 		}
@@ -71,8 +73,8 @@ func (w *World) again(kind, place string) bool {
 // held reports on a flow program that is over, if it held up enough flights
 // for anybody to notice.
 func (w *World) held(p *Program, seq uint64) {
-	if p.Kind == Trail || p.Flights < 6 {
-		return
+	if p.Kind == Trail || p.Flights < 6 || slices.ContainsFunc(w.Troubles, func(t *Trouble) bool { return t.Event == p.Cause && w.followed(t) }) {
+		return // that article tells of it
 	}
 	here, n, total, worst := 0, 0, time.Duration(0), (*Leg)(nil)
 	for _, id := range sorted(w.Legs) {
@@ -90,12 +92,13 @@ func (w *World) held(p *Program, seq uint64) {
 			}
 		}
 	}
-	if n < 4 || p.Airport != w.Net.Home && here == 0 && n < 10 || w.again("flow", p.Airport) {
+	if n < 4 || p.Airport != w.Net.Home && here == 0 && n < 10 || w.again("flow", p.Airport) || p.Airport != w.Net.Home && w.again("flow", "elsewhere") {
 		return
 	}
 	name := w.Net.Airports[p.Airport].Name
+	why := strings.TrimPrefix(p.Reason, "recovery from the ground stop: ")
 	kind := map[string]string{Stop: "ground stop", Metered: "ground delay program"}[p.Kind]
-	p1 := fmt.Sprintf("The %s for %s ended at %s after %s. The reason was %s.", kind, name, zulu(w.Now), span(w.Now.Sub(p.From)), strings.TrimPrefix(p.Reason, "recovery from the ground stop: "))
+	p1 := fmt.Sprintf("The %s for %s ended at %s after %s. The reason was %s.", kind, name, zulu(w.Now), span(w.Now.Sub(p.From)), why)
 	p2 := fmt.Sprintf("%s were given a new departure time, and those that were late were behind by %s on average.", sentence(count(p.Flights, "flight")), span(total/time.Duration(n)))
 	if here > 0 {
 		p2 += fmt.Sprintf(" %s of them left or leave from %s.", sentence(number(here)), w.Net.Airports[w.Net.Home].Name)
@@ -106,7 +109,11 @@ func (w *World) held(p *Program, seq uint64) {
 			p3 = fmt.Sprintf("It goes on from there: the aircraft of %s, which waited longest, is needed for %s to %s, and that is now expected to leave %s late.", worst.Callsign, next.Callsign, w.Net.Airports[next.To].Name, span(next.EstOut.Sub(next.SchedOut)))
 		}
 	}
-	w.post(sentence(kind)+" for "+name+" ends", article(p1, p2, p3), map[bool]string{true: "local", false: "national"}[p.Airport == w.Net.Home || here > 0], seq, p.Event)
+	title := fmt.Sprintf("%s for %s held on the ground", sentence(count(n, "flight")), short(name))
+	if !strings.Contains(why, short(name)) {
+		title += ": " + why
+	}
+	w.post(title, article(p1, p2, p3), map[bool]string{true: "local", false: "national"}[p.Airport == w.Net.Home || here > 0], seq, p.Event)
 }
 
 // next is what an aircraft flies after a leg.
@@ -158,7 +165,7 @@ func (w *World) airlines() {
 		w.Told = append(w.Told, told{w.Now, "airline", a, ""})
 		e := w.log("airline.day", a, map[string]string{"flights": fmt.Sprint(s.flown), "late": fmt.Sprint(s.late), "cancelled": fmt.Sprint(s.cancelled)})
 		p := fmt.Sprintf("Of %s that %s had planned since the morning, %s more than half an hour late and %s cancelled. That is %d percent, against %d percent for all airlines together.",
-			count(s.flown, "flight"), a, were(s.late), were(s.cancelled), 100*s.bad/s.flown, 100*all.bad/all.flown)
+			count(s.flown, "flight"), airlineName(a), were(s.late), were(s.cancelled), 100*s.bad/s.flown, 100*all.bad/all.flown)
 		q := ""
 		for _, t := range w.Troubles {
 			if t.Airline == a && t.Event != 0 && w.Now.Sub(t.To) < 15*time.Hour {
@@ -168,7 +175,7 @@ func (w *World) airlines() {
 		if q == "" {
 			q = "Its aircraft and crews fly several legs in a day, so what is late in the morning is often late in the evening as well."
 		}
-		w.post("A difficult day for "+a, article(p, q), "national", e.Seq)
+		w.post("A difficult day for "+airlineName(a), article(p, q), "national", e.Seq)
 		return
 	}
 }

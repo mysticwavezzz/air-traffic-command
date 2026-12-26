@@ -30,6 +30,14 @@ func count(n int, one string) string {
 	return number(n) + " " + one + "s"
 }
 
+// short is an airport's name as people say it.
+func short(name string) string {
+	for _, s := range []string{" International Airport", " National Airport", " Regional Airport", " Airport"} {
+		name = strings.TrimSuffix(name, s)
+	}
+	return name
+}
+
 // noun is a trouble as something that a verb can follow.
 func noun(t *Trouble) string {
 	if _, near, ok := strings.Cut(t.Text, " airspace near "); ok {
@@ -148,7 +156,7 @@ func (w *World) begins(t *Trouble) string {
 		if as := w.names(most(n.airports, 4)); len(as) > 1 {
 			p2 += ", most of them at " + list(as)
 		}
-		p2 += fmt.Sprintf(". The airline with the most is %s.", most(n.airlines, 1)[0])
+		p2 += fmt.Sprintf(". The airline with the most is %s.", airlineName(most(n.airlines, 1)[0]))
 		if n.home == 1 && !w.covers(t, w.Net.Home) {
 			p2 += fmt.Sprintf(" One of them goes to or comes from %s.", home)
 		} else if n.home > 1 && !w.covers(t, w.Net.Home) {
@@ -222,6 +230,11 @@ func (w *World) ends(t *Trouble, n tally) string {
 	if n.worst != nil {
 		p2 += fmt.Sprintf(" The longest delay was %s, for %s from %s to %s.", span(n.worst.Delay()), n.worst.Callsign, w.Net.Airports[n.worst.From].Name, w.Net.Airports[n.worst.To].Name)
 	}
+	for _, p := range w.Programs {
+		if p.Cause == t.Event && p.Flights > 1 {
+			p2 += fmt.Sprintf(" To keep the line in the air short, %s for %s were held on the ground and given a new time.", count(p.Flights, "flight"), short(w.Net.Airports[p.Airport].Name))
+		}
+	}
 	p3 := ""
 	// What is still out of place shows in the flights that are to come.
 	later := 0
@@ -279,12 +292,12 @@ func (w *World) daily(from time.Time, all, home Stats, worst *Trouble) string {
 	}
 	best, share := "", 0.0
 	for _, a := range sorted(lines) {
-		if s := float64(good[a]) / float64(lines[a]); lines[a] >= 20 && s > share {
+		if s := float64(good[a]) / float64(lines[a]); a != "N" && lines[a] >= 20 && s > share {
 			best, share = a, s
 		}
 	}
 	if best != "" {
-		p2 += fmt.Sprintf(" Among the larger airlines %s was the most punctual, with %.0f%% on time.", best, share*100)
+		p2 += fmt.Sprintf(" Among the larger airlines %s was the most punctual, with %.0f%% on time.", airlineName(best), share*100)
 	}
 	if worst != nil {
 		p2 += " The most serious disruption was " + noun(worst) + "."
