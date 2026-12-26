@@ -100,6 +100,8 @@ type Aircraft struct {
 	Aside       float64   `json:"aside_ft,omitempty"`
 	Around      string    `json:"around,omitempty"`
 	AroundSide  float64   `json:"around_side_ft,omitempty"`
+	Out         []string  `json:"out,omitempty"`         // the way ground plans for it once it has been pushed back
+	Back        float64   `json:"back,omitempty"`        // feet that a tug still pushes it back the way it came
 	AroundSince time.Time `json:"around_since,omitzero"` // when that began, or was given up
 	// Tangled is since when it has been in a circle of ones that wait for each other.
 	Tangled time.Time `json:",omitzero"`
@@ -771,6 +773,9 @@ func (s *Surface) leadsOnto(a *Aircraft, at, runway string) bool {
 // Step advances every aircraft by dt.
 func (s *Surface) Step(dt time.Duration) {
 	s.Now = s.Now.Add(dt)
+	if s.Now.Unix()%5 == 0 {
+		s.untie()
+	}
 	for _, c := range slices.Clone(s.order) {
 		if a := s.aircraft[c]; a != nil && !a.External {
 			s.move(a, dt.Seconds())
@@ -784,6 +789,10 @@ func (s *Surface) move(a *Aircraft, dt float64) {
 	case AtStand, Pushed, OffRunway, Stationary:
 		return
 	case Landing, Taxiing, HoldShort:
+		if a.Back > 0 {
+			s.backing(a, dt)
+			return
+		}
 		if s.pivot(a, dt) {
 			return
 		}
@@ -1309,6 +1318,9 @@ func (s *Surface) yields(a, o *Aircraft, m float64) bool {
 	od := s.toNode(o, slices.Index(o.Path, n))
 	if stop, why, _ := s.stopAtRunway(o); why != "" && stop < od {
 		return false // o stops before it gets there
+	}
+	if stop, who := s.boxAhead(o); who == a.Callsign && stop < od {
+		return false // it waits for a to get out of the ramp
 	}
 	if !s.inMovementArea(a) && s.inMovementArea(o) && m > inTheWay && (o.Speed > 0 || od < followGap) {
 		return true // whoever leaves the ramp gives way to who taxies past

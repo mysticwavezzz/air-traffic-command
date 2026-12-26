@@ -92,19 +92,23 @@ func (s *Surface) waits(a *Aircraft) float64 {
 	}
 	o := s.aircraft[a.Yield]
 	switch {
-	case o == nil, o.Phase == AtStand, o.Phase == Rolling, o.Phase == LinedUp, s.Now.Sub(a.YieldSince) > yieldMax && o.Speed == 0,
+	case o == nil, o.Phase == AtStand, o.Phase == Rolling, o.Phase == LinedUp, s.Now.Sub(a.YieldSince) > yieldMax && o.Speed == 0 && (len(o.Out) == 0 || s.Now.Sub(a.YieldSince) > 2*yieldMax),
 		o.Speed == 0 && o.BlockedBy == a.Callsign && s.Now.Sub(o.BlockedSince) > 20*time.Second: // it cannot get by
 		a.Yield = ""
 		return math.Inf(1)
 	}
-	d := -a.Along
+	d, way := -a.Along, o.Path
+	out := (o.Phase == Pushing || o.Phase == Pushed) && len(o.Out) > 0
+	if out {
+		way = o.Out
+	}
 	for i := a.Leg; i+1 < len(a.Path); i++ {
 		d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
-		j := slices.Index(o.Path, a.Path[i+1])
+		j := slices.Index(way, a.Path[i+1])
 		if j < 0 {
 			continue
 		}
-		if j > o.Leg || j == o.Leg && o.Along < sideGap {
+		if out || j > o.Leg || j == o.Leg && o.Along < sideGap {
 			return max(0, d-followGap)
 		}
 	}

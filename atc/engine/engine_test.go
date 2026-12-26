@@ -121,7 +121,7 @@ func TestAirportRunsItself(t *testing.T) {
 			}
 			if m.Departures < 19 || m.Arrivals < 19 || parked < 19 {
 				for _, a := range s.Surf.All() {
-					t.Logf("%s %s at %s blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
+					t.Logf("%s %s at %s+%.0f aside %.0f around %q boxes %v P %.0f,%.0f blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Along, a.Aside, a.Around, a.Boxes, a.P.X, a.P.Y, a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
 				}
 				for _, f := range s.Flights() {
 					t.Logf("%s %s owner %s request %q crew %+v", f.Callsign, f.Phase, s.Board.Owners[f.Callsign], f.Request, f.Crew.History)
@@ -172,7 +172,7 @@ func TestManySeeds(t *testing.T) {
 			if m.Departures != 25 || m.Arrivals != 25 || count(s, "error") > 0 {
 				for _, a := range s.Surf.All() {
 					if a.Phase != ground.AtStand {
-						t.Logf("%s %s at %s blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
+						t.Logf("%s %s at %s+%.0f aside %.0f around %q boxes %v P %.0f,%.0f blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Along, a.Aside, a.Around, a.Boxes, a.P.X, a.P.Y, a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
 					}
 				}
 				t.Errorf("%d departures, %d landings, %d go-arounds, %d gridlocks, %d errors", m.Departures, m.Arrivals, m.GoArounds,

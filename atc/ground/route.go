@@ -86,7 +86,17 @@ const crossingPenalty = 9000.0
 // FindRoute returns the shortest path from one node to another. If via names
 // taxiways, the path must use them in that order and no others; ramps and
 // the runways to be crossed need not be named.
+//
+// It does not go by the same place twice, unless that is the only way.
 func FindRoute(f *facility.Facility, from, to string, opt Options) (Route, error) {
+	r, err := findRoute(f, from, to, opt, false)
+	if errors.Is(err, ErrNoRoute) {
+		return findRoute(f, from, to, opt, true)
+	}
+	return r, err
+}
+
+func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (Route, error) {
 	via, avoid := slices.Clone(opt.Via), opt.Avoid
 	if f.Node(from) == nil || f.Node(to) == nil {
 		return Route{}, ErrUnknownPlace
@@ -148,6 +158,15 @@ func FindRoute(f *facility.Facility, from, to string, opt Options) (Route, error
 				c += p
 			}
 			c += it.cost
+			if !loops && a.To != to {
+				k := it.key
+				for k.node != a.To && k != start {
+					k = prev[k]
+				}
+				if k.node == a.To {
+					continue
+				}
+			}
 			if old, seen := cost[next]; !seen || c < old {
 				cost[next], prev[next] = c, it.key
 				seq++

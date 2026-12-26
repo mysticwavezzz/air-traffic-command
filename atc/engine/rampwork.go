@@ -89,6 +89,8 @@ func (s *Session) pushes(f *Flight) bool {
 		a.Tail = f.tail
 		if err := s.Surf.PushTo(f.Callsign, s.outTo(f)); err != nil {
 			a.Tail, why = "", behind
+		} else {
+			a.Out = s.wayOut(f, a.Path[len(a.Path)-1])
 		}
 	}
 	if why != "" {

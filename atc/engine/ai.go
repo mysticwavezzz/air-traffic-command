@@ -333,6 +333,9 @@ func (s *Session) grounds(who, pos string) bool {
 			}
 			continue
 		}
+		if s.letsOut(who, f, a) {
+			return true
+		}
 		switch f.Request {
 		case pilot.NeedPush:
 			push++
@@ -392,9 +395,13 @@ func (s *Session) grounds(who, pos string) bool {
 
 // clearBehind reports whether there is room behind a flight for its pushback:
 // nobody stands on, is about to be on or is being pushed over the pavement
-// that it needs.
+// that it needs, and nobody is on the way in where it has to get out.
 func (s *Session) clearBehind(f *Flight) bool {
-	return s.Surf.PushBlockedBy(f.Callsign, f.tail, s.outTo(f)) == ""
+	if s.Surf.PushBlockedBy(f.Callsign, f.tail, s.outTo(f)) != "" {
+		return false
+	}
+	arcs := s.F.Arcs(f.Stand)
+	return len(arcs) == 0 || s.contested(f.Callsign, way{nodes: s.wayOut(f, arcs[0].To), wait: pushTakes, keeps: true}) > 1200
 }
 
 // plan finds taxiways to a place that do not lead head-on into anybody. ok
@@ -402,8 +409,9 @@ func (s *Session) clearBehind(f *Flight) bool {
 func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 	busy := map[string]bool{}
 	var nodes []string
-	for _, r := range s.others(f.Callsign) {
-		for i := range len(r) - 1 {
+	for _, w := range s.others(f.Callsign) {
+		r := w.nodes
+		for i := range max(0, len(r)-1) {
 			busy[r[i+1]+">"+r[i]] = true // against its direction
 		}
 	}
@@ -418,7 +426,7 @@ func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 			return false
 		}
 		cross, nodes = ground.Crossings(s.F, r.Nodes), r.Nodes
-		return s.contested(f.Callsign, r.Nodes, 0) > farAhead
+		return s.contested(f.Callsign, way{nodes: r.Nodes, wait: callTakes}) > farAhead
 	}
 	ok = try(nil) || try(func(a, b string) float64 {
 		if busy[a+">"+b] {
@@ -436,39 +444,154 @@ func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 // other way to be gone by the time somebody gets there.
 const farAhead = 4000
 
-// others returns what is left of the routes of all aircraft but one, and
-// those that have been given out and not begun.
-func (s *Session) others(callsign string) [][]string {
-	var rs [][]string
+// way is what is left of somebody's route: the places, how far past the first
+// one they are, and how many feet of taxiing it takes before they move.
+type way struct {
+	callsign string
+	nodes    []string
+	typ      string
+	along    float64
+	wait     float64
+	keeps    bool // it is in the way where it is until then
+}
+
+// What a pushback and a call for taxi take, in feet of taxiing.
+const (
+	pushTakes = 3000
+	callTakes = 600
+)
+
+// others returns what is left of the routes of all aircraft but one, those
+// that have been given out and not begun, and the way out for those that are
+// being pushed back.
+func (s *Session) others(callsign string) []way {
+	var rs []way
 	for _, a := range s.Surf.All() {
 		if a.Callsign == callsign || a.Phase == ground.AtStand {
 			continue
 		}
 		if p, ok := s.promised[a.Callsign]; ok && s.Now().Before(p.until) {
-			rs = append(rs, p.nodes)
+			rs = append(rs, way{nodes: p.nodes, typ: a.Type, callsign: a.Callsign, wait: callTakes})
+		} else if f := s.flights[a.Callsign]; f != nil && f.Departure && (a.Phase == ground.Pushing || a.Phase == ground.Pushed) {
+			w := way{nodes: s.wayOut(f, a.Path[len(a.Path)-1]), typ: a.Type, callsign: a.Callsign, wait: callTakes}
+			if a.Phase == ground.Pushing {
+				w.wait = pushTakes / 2
+			}
+			rs = append(rs, w)
 		} else if a.Leg+1 < len(a.Path) {
-			rs = append(rs, a.Path[a.Leg:])
+			rs = append(rs, way{nodes: a.Path[a.Leg:], typ: a.Type, callsign: a.Callsign, along: a.Along})
 		}
 	}
 	return rs
 }
 
+func (s *Session) typeOf(callsign string) string {
+	if a := s.Surf.Get(callsign); a != nil {
+		return a.Type
+	}
+	return ""
+}
+
+// wayOut is how a departure is going to get to its runway from a place on or
+// next to a ramp.
+func (s *Session) wayOut(f *Flight, from string) []string {
+	to := s.outTo(f)
+	k := from + ">" + to
+	if r, ok := s.ways[k]; ok {
+		return r
+	}
+	r, _ := ground.FindRoute(s.F, from, to, ground.Options{})
+	if s.ways == nil {
+		s.ways = map[string][]string{}
+	}
+	s.ways[k] = r.Nodes
+	return r.Nodes
+}
+
+// lengthTo is how far it is along a route to the k-th place.
+func (s *Session) lengthTo(nodes []string, k int) float64 {
+	d := 0.
+	for i := range k {
+		d += s.F.EdgeBetween(nodes[i], nodes[i+1]).Length
+	}
+	return d
+}
+
 // contested returns how far along a route the first taxiway is that somebody
-// else is going to use in the other direction, or infinity.
-func (s *Session) contested(callsign string, nodes []string, along float64) float64 {
-	first := math.Inf(1)
+// else is going to use in the other direction at the same time, or infinity.
+func (s *Session) contested(callsign string, w way) float64 {
+	d, _ := s.contestedBy(callsign, w)
+	return d
+}
+
+func (s *Session) contestedBy(callsign string, w way) (float64, string) {
+	const room = 800 // between one leaving a taxiway and the other entering it
+	first, by := math.Inf(1), ""
 	for _, o := range s.others(callsign) {
-		d := -along
-		for i := range len(nodes) - 1 {
-			e := s.F.EdgeBetween(nodes[i], nodes[i+1])
-			if j := slices.Index(o, nodes[i+1]); e.Kind != facility.EdgeRamp && j >= 0 && j+1 < len(o) && o[j+1] == nodes[i] {
-				first = min(first, max(0, d))
+		waits := s.waitsFor(o.callsign, callsign)
+		for i := 0; i+1 < len(w.nodes); i++ {
+			j := slices.Index(o.nodes, w.nodes[i+1])
+			if j < 0 || j+1 >= len(o.nodes) || o.nodes[j+1] != w.nodes[i] ||
+				s.F.EdgeBetween(w.nodes[i], w.nodes[i+1]).Kind == facility.EdgeRamp && !s.Surf.Narrow(w.nodes[i], w.nodes[i+1], s.typeOf(callsign), o.typ) {
+				continue
+			}
+			k, l := i+1, j // where w comes out of it and o goes in
+			for k+1 < len(w.nodes) && l > 0 && o.nodes[l-1] == w.nodes[k+1] {
+				k, l = k+1, l-1
+			}
+			in, out := s.lengthTo(w.nodes, i)-w.along, s.lengthTo(w.nodes, k)-w.along
+			oin, oout := s.lengthTo(o.nodes, l)-o.along, s.lengthTo(o.nodes, j+1)-o.along
+			if out+w.wait+room > oin+o.wait && (w.keeps || oout+o.wait+room > in+w.wait) {
+				if waits && oin > 0 {
+					break // it lets this one by
+				}
+				if in = max(0, in); in < first {
+					first, by = in, o.callsign
+				}
 				break
 			}
-			d += e.Length
+			i = k - 1
 		}
 	}
-	return first
+	return first, by
+}
+
+// waitsFor reports whether an aircraft stands still for another one, or for
+// somebody who does.
+func (s *Session) waitsFor(callsign, other string) bool {
+	for range 20 {
+		a := s.Surf.Get(callsign)
+		if a == nil {
+			return false
+		}
+		if a.Yield == other {
+			return true
+		}
+		if a.Blocked != "traffic" || a.Speed > 0 {
+			return false
+		}
+		if callsign = a.BlockedBy; callsign == other {
+			return true
+		}
+	}
+	return false
+}
+
+// letsOut has ground tell an arrival to give way to somebody who is going to
+// come out where it goes in, while there is still a place to wait.
+func (s *Session) letsOut(who string, f *Flight, a *ground.Aircraft) bool {
+	if f.Departure || a.Phase != ground.Taxiing || a.Yield != "" || s.Now().Sub(f.lastTold()) < 15*time.Second {
+		return false
+	}
+	d, by := s.contestedBy(f.Callsign, way{nodes: a.Path[a.Leg:], along: a.Along})
+	o := s.Surf.Get(by)
+	if o == nil || d < 300 || d > 1800 || o.Yield == f.Callsign || o.Phase == ground.Taxiing && len(o.Path) > 0 && o.Leg > 1 {
+		return false
+	}
+	if g := s.flights[by]; g == nil || !g.Departure {
+		return false
+	}
+	return s.tell(who, f, order.Order{Kind: order.GiveWay, Text: "give way", Traffic: by})
 }
 
 // nearRunway reports whether a departure has only its own runway ahead.
@@ -497,7 +620,7 @@ func (s *Session) roomBeyond(a *ground.Aircraft) bool {
 			return false
 		}
 	}
-	return s.contested(a.Callsign, a.Path[a.Leg:], a.Along) > 1500
+	return s.contested(a.Callsign, way{nodes: a.Path[a.Leg:], typ: a.Type, callsign: a.Callsign, along: a.Along}) > 1500
 }
 
 // crossing gets an aircraft across the runway it holds short of. The runway

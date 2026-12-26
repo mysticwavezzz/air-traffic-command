@@ -129,9 +129,35 @@ func (s *Surface) opposed(a, o *Aircraft) bool {
 	return false
 }
 
+// comesBy reports whether an aircraft on a ramp is going to go by a place.
+func (s *Surface) comesBy(a *Aircraft, who, n string) bool {
+	o := s.aircraft[who]
+	if o == nil || !s.onRamp(o) {
+		return false
+	}
+	way := o.Out
+	if o.Phase == Taxiing {
+		way = o.Path[o.Leg+1:]
+	}
+	return slices.Contains(way, n)
+}
+
+// Narrow reports whether two aircraft cannot pass each other between two places
+// on a ramp.
+func (s *Surface) Narrow(n, m, one, other string) bool {
+	return !s.passable(&Aircraft{Type: one}, &Aircraft{Type: other}, n, m)
+}
+
+// shortLane is how long a part of a ramp is, in feet, that two cannot pass
+// each other on.
+const shortLane = 600
+
 // passable reports whether two aircraft can pass each other on the part of a
 // ramp between n and m, which a uses from n and o from m.
 func (s *Surface) passable(a, o *Aircraft, n, m string) bool {
+	if s.F.EdgeBetween(n, m).Length < shortLane {
+		return false // too short to get over to the side in and back
+	}
 	need := (classOf(a.Type).span+classOf(o.Type).span)/2 + 8
 	return s.laneRoom(n, m, a.Type)+s.laneRoom(m, n, o.Type) >= need
 }
@@ -311,6 +337,9 @@ func (s *Surface) touch(a *Aircraft) (float64, string) {
 		now := a.P.Dist(o.P)
 		if o == a || now > 260 || o.External || o.Phase == AtStand || o.Phase == Pushing && o.Along == 0 {
 			continue
+		}
+		if s.leads(a, o) {
+			continue // that one waits
 		}
 		least := .42*(classOf(a.Type).length+classOf(o.Type).length)/2 + 25
 		if line == nil {
@@ -584,10 +613,26 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		if a.Phase == Taxiing {
 			// Somebody comes the other way, or may, where there is no room
 			// for two before a is off the ramp.
+			gone, narrow := s.toNode(a, slices.Index(a.Path, n)), false
 			for i := slices.Index(a.Path, n); s.spine(a.Path, i); i++ {
-				if s.against(o, a.Path[i], a.Path[i+1]) && !s.passable(a, o, a.Path[i], a.Path[i+1]) {
-					return c
+				x, y := a.Path[i], a.Path[i+1]
+				pass := s.passable(a, o, x, y)
+				if s.against(o, x, y) {
+					if !pass {
+						return c
+					}
+					if left := s.toNode(o, slices.Index(o.Path, x)); o.next() == x && (left < 400 || narrow && left < gone+400) || narrow && o.next() != x {
+						return c // it would be at x too soon for the two to get over to the side
+					}
 				}
+				narrow = narrow || !pass
+				gone += s.F.EdgeBetween(x, y).Length
+			}
+		}
+		if j := slices.Index(o.Path, n); a.Phase == Taxiing && j > 0 && s.inMovementArea(o) && s.onRamp(a) && o.Phase == Taxiing && !s.enters(o, j) {
+			// It leaves the ramp where somebody goes by who is there already.
+			if j > o.Leg && s.toNode(o, j) < followGap-20 && !(o.Speed == 0 && o.BlockedBy == a.Callsign) || o.Leg == j && o.Along < followGap/2 {
+				return c
 			}
 		}
 		if a.Phase == Pushing && s.comesTo(o, a, n) {
@@ -730,6 +775,18 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 					return o != a && o.Around != "" && slices.Contains(o.Path, n)
 				}) {
 					stop += aroundGap // it needs more room
+				}
+				// Not where that one, or whoever else is on that part of the
+				// ramp, has to come out.
+				back := 0.
+				for j := i; j > a.Leg; j-- {
+					back += s.F.EdgeBetween(a.Path[j], a.Path[j+1]).Length
+					if s.F.EdgeBetween(a.Path[j-1], a.Path[j]).Kind == facility.EdgeRamp || back > 500 {
+						break
+					}
+					if back-stop < classOf(a.Type).length+80 && s.comesBy(a, who, a.Path[j]) {
+						stop = max(stop, back+followGap)
+					}
 				}
 				return max(0, d-stop), who
 			}
