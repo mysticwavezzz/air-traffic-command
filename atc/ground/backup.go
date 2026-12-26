@@ -153,5 +153,8 @@ func (s *Surface) backing(a *Aircraft, dt float64) {
 	if a.Back <= .1 {
 		a.Back = 0
 		a.Blocked, a.BlockedBy, a.BlockedSince = "", "", s.Now
+		if o := s.aircraft[a.Yield]; o != nil {
+			a.YieldSince, o.BlockedSince = s.Now, s.Now // it has time to go now
+		}
 	}
 }

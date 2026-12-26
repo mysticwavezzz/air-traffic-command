@@ -729,12 +729,35 @@ func (s *Session) untangle(who string, f *Flight, a *ground.Aircraft) bool {
 	now := ground.TaxiwaysOf(s.F, a.Path[a.Leg:])
 	via, _, ok := s.plan(f, to)
 	if !ok || slices.Equal(via, now) {
-		return false
+		return s.nextEntrance(who, f, a)
 	}
 	if f.Departure {
 		return s.tell(who, f, order.Order{Kind: order.Taxi, Runway: f.Runway, Via: via})
 	}
 	return s.tell(who, f, order.Order{Kind: order.TaxiPark, Via: via})
+}
+
+// nextEntrance sends an arrival that waits at the way into a ramp, for one that
+// comes out there and cannot because of it, on to another way in.
+func (s *Session) nextEntrance(who string, f *Flight, a *ground.Aircraft) bool {
+	o := s.Surf.Get(a.BlockedBy)
+	if f.Departure || o == nil || s.Now().Sub(a.BlockedSince) < 90*time.Second || !s.waitsFor(o.Callsign, f.Callsign) {
+		return false
+	}
+	for i := a.Leg + 1; i+1 < len(a.Path); i++ {
+		if s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Kind != facility.EdgeRamp {
+			continue
+		}
+		if s.F.EdgeBetween(a.Path[i-1], a.Path[i]).Kind == facility.EdgeRamp {
+			return false
+		}
+		r, err := s.Surf.PlanTaxi(f.Callsign, f.Stand, ground.Options{Penalty: s.skips(a.Path[i])})
+		if err != nil || s.contested(f.Callsign, way{nodes: r.Nodes}) < 1000 || len(ground.Crossings(s.F, r.Nodes)) > 0 {
+			return false
+		}
+		return s.tell(who, f, order.Order{Kind: order.TaxiPark, Via: ground.TaxiwaysOf(s.F, r.Nodes), Skip: a.Path[i]})
+	}
+	return false
 }
 
 // Times in seconds that the tower works with.

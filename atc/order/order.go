@@ -89,6 +89,7 @@ type Order struct {
 	Traffic    string   `json:"traffic,omitempty"` // traffic information given with it
 	Sequence   int      `json:"sequence,omitempty"`
 	Correction bool     `json:"correction,omitempty"`
+	Skip       string   `json:"skip,omitempty"`   // the place where it would leave the taxiway for the ramp, but should not
 	Expect     int      `json:"expect,omitempty"` // the altitude to expect 10 minutes after departure
 }
 
@@ -383,6 +384,10 @@ func (st Style) Phrase(o Order) string {
 			o.Via = nil
 		} else {
 			add("taxi to parking")
+		}
+		if o.Skip != "" {
+			add("use the next ramp entrance")
+			o.Skip = ""
 		}
 		route()
 	case HoldPosition:

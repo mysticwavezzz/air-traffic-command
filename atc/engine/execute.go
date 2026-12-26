@@ -118,7 +118,7 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		if f.Stand == "" {
 			return "we have no gate yet"
 		}
-		if _, err := s.Surf.PlanTaxi(f.Callsign, f.Stand, ground.Options{Via: o.Via}); err != nil {
+		if _, err := s.Surf.PlanTaxi(f.Callsign, f.Stand, ground.Options{Via: o.Via, Penalty: s.skips(o.Skip)}); err != nil {
 			return "we can't get to our gate that way"
 		}
 	case order.HoldPosition:
@@ -378,7 +378,7 @@ func (s *Session) do(f *Flight, o order.Order) error {
 		if err := s.standFor(f); err != nil {
 			return err
 		}
-		if _, err := s.Surf.Taxi(cs, f.Stand, ground.Options{Via: o.Via}); err != nil {
+		if _, err := s.Surf.Taxi(cs, f.Stand, ground.Options{Via: o.Via, Penalty: s.skips(o.Skip)}); err != nil {
 			return err
 		}
 		return s.crossings(cs, o.Cross)
@@ -867,4 +867,17 @@ func (s *Session) review(f *Flight, o order.Order) []policy.Finding {
 		return policy.CheckCrossing(st, rolling)
 	}
 	return nil
+}
+
+// skips keeps a route from going onto the ramp at a place.
+func (s *Session) skips(at string) func(string, string) float64 {
+	if at == "" {
+		return nil
+	}
+	return func(from, to string) float64 {
+		if from == at && s.F.EdgeBetween(from, to).Kind == facility.EdgeRamp {
+			return -1
+		}
+		return 0
+	}
 }

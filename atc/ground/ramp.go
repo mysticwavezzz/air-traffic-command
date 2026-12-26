@@ -661,7 +661,7 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		if o == a || o.External || c == a.Around {
 			continue
 		}
-		if a.Phase == Taxiing {
+		if a.Phase == Taxiing && !(o.Yield == a.Callsign && o.Speed == 0) {
 			// Somebody comes the other way, or may, where there is no room
 			// for two before a is off the ramp.
 			gone, narrow := s.toNode(a, slices.Index(a.Path, n)), false
@@ -829,6 +829,14 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 					return o != a && o.Around != "" && slices.Contains(o.Path, n)
 				}) {
 					stop += aroundGap // it needs more room
+				}
+				if s.F.EdgeBetween(a.Path[i], n).Kind != facility.EdgeRamp {
+					// Nor next to the way that it comes out by.
+					for _, arc := range s.F.Arcs(n) {
+						if arc.Edge.Kind == facility.EdgeRamp && s.comesBy(a, who, n) {
+							stop = max(stop, s.closeBy(arc.To, n, a.Type)+40)
+						}
+					}
 				}
 				// Not where that one, or whoever else is on that part of the
 				// ramp, has to come out.
