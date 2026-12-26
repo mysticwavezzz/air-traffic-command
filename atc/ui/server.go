@@ -58,7 +58,9 @@ type Server struct {
 	mu      sync.Mutex // guards the rest
 	g       *game.Game
 	rate    int
-	office  int // counts changes outside of the shift
+	before  int                // the rate that a pause of the instructor's interrupted
+	asking  context.CancelFunc // stops the question that a language model is busy with
+	office  int                // counts changes outside of the shift
 	saved   time.Time
 	trouble string // the last thing that went wrong by itself
 	chart   *chart
@@ -167,6 +169,15 @@ func (s *Server) run(ctx context.Context) {
 		for owed >= 1 && time.Since(now) < 200*time.Millisecond {
 			t := time.Now()
 			s.g.Shift.Step()
+			if l := s.g.Lesson; l != nil {
+				l.Tick()
+				if s.clockwork(); s.g.Shift.Over() {
+					s.rate = 0 // the instructor stops it there
+				}
+				if s.rate == 0 {
+					owed = 0
+				}
+			}
 			took = max(took, time.Since(t))
 			owed--
 			stepped = true
@@ -233,6 +244,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/speak", s.speak)
 	mux.HandleFunc("POST /api/voices", s.voices)
 	mux.HandleFunc("POST /api/tell", s.tell)
+	mux.HandleFunc("POST /api/ask", s.ask)
+	mux.HandleFunc("POST /api/instructor_voice", s.instructorVoice)
+	mux.HandleFunc("GET /charts/{facility}/{id}", s.chartPicture)
 	photos := http.StripPrefix("/imagery/", http.FileServerFS(imagery.FS))
 	mux.HandleFunc("GET /imagery/{at}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") {
@@ -382,6 +396,9 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 	case v.need >= needGame && s.g == nil:
 		fail(http.StatusConflict, "no_save", errors.New("no save is open"))
 		return
+	case v.need == needLesson && s.g.Lesson == nil:
+		fail(http.StatusConflict, "no_lesson", errNoLesson)
+		return
 	case v.need >= needShift && s.g.Shift == nil:
 		fail(http.StatusConflict, "no_shift", errors.New("no shift is going on"))
 		return
@@ -398,7 +415,7 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusOK, out)
 	}
 	if v.changes {
-		if v.need != needShift {
+		if v.need < needLesson {
 			s.office++
 		}
 		s.publish()
@@ -419,6 +436,7 @@ func (b badRequest) Unwrap() error { return b.error }
 const (
 	needNothing = iota
 	needGame
+	needLesson
 	needShift
 )
 

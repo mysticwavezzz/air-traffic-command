@@ -27,6 +27,9 @@ type state struct {
 	Trouble string `json:"trouble,omitempty"`
 	Voice   voiced `json:"voice"`
 	Shift   *shift `json:"shift,omitempty"`
+	// Lesson is a session with an instructor. In the classroom it may have no
+	// shift.
+	Lesson *lessonState `json:"lesson,omitempty"`
 }
 
 type shift struct {
@@ -134,6 +137,7 @@ type flight struct {
 	ToldAt    time.Time `json:"told_at,omitzero"`
 	Readback  string    `json:"readback,omitempty"`
 	Pending   string    `json:"pending,omitempty"` // the position it is handed to
+	Plan      *planOf   `json:"plan,omitempty"`    // before it leaves, where there are local procedures
 }
 
 // mark is an aircraft on the surface, in feet east and north of the
@@ -238,6 +242,7 @@ func (s *Server) snapshot() state {
 	if s.g.Shift != nil {
 		st.Shift = s.shift()
 	}
+	st.Lesson = s.lessonNow()
 	return st
 }
 
@@ -365,6 +370,7 @@ func (s *Server) flight(f *engine.Flight, works map[string]string) flight {
 		v.Seconds = round(v.Miles/max(60, k.Speed)*3600, 0)
 	}
 	v.Works = works[v.Owner]
+	v.Plan = s.planOf(f)
 	if v.Wants != "" {
 		v.WantsAt = f.RequestAt
 	}

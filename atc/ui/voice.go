@@ -242,6 +242,10 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	mic, shift := s.voice.mic, s.g != nil && s.g.Shift != nil
 	listens := s.voice.Listens
+	var blocked error
+	if shift {
+		blocked = s.g.Lesson.Blocked()
+	}
 	var c *capture
 	if shift {
 		id := r.URL.Query().Get("capture")
@@ -257,6 +261,9 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !shift:
 		reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
+		return
+	case blocked != nil:
+		refuse(w, http.StatusConflict, "instructor", blocked)
 		return
 	case !listens:
 		reply(w, http.StatusConflict, problem{"speech recognition is not installed", "no_speech"})
@@ -323,6 +330,10 @@ func (s *Server) key(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	if s.g == nil || s.g.Shift == nil {
 		reply(w, http.StatusConflict, problem{"no shift is going on", "no_shift"})
+		return
+	}
+	if err := s.g.Lesson.Blocked(); err != nil {
+		refuse(w, http.StatusConflict, "instructor", err)
 		return
 	}
 	in := engine.Input{Kind: engine.DoKeyDown}

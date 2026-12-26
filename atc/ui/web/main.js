@@ -4,6 +4,8 @@
 import { api, app, attempt, follow, h } from './core.js';
 import { Desk } from './work.js';
 import { Office, Start } from './office.js';
+import { Room } from './teach.js';
+import { ChartPage } from './charts.js';
 import { loadPrefs, prefs } from './prefs.js';
 import { theme } from './settings.js';
 
@@ -27,6 +29,8 @@ function show() {
   const s = app.state, path = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
   let want;
   if (!s.save) want = ['start'];
+  else if (path[0] === 'chart' && path[2]) want = path.slice(0, 3);
+  else if (path[0] === 'class' && s.lesson && !s.shift) want = ['class'];
   else if (path[0] === 'window' && s.shift && app.field.positions.some(p => p.id === path[1])) want = path.slice(0, 4);
   else if (path[0] === 'work' && s.shift && app.field.positions.some(p => p.id === path[1] && (p.kind !== 'center' || app.field.airspace?.enroute))) want = path.slice(0, 2);
   else if (path[0] === 'cab' && s.shift && app.field.positions.some(p => p.id === path[1] && (p.kind === 'ground' || p.kind === 'tower')) && !app.field.airspace?.enroute) want = path.slice(0, 2);
@@ -41,15 +45,19 @@ function show() {
   if (want[0] === 'office' && page instanceof Office) return page.go(want[1], want[2]);
   page?.close();
   page = null;
-  root.className = want[0] === 'window' || want[0] === 'cab' ? 'work' : want[0];
-  document.body.className = want[0] === 'office' || want[0] === 'start' ? 'off' : 'on';
+  root.className = want[0] === 'window' || want[0] === 'chart' || want[0] === 'cab' ? 'work' : want[0];
+  document.body.className = ['office', 'start', 'class'].includes(want[0]) ? 'off' : 'on';
   if (want[0] === 'work' || want[0] === 'window' || want[0] === 'cab') {
     page = new Desk(root, want[1], want[0] === 'window' ? want[2] : undefined, want[0] === 'cab' || want[2] === 'cab' || want[3] === 'cab');
     document.title = page.pos.name + (page.cab ? ' Tower Cab' : '') + ' - Air Traffic Command';
   } else if (want[0] === 'office') {
     page = new Office(root, want[1], want[2]);
     document.title = 'Air Traffic Command';
-  } else page = new Start(root);
+  } else if (want[0] === 'class') {
+    page = new Room(root);
+    document.title = 'Classroom - Air Traffic Command';
+  } else if (want[0] === 'chart') page = new ChartPage(root, want[1], want[2]);
+  else page = new Start(root);
 }
 
 app.listeners.add(show);

@@ -12,7 +12,7 @@ const WAITING = 3;             // voices that may queue; older ones are read onl
 
 /** What is set about sound, for every display. */
 export const sound = {
-  get all() { return prefs('sound', { voices: true, effect: true, strength: .65, volume: 1, station: 1, phone: 1, mic: '', out: '' }); },
+  get all() { return prefs('sound', { voices: true, effect: true, strength: .65, volume: 1, station: 1, phone: 1, instructor: 1, mic: '', out: '' }); },
   get(k) { return this.all[k]; },
   set(k, v) { const a = this.all; a[k] = v; keep('sound'); window.dispatchEvent(new CustomEvent('sound', { detail: k })); },
 };
@@ -37,12 +37,12 @@ export class Radio {
     this.down = false;
     this.state = '';           // 'listening', 'working' or ''
     this.result = null;        // {heard, ok, why} of the last transmission
-    this.air = { clips: [] }; this.line = { clips: [] };
+    this.air = { clips: [] }; this.line = { clips: [] }; this.aside = { clips: [] }; // aside is the instructor
     this.played = new Set();
     this.heard = e => { // the settings were changed
       if (e.detail === 'mic') { this.opening?.then(({ stream, ctx }) => { stream.getTracks().forEach(t => t.stop()); ctx.close(); }).catch(() => {}); this.opening = null; this.open().catch(() => {}); }
       if (e.detail === 'volume' && this.gain) this.gain.gain.value = sound.get('volume');
-      if (['station', 'phone'].includes(e.detail)) this.levels();
+      if (['station', 'phone', 'instructor'].includes(e.detail)) this.levels();
       if (e.detail === 'out') this.route();
     };
     window.addEventListener('sound', this.heard);
@@ -71,11 +71,11 @@ export class Radio {
   }
 
   /** Begins to transmit on the telephone line call, or on the radio if it is
-   *  0. What is said goes there, whatever happens meanwhile. */
-  async press(call = 0) {
+   *  0. With session it is neither: it goes to the instructor of it. What is said goes there, whatever happens meanwhile. */
+  async press(call = 0, session = '') {
     if (this.down) return;
     this.down = true;
-    const at = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), call };
+    const at = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), call, session };
     this.hush();
     let mic;
     try { mic = await this.open(); } catch { this.down = false; return; }
@@ -84,9 +84,9 @@ export class Radio {
     this.chunks = [];
     this.length = 0;
     this.on = at;
-    fetch(`/api/key?down=1&capture=${at.id}&call=${call}`, { method: 'POST' }).catch(() => {});
+    if (!session) fetch(`/api/key?down=1&capture=${at.id}&call=${call}`, { method: 'POST' }).catch(() => {});
     this.state = 'listening';
-    this.result = null;
+    if (session) this.answer = null; else this.result = null;
     this.changed();
   }
 
@@ -102,11 +102,12 @@ export class Radio {
     this.chunks = null;
     try {
       const pcm = await resample(chunks, length, ctx.sampleRate);
-      const r = await fetch(`/api/radio?capture=${on.id}&call=${on.call}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
+      const r = await fetch(on.session ? '/api/instructor_voice?session=' + on.session : `/api/radio?capture=${on.id}&call=${on.call}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm });
       const v = await r.json();
-      this.result = r.ok ? v : { heard: '', ok: false, why: v.error };
+      this[on.session ? 'answer' : 'result'] = r.ok ? v : { heard: '', ok: false, why: v.error };
+      if (on.session) this.answered?.(this.answer);
     } catch {
-      this.result = { heard: '', ok: false, why: 'the program does not answer' };
+      this[on.session ? 'answer' : 'result'] = { heard: '', ok: false, why: 'the program does not answer' };
     }
     if (!this.down) this.state = '';
     this.changed();
@@ -133,8 +134,14 @@ export class Radio {
    *  has a queue of its own, and the radio is turned down for it. */
   phone(call, line, who) { this.say(this.line, 'call|' + call + '|' + line.at + line.text, { who, text: line.text, tone: '', phone: sound.get('effect'), clear: !sound.get('effect') }); }
 
+  /** The instructor, who sits next to the student: no radio, and only once the
+   *  radio is quiet. */
+  tell(who, n, text) { this.hushAside(); this.say(this.aside, 'aside|' + n + '|' + text, { who, text, tone: '', clear: true }); }
+  hushAside() { stop(this.aside); }
+  get telling() { return !!this.aside.playing; }
+
   say(q, key, what) {
-    if (!app.state.voice?.speaks || !heard(q === this.line ? 'phone' : 'station') || this.played.has(key)) return;
+    if (!app.state.voice?.speaks || !heard(q === this.line ? 'phone' : q === this.aside ? 'instructor' : 'station') || this.played.has(key)) return;
     this.played.add(key);
     if (this.played.size > 400) this.played.delete(this.played.values().next().value);
     if (this.down) return; // one cannot listen while transmitting
@@ -147,13 +154,15 @@ export class Radio {
   async play(q) {
     if (q.playing) return;
     q.playing = true;
+    for (let i = 0; q === this.aside && this.air.playing && i < 150 && q.clips.length; i++) await new Promise(r => setTimeout(r, 100));
+    this.levels(this.low);
     while (q.clips.length && !this.closed) {
       const clip = await q.clips.shift();
       if (!clip || this.down) continue;
       if (!this.out) {
         this.out = new AudioContext();
         this.gain = this.out.createGain(); this.gain.gain.value = sound.get('volume'); this.gain.connect(this.out.destination);
-        for (const x of [this.air, this.line]) { x.gain = this.out.createGain(); x.gain.connect(this.gain); }
+        for (const x of [this.air, this.line, this.aside]) { x.gain = this.out.createGain(); x.gain.connect(this.gain); }
         this.levels();
         this.route();
       }
@@ -165,11 +174,13 @@ export class Radio {
       if (q === this.line) this.levels();
     }
     q.playing = false;
+    this.levels(this.low);
+    if (q === this.aside) this.changed();
   }
 
   /** How loud the radio and the telephone are; the radio is turned down while
    *  somebody talks on the telephone. */
-  levels(low) { this.low = low; if (this.air.gain) { this.air.gain.gain.value = sound.get('station') * (low || 1); this.line.gain.gain.value = sound.get('phone'); } }
+  levels(low) { this.low = low; if (this.air.gain) { this.air.gain.gain.value = sound.get('station') * (low || 1); this.line.gain.gain.value = sound.get('phone'); this.aside.gain.gain.value = sound.get('instructor') * (this.air.playing || this.line.playing ? .3 : 1); } }
 
   /** Plays a transmission while it is still being made: each piece begins
    *  where the one before it ends. */
@@ -201,12 +212,7 @@ export class Radio {
 
   /** Stops the voices at once. */
   hush() {
-    for (const q of [this.air, this.line]) {
-      q.clips.length = 0;
-      const playing = q.sources;
-      q.sources = null;
-      playing?.forEach(s => { try { s.stop(); } catch { /* it had ended */ } });
-    }
+    for (const q of [this.air, this.line, this.aside]) stop(q);
   }
 
   /** Sends the voices to the headset that was chosen, if there is one. */
@@ -222,6 +228,13 @@ export class Radio {
     this.out?.close();
     this.opening?.then(({ stream, ctx }) => { stream.getTracks().forEach(t => t.stop()); ctx.close(); }).catch(() => {});
   }
+}
+
+function stop(q) {
+  q.clips.length = 0;
+  const playing = q.sources;
+  q.sources = null;
+  playing?.forEach(s => { try { s.stop(); } catch { /* it had ended */ } });
 }
 
 function microphone(e) {

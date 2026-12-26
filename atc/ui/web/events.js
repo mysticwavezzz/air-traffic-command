@@ -29,7 +29,7 @@ export const events = {
     const stopped = s.releases_stopped && !this.only && ap && (at.includes(ap.id) || at.some(id => this.kindOf(id) === 'tower'));
     mount(this.el.events, JSON.stringify([calls, inbound, outbound, offered.map(cs => [cs, what(cs)]), close, rel, mis, mine, cap, app.state.trouble, !app.state.rate, this.line, s.staffing, stopped]), () => {
       const rows = [
-        app.state.rate ? null : row('', 'SIM', 'Stopped', h('button.go', { type: 'button', 'data-key': 'run', onclick: () => attempt(() => api('rate', { rate: 1 })) }, 'RUN')),
+        app.state.rate || app.state.lesson?.mode === 'classroom' ? null : row('', 'SIM', 'Stopped', h('button.go', { type: 'button', 'data-key': 'run', onclick: () => attempt(() => api('rate', { rate: 1 })) }, 'RUN')),
         app.state.trouble ? row('bad', 'ERR', app.state.trouble) : null,
         close.map(([a, b]) => row('bad', 'CA', [see(a), ' ', see(b)])),
         mis.map(f => row(f.severity === 'major' ? 'bad' : 'warn', f.severity === 'major' ? 'ALRT' : 'NOTE', capital(f.text), h('button', { type: 'button', title: 'Take it off this list', onclick: () => { this.quiet.add(f.at + f.text); this.events(); } }, 'ACK'))),

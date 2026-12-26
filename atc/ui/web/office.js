@@ -3,6 +3,7 @@
 // every page has an address, and what is selected on it is part of that.
 
 import { api, app, attempt, bare, capital, confirmed, day, h, kindName, mount, note, sentence, when, words, zulu } from './core.js';
+import { academy } from './academy.js';
 import { busy, empty, facts, icon, line, panel, segments, split } from './parts.js';
 import { debriefing } from './replay.js';
 import { Surface } from './surface.js';
@@ -40,10 +41,10 @@ export class Start {
   close() {}
 }
 
-const PAGES = [['home', 'Home'], ['control', 'Control'], ['schedule', 'Schedule'], ['career', 'Career'], ['facility', 'Facility'], ['messages', 'Messages'], ['news', 'Aviation News'], ['records', 'Records'], ['settings', 'Settings']];
+const PAGES = [['home', 'Home'], ['control', 'Control'], ['schedule', 'Schedule'], ['career', 'Career'], ['academy', 'Academy'], ['facility', 'Facility'], ['messages', 'Messages'], ['news', 'Aviation News'], ['records', 'Records'], ['settings', 'Settings']];
 // Pages that belong to one of those in the list, and the tabs over them.
-const TABS = { career: [['career', 'Qualifications'], ['training', 'Training'], ['lessons', 'Lessons'], ['library', 'Procedures']], records: [['records', 'Shifts'], ['reviews', 'Reviews'], ['inquiries', 'Pilot deviations']] };
-const HOME = { training: 'career', lessons: 'career', library: 'career', reviews: 'records', inquiries: 'records', sessions: 'records', work: 'control', airport: 'facility' };
+const TABS = { academy: [['academy', 'Overview'], ['courses', 'Courses'], ['progress', 'Progress'], ['library2', 'Charts'], ['notebook', 'Notes']], career: [['career', 'Qualifications'], ['training', 'Training'], ['lessons', 'Lessons'], ['library', 'Procedures']], records: [['records', 'Shifts'], ['reviews', 'Reviews'], ['inquiries', 'Pilot deviations']] };
+const HOME = { courses: 'academy', progress: 'academy', library2: 'academy', notebook: 'academy', training: 'career', lessons: 'career', library: 'career', reviews: 'records', inquiries: 'records', sessions: 'records', work: 'control', airport: 'facility' };
 const ALL = new Set([...PAGES.map(p => p[0]), ...Object.keys(HOME)]);
 
 const title = n => n === n.toUpperCase() ? n.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bIntl\b/, 'International').replace(/\bAnd\b/, 'and') : n;
@@ -60,7 +61,7 @@ export class Office {
     this.head = h('header.topbar'); this.grid = h('div.office-grid', h('header.side', this.top, this.nav, this.foot), h('div.page', this.head, this.body));
     this.grid.classList.toggle('narrow', !looks().side);
     root.replaceChildren(this.grid);
-    this.listener = () => { if (!app.state.save) return; if (app.state.office !== this.seen || !!app.state.shift !== this.on) { this.seen = app.state.office; this.on = !!app.state.shift; this.load(); } };
+    this.listener = () => { if (!app.state.save) return; const on = `${!!app.state.shift}${!!app.state.lesson}`; if (app.state.office !== this.seen || on !== this.on) { this.seen = app.state.office; this.on = on; this.load(); } };
     app.listeners.add(this.listener);
     this.set(page, item);
     this.listener();
@@ -82,22 +83,22 @@ export class Office {
     const at = HOME[this.page] || this.page, due = o.cases.filter(c => c.state === 'awaiting_report').length, count = { messages: o.unread, records: due, news: o.bulletin.filter(i => !i.read).length };
     mount(this.nav, JSON.stringify([at, count]), () => PAGES.map(([id, t]) => h('a' + (id === at ? '.on' : ''), { href: '#/office/' + id, title: t, 'data-key': id, 'aria-current': id === at ? 'page' : undefined }, icon(id), h('span', t), count[id] ? h('span.count', count[id]) : null)));
     mount(this.top, JSON.stringify([o.name, o.now, o.mode]), () => [h('b', o.name), h('span', MODES[o.mode]?.[0] || o.mode), h('time', { title: 'Time in the simulation' }, when(o.now))]);
-    mount(this.foot, JSON.stringify([!!app.state.shift]), () => [app.state.shift ? h('a.button.main', { href: '#/work' }, 'Back to the shift') : h('button.quiet', { type: 'button', 'data-key': 'close', onclick: () => attempt(() => api('close')) }, 'Switch career'), h('small', NOTICE)]);
-    if (this.drawn && ['lessons', 'library', 'sessions', 'settings', 'control', 'reviews', 'inquiries'].includes(this.page)) return; // it has a state of its own
+    mount(this.foot, JSON.stringify([!!app.state.shift, !!app.state.lesson]), () => [app.state.shift ? h('a.button.main', { href: '#/work' }, 'Back to the shift') : app.state.lesson ? h('a.button.main', { href: '#/class' }, 'Back to the lesson') : h('button.quiet', { type: 'button', 'data-key': 'close', onclick: () => attempt(() => api('close')) }, 'Switch career'), h('small', NOTICE)]);
+    if (this.drawn && ['lessons', 'library', 'sessions', 'settings', 'control', 'reviews', 'inquiries', 'library2', 'courses', 'notebook'].includes(this.page)) return; // it has a state of its own
     this.drawn = true; this.name = PAGES.find(p => p[0] === at)[1]; this.tools = null;
-    const draw = { home: this.home, control: this.control, schedule: this.schedule, career: this.career, training: this.training, lessons: this.lessons, library: this.library, news: this.news, messages: this.messages, facility: this.facility, records: this.records, sessions: this.item ? this.session : this.records,
+    const draw = { home: this.home, control: this.control, schedule: this.schedule, career: this.career, academy: this.academy, courses: this.courses, progress: this.progress, library2: this.library2, notebook: this.notebook, training: this.training, lessons: this.lessons, library: this.library, news: this.news, messages: this.messages, facility: this.facility, records: this.records, sessions: this.item ? this.session : this.records,
       reviews: this.item ? this.review : this.reviews, inquiries: this.item ? this.inquiry : this.inquiries, settings: this.settings }[this.page];
     const old = this.views; this.views = [];
     const c = await draw.call(this, o);
     if (this.gone || token !== this.token) { this.views.forEach(v => v.close()); this.views = old; return; }
     old.forEach(v => v.close());
     const same = this.shown === this.page, kept = same && new Map([...this.body.querySelectorAll('[data-scroll]')].map(e => [e.dataset.scroll, e.scrollTop])), top = same ? this.body.scrollTop : 0, tabs = TABS[at], key = this.body.contains(document.activeElement) && document.activeElement.dataset.key;
-    const alone = this.item && ['sessions', 'reviews', 'inquiries'].includes(this.page);
+    const alone = this.item && (['sessions', 'reviews', 'inquiries'].includes(this.page) || this.page === 'progress' && this.item !== 'exams');
     this.head.replaceChildren(...[h('button.icon-button', { type: 'button', 'data-key': 'side', 'aria-label': 'Show or hide the list of pages', title: 'Show or hide the list of pages', onclick: () => { const on = this.grid.classList.toggle('narrow'); look('side', !on); } }, icon('side')),
       h('button.icon-button', { type: 'button', 'data-key': 'back', 'aria-label': 'Back', title: 'Back', disabled: !this.steps, onclick: () => history.back() }, icon('back')), h('h1', this.name),
       tabs && !alone ? h('nav.subs', { 'aria-label': 'Parts of this page' }, tabs.map(([id, t]) => h('a' + (id === this.page || id === 'records' && this.page === 'sessions' ? '.on' : ''), { href: '#/office/' + id, 'data-key': 'sub' + id, 'aria-current': id === this.page ? 'page' : undefined }, t))) : null, h('div.top-tools', this.tools)].filter(Boolean));
     this.body.replaceChildren(...[c].flat(9).filter(Boolean));
-    this.body.classList.toggle('full', !!this.body.querySelector(':scope > .split, :scope > .week'));
+    this.body.classList.toggle('full', !!this.body.querySelector(':scope > .split, :scope > .week, :scope > .chart-page'));
     this.body.scrollTop = top;
     if (kept) for (const e of this.body.querySelectorAll('[data-scroll]')) if (!/detail/.test(e.dataset.scroll)) e.scrollTop = kept.get(e.dataset.scroll) || 0;
     if (key) this.body.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
@@ -385,3 +386,6 @@ export class Office {
     return split('Settings', parts.map(([id, t]) => line('#/office/settings/' + id, id === at, t)), h('div.reading', h('h2', parts.find(p => p[0] === at)[1]), body));
   }
 }
+
+// The academy is a file of its own; getters keep working this way.
+Object.defineProperties(Office.prototype, Object.getOwnPropertyDescriptors(academy));

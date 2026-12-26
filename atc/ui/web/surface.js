@@ -22,6 +22,14 @@ export class Surface extends View {
     for (const e of field.edges) { this.lines.set(e.from + ' ' + e.to, e.line); this.lines.set(e.to + ' ' + e.from, [...e.line].reverse()); }
     for (const e of field.edges) if (e.name) this.byName.set(e.name, [...(this.byName.get(e.name) || []), e]);
   }
+  /** Where something of a lesson is on the screen. */
+  teach(m) {
+    if (m.callsign) { const a = this.marks.get(m.callsign); if (!a) return null; const p = this.place(a, performance.now()); return [this.px(p[0], p[1])]; }
+    const at = (lat, lon) => this.px((lon - this.f.ref_lon) * 60 * 6076.12 * Math.cos(this.f.ref_lat * Math.PI / 180), (lat - this.f.ref_lat) * 60 * 6076.12);
+    return m.points?.length ? Array.from({ length: m.points.length / 2 }, (_, i) => at(m.points[2 * i + 1], m.points[2 * i])) : [at(m.lat, m.lon)];
+  }
+  /** The place under a point of the screen, as longitude and latitude. */
+  ground(p) { const [x, y] = this.un(...p); return [this.f.ref_lon + x / (60 * 6076.12 * Math.cos(this.f.ref_lat * Math.PI / 180)), this.f.ref_lat + y / (60 * 6076.12)]; }
   home() {
     // Everything there is, turned as the map is, and as large as it fits.
     const c = Math.cos(this.rot), s = Math.sin(this.rot), b = [Infinity, Infinity, -Infinity, -Infinity], pad = (typeof this.o.pad === 'function' ? this.o.pad(this.w, this.h) : this.o.pad) || { left: 24, right: 24, top: 40, bottom: 24 };

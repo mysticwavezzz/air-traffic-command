@@ -155,6 +155,9 @@ func (g *Game) meet(m *academy.Module, x *academy.Exercise, mode academy.Mode, w
 	g.Academy.Next++
 	l := &Lesson{Session: academy.Begin(id, attempt, m, x, mode, with, g.now()), g: g, hinted: map[string]time.Time{}}
 	l.Parent = parent
+	if i := slices.IndexFunc(g.Academy.Booked, func(a academy.Appointment) bool { return a.State == "booked" && a.Module == m.ID && a.Mode == mode }); i >= 0 {
+		g.Academy.Booked[i].State = "done"
+	}
 	if s != nil {
 		l.seen = s.Log.Next() - 1
 	}
@@ -190,6 +193,24 @@ func (g *Game) now() time.Time {
 }
 
 func (l *Lesson) world() *place { return &place{g: l.g, l: l} }
+
+// Forward goes on with the lesson, Backward to the step before and Again gives
+// the same one once more.
+func (l *Lesson) Forward()  { l.Next(l.world()) }
+func (l *Lesson) Backward() { l.Back(l.world()) }
+func (l *Lesson) Again()    { l.Repeat(l.world()) }
+
+// Reply answers a question with one of its options.
+func (l *Lesson) Reply(option int) error {
+	_, err := l.Answer(l.world(), option, "")
+	return err
+}
+
+// Sketch is something that the student draws.
+func (l *Lesson) Sketch(m academy.Mark) error {
+	_, err := l.Draw(l.world(), m)
+	return err
+}
 
 func (l *Lesson) stop(yes bool) { l.pause = &yes }
 
@@ -697,12 +718,12 @@ func (g *Game) Paper(id string) (*Lesson, error) {
 		return nil, errors.New("you have passed this course")
 	}
 	for _, m := range st.Modules {
-		if m.Status != "complete" && m.Status != "unavailable" {
+		if !g.Academy.Free && m.Status != "complete" && m.Status != "unavailable" {
 			return nil, fmt.Errorf("%w: the module %q is not complete", career.ErrLocked, m.Module.Title)
 		}
 	}
 	if e.Kind == "oral" {
-		if c := academy.The.Course(e.Course); c.Written != "" && (st.Written == nil || !st.Written.Passed) {
+		if c := academy.The.Course(e.Course); c.Written != "" && !g.Academy.Free && (st.Written == nil || !st.Written.Passed) {
 			return nil, fmt.Errorf("%w: the written examination comes first", career.ErrLocked)
 		}
 	}
@@ -803,6 +824,23 @@ func (g *Game) Quiz(module string, answers []int) (percent int, wrong map[string
 	return percent, wrong, g.Store()
 }
 
+// Forget deletes what the academy keeps of the student: a note, an attempt, or
+// everything. Recordings of sessions belong to the career's history, and what a
+// career holds to the career; both stay.
+func (g *Game) Forget(what, id string) error {
+	if g.Lesson != nil {
+		return errLesson
+	}
+	if err := g.Academy.Forget(what, id); err != nil {
+		return err
+	}
+	if what == "everything" {
+		g.migrate()
+	}
+	g.awarded()
+	return g.Store()
+}
+
 // Endorse gives or extends a solo endorsement.
 func (g *Game) Endorse(kind string) error {
 	if g.Profile.Mode != policy.Virtual {
@@ -828,6 +866,16 @@ func (g *Game) Book(module string, mode academy.Mode, in time.Duration) error {
 	}
 	g.Academy.Booked = append(g.Academy.Booked, academy.Appointment{ID: g.Academy.Next, Module: module, Mode: mode, With: academy.Teacher(m.Course), At: g.World.Now.Add(max(0, in)), State: "booked"})
 	g.Academy.Next++
+	return g.Store()
+}
+
+// Unbook cancels an appointment.
+func (g *Game) Unbook(id int) error {
+	i := slices.IndexFunc(g.Academy.Booked, func(a academy.Appointment) bool { return a.ID == id && a.State == "booked" })
+	if i < 0 {
+		return fmt.Errorf("no appointment %d", id)
+	}
+	g.Academy.Booked[i].State = "cancelled"
 	return g.Store()
 }
 

@@ -1,5 +1,7 @@
 // Package llm lets a language model on the player's own computer reword
-// texts. It is off unless the player sets it up, and nothing depends on it.
+// texts and answer a student's questions as an instructor would. It is off
+// unless the player sets it up, and nothing depends on it. A server elsewhere
+// is used only if the player asks for that in so many words.
 //
 // A model gets facts and a text made from a template, and may only return
 // another wording. The answer is thrown away, and the template used, when it
@@ -30,6 +32,11 @@ type Config struct {
 	URL     string        `json:"url"` // for example http://127.0.0.1:8080/v1/chat/completions
 	Model   string        `json:"model"`
 	Timeout time.Duration `json:"timeout"`
+	// Cloud allows an address that is not on this computer. What a student
+	// asks the instructor, and what is on the screen then, goes there. Key is
+	// sent along; it is never shown, saved or logged.
+	Cloud bool   `json:"cloud"`
+	Key   string `json:"-"`
 }
 
 var (
@@ -55,11 +62,20 @@ func New(c Config) (*Client, error) {
 		return nil, err
 	}
 	ip := net.ParseIP(u.Hostname())
-	if u.Scheme != "http" || (u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback())) {
-		return nil, fmt.Errorf("%w: %s", ErrRemote, u.Hostname())
-	}
-	if c.Timeout <= 0 || c.Timeout > 20*time.Second {
+	here := u.Hostname() == "localhost" || ip != nil && ip.IsLoopback()
+	if c.Timeout <= 0 {
 		c.Timeout = 4 * time.Second
+	}
+	c.Timeout = min(c.Timeout, 60*time.Second)
+	if c.Cloud && !here {
+		if u.Scheme != "https" {
+			return nil, fmt.Errorf("a language model elsewhere needs https: %s", u.Hostname())
+		}
+		return &Client{c, &http.Client{Timeout: c.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return ErrRemote }}}, nil
+	}
+	c.Cloud, c.Key = false, ""
+	if u.Scheme != "http" || !here {
+		return nil, fmt.Errorf("%w: %s", ErrRemote, u.Hostname())
 	}
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := (&net.Dialer{}).DialContext(ctx, network, addr)
@@ -99,18 +115,25 @@ func (c *Client) Reword(ctx context.Context, purpose, template string, facts []s
 	return Text{template, true, err.Error()}
 }
 
+type msg struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
 func (c *Client) ask(ctx context.Context, purpose, template string, facts []string) ([]byte, error) {
-	type msg struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
+	if c.cfg.Cloud {
+		return nil, ErrRemote // only the instructor's answers may go there
 	}
+	return c.chat(ctx, []msg{
+		{"system", "You reword a text of an aviation simulation game for " + purpose + `. Answer with JSON of the form {"text": "..."} and nothing else. ` +
+			"Use only the facts given. Add no numbers, names, rules or instructions."},
+		{"user", "Text:\n" + limit(template, 2000) + "\n\nFacts:\n- " + limit(strings.Join(facts, "\n- "), 3000)}}, 400, 0.4)
+}
+
+func (c *Client) chat(ctx context.Context, ms []msg, tokens int, temperature float64) ([]byte, error) {
 	body, err := json.Marshal(map[string]any{
-		"model": c.cfg.Model, "temperature": 0.4, "max_tokens": 400,
-		"response_format": map[string]string{"type": "json_object"},
-		"messages": []msg{
-			{"system", "You reword a text of an aviation simulation game for " + purpose + `. Answer with JSON of the form {"text": "..."} and nothing else. ` +
-				"Use only the facts given. Add no numbers, names, rules or instructions."},
-			{"user", "Text:\n" + limit(template, 2000) + "\n\nFacts:\n- " + limit(strings.Join(facts, "\n- "), 3000)}}})
+		"model": c.cfg.Model, "temperature": temperature, "max_tokens": tokens,
+		"response_format": map[string]string{"type": "json_object"}, "messages": ms})
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +142,9 @@ func (c *Client) ask(ctx context.Context, purpose, template string, facts []stri
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if c.cfg.Key != "" {
+		req.Header.Set("Authorization", "Bearer "+c.cfg.Key)
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, err

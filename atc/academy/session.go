@@ -80,6 +80,10 @@ type Session struct {
 	Points   []Checkpoint `json:"checkpoints,omitempty"`
 	Ended    string       `json:"ended,omitempty"`
 	Parent   string       `json:"parent,omitempty"`
+	// Thinking is while a language model looks for an answer, and Trouble why
+	// it could not the last time.
+	Thinking bool   `json:"thinking,omitempty"`
+	Trouble  string `json:"trouble,omitempty"`
 
 	did     map[string]Result // by request, so that one sent twice is done once
 	recent  []time.Time       // calls of a model, for the limit
@@ -102,8 +106,12 @@ func Begin(id, attempt string, m *Module, x *Exercise, mode Mode, with string, n
 	return s
 }
 
+// Asking lets a model point at something, since the student has just asked.
+func (s *Session) Asking() { s.helping = s.Began }
+
 // Restore makes a session that was read from a file work again.
 func (s *Session) Restore() {
+	s.Thinking = false
 	s.did, s.clock, s.nextID = map[string]Result{}, time.Now, 1
 	for _, m := range s.Marks {
 		s.nextID = max(s.nextID, m.ID+1)
@@ -427,6 +435,7 @@ func (s *Session) Repeat(w World) {
 
 func (s *Session) give(w World, st Step, again bool) {
 	s.Marks = slices.DeleteFunc(s.Marks, func(m Mark) bool { return m.By == "instructor" })
+	s.Desk.Rule = "" // a rule stays only as long as it is talked about
 	for _, a := range st.Do {
 		s.Revision++
 		if _, err := s.tool(w, a, "script"); err != nil {

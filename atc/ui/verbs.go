@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmp/vice/atc/academy"
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/engine"
@@ -74,6 +75,25 @@ func init() {
 		"cockpits":    on(needShift, false, (*Server).cockpits),
 		"metrics":     on(needShift, false, (*Server).metrics),
 		"sources":     on(needNothing, false, (*Server).sources),
+		// The academy.
+		"academy":        on(needGame, false, (*Server).academyPage),
+		"academy_module": on(needGame, false, (*Server).academyModule),
+		"academy_export": on(needGame, false, (*Server).academyExport),
+		"attempt":        on(needGame, false, (*Server).attempt),
+		"discuss":        on(needGame, false, (*Server).discuss),
+		"rule_card":      on(needGame, false, (*Server).ruleCard),
+		"teach":          on(needGame, true, (*Server).teach),
+		"check":          on(needGame, true, (*Server).checkRide),
+		"paper":          on(needGame, true, (*Server).paper),
+		"hand_in":        on(needGame, true, (*Server).handIn),
+		"module_quiz":    on(needGame, true, (*Server).moduleQuiz),
+		"endorse":        on(needGame, true, (*Server).endorse),
+		"book":           on(needGame, true, (*Server).book),
+		"keep_note":      on(needGame, true, (*Server).keepNote),
+		"forget":         on(needGame, true, (*Server).forget),
+		"instructor":     on(needLesson, true, (*Server).instructor),
+		"charts":         on(needNothing, false, (*Server).chartList),
+		"procedures":     on(needShift, false, (*Server).procedures),
 	}
 }
 
@@ -430,12 +450,16 @@ func (s *Server) library(q struct {
 	if s.g != nil {
 		now = s.now()
 	}
+	at := "KRIC"
+	if s.g != nil && s.g.Shift != nil {
+		at = s.g.Shift.F.ID
+	}
 	rs := []rule{}
 	for _, r := range policy.Search(q.Query, q.Topic, policy.Status(q.Status), mode) {
 		x := rule{Level: r.Severity.String()}
 		x.Rule, _, _ = r.On(now)
 		x.Seen, x.Sees = r.Observability()
-		x.Graded, x.Why = policy.Graded(r.ID, now, mode, "KRIC")
+		x.Graded, x.Why = policy.Graded(r.ID, now, mode, at)
 		rs = append(rs, x)
 	}
 	return rs, nil
@@ -627,6 +651,9 @@ func (s *Server) resume(none) (any, error) {
 }
 
 func (s *Server) abandon(none) (any, error) {
+	if s.g.Lesson != nil {
+		return s.done(s.g.Conclude("broken off"))
+	}
 	err := s.g.Abandon()
 	s.rate = 0
 	return none{}, err
@@ -635,6 +662,9 @@ func (s *Server) abandon(none) (any, error) {
 func (s *Server) end(none) (any, error) {
 	if s.g.Shift == nil {
 		return nil, errors.New("no shift is going on")
+	}
+	if s.g.Lesson != nil {
+		return s.done(s.g.Conclude("ended by the student"))
 	}
 	r, err := s.g.End()
 	if err != nil {
@@ -650,6 +680,12 @@ func (s *Server) setRate(q struct {
 	if !slices.Contains(Rates, q.Rate) {
 		return nil, badRequest{fmt.Errorf("not one of %v", Rates)}
 	}
+	if l := s.g.Lesson; l != nil && q.Rate > 0 {
+		if l.Mode == academy.Classroom {
+			return nil, errors.New("the clock stands still in the classroom")
+		}
+		l.Session.Paused = false
+	}
 	if q.Rate == 0 && s.rate != 0 {
 		s.save()
 	}
@@ -660,7 +696,7 @@ func (s *Server) setRate(q struct {
 // buttons are what a controller does by hand: at the radar scope, the
 // telephone's keys and the supervisor's desk. Everything else is said.
 var buttons = []string{engine.DoHandoff, engine.DoAccept, engine.DoReject, engine.DoRecall, engine.DoReconfigure, engine.DoRing,
-	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen, engine.DoIdentify, engine.DoPushControl, engine.DoRunways}
+	engine.DoAnswer, engine.DoHold, engine.DoUnhold, engine.DoRelief, engine.DoAck, engine.DoFinishRelief, engine.DoClose, engine.DoReopen, engine.DoIdentify, engine.DoPushControl, engine.DoRunways, engine.DoAmend, engine.DoDigital}
 
 // action is an engine.Input as a window may give it: who does it is not the
 // window's to say.
@@ -681,6 +717,9 @@ func (s *Server) act(q action) (any, error) {
 	g := s.g.Shift
 	if !slices.Contains(buttons, q.Kind) {
 		return nil, badRequest{errSpoken}
+	}
+	if err := s.g.Lesson.Blocked(); err != nil {
+		return nil, err
 	}
 	in := engine.Input{Kind: q.Kind, Callsign: q.Callsign, Text: strings.TrimSpace(q.Text), To: q.To, From: q.From, ID: q.ID,
 		Item: q.Item, Topic: q.Topic, Outcome: q.Outcome, Changes: q.Changes}

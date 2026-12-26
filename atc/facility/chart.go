@@ -73,6 +73,14 @@ func (c *Charts) Picture(id string) ([]byte, error) {
 	return atcres.FS.ReadFile("charts/" + strings.ToLower(c.Airport) + "/" + x.File)
 }
 
+// All lists the charts there are.
+func (c *Charts) All() []Chart {
+	if c == nil {
+		return nil
+	}
+	return c.Charts
+}
+
 // Get finds a chart by its ID.
 func (c *Charts) Get(id string) *Chart {
 	if c == nil {

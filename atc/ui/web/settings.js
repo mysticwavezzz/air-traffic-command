@@ -10,7 +10,7 @@ export const looks = () => prefs('look', { theme: 'system', size: '1', side: tru
 export function theme() { const l = looks(); document.documentElement.dataset.theme = l.theme; document.documentElement.dataset.size = l.size; }
 export function look(k, v) { looks()[k] = v; keep('look'); theme(); }
 
-export const KEYS = [['Space', 'talk while it is held'], ['Alt+1 to 4', 'another position'], ['T', 'transcript'], ['S', 'strips, or the list of aircraft'], ['M', 'measure on the radar'], ['C', 'surface map or Tower Cab, at ground and tower'], ['D', 'display of the Tower Cab'], ['+ − 0 and arrows', 'zoom, show all of it, move'], ['Alt+↑ ↓ on a strip', 'move it in its bay'], ['Esc', 'deselect, or stop measuring']];
+export const KEYS = [['Space', 'talk while it is held'], ['I', 'talk to the instructor while it is held'], ['Alt+1 to 4', 'another position'], ['H', 'charts, where there are some'], ['T', 'transcript'], ['S', 'strips, or the list of aircraft'], ['M', 'measure on the radar'], ['C', 'surface map or Tower Cab, at ground and tower'], ['D', 'display of the Tower Cab'], ['+ − 0 and arrows', 'zoom, show all of it, move'], ['Alt+↑ ↓ on a strip', 'move it in its bay'], ['Esc', 'deselect, or stop measuring']];
 
 export function soundSettings(quiet = () => {}) {
   const list = kind => h('select', { 'data-key': kind, onchange: e => sound.set(kind, e.target.value) }, h('option', { value: '' }, 'As the system has it'));
@@ -22,6 +22,7 @@ export function soundSettings(quiet = () => {}) {
     h('label', 'Volume of the voices', h('input', { type: 'range', min: 0, max: 100, value: Math.round(sound.get('volume') * 100), oninput: e => sound.set('volume', e.target.value / 100) })),
     h('label', 'Radio', h('input', { type: 'range', min: 0, max: 100, 'data-key': 'station', value: Math.round(sound.get('station') * 100), oninput: e => sound.set('station', e.target.value / 100) })),
     h('label', 'Telephone and ATIS', h('input', { type: 'range', min: 0, max: 100, 'data-key': 'phone', value: Math.round(sound.get('phone') * 100), oninput: e => sound.set('phone', e.target.value / 100) })),
+    h('label', 'Instructor', h('input', { type: 'range', min: 0, max: 100, 'data-key': 'instructor', value: Math.round(sound.get('instructor') * 100), oninput: e => sound.set('instructor', e.target.value / 100) })),
     h('label', 'Strength of the radio effect', h('input', { type: 'range', min: 5, max: 100, 'data-key': 'strength', value: Math.round(sound.get('strength') * 100), oninput: e => sound.set('strength', e.target.value / 100) }))),
   h('label.check', h('input', { type: 'checkbox', 'data-key': 'voices', checked: sound.get('voices'), onchange: e => { sound.set('voices', e.target.checked); if (!e.target.checked) quiet(); } }), 'Pilots and controllers can be heard'),
   h('label.check', h('input', { type: 'checkbox', 'data-key': 'effect', checked: sound.get('effect'), onchange: e => sound.set('effect', e.target.checked) }), 'They sound as on a radio; off, the voices are clear')];

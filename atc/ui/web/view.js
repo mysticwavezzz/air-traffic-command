@@ -34,7 +34,7 @@ export class View {
       if (this.lastFrame) { perf.frame.push(t - this.lastFrame); if (perf.frame.length > 5000) perf.frame.shift(); }
       this.lastFrame = t;
       this.dirty = false;
-      if (this.w) timed(() => { this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.draw(this.g); });
+      if (this.w) timed(() => { this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.draw(this.g); this.over?.(this.g); });
     };
     this.frame = requestAnimationFrame(loop);
   }

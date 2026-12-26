@@ -25,6 +25,9 @@ type Record struct {
 	Booked     []Appointment        `json:"booked,omitempty"`
 	Alerts     []string             `json:"alerts,omitempty"` // to the training administrator
 	Next       int                  `json:"next"`             // number for attempts, sittings and appointments
+	// Free is the record of a sandbox: everything is open in any order, and
+	// nothing is awarded.
+	Free bool `json:"free,omitempty"`
 }
 
 type Progress struct {
@@ -315,6 +318,9 @@ func (r *Record) Course(id string) State {
 }
 
 func (r *Record) locked(c *Course) bool {
+	if r.Free {
+		return false
+	}
 	return slices.ContainsFunc(c.Requires, func(q string) bool {
 		o := The.Course(q)
 		return o != nil && o.Rating != "" && !r.Holds(o.Rating)
@@ -351,6 +357,9 @@ func (r *Record) MayCheck(course, exercise string) error {
 		return fmt.Errorf("%w: you have passed this course", ErrBad)
 	case s.Status == "locked" || s.Status == "unavailable":
 		return fmt.Errorf("%w: %s", ErrLocked, strings.Join(s.Missing, ", "))
+	}
+	if r.Free {
+		return nil
 	}
 	for _, m := range s.Modules {
 		if m.Status != "complete" && m.Status != "unavailable" {
@@ -484,7 +493,7 @@ func (r *Record) Finish(a Attempt, now time.Time) *Sitting {
 // award gives what a course leads to once nothing is missing any more.
 func (r *Record) award(course string, now time.Time) {
 	s := r.Course(course)
-	if s.Course == nil || s.Course.Rating == "" || r.Holds(s.Course.Rating) || len(s.Missing) > 0 {
+	if r.Free || s.Course == nil || s.Course.Rating == "" || r.Holds(s.Course.Rating) || len(s.Missing) > 0 {
 		return
 	}
 	r.Held = append(r.Held, Held{Award: s.Course.Rating, At: now, By: s.Examiner, How: "earned"})
@@ -655,7 +664,9 @@ func (r *Record) Forget(what, id string) error {
 			return fmt.Errorf("%w: no attempt %s", ErrBad, id)
 		}
 	case "everything":
+		free := r.Free
 		*r = *NewRecord()
+		r.Free = free
 	default:
 		return fmt.Errorf("%w: what is to be deleted?", ErrBad)
 	}

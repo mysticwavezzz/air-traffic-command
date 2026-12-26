@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mmp/vice/atc/academy"
 	"github.com/mmp/vice/atc/career"
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/engine"
@@ -40,6 +42,7 @@ var codes = []struct {
 	{coord.ErrNoFlight, "not_found"}, {coord.ErrNoHandoff, "not_found"}, {coord.ErrPending, "wrong_state"}, {coord.ErrInvalid, "invalid"},
 	{engine.ErrReadOnly, "read_only"}, {replay.ErrDifferent, "replay_differs"}, {store.ErrNotFound, "not_found"}, {store.ErrCorrupt, "save_damaged"},
 	{store.ErrNewer, "save_newer"}, {errObserver, "read_only"}, {errHidden, "hidden"}, {errSpoken, "spoken_only"},
+	{errNoLesson, "no_lesson"}, {academy.ErrExam, "examination"}, {academy.ErrLocked, "locked"}, {academy.ErrBad, "invalid"},
 }
 
 var (
@@ -76,6 +79,18 @@ var mayWatch = []string{"facility", "chart", "map", "library", "scenarios"}
 // secret are events that the people in the simulation do not notice when
 // they happen. They come out in the debriefing.
 var secret = []string{"pilot.deviation", "radio.readback_error", "radio.readback_missed", "radio.no_answer", "avionics.set", "avionics.fault", "pilot.decision", "clearance.accepted"}
+
+// withheld takes out of an entry what the exercise knows and the controller has
+// to find: which mistakes a flight plan has.
+func withheld(e event.Event) event.Event {
+	if e.Data["case"] == "" && e.Data["issues"] == "" {
+		return e
+	}
+	e.Data = maps.Clone(e.Data)
+	delete(e.Data, "case")
+	delete(e.Data, "issues")
+	return e
+}
 
 // events sends what is entered in the log of the shift, or of the world
 // outside of one, as it happens. after or the header Last-Event-ID say where
@@ -136,7 +151,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				if slices.Contains(secret, e.Type) || len(types) > 0 && !slices.ContainsFunc(types, func(t string) bool { return strings.HasPrefix(e.Type, t) }) {
 					continue
 				}
-				d, _ := json.Marshal(e)
+				d, _ := json.Marshal(withheld(e))
 				fmt.Fprintf(&b, "id: %s:%d\nevent: %s\ndata: %s\n\n", stream, e.Seq, e.Type, d)
 				if b.Len() > 1<<20 {
 					break // the rest with the next beat
@@ -235,14 +250,14 @@ func (s *Server) metrics(none) (any, error) {
 func contract() any {
 	type request struct {
 		Path    string `json:"path"`
-		Needs   string `json:"needs"` // nothing, a save or a shift
+		Needs   string `json:"needs"` // nothing, a save, a lesson or a shift
 		Changes bool   `json:"changes"`
 		Observe bool   `json:"observer"`
 		Body    any    `json:"body"`
 	}
 	rs := []request{}
 	for name, v := range verbs {
-		rs = append(rs, request{"POST /api/v2/" + name, []string{"nothing", "save", "shift"}[v.need], v.changes, slices.Contains(mayWatch, name), shape(v.takes, nil)})
+		rs = append(rs, request{"POST /api/v2/" + name, []string{"nothing", "save", "lesson", "shift"}[v.need], v.changes, slices.Contains(mayWatch, name), shape(v.takes, nil)})
 	}
 	slices.SortFunc(rs, func(a, b request) int { return strings.Compare(a.Path, b.Path) })
 	cs := []string{"invalid", "unknown_request", "no_save", "no_shift", "not_json", "failed", "internal", "forbidden", "no_speech", "too_long"}
@@ -265,8 +280,11 @@ func contract() any {
 			{"path": "POST /api/v2/key?down=1|0", "about": "the key of the microphone is pressed, or let go without a word"},
 			{"path": "POST /api/v2/radio?call=", "about": "what was said while the key was down: 16 bit little-endian mono samples at 16 kHz, application/octet-stream; call is a telephone call"},
 			{"path": "POST /api/v2/keep?call=", "about": "the key is still down on that telephone call"},
+			{"path": "POST /api/v2/instructor_voice?session=", "about": "what was said to the instructor while their own key was down, in the same form; it never reaches the radio", "answer": shape(reflect.TypeFor[spokenTo](), nil)},
 			{"path": "POST /api/v2/speak", "about": "the voice for a caption, as 16 kHz samples while they are made", "body": map[string]string{"who": "string", "text": "string"}},
 		},
+		"ask":     map[string]any{"path": "POST /api/v2/ask", "about": "the same in writing", "body": map[string]string{"text": "string"}, "answer": shape(reflect.TypeFor[spokenTo](), nil)},
+		"charts":  "GET /charts/{facility}/{id}, as WebP",
 		"actions": buttons,
 	}
 }

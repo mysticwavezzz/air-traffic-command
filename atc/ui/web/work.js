@@ -10,6 +10,9 @@ import { KEYS, soundSettings } from './settings.js';
 import { events } from './events.js';
 import { panels } from './panels.js';
 import { strips } from './strips.js';
+import { planning } from './planning.js';
+import { Teacher } from './teach.js';
+import { Charts, chartsOf } from './charts.js';
 import { Surface } from './surface.js';
 import { CAB, Cab } from './cab.js';
 import { cabin } from './cabin.js';
@@ -61,11 +64,12 @@ export class Desk {
     this.radio = new Radio(() => this.talking());
     this.build(root);
     this.keys = e => this.key(e);
-    this.ups = e => { if (e.code === 'Space' && this.held === 'key') { e.preventDefault(); this.release(); } };
-    this.drop = () => this.release();
+    this.ups = e => { if (e.code === 'KeyI') this.teacher?.release(); if (e.code === 'Space' && this.held === 'key') { e.preventDefault(); this.release(); } };
+    this.drop = () => { this.release(); this.teacher?.release(); };
     document.addEventListener('keydown', this.keys);
     document.addEventListener('keyup', this.ups);
     window.addEventListener('blur', this.drop);
+    if (!only) chartsOf(app.field.id).then(l => { if (l && !this.gone) { this.local_charts = l; this.update(); } });
     this.listener = () => this.update();
     app.listeners.add(this.listener);
     this.update();
@@ -77,6 +81,7 @@ export class Desk {
     document.removeEventListener('keydown', this.keys);
     document.removeEventListener('keyup', this.ups);
     window.removeEventListener('blur', this.drop);
+    this.teacher?.close(); this.charts?.close();
     this.radio.close();
     this.map?.close(); this.ramp?.close(); this.plan_?.close(); this.scope?.close();
     for (const w of Object.values(this.wins)) w.close();
@@ -223,6 +228,7 @@ export class Desk {
   toMe(cs) { return this.s.handoffs.some(x => x.callsign === cs && x.state === 'offered' && this.here.includes(x.to)); }
   update() {
     if (this.gone || !this.s) return;
+    this.taught();
     const s = this.s, now = new Date(s.now).getTime();
     this.nowMs = now;
     if (this.selected && !this.flight(this.selected) && !this.target(this.selected)) this.selected = null;
@@ -247,6 +253,36 @@ export class Desk {
     for (const el of document.querySelectorAll('[data-since]')) el.textContent = span((now - +el.dataset.since) / 1000);
     if (this.mine && !this.only && app.state.voice?.listens) this.radio.open().catch(() => {});
   }
+  /** The instructor, while there is one, sits beside the display. */
+  taught() {
+    const l = app.state.lesson;
+    if (this.only) return;
+    if (!l) { if (this.teacher) { this.teacher.close(); this.teacher = null; } return; }
+    if (!this.teacher) {
+      this.teacher = new Teacher({ radio: this.radio, view: () => this.scope && this.kind === 'approach' ? this.scope : this.map && !this.cab ? this.map : null, charts: () => this.viewer(), select: cs => this.select(cs), open: p => this.panel(p) });
+      this.el.display.parentElement.append(this.teacher.el);
+      this.el.bar.after(this.teacher.banner);
+    }
+    this.teacher.update();
+  }
+  /** Opens a part of the display that a lesson names. */
+  panel(p) {
+    if (p === 'strips' && this.dockButton) this.showStrips(true);
+    else if (p === 'plan' && this.kind === 'approach') { this.wins.plan.show(true); this.controls(); }
+  }
+  /** The charts, over the display or beside it. */
+  async viewer() {
+    if (this.charts) return this.charts;
+    const l = await chartsOf(app.field.id);
+    if (!l || this.gone) return null;
+    if (!this.charts) {
+      const said = id => { if (app.state.lesson) api('instructor', { do: 'chart', chart: id }).catch(() => {}); };
+      this.charts = new Charts(l, { drawn: m => app.state.lesson ? this.teacher.do('draw', { mark: m }) : note('You can draw on charts during a session with the instructor.'), picked: said });
+      this.el.display.before(this.charts.el);
+    }
+    return this.charts;
+  }
+  async chart(id) { const c = await this.viewer(); if (c) { await c.open(id); if (app.state.lesson) api('instructor', { do: 'chart', chart: c.id }).catch(() => {}); if (this.teacher) { this.teacher.charts = c; this.teacher.mark(); } } }
   /** What a flight waits for from this position. */
   needs(f) {
     if (!this.here.includes(f.owner)) return '';
@@ -269,12 +305,13 @@ export class Desk {
     const t = zulu(s.now, true) + 'Z';
     if (this.el.clock.textContent !== t) this.el.clock.textContent = t;
     this.el.clock.classList.toggle('stopped', !rate);
-    mount(this.el.sim, JSON.stringify([rate, left, Object.values(this.wins).map(w => w.state.open)]), () => [
+    mount(this.el.sim, JSON.stringify([rate, left, !!app.state.lesson, !!this.local_charts, Object.values(this.wins).map(w => w.state.open)]), () => [
       h('div.speed', { role: 'group', 'aria-label': 'Speed of the simulation' }, RATES.map(([r, t, l]) => h('button' + (r === rate ? '.on' : ''), { type: 'button', 'data-key': 'rate' + r, 'aria-pressed': String(r === rate), 'aria-label': l, title: l, onclick: () => attempt(() => api('rate', { rate: r })) }, t))),
       h('button', { type: 'button', 'data-key': 'windows', 'aria-haspopup': 'true', onclick: e => this.windows(e) }, 'View'),
+      this.local_charts ? h('button', { type: 'button', 'data-key': 'charts', title: 'Charts of the airport (H)', onclick: () => this.chart() }, 'Charts') : null,
       h('button', { type: 'button', 'data-key': 'menu', title: 'Positions, telephone, closures and phraseology', onclick: () => this.menu() }, 'Facility'),
       h('button', { type: 'button', 'data-key': 'settings', onclick: () => this.settings() }, 'Settings'),
-      h('button', { type: 'button', 'data-key': 'end', title: left > 0 ? `The shift ends in ${left} minutes` : 'The planned time is over', onclick: () => this.end() }, 'End shift'),
+      h('button', { type: 'button', 'data-key': 'end', title: left > 0 ? `The shift ends in ${left} minutes` : 'The planned time is over', onclick: () => this.end() }, app.state.lesson ? 'End session' : 'End shift'),
     ]);
   }
   /** Where a tab leads: from the Tower Cab to the cab of another position, if it has one. */
@@ -377,6 +414,7 @@ export class Desk {
   }
   press(how) {
     if (!this.mine || !app.state.voice?.listens || this.radio.down) return;
+    this.teacher?.hush(); // the radio comes first
     if (this.line && this.s?.calls.find(c => c.id === this.line)?.state !== 'talking') return; // not on the air; see talking()
     this.held = how;
     this.radio.press(this.line || 0);
@@ -442,6 +480,7 @@ export class Desk {
     });
   }
   async end() {
+    if (this.teacher) return this.teacher.finish();
     const early = this.s.length_s - this.s.elapsed_s > 60;
     if (!await confirmed('End the shift?', early ? 'The planned time is not up. Your positions go to the computer and the shift is assessed as far as it went.' : 'Your positions go to the next controller and the shift is assessed.', 'End the shift')) return;
     note('The shift is being assessed…');
@@ -463,7 +502,8 @@ export class Desk {
   }
   key(e) {
     if (document.querySelector('dialog[open],.popup')) return;
-    const typing = e.target.matches?.('input[type=text],select,textarea');
+    const typing = e.target.matches?.('input[type=text],input[type=search],select,textarea');
+    if (e.code === 'KeyI' && this.teacher && !typing && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) this.teacher.press('key'); return; }
     if (e.code === 'Space' && !typing && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault(); // it is the key, also on a button that has the focus
       if (!e.repeat && !this.only) this.press('key');
@@ -483,9 +523,10 @@ export class Desk {
     if (k === 't') this.wins.captions.show();
     else if (k === 's') { if (this.dockButton || this.cab) this.showStrips(!this.p.strips); else if (this.wins.list) { this.wins.list.show(); this.controls(); } }
     else if (k === 'c' && !this.el.which.hidden && !this.only) location.hash = `#/${this.cab ? 'work' : 'cab'}/${this.id}`;
+    else if (k === 'h' && this.local_charts) { if (this.charts?.shown) this.charts.close_(); else this.chart(); }
     else if (k === 'd' && this.cab) this.wins.look.show();
     else if (k === 'm' && this.scope && this.kind === 'approach') { this.scope.rule(); this.controls(); }
   }
 }
 
-Object.assign(Desk.prototype, events, panels, strips, cabin);
+Object.assign(Desk.prototype, events, panels, strips, planning, cabin);

@@ -3,12 +3,12 @@
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
-//        [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
+//        [academy] [handover] [editing] [teaching] [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
 //
 // All parts run, one after the other, if none is named; "dense" and
 // "frames", which measure drawing, go last. It needs Playwright with Chromium and dist/atc (or
 // ATC_EXE). The parts that talk need a program built with -tags speech and the
-// speech models; "releases", "windows", "cab", "pages", "dense" and "frames" do not. Pictures go to the directory in
+// speech models; "academy", "editing", "teaching", "releases", "windows", "cab", "pages", "dense" and "frames" do not. Pictures go to the directory in
 // ATC_PICTURES, if that is set.
 'use strict';
 const { chromium } = require('playwright');
@@ -125,12 +125,22 @@ async function start(name) {
       await t.click('s' + cs);
     },
     picture: async n => { if (pictures) { if (!await page.isVisible('.win.captions')) await page.keyboard.press('t'); fs.mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: path.join(pictures, `${name}-${n}.png`) }); } },
+    shot: async n => { if (pictures) { fs.mkdirSync(pictures, { recursive: true }); await page.screenshot({ path: path.join(pictures, `${name}-${n}.png`) }); } },
     stop: async () => { await browser.close(); program.kill('SIGINT'); await gone; fs.rmSync(dir, { recursive: true, force: true }); },
   };
   return t;
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// enter makes a save and stays in the office.
+async function enter(t, mode = 'sandbox') {
+  const p = t.page;
+  await p.fill('.start input[type=text]', 'Test');
+  await p.check(`input[value=${mode}]`);
+  await p.click('.start button[type=submit]');
+  await p.waitForSelector('.office-grid nav');
+}
 
 // begin makes a save and starts a practice shift with the forms of the pages.
 async function begin(t, ids, mode = 'sandbox') {
@@ -162,7 +172,182 @@ const report = t => {
   return `${ms.length} calls spoken, ${t.repeats} to be repeated; from letting go to understood: median ${(ms[ms.length >> 1] / 1000).toFixed(1)} s, worst ${(ms.at(-1) / 1000).toFixed(1)} s` + t.misheard.map(m => '\n  repeated: ' + m).join('');
 };
 
+const waits = S => async (what, f, seconds = 40) => { for (const end = Date.now() + seconds * 1000; ;) { const s = await S(), v = s.lesson && f(s.lesson, s); if (v) return v; must(Date.now() < end, `not within ${seconds} s: ${what}`); await sleep(80); } };
+
 const parts = {
+  // The instructor shows clearance delivery; the student takes over at once and
+  // talks to the instructor on a key of its own.
+  async handover(t) {
+    const p = t.page, S = () => t.state(), wait = waits(S);
+    const aside = async words => { const audio = await synthesize(words), n = (await S()).lesson.lines.at(-1)?.n || 0; await p.waitForSelector('[data-key=itt]:not([disabled])', { timeout: 90000 }); await p.keyboard.down('i'); await p.waitForSelector('.itt.down'); await p.evaluate(a => window.atcSay(a), audio); const at = Date.now(); await p.keyboard.up('i'); await wait('an answer to: ' + words, l => l.lines.some(x => x.n > n && x.who === 'instructor')); return Date.now() - at; };
+    await enter(t);
+    await p.evaluate(() => { location.hash = '#/office/courses/del-plan'; });
+    await t.click('go-demonstration');
+    await p.waitForSelector('.controls-banner b', { timeout: 30000 });
+    must(/has the controls/.test(await p.textContent('.controls-banner')), 'it does not say who has the controls');
+    await wait('the instructor does something', (l, s) => s.shift.radio.some(r => r.from === 'RDU_DEL'), 75);
+    await t.shot('demonstration');
+    // The radio is not the student's now.
+    const radio = (await S()).shift.radio.length;
+    await p.waitForSelector('[data-key=ptt]:not([disabled])', { timeout: 90000 });
+    const began = Date.now();
+    await t.click('i-take');
+    await wait('the controls back', l => l.control === 'student', 5);
+    const back = Date.now() - began;
+    must(back < 1500, `the controls came back after ${back} ms`);
+    // The instructor hears a question on the other key, and nothing of it is on the radio.
+    const before = (await S()).shift.radio.filter(r => !r.pilot).length, ms = await aside('what is the readback rule');
+    must((await S()).shift.radio.filter(r => !r.pilot).length === before, 'the question went out on the radio');
+    await t.shot('asked');
+    await t.click('i-end'); await p.click('dialog[open] .main');
+    await p.waitForSelector('.debriefing');
+    must(/helped/.test(await p.textContent('.debriefing .verdict')), 'the debriefing does not say that there was help');
+    return `controls back in ${back} ms; an answer to a spoken question began after ${ms} ms`;
+  },
+  // Guided practice at delivery: a wrong flight plan is corrected in the editor,
+  // the clearance goes by data link, and the student goes back to an earlier
+  // moment and gets a debriefing.
+  async editing(t) {
+    const p = t.page, S = () => t.state(), wait = waits(S);
+    await enter(t);
+    await p.evaluate(() => { location.hash = '#/office/courses/del-chart'; });
+    await t.click('go-guided');
+    await p.waitForSelector('.desk .teacher', { timeout: 30000 });
+    await t.click('i-pause');
+    await wait('it begins', (l, s) => l.mode === 'guided' && s.shift.flights.some(f => f.plan && f.wants), 60);
+    // A plan whose procedure is not the current one is corrected in the editor.
+    const ids = await p.evaluate(async () => (await (await import('/core.js')).api('procedures')).sids.map(s => s.id));
+    const bad = await wait('a plan with an old procedure', (l, s) => s.shift.flights.find(f => f.plan?.rules === 'IFR' && f.plan.sid && !ids.includes(f.plan.sid)), 90);
+    await p.fill('[data-key=fp-find]', bad.cs); await p.press('[data-key=fp-find]', 'Enter');
+    await p.waitForSelector('.fp');
+    const now = ids.find(x => x.replace(/\d$/, '') === bad.plan.sid.replace(/\d$/, ''));
+    must(now, 'no current one like ' + bad.plan.sid);
+    await p.selectOption('[data-key=fp-sid]', now);
+    await p.fill('[data-key=fp-why]', 'current chart');
+    await t.shot('editor');
+    await t.click('fp-amend');
+    await wait('the amendment', (l, s) => s.shift.flights.find(f => f.cs === bad.cs).plan.amended.some(a => a.field === 'sid' && a.to === now && a.why === 'current chart'), 5);
+    must((await p.textContent('.amended')).includes(now), 'the history does not have it');
+    await t.click('fp-chart'); await p.waitForSelector('.chart-view:not([hidden])'); await sleep(500);
+    await t.shot('chart');
+    await t.click('chart-close');
+    if ((await S()).shift.flights.find(f => f.cs === bad.cs).wants) {
+      await t.click('fp-pdc');
+      await wait('the clearance by data link', (l, s) => s.shift.flights.find(f => f.cs === bad.cs)?.plan?.given, 10);
+    }
+    const said = (await S()).lesson.lines.at(-1).n;
+    await t.click('i-hint');
+    await wait('help', l => l.lines.at(-1).n > said, 10);
+    // Back to the beginning: what was done since is done no more.
+    await t.click('i-rewind'); await p.click('.popup button >> nth=-1');
+    await wait('the moment before', (l, s) => s.shift.flights.find(f => f.cs === bad.cs) ? !s.shift.flights.find(f => f.cs === bad.cs).plan?.amended.length : s.shift.elapsed_s < 30, 40);
+    await t.shot('rewound');
+    await t.click('i-end'); await p.click('dialog[open] .main');
+    await p.waitForSelector('.debriefing .timeline, .debriefing .none');
+    await p.fill('[data-key=discuss]', 'what should I practice'); await p.press('[data-key=discuss]', 'Enter');
+    await p.waitForSelector('.answers .asked');
+    await t.shot('debriefing');
+    return `${bad.cs}: ${bad.plan.sid} became ${now}`;
+  },
+  // What is pointed out on the maps, at ground and on the radar.
+  async teaching(t) {
+    const p = t.page, S = () => t.state();
+    await enter(t);
+    const seen = [];
+    for (const [id, layer] of [['gnd-taxi', 'map'], ['dep-basics', 'screen'], ['app-final', 'chart']]) {
+      await p.evaluate(id => { location.hash = '#/office/courses/' + id; }, id);
+      await t.click('go-classroom');
+      await p.waitForSelector('.desk .teacher', { timeout: 30000 });
+      let n = 0;
+      for (let i = 0; i < 12; i++) {
+        const l = (await S()).lesson;
+        if (l.marks.some(m => m.layer === layer)) { n++; await sleep(500); await t.shot(id + '-' + l.step); }
+        if (l.step >= l.steps) break;
+        await t.click('i-next');
+        for (let k = 0; k < 50 && (await S()).lesson.step === l.step; k++) await sleep(50);
+      }
+      must(n, 'nothing is pointed out in ' + id);
+      seen.push(`${id} ${n}`);
+      await t.click('i-end'); await p.waitForSelector('.office-grid .reading');
+    }
+    return 'steps with marks: ' + seen.join(', ');
+  },
+  // The academy without a position: a lesson in the classroom with its chart,
+  // questions, an examination, notes, and what is kept.
+  async academy(t) {
+    const p = t.page, lesson = () => t.state().then(s => s.lesson), wait = async (what, f, seconds = 20) => { for (const end = Date.now() + seconds * 1000; ;) { const l = await lesson(), v = f(l); if (v) return v; must(Date.now() < end, `not within ${seconds} s: ${what}; ` + JSON.stringify(l && { step: l.step, rev: l.revision, desk: l.desk, asked: l.asked })); await sleep(80); } };
+    await enter(t);
+    await p.click('[data-key=academy]');
+    await p.waitForSelector('[data-key=next-session]');
+    await t.shot('overview');
+    await p.click('[data-key=subcourses]');
+    await p.click('[data-key="#/office/courses/s1"]'); await p.click('[data-key="#/office/courses/del-chart"]');
+    await p.waitForSelector('[data-key=go-classroom]');
+    await t.shot('module');
+    await t.click('go-classroom');
+    await p.waitForSelector('.desk .teacher', { timeout: 30000 });
+    // Every step is shown before it is said, and questions stop the lesson.
+    let charts = 0, marks = 0, asked = 0, seen = new Set();
+    for (let i = 0; i < 60; i++) {
+      const l = await lesson();
+      if (l.step >= l.steps && !l.asked) break;
+      await wait('the page says it is shown', x => x.saying && x.lines.length);
+      if (l.desk.chart) { charts++; await p.waitForSelector('.chart-view:not([hidden]) canvas'); }
+      if (l.marks.some(m => m.layer === 'chart') && !seen.has(l.step)) { seen.add(l.step); marks++; await sleep(300); await t.shot('chart-' + l.step); }
+      if (l.asked) {
+        asked++;
+        const was = l.revision;
+        await p.click('[data-key=opt0]');
+        await wait('an answer to the answer', x => x.revision !== was || x.lines.length !== l.lines.length);
+      }
+      const at = (await lesson()).step;
+      if (!(await lesson()).asked) { await t.click('i-next'); await wait('the next step', x => x.step !== at || x.asked || x.step >= x.steps); }
+    }
+    must(charts && marks, `no chart (${charts}) or nothing pointed out on one (${marks})`);
+    const l = await lesson();
+    must(l.step === l.steps, `the lesson stops at ${l.step} of ${l.steps}`);
+    // Annotations of one's own, and a note with them.
+    await t.click('chart-draw');
+    const b = await p.locator('.sheet .pen').boundingBox();
+    await p.mouse.move(b.x + 100, b.y + 100); await p.mouse.down(); await p.mouse.move(b.x + 180, b.y + 160, { steps: 8 }); await p.mouse.up();
+    await wait('the stroke of the student', x => x.marks.some(m => m.by === 'student' && m.layer === 'chart' && m.points.length >= 4));
+    await t.click('chart-draw');
+    await t.click('i-note'); await p.fill('[data-key=note-text]', 'Read the transition route first'); await t.click('note-keep');
+    // Typed questions are answered from the rules, without a language model.
+    await p.fill('[data-key=i-words]', 'what is the rule about readback'); await t.click('i-send');
+    await wait('an answer', x => x.lines.at(-1).who === 'instructor' && x.lines.some(y => y.who === 'student'));
+    await t.shot('classroom-end');
+    await t.click('i-done');
+    await p.waitForSelector('.reading .button.main');
+    await p.click('.reading .button.main');
+    await p.waitForSelector('[data-key=quiz-in]');
+    for (const f of await p.locator('.quiz fieldset').all()) await f.locator('input').first().check();
+    await t.click('quiz-in');
+    await p.waitForSelector('.quiz .card');
+    // The examination: no help, no answers, and the result at the end.
+    await p.click('[data-key="#/office/courses/obs"]'); await p.click('.inside [data-key^="#/office/courses/"]:last-child');
+    await t.shot('exam-page');
+    await t.click('take');
+    await p.waitForSelector('.exam');
+    const x = await lesson();
+    must(x.mode === 'exam' && x.paper.questions.length === x.paper.of && !JSON.stringify(x.paper).includes('"right"'), 'the paper is not complete, or tells the answers');
+    must(!await p.isVisible('[data-key=i-hint]') && !await p.isVisible('[data-key=i-give]'), 'help is offered in an examination');
+    await t.shot('exam');
+    for (const f of await p.locator('.exam fieldset').all()) await f.locator('input').first().check();
+    await t.click('hand-in');
+    await p.waitForSelector('.next h2');
+    must(/Passed|Not passed/.test(await p.textContent('.next h2')), 'there is no result');
+    await t.shot('result');
+    await p.click('[data-key=subnotebook]');
+    await p.waitForSelector('.notes-list li');
+    must((await p.textContent('.notes-list')).includes('transition route'), 'the note is gone');
+    await t.shot('notes');
+    await p.click('[data-key=sublibrary2]'); await p.waitForSelector('.chart-page canvas'); await sleep(500);
+    await p.selectOption('[data-key=chart-pick]', { index: 4 }); await sleep(500);
+    await t.shot('charts');
+    must(!t.errors.length, t.errors.join('\n'));
+    return `${asked} questions, ${charts} steps with a chart`;
+  },
   async delivery(t) {
     await begin(t, ['RIC_DEL']);
     await t.click('rate8');

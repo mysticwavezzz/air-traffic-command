@@ -11,7 +11,8 @@ export const strips = {
     const notes = this.p.notes ||= {}, bays = this.bays().map(b => ({ ...b, list: this.sorted(b) }));
     const key = f => [f.cs, f.rwy, f.route, f.sq, f.alt, f.stand, f.slot, f.no_gate, f.wants, f.wants_at, f.landing, f.phase, f.ground, f.miles && Math.round(f.miles * 2), f.taxi, f.grants, f.awaits, f.holds, f.confirmed, f.cleared, f.pending, f.lost, f.readback, notes[f.cs]];
     if (this.editing) return; // somebody writes on a strip
-    if (this.kind === 'delivery') this.detail();
+    const typed = this.el.detail.contains(document.activeElement) && document.activeElement.dataset.key, at = typed && document.activeElement.selectionStart;
+    if (this.kind === 'delivery') { this.detail(); if (typed && document.activeElement.dataset?.key !== typed) { const e = this.el.detail.querySelector(`[data-key="${typed}"]`); e?.focus({ preventScroll: true }); try { if (at != null) e.setSelectionRange(at, at); } catch { /* it has no text */ } } }
     mount(this.el.rack, JSON.stringify([bays.map(b => [b.name, b.list.map(key)]), this.selected]), () => bays.map(b => h('section.bay' + (b.list.length ? '' : '.none'), { 'aria-label': b.name, ondragover: e => { if (this.carried) e.preventDefault(); }, ondrop: e => this.dropped(e, b) },
       h('h2', b.name, h('span', b.list.length || '')), h('div.strips', b.list.length ? b.list.map(f => this.strip(f, b)) : this.kind === 'delivery' ? h('p', b.none) : null))));
   },
@@ -81,7 +82,7 @@ export const strips = {
     if (del) return h(kind, frame, id,
       h('span.col', h('b', f.sq || '----'), h('small' + (f.slot ? '.edct' : ''), f.slot ? 'E' + zulu(f.slot).replace(':', '') : f.ready ? 'P' + zulu(f.ready).replace(':', '') : 'P----'), h('small', alts[1])),
       h('span.col', h('b', bare(f.from) || bare(app.field.id)), h('small', 'RWY'), h('small', f.rwy || '--')),
-      h('span.way', h('b', f.route?.startsWith(f.sid || ' ') ? f.route : [f.sid, f.route].filter(Boolean).join(' ') || 'DIRECT'), h('b.to', bare(f.to))), boxes(6), state);
+      h('span.way', h('b', f.plan ? [f.plan.sid, f.plan.route].filter(Boolean).join(' ') || 'DIRECT' : f.route?.startsWith(f.sid || ' ') ? f.route : [f.sid, f.route].filter(Boolean).join(' ') || 'DIRECT'), h('b.to', bare(f.to))), boxes(6), state);
     return h(kind, frame, id,
       h('span', h('b', f.dep ? f.sq || '----' : bare(f.from)), h('small', f.dep ? alts.join('/') : 'from')),
       h('span', h('b', f.dep ? bare(f.to) : stand(f.stand) || '–'), f.slot && f.dep ? h('small.edct', { title: 'It may take off from five minutes before until five minutes after this time' }, 'EDCT ' + zulu(f.slot).replace(':', '')) : h('small', f.dep ? f.sid || f.exit || 'direct' : f.no_gate ? 'occupied' : 'stand')),
@@ -92,10 +93,11 @@ export const strips = {
    *  are told apart. */
   detail() {
     const s = this.s, f = this.selected && this.flight(this.selected), b = this.brief_(), dep = s.positions.find(p => p.kind === 'approach'), gnd = s.positions.find(p => p.kind === 'ground');
-    mount(this.el.detail, JSON.stringify([f && [f.cs, f.cleared, f.confirmed, f.wants, f.readback, f.told, f.owner, f.ground, f.lost, f.sq, f.alt], b, s.weather.metar, s.atis?.letter, dep?.freq, gnd?.freq]), () => {
+    mount(this.el.detail, JSON.stringify([f && [f.cs, f.cleared, f.confirmed, f.wants, f.readback, f.told, f.owner, f.ground, f.lost, f.sq, f.alt], b, s.weather.metar, s.atis?.letter, dep?.freq, gnd?.freq, f?.plan, f?.plan && (this.drafts(f.cs).rules || ''), this.mine]), () => {
       const line = (k, v, sub, hot) => h('div' + (hot ? '.hot' : ''), h('dt', k), h('dd', v || 'unknown', sub ? h('small', sub) : null));
-      const field = [h('h3', 'Field'), h('dl', b.atis ? line('Information', b.atis) : null, line('Runway', b.use || 'none'), line('Wind', b.wind), line('Altimeter', b.qnh)), h('p.metar', s.weather.fallback ? 'No report for this time.' : s.weather.metar)];
-      if (!f) return [h('div.empty', h('b', 'No strip selected'), h('p', 'Select a strip to see its flight plan and what its clearance says.')), field];
+      const find = s.flights.some(f => f.plan) ? this.finder() : null, field = [h('h3', 'Field'), h('dl', b.atis ? line('Information', b.atis) : null, line('Runway', b.use || 'none'), line('Wind', b.wind), line('Altimeter', b.qnh)), h('p.metar', s.weather.fallback ? app.state.lesson ? 'Calm and clear, for this exercise.' : 'No report for this time.' : s.weather.metar)];
+      if (!f) return [find, h('div.empty', h('b', 'No strip selected'), h('p', 'Select a strip to see its flight plan and what its clearance says.')), field];
+      if (f.plan) return [find, this.editor(f, line, field)];
       const given = f.cleared, at = f.confirmed || f.owner && this.kindOf(f.owner) !== 'delivery' ? 4 : f.cleared ? 3 : f.wants ? 2 : 1;
       return [h('header', h('h2', f.cs), h('span', `“${f.said}”`)), h('p.type', `${f.type}${f.cwt ? ', category ' + f.cwt : ''}${f.stand ? ' · ' + f.stand : ''}`),
         h('ol.steps', ['Filed', 'Requested', 'Cleared', 'Confirmed'].map((t, i) => h('li' + (i + 1 < at || at === 4 ? '.done' : i + 1 === at ? '.now' : ''), t))),

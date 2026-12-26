@@ -65,6 +65,8 @@ func main() {
 	saves := flag.String("saves", filepath.Join(dir, "AirTrafficCommand", "saves.db"), "the file of saves")
 	llmURL := flag.String("llm", "", "chat completions address of a language model on this computer; off if empty")
 	llmModel := flag.String("llm-model", "local", "its name")
+	llmTimeout := flag.Duration("llm-timeout", 10*time.Second, "how long to wait for its answer before the scripted one is used")
+	llmCloud := flag.Bool("llm-cloud", false, "allow -llm to be an https address that is not on this computer; what you ask the instructor and what is on the screen then goes there. A key is read from ATC_LLM_KEY")
 	port := flag.Int("port", 0, "for the displays; any free one if 0")
 	browser := flag.Bool("browser", true, "open the displays in the browser")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage); flag.PrintDefaults() }
@@ -76,13 +78,13 @@ func main() {
 	show := func(env *game.Env, st *store.Store, logs string) error {
 		return display(env, st, logs, *port, *browser)
 	}
-	if err := run(*saves, *llmURL, *llmModel, args, show); err != nil {
+	if err := run(*saves, llm.Config{Enabled: *llmURL != "", URL: *llmURL, Model: *llmModel, Timeout: *llmTimeout, Cloud: *llmCloud, Key: os.Getenv("ATC_LLM_KEY")}, args, show); err != nil {
 		fmt.Fprintln(os.Stderr, "atc:", err)
 		os.Exit(1)
 	}
 }
 
-func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *store.Store, string) error) error {
+func run(saves string, model llm.Config, args []string, show func(*game.Env, *store.Store, string) error) error {
 	if _, err := util.FindResources(); err != nil {
 		return err
 	}
@@ -98,7 +100,7 @@ func run(saves, llmURL, llmModel string, args []string, show func(*game.Env, *st
 	if err != nil {
 		return err
 	}
-	if env.LLM, err = llm.New(llm.Config{Enabled: llmURL != "", URL: llmURL, Model: llmModel}); err != nil {
+	if env.LLM, err = llm.New(model); err != nil {
 		return err
 	}
 	switch args[0] {

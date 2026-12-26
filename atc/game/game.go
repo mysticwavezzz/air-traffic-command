@@ -277,6 +277,7 @@ func Create(e *Env, st *store.Store, o Options) (*Game, error) {
 	now := e.Clock().UTC()
 	g := &Game{Env: e, St: st, Save: store.Save{ID: o.ID, Name: o.Name, Mode: string(o.Mode), Created: now, Updated: now, App: App},
 		Settings: Settings{Cap: world.DefaultCap, ErrorRate: 1, Seed: o.Seed, Rules: policy.RuleSet}, Profile: p, World: w, Academy: academy.NewRecord()}
+	g.Academy.Free = o.Mode == policy.Sandbox
 	if ms := w.Mentors("ground"); len(ms) > 0 && o.Mode != policy.Sandbox {
 		first := lessonTitle("orientation")
 		if p.Academy {
@@ -348,6 +349,7 @@ func Open(e *Env, st *store.Store, id string) (*Game, error) {
 		return nil, err
 	}
 	g.Academy.Fix()
+	g.Academy.Free = g.Profile.Mode == policy.Sandbox
 	g.migrate()
 	l := &live{}
 	switch err := st.Read(id, "live", "", l); {

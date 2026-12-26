@@ -54,6 +54,14 @@ export class Scope extends View {
   zoomed() { this.p.range = this.miles(); this.o.changed?.(); }
   miles() { return Math.min(this.w, this.h) / 2 / this.scale; }
   setRange(nm) { this.scale = Math.min(this.w, this.h) / 2 / nm; this.dirty = true; this.zoomed(); }
+  /** Where something of a lesson is on the screen. */
+  teach(m) {
+    if (m.callsign) { const a = this.at.get(m.callsign); return a ? [this.px(...this.place(a, performance.now()))] : null; }
+    const at = (lat, lon) => this.px(...this.xy(lat, lon));
+    return m.points?.length ? Array.from({ length: m.points.length / 2 }, (_, i) => at(m.points[2 * i + 1], m.points[2 * i])) : [at(m.lat, m.lon)];
+  }
+  /** The place under a point of the screen, as longitude and latitude. */
+  ground(p) { const [x, y] = this.un(...p); return [this.chart.lon + x / this.kx, this.chart.lat + y / 60]; }
   xy(lat, lon) { return [(lon - this.chart.lon) * this.kx, (lat - this.chart.lat) * 60]; }
   setMap(id, lines) {
     if (!lines) this.maps.delete(id);
