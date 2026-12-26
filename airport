@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Registers airports: ./airport register KCHO   (see docs/HAIKU_AIRPORT_GUIDE.md)
+set -e
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cache="${ATC_AIRPORT_CACHE:-$HOME/.cache/atc-airport}"
+venv="${ATC_AIRPORT_VENV:-$cache/venv}"
+want="$(cat "$root/tools/airport/requirements.txt")"
+if [ "$(cat "$venv/ready" 2>/dev/null)" != "$want" ]; then
+  echo "Setting up Python packages (only the first time)"
+  mkdir -p "$cache"
+  python3 -m venv "$venv"
+  "$venv/bin/pip" -q --disable-pip-version-check install -r "$root/tools/airport/requirements.txt"
+  printf '%s' "$want" > "$venv/ready"
+fi
+command -v go >/dev/null || { echo "Go is needed to check airports (go.dev/dl)."; exit 3; }
+cd "$root"
+PYTHONPATH="$root/tools" exec "$venv/bin/python" -m airport "$@"

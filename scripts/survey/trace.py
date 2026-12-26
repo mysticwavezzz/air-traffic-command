@@ -88,7 +88,7 @@ def thin(p, tol=.4):
 
 class Paint:
     def __init__(self, at, airport):
-        self.v = self.thin(np.asarray(Image.open(f'{at}/{airport}_l.png')).astype(np.float32))
+        self.v = np.load(f'{at}/{airport}_t.npy') if os.path.exists(f'{at}/{airport}_t.npy') else self.thin(np.asarray(Image.open(f'{at}/{airport}_l.png')).astype(np.float32))
         self.at = json.load(open(f'{at}/{airport}.pos'))
 
     @staticmethod

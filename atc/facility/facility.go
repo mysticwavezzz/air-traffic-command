@@ -68,6 +68,9 @@ type Node struct {
 	Lon   float64 `json:"lon,omitempty"`
 	Label string  `json:"label,omitempty"`
 	Area  string  `json:"area,omitempty"` // parking only: which ramp it is on
+	// Span is the widest wing, in feet, that a stand has a way in and out for,
+	// if that is less than the room on it.
+	Span float64 `json:"span,omitempty"`
 
 	// Basis is where its place is from. It follows from the kind.
 	Basis Verification `json:"basis,omitempty"`
@@ -214,6 +217,9 @@ type Facility struct {
 	adj           map[string][]Arc
 	paving, walls []shape
 	corners       *sync.Map // see corner.go
+	remaining     *sync.Map // see Remaining
+	// NoWay is for package ground: the ways that were looked for in vain.
+	NoWay *sync.Map `json:"-"`
 }
 
 type HotSpot struct {
@@ -399,7 +405,8 @@ func (f *Facility) basis() {
 
 func (f *Facility) index() {
 	f.basis()
-	f.paving, f.walls, f.corners = nil, nil, &sync.Map{}
+	f.paving, f.walls, f.corners, f.remaining = nil, nil, &sync.Map{}, &sync.Map{}
+	f.NoWay = &sync.Map{}
 	for _, r := range f.Pavement {
 		f.paving = append(f.paving, f.outline(r))
 	}

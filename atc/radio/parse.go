@@ -87,7 +87,7 @@ func Parse(s string, ctx Context) Result {
 		heard = 1
 	}
 	s = TidyFor(s, ctx.Stations)
-	ws := words(s)
+	ws := lettered(words(s), ctx.Taxiways)
 	if len(ws) > 3 && (ws[0].text == "good" && slices.Contains([]string{"morning", "afternoon", "evening", "day"}, ws[1].text) || ws[0].text == "hello") {
 		if ws = ws[1:]; slices.Contains([]string{"morning", "afternoon", "evening", "day"}, ws[0].text) {
 			ws = ws[1:]
@@ -381,10 +381,45 @@ func (p *parser) runwayID() (string, bool) {
 	return n, true
 }
 
+// lettered splits a taxiway of two letters that is written, "SG14", into them.
+func lettered(ws []word, taxiways []string) []word {
+	for i := 0; i < len(ws); i++ {
+		w := strings.ToUpper(ws[i].text)
+		if len(w) != 2 || ws[i].digit || ws[i].letter != "" || !slices.ContainsFunc(taxiways, func(t string) bool {
+			return strings.HasPrefix(t, w) && strings.Trim(t[2:], "0123456789") == ""
+		}) {
+			continue
+		}
+		ws = slices.Replace(ws, i, i+1, word{text: strings.ToLower(w[:1]), letter: w[:1]}, word{text: strings.ToLower(w[1:]), letter: w[1:]})
+		i++
+	}
+	return ws
+}
+
 // taxiway reads one taxiway name, preferring the longest that exists.
 func (p *parser) taxiway() string {
 	if p.i >= len(p.ws) || p.ws[p.i].letter == "" {
 		return ""
+	}
+	// Some airports have names of two letters, such as SG14 at Atlanta. Where
+	// one fits, it is taken before the letters by themselves.
+	if p.i+1 < len(p.ws) && p.ws[p.i+1].letter != "" {
+		name, end := p.ws[p.i].letter+p.ws[p.i+1].letter, p.i+2
+		best, bestEnd := "", 0
+		for digits := 0; ; digits++ {
+			if slices.Contains(p.ctx.Taxiways, name) {
+				best, bestEnd = name, end
+			}
+			if digits == 2 || end >= len(p.ws) || !p.ws[end].digit {
+				break
+			}
+			name += p.ws[end].text
+			end++
+		}
+		if best != "" && end == bestEnd {
+			p.i = end
+			return best
+		}
 	}
 	name, end, best, bestEnd := p.ws[p.i].letter, p.i+1, "", 0
 	if slices.Contains(p.ctx.Taxiways, name) {

@@ -186,12 +186,33 @@ func (s *Sim) SurfaceAssignRunway(airport av.ICAOAirportCode, callsign av.ADSBCa
 			}
 			ap := s.State.Airports[airport]
 			routes := av.ExitRoutesForAircraft(db.Lookups{}, ap.DepartureRoutes[runway], ac.AircraftType)
-			route, ok := routes[ac.Exit]
+			exit := ac.Exit
+			route, ok := routes[exit]
 			if !ok {
-				return fmt.Errorf("runway %s has no route to %s", runway, ac.Exit)
+				// The scenario may have an exit for each runway: the same fix
+				// and destination, for the same airline if there is one.
+				best := -1
+				for i, d := range ap.Departures {
+					r, ok := routes[d.Exit]
+					if !ok || d.Destination != ac.ArrivalAirport || d.Exit.Base() != ac.Exit.Base() {
+						continue
+					}
+					flies := slices.ContainsFunc(d.Airlines, func(al av.DepartureAirline) bool {
+						return strings.HasPrefix(string(ac.ADSBCallsign), al.ICAO)
+					})
+					if best == -1 || flies {
+						best, exit, route = i, d.Exit, r
+					}
+					if flies {
+						break
+					}
+				}
+				if best == -1 {
+					return fmt.Errorf("runway %s has no route to %s", runway, ac.Exit)
+				}
 			}
 			j := slices.IndexFunc(ap.Departures, func(d av.Departure) bool {
-				return d.Exit == ac.Exit && d.Destination == ac.ArrivalAirport
+				return d.Exit == exit && d.Destination == ac.ArrivalAirport
 			})
 			if j == -1 {
 				return fmt.Errorf("no departure from %s to %s over %s", airport, ac.ArrivalAirport, ac.Exit)

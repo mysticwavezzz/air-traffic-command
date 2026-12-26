@@ -7046,3 +7046,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Airports made with the registration tool
+
+`./airport register` fetches data that is not part of this repository or of the
+program, and writes what it makes from it into `airports/`, which is not part
+of either. Whoever passes on such an airport has to show
+**"© OpenStreetMap contributors"** and keep it under the Open Database License
+1.0 (https://opendatacommons.org/licenses/odbl/1-0/), because its taxiways,
+gates and buildings come from OpenStreetMap by way of Overture Maps. The FAA's
+data and the NAIP photographs are works of the US Government, in the public
+domain. The tool's Python packages (`tools/airport/requirements.txt`) are
+installed on the machine that runs it and are not passed on.

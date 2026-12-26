@@ -344,7 +344,10 @@ func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int,
 	wave := time.Duration(34+r.IntN(14)) * time.Minute // from one busy time to the next
 	// next draws the time to the next flight. phase puts the departures after
 	// the arrivals that they came in as.
-	flights := func(from time.Time, phase float64, add func(time.Time)) {
+	flights := func(from time.Time, phase float64, rs []viceair.Route, add func(time.Time)) {
+		if len(rs) == 0 {
+			return // the scenario has none
+		}
 		for at := from; ; {
 			busy := 1 + 0.55*math.Sin(2*math.Pi*(float64(at.Sub(start))/float64(wave)-phase))
 			if even {
@@ -360,8 +363,8 @@ func steady(c *viceair.Catalog, start time.Time, length time.Duration, rate int,
 		}
 	}
 	first := r.Float64()
-	flights(start.Add(-viceair.Warmup), first, func(at time.Time) { t.Arrivals = append(t.Arrivals, one(c.Arrivals, at)) })
-	flights(start.Add(-15*time.Minute), first+0.35, func(at time.Time) { t.Departures = append(t.Departures, one(c.Departures, at)) })
+	flights(start.Add(-viceair.Warmup), first, c.Arrivals, func(at time.Time) { t.Arrivals = append(t.Arrivals, one(c.Arrivals, at)) })
+	flights(start.Add(-15*time.Minute), first+0.35, c.Departures, func(at time.Time) { t.Departures = append(t.Departures, one(c.Departures, at)) })
 	slices.SortStableFunc(t.Arrivals, func(a, b viceair.Flight) int { return cmp.Compare(a.At.Unix(), b.At.Unix()) })
 	return t
 }

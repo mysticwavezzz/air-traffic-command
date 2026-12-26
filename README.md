@@ -132,6 +132,15 @@ All saves are in one SQLite file, by default in your configuration directory und
 looks for damage, `atc export ID FILE` and `atc import FILE` move a save. A save from a newer version is refused, and an older one is converted after a copy
 has been made.
 
+## Adding an airport
+
+    ./airport register KCHO
+
+makes an airport from its identifier alone, checks it, repairs it, plays every
+position and writes a report. It stays apart from the airports of the game.
+[The short guide](docs/HAIKU_AIRPORT_GUIDE.md) ·
+[how it works, sources and limits](docs/AIRPORT_TOOL.md)
+
 ## For developers
 
 A frontend talks to the interface in [docs/API.md](docs/API.md); `atc/ui` serves it and the present displays, and `atc/console` is a small example of another one. The look of the displays is in the

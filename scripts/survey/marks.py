@@ -58,7 +58,7 @@ def strands(sk):
 
 def main(airport, at):
     T, C = load('trace.py'), load('turns.py')
-    src = os.path.join(here, '..', '..', 'resources', 'atc', 'sources', airport)
+    src = os.path.join(os.environ.get('ATC_SURVEY') or os.path.join(here, '..', '..', 'resources', 'atc', 'sources'), airport)
     f = json.load(open(src + '_survey.json'))
     paint = T['Paint'](at, airport)
     im, pos = paint.v, paint.at
@@ -172,7 +172,7 @@ def main(airport, at):
         marks.append({'purpose': 'edge', 'line': [[round(float(x), 1), round(float(y), 1)] for x, y in T['thin'](g, .7)]})
         feet += 8 * len(g)
     print(airport, len(marks), 'edge lines,', round(feet), 'feet')
-    for row in open(src + '_ground.txt'):
+    for row in open(src + '_ground.txt') if os.path.exists(src + '_ground.txt') else []:
         w = row.split('#')[0].split()
         if not w or w[0] != 'mark': continue
         if w[1] == 'closed':  # a yellow cross

@@ -49,10 +49,13 @@ def away(p, l):
 
 
 def main(airport, at):
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'resources', 'atc', 'sources', airport + '_survey.json')
+    root = os.environ.get('ATC_SURVEY') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'resources', 'atc', 'sources')
+    src = os.path.join(root, airport + '_survey.json')
     f = json.load(open(src))
-    img = np.asarray(Image.open(f'{at}/{airport}_l.png')).astype(np.float32)
-    img = white_tophat(img, footprint=np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2)  # only narrow lines, as in trace.py
+    if os.path.exists(f'{at}/{airport}_t.npy'): img = np.load(f'{at}/{airport}_t.npy')  # somebody did it already
+    else:
+        img = np.asarray(Image.open(f'{at}/{airport}_l.png')).astype(np.float32)
+        img = white_tophat(img, footprint=np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2)  # only narrow lines, as in trace.py
     pos = json.load(open(f'{at}/{airport}.pos'))
 
     def paint(p):

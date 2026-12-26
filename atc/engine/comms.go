@@ -966,8 +966,7 @@ func (s *Session) holdingFor(a *ground.Aircraft) string {
 	if a.Leg+1 >= len(a.Path) {
 		return ""
 	}
-	to := a.Path[a.Leg+1]
-	r := ground.RunwayAt(s.F, to)
+	r := ground.Ahead(s.F, a.Path[a.Leg], a.Path[a.Leg+1])
 	if r == nil {
 		return ""
 	}

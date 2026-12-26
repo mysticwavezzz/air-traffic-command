@@ -24,6 +24,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -31,6 +33,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/game"
 	"github.com/mmp/vice/atc/store"
 	"github.com/mmp/vice/resources/atc/imagery"
@@ -266,6 +269,10 @@ func (s *Server) Handler() http.Handler {
 		}
 		if strings.HasSuffix(r.URL.Path, ".webp") {
 			w.Header().Set("Cache-Control", "private, max-age=86400") // they are part of the program
+		}
+		if dir := facility.Extra(r.PathValue("at")); dir != "" {
+			http.StripPrefix("/imagery/"+r.PathValue("at")+"/", http.FileServerFS(os.DirFS(filepath.Join(dir, "imagery")))).ServeHTTP(w, r)
+			return
 		}
 		photos.ServeHTTP(w, r)
 	})

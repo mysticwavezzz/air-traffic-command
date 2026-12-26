@@ -376,6 +376,13 @@ func (a *Air) target(ac *sim.Aircraft) engine.Target {
 }
 
 func (a *Air) Launch(callsign string, lat, lon float64) (bool, error) {
+	// Where the scenario has approach release each departure of a smaller
+	// airport, that is done with the takeoff clearance: the towers and the
+	// approach control of the game agree about releases themselves (see
+	// engine/release.go).
+	if ac := a.Sim.Aircraft[av.ADSBCallsign(callsign)]; ac != nil && ac.HoldForRelease {
+		ac.Instructions.Release.Released = true
+	}
 	return true, a.Sim.SurfaceLaunch(a.airport, av.ADSBCallsign(callsign), &vmath.Point2LL{float32(lon), float32(lat)})
 }
 

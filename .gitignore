@@ -75,3 +75,6 @@ __pycache__/
 /resources/models/*/voices-atc-*.bin
 /resources/models/pocket-tts-*
 __pycache__/
+
+# Registered airports are kept apart from the game (tools/airport)
+/airports/

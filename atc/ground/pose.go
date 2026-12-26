@@ -311,12 +311,18 @@ func fits(a, b string, dist float64) bool {
 	return dist >= (classOf(a).span+classOf(b).span)/2+8
 }
 
+// either reports whether two gates are for one jet at a time: so close to each
+// other that not even small ones have room on both.
+func either(a, b *facility.Node) bool {
+	return a.Area != "ga" && b.Area != "ga" && !fits("CRJ9", "CRJ9", a.P.Dist(b.P))
+}
+
 // Fits reports whether an aircraft of a type has room on a stand beside those
 // on the stands around it, and beside the building.
 func (s *Surface) Fits(stand, typ string) bool {
 	n := s.F.Node(stand)
 	c := classOf(typ)
-	if s.F.Built(n.P, c.span/2) && !s.F.Built(n.P, 45) {
+	if n.Span > 0 && c.span > n.Span || s.F.Built(n.P, c.span/2) && !s.F.Built(n.P, 45) {
 		return false
 	}
 	return !slices.ContainsFunc(s.All(), func(o *Aircraft) bool {
@@ -642,7 +648,7 @@ func (s *Surface) room(a *Aircraft, tow []facility.Point) bool {
 			if n.Area == "ga" {
 				beside = 20
 			}
-			return n.ID != a.Stand && n.P.Dist(p) < c.span/2+beside
+			return n.ID != a.Stand && n.P.Dist(p) < c.span/2+beside && !either(s.F.Node(a.Stand), n)
 		}) {
 			return false
 		}

@@ -59,8 +59,17 @@ func (a *Air) catalog() *Catalog {
 		return ts
 	}
 	runways := a.Sim.SurfaceDepartureRunways(a.airport)
+	// Some scenarios have an exit for each runway ("BLZZR.J.33L"): the same
+	// fix by another way. What leaves from one runway then can leave from
+	// others too, see SurfaceAssignRunway.
+	perRunway := func(d av.Departure) bool {
+		if strings.Count(string(d.Exit), ".") < 2 {
+			return false
+		}
+		return slices.ContainsFunc(runways, func(r av.RunwayID) bool { _, ok := a.ap.DepartureRoutes[r][d.Exit]; return ok })
+	}
 	for i, d := range a.ap.Departures {
-		if slices.ContainsFunc(util.SortedMapKeys(a.Sim.State.LaunchConfig.DepartureRates[a.airport]), func(r av.RunwayID) bool {
+		if !perRunway(d) && slices.ContainsFunc(util.SortedMapKeys(a.Sim.State.LaunchConfig.DepartureRates[a.airport]), func(r av.RunwayID) bool {
 			_, ok := a.ap.DepartureRoutes[r][d.Exit]
 			return !ok
 		}) && len(runways) > 0 {
@@ -72,8 +81,17 @@ func (a *Air) catalog() *Catalog {
 			}
 		}
 	}
+	// In some every rate is zero until somebody sets it: then all that the
+	// scenario lists for the airport is flown.
+	unset := true
+	for _, rates := range a.Sim.State.LaunchConfig.InboundFlowRates {
+		unset = unset && rates[a.cfg.Airport] <= 0
+	}
 	for _, group := range util.SortedMapKeys(a.Sim.State.LaunchConfig.InboundFlowRates) {
-		if a.Sim.State.LaunchConfig.InboundFlowRates[group][a.cfg.Airport] <= 0 {
+		if _, ok := a.Sim.State.LaunchConfig.InboundFlowRates[group][a.cfg.Airport]; unset && !ok {
+			continue
+		}
+		if !unset && a.Sim.State.LaunchConfig.InboundFlowRates[group][a.cfg.Airport] <= 0 {
 			continue
 		}
 		for i, arr := range a.Sim.State.InboundFlows[group].Arrivals {
@@ -106,7 +124,8 @@ func (a *Air) schedule(t Traffic) (sim.FlightSchedule, error) {
 		}
 		d := sim.ScheduledDeparture{ScheduledFlight: sf, DepartureIndex: f.Route.index}
 		for _, r := range util.SortedMapKeys(rates) {
-			if len(av.ExitRoutesForAircraft(db.Lookups{}, a.ap.DepartureRoutes[r], f.Type)) > 0 {
+			routes := av.ExitRoutesForAircraft(db.Lookups{}, a.ap.DepartureRoutes[r], f.Type)
+			if _, ok := routes[av.ExitID(f.Route.Exit)]; ok || len(routes) > 0 && strings.Count(f.Route.Exit, ".") < 2 {
 				d.Runway, d.Category = r, util.SortedMapKeys(rates[r])[0]
 				break
 			}

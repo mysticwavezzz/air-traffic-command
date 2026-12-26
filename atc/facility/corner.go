@@ -165,3 +165,49 @@ func (f *Facility) span(path []string, leg int) float64 {
 	}
 	return 0
 }
+
+// Remaining returns how far it is at least to a place from every other one
+// from which there is a way, without taxiing along a runway. A search for a
+// way goes towards the place with it, and not in every direction. crossing is
+// what crossing a runway counts for, in feet.
+func (f *Facility) Remaining(to string, crossing float64) map[string]float64 {
+	if m, ok := f.remaining.Load(to); ok {
+		return m.(map[string]float64)
+	}
+	// Every line can be used both ways, so this goes from the end backwards.
+	m := map[string]float64{to: 0}
+	type item struct {
+		id string
+		d  float64
+	}
+	todo := []item{{to, 0}}
+	for len(todo) > 0 {
+		b := 0
+		for i := range todo {
+			if todo[i].d < todo[b].d {
+				b = i
+			}
+		}
+		it := todo[b]
+		todo[b] = todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if it.d > m[it.id] || it.id != to && f.node[it.id].Kind == KindParking {
+			continue // nobody goes through a stand
+		}
+		for _, a := range f.adj[it.id] {
+			if a.Edge.Kind == EdgeRunway {
+				continue
+			}
+			d := it.d + a.Edge.Length
+			if a.Edge.Kind == EdgeProtected && f.node[a.To].Kind != KindRunway && it.id != to {
+				d += crossing
+			}
+			if old, ok := m[a.To]; !ok || d < old {
+				m[a.To] = d
+				todo = append(todo, item{a.To, d})
+			}
+		}
+	}
+	f.remaining.Store(to, m)
+	return m
+}

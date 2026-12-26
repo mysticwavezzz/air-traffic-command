@@ -56,17 +56,18 @@ type routeKey struct {
 }
 
 type routeItem struct {
-	key  routeKey
-	cost float64
-	seq  int // breaks ties the same way every run
+	key   routeKey
+	cost  float64 // so far
+	whole float64 // and with what is left at least
+	seq   int     // breaks ties the same way every run
 }
 
 type routeHeap []routeItem
 
 func (h routeHeap) Len() int { return len(h) }
 func (h routeHeap) Less(i, j int) bool {
-	if h[i].cost != h[j].cost {
-		return h[i].cost < h[j].cost
+	if h[i].whole != h[j].whole {
+		return h[i].whole < h[j].whole
 	}
 	return h[i].seq < h[j].seq
 }
@@ -89,11 +90,26 @@ const crossingPenalty = 9000.0
 //
 // It does not go by the same place twice, unless that is the only way.
 func FindRoute(f *facility.Facility, from, to string, opt Options) (Route, error) {
+	// That there is none takes the longest to find out, and is asked again and
+	// again by those who wait for one. A penalty only makes ways longer or
+	// fewer, so what cannot be done without one cannot be done with it.
+	k := vain{from, to, opt.Behind, opt.Avoid, strings.Join(opt.Via, " "), opt.Nose, opt.Pointed}
+	if err, ok := f.NoWay.Load(k); ok {
+		return Route{}, err.(error)
+	}
 	r, err := findRoute(f, from, to, opt, false)
 	if errors.Is(err, ErrNoRoute) {
-		return findRoute(f, from, to, opt, true)
+		if r, err = findRoute(f, from, to, opt, true); errors.Is(err, ErrNoRoute) && opt.Penalty == nil {
+			f.NoWay.Store(k, err)
+		}
 	}
 	return r, err
+}
+
+type vain struct {
+	from, to, behind, avoid, via string
+	nose                         float64
+	pointed                      bool
 }
 
 func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (Route, error) {
@@ -112,6 +128,10 @@ func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (
 	start := routeKey{node: from, from: opt.Behind}
 	cost := map[routeKey]float64{start: 0}
 	prev := map[routeKey]routeKey{}
+	left := f.Remaining(to, crossingPenalty)
+	if _, ok := left[from]; !ok {
+		return Route{}, fmt.Errorf("%w from %s to %s", ErrNoRoute, from, to)
+	}
 	h := &routeHeap{{key: start}}
 	seq := 0
 	for h.Len() > 0 {
@@ -158,6 +178,10 @@ func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (
 				c += p
 			}
 			c += it.cost
+			ahead, ok := left[a.To]
+			if !ok {
+				continue
+			}
 			if !loops && a.To != to {
 				k := it.key
 				for k.node != a.To && k != start {
@@ -170,7 +194,7 @@ func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (
 			if old, seen := cost[next]; !seen || c < old {
 				cost[next], prev[next] = c, it.key
 				seq++
-				heap.Push(h, routeItem{next, c, seq})
+				heap.Push(h, routeItem{next, c, c + ahead, seq})
 			}
 		}
 	}
@@ -234,7 +258,19 @@ func Crossings(f *facility.Facility, nodes []string) []string {
 	var rwys []string
 	for i := 1; i < len(nodes); i++ {
 		e := f.EdgeBetween(nodes[i-1], nodes[i])
-		if e == nil || e.Kind != facility.EdgeProtected || f.Node(nodes[i]).Kind != facility.KindRunway || i == len(nodes)-1 {
+		if e == nil || e.Kind != facility.EdgeProtected {
+			continue
+		}
+		if f.Node(nodes[i]).Kind != facility.KindRunway && f.Node(nodes[i-1]).Kind != facility.KindRunway {
+			// From one hold line to another past the end of a runway.
+			for _, r := range e.Protects {
+				if !slices.Contains(rwys, r) {
+					rwys = append(rwys, r)
+				}
+			}
+			continue
+		}
+		if f.Node(nodes[i]).Kind != facility.KindRunway || i == len(nodes)-1 {
 			continue
 		}
 		if r := RunwayAt(f, nodes[i]); r != nil {
@@ -242,6 +278,20 @@ func Crossings(f *facility.Facility, nodes []string) []string {
 		}
 	}
 	return rwys
+}
+
+// Ahead returns the runway that somebody who goes from a hold line to the next
+// place needs a clearance for: the one that it is on, or the one whose end the
+// way passes. It is nil if there is none.
+func Ahead(f *facility.Facility, from, to string) *facility.Runway {
+	if r := RunwayAt(f, to); r != nil {
+		return r
+	}
+	if e := f.EdgeBetween(from, to); e != nil && e.Kind == facility.EdgeProtected && f.Node(from).Kind == facility.KindHold {
+		r, _ := f.Runway(e.Protects[0])
+		return r
+	}
+	return nil
 }
 
 // RunwayAt returns the runway that a node is on, or nil.

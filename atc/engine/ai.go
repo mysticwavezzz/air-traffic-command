@@ -654,7 +654,7 @@ func (s *Session) roomBeyond(a *ground.Aircraft) bool {
 // is the tower's: an AI tower agrees whenever the crossing is safe, and a
 // person is asked on the phone.
 func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool {
-	r := ground.RunwayAt(s.F, a.Path[a.Leg+1])
+	r := ground.Ahead(s.F, a.Path[a.Leg], a.Path[a.Leg+1])
 	if r == nil || a.Grants[r.ID] != "" {
 		return false
 	}
@@ -671,8 +671,12 @@ func (s *Session) crossing(who, pos string, f *Flight, a *ground.Aircraft) bool 
 	}
 	give := func() bool {
 		var os []order.Order
+		at := "" // the taxiway that it stands on
+		if tws := ground.TaxiwaysOf(s.F, a.Path[:a.Leg+1]); len(tws) > 0 {
+			at = tws[len(tws)-1]
+		}
 		for _, e := range ends {
-			os = append(os, order.Order{Kind: order.Cross, Runway: e, At: a.Node()})
+			os = append(os, order.Order{Kind: order.Cross, Runway: e, At: at})
 		}
 		return s.tell(who, f, os...)
 	}
@@ -926,7 +930,7 @@ func (s *Session) towers(who, pos string) bool {
 		if a.Phase != ground.HoldShort || a.Leg+1 >= len(a.Path) {
 			continue
 		}
-		r := ground.RunwayAt(s.F, a.Path[a.Leg+1])
+		r := ground.Ahead(s.F, a.Path[a.Leg], a.Path[a.Leg+1])
 		if r == nil || a.Grants[r.ID] != "" {
 			continue
 		}
@@ -1068,7 +1072,7 @@ func (s *Session) crossingAnswer(c *coord.Call) (outcome, text string) {
 		return "noted", "roger"
 	}
 	if a := s.Surf.Get(f.Callsign); a != nil && a.Leg+1 < len(a.Path) {
-		if r := ground.RunwayAt(s.F, a.Path[a.Leg+1]); r != nil &&
+		if r := ground.Ahead(s.F, a.Path[a.Leg], a.Path[a.Leg+1]); r != nil &&
 			len(s.review(f, order.Order{Kind: order.Cross, Runway: s.activeEnd(r)})) > 0 {
 			return "denied", "not now, traffic"
 		}

@@ -1403,6 +1403,9 @@ func (s *Surface) advance(a *Aircraft, d, most float64) {
 	if a.Phase != Pushing {
 		d = s.follow(a, d, most)
 	}
+	if d < 1e-6 {
+		d = 0 // rounding, see below
+	}
 	gone := d
 	for d > 0 && a.next() != "" {
 		e := s.F.EdgeBetween(a.Path[a.Leg], a.next())
@@ -1423,8 +1426,10 @@ func (s *Surface) advance(a *Aircraft, d, most float64) {
 			a.Along += d
 			d = 0
 			break
-		} else {
-			d = max(0, d-left)
+		} else if d -= left; d < .01 {
+			// What rounding leaves over must not take an aircraft that stops at
+			// a hold line past it: it would be on the runway for the game.
+			d = 0
 		}
 		a.Leg, a.Along = a.Leg+1, 0
 		s.notify("surface.passed", a, "node", a.Node(), "taxiway", e.Name)
