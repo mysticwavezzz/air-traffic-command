@@ -1558,9 +1558,7 @@
    },
    {
     "claim": "the academy from the office to a lesson and back",
-    "ids": [
-     "A3-24"
-    ],
+    "ids": [],
     "run": [
      "node",
      "scripts/ui_test.js",
@@ -1577,9 +1575,7 @@
    },
    {
     "claim": "the academy in light and dark at 1280x720 and 2560x1440: nothing cut off, contrast",
-    "ids": [
-     "A3-24"
-    ],
+    "ids": [],
     "run": [
      "node",
      "scripts/ui_test.js",

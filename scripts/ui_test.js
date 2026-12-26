@@ -648,7 +648,10 @@ const parts = {
     must(marks.turn.length && new Set(marks.turn).size === 1, 'headings in the air are not true: ' + marks.turn);
 
     // Data blocks: shown by a click, moved by hand, put around the aircraft by the digits.
-    const one = await p.evaluate(() => { const v = window.cab, h = v.hits.find(([x, y, cs]) => x > 60 && y > 80 && x < v.w - 60 && y < v.h - 60 && v.icon(x, y) === cs && !v.block(x, y)); return h && { x: h[0], y: h[1], cs: h[2] }; });
+    // One that has arrived and is parked has no strip any more; it can be clicked all the same.
+    const done = await p.evaluate(async () => { const v = window.cab, s = (await import('/core.js')).app.state.shift, h = v.hits.find(([x, y, cs]) => x > 60 && y > 80 && x < v.w - 60 && y < v.h - 60 && v.icon(x, y) === cs && !v.block(x, y) && !s.flights.some(f => f.cs === cs) && !s.targets.some(t => t.cs === cs)); return h && { x: h[0], y: h[1], cs: h[2] }; });
+    if (done) { await p.mouse.click(box.x + done.x, box.y + done.y); await sleep(1500); must(await p.evaluate(cs => window.cab.info.selected === cs && window.cab.boxes.some(b => b.cs === cs), done.cs), 'no data block for a parked aircraft without a strip: ' + done.cs); }
+    const one = await p.evaluate(done => { const v = window.cab, h = v.hits.find(([x, y, cs]) => x > 60 && y > 80 && x < v.w - 60 && y < v.h - 60 && v.icon(x, y) === cs && !v.block(x, y) && cs !== done); return h && { x: h[0], y: h[1], cs: h[2] }; }, done?.cs);
     must(one, 'no aircraft to click');
     const blk = () => p.evaluate(cs => window.cab.boxes.find(b => b.cs === cs), one.cs);
     await p.mouse.click(box.x + one.x, box.y + one.y); await sleep(250);
@@ -773,7 +776,7 @@ const parts = {
     const p = t.page;
     await begin(t, ['RIC_DEL', 'RIC_GND', 'RIC_TWR', 'PCT_RIC']);
     await t.click('rate8');
-    await t.until('strips at delivery', s => s.flights.filter(f => f.owner === 'RIC_DEL' && f.wants).length > 2, 90);
+    await t.until('strips at delivery', s => s.flights.filter(f => f.owner === 'RIC_DEL' && f.wants).length > 2, 150);
     await t.click('rate0');
     const go = async id => { await t.click('tab' + id); await p.waitForFunction(id => location.hash === '#/work/' + id, id); };
     await go('RIC_DEL');

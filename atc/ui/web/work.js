@@ -231,7 +231,7 @@ export class Desk {
     this.taught();
     const s = this.s, now = new Date(s.now).getTime();
     this.nowMs = now;
-    if (this.selected && !this.flight(this.selected) && !this.target(this.selected)) this.selected = null;
+    if (this.selected && !this.flight(this.selected) && !this.target(this.selected) && !s.surface.some(m => m.cs === this.selected)) this.selected = null; // one that is parked and done with is only on the surface
     this.header(); this.events(); this.rack(); this.captions(); this.simple(); this.talking();
     const interval = app.state.rate ? 1000 / app.state.rate : 0;
     if (this.cab) this.look_out(interval);

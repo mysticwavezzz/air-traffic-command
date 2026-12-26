@@ -55,7 +55,9 @@ Read and used, with their paragraphs in the game's library: vZDC RDU-P-01F, RIC 
 
 **About the models.** The small one invented a frequency and phraseology. The larger one was right in seven of ten answers; the other three mixed things up. The checks catch invented sources and numbers, not every wrong sentence. That is why it is off unless you start one, has *AI-worded* beside its sentences, and never judges. Details and what to install: [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md).
 
-Speech is unchanged: NVIDIA Parakeet TDT 0.6B v2 listens; Kyutai's Pocket TTS speaks, Kokoro 82M behind it. The instructor has one of the same voices, without the sound of the radio.
+Speech is as in 2C: an ordinary call is understood 0.12 s after letting go of the key, and the answer begins after 0.31 s. In 156 calls that were spoken to test it, some with noise, hum or cut off, none was understood wrongly.
+
+The models have not changed: NVIDIA Parakeet TDT 0.6B v2 listens; Kyutai's Pocket TTS speaks, Kokoro 82M behind it. The instructor has one of the same voices, without the sound of the radio.
 
 ## 5. Found and mended on the way
 
@@ -67,6 +69,7 @@ Speech is unchanged: NVIDIA Parakeet TDT 0.6B v2 listens; Kyutai's Pocket TTS sp
 - **At Raleigh, arrivals landed against the departures** in calm wind, in every practice with arrivals (not in examinations). The approach controller took the first runway end by the alphabet for those already on their way when a session begins. The same could happen at Richmond in calm wind, also in 2C.
 - **The tower at Raleigh could not be opened**: the page stumbled over the runway that is not in use.
 - **Departure control began with six minutes of an empty screen.** The first aircraft is now there after half a minute.
+- **A parked aircraft in the Tower Cab could not be selected** if it had arrived and had no strip any more. This is the click that sometimes did nothing in 2C.
 - **The package would have lacked Raleigh's weather and airspace.** `atc selftest` now gives a lesson there.
 
 ## 6. Known limits
@@ -76,13 +79,15 @@ Speech is unchanged: NVIDIA Parakeet TDT 0.6B v2 listens; Kyutai's Pocket TTS sp
 - Sector outlines of the center are approximate.
 - No exercise has low visibility, a closed taxiway or a broken transponder at Raleigh; the older exercises at Richmond have some of that. Missed approaches happen, but no exercise asks for one. Satellite airports are not worked.
 - At the full rate at the tower, aircraft that wait long ask how long it will be.
-- Rarely the first click on a parked aircraft in the Tower Cab does not show its data block (known since 2C; not found).
+- Once in five tries the Tower Cab took up to 98 ms for a picture while 120 aircraft were about; otherwise under 1 ms.
 - A live shift of 2C cannot go on in this version. Finish it first.
 - Tried with Chromium only.
 
 ## 7. Tests
 
-@@TESTS@@
+The whole matrix ran once: 142 checks passed, 2 failed, 11 were skipped because they need a person, a microphone, Windows or a graphics card. One failure was a real fault and is mended, one a test that waited too short a time. Only those two were run again. Everything: [TEST_RESULTS.md](TEST_RESULTS.md).
+
+Also run: the simulation at 14, 30 and 40 flights an hour (as fast as in 2C: 0.6, 0.8 and 1.0 ms for a second), the upgrade of a career from 2C, the packages for Linux and for Windows (under Wine).
 
 | | Covered by |
 |---|---|
@@ -101,7 +106,11 @@ Speech is unchanged: NVIDIA Parakeet TDT 0.6B v2 listens; Kyutai's Pocket TTS sp
 | A3-23 licenses | `scripts/check_notices.py`, `TestCurriculum` |
 | A3-24 a person | **open**: part 12 of [docs/VALIDATION.md](docs/VALIDATION.md) |
 
-## 8. On your computer
+## 8. Pictures
+
+From the program itself, in [docs/pictures/3](docs/pictures/3): the academy (01), a chart with marks (02), an answer with its source (03), a demonstration (04), correcting a flight plan (05), going back (06), a debriefing (07), lessons at ground, tower, departure, approach and center (08 to 12), an oral and a practical examination (13, 14), working alone (15), notes (16). The film shows a lesson, two spoken questions, a demonstration, practice and the debriefing.
+
+## 9. On your computer
 
 1. Finish or drop a shift in progress in 2C. Unpack `air-traffic-command-windows-amd64.zip` into a new folder.
 2. Move `resources\models` over from the old folder, or run `get-speech.bat`.
