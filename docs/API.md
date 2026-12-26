@@ -79,7 +79,7 @@ Added in alpha 3. `state.lesson` is there while a session with an instructor or 
 |---|---|
 | `academy`, `academy_module`, `attempt`, `rule_card` | the overview with the next session, a lesson, one attempt with its evidence, a rule with its source |
 | `teach` `{module, mode}` | begins a session: `classroom`, `demonstration`, `guided`, `independent` |
-| `instructor` `{do, …, revision}` | everything in a session: `shown` (with the `revision` that is drawn) `next` `back` `repeat` `answer` (`option`) `hint` `take` `give` `hush` `pause` `resume` `draw` (`mark`) `erase` (`id`) `chart` `rewind` (`checkpoint`) `end` |
+| `instructor` `{do, …, revision}` | everything in a session: `shown` (with the `revision` that is drawn) `next` `back` `repeat` `answer` (`option`) `hint` `teach` `draft` (`callsign`, `field`, `value`: what stands in the editor and is not entered yet) `take` `give` `hush` `pause` `resume` `draw` (`mark`) `erase` (`id`) `chart` `rewind` (`checkpoint`) `end` |
 | `ask` (in writing, or with sound to `POST /api/ask`) | a question to the instructor. It never reaches a frequency |
 | `paper`, `hand_in`, `module_quiz` | a written examination, without its answers until it is handed in |
 | `check` `{course, exercise}` | a practical examination |
@@ -89,6 +89,9 @@ Added in alpha 3. `state.lesson` is there while a session with an instructor or 
 
 **The order of things.** An instruction to show something comes with a new `revision`. The page draws it and answers `shown`; only then is the sentence spoken. `lesson.marks` are what is drawn: on a
 `chart` in parts of the page from 0 to 1, on the `map` or `scope` in degrees or by callsign, on the `screen` by the name of an element (`data-teach`).
+
+`lesson.walk` is a task in small steps: `title`, `callsign`, `steps`, `at` (from 1), `yours` (the student does it), `waits` (`next`: for the button; `you`: for the student; `pilot`; `gap`), `words` (to be said),
+`draft` (what the instructor writes into the editor). The clock stands while it waits for `next`.
 
 **In an examination** `lesson` has no steps, marks or hints, and what would be help is refused with `examination`.
 

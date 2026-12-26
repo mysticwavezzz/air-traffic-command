@@ -59,6 +59,11 @@ func TestTalk(t *testing.T) {
 	if len(l.Marks) != 0 {
 		t.Error("marks are left")
 	}
+	for i := 0; i < 600 && g.Shift.Advise(g.Shift.Player) == nil; i++ {
+		g.Shift.Step()
+		l.Tick()
+	}
+	radio = transmissions(g)
 	say("Show me how")
 	if l.Control != "instructor" || l.Blocked() == nil {
 		t.Error("the instructor did not take over")

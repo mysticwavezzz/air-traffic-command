@@ -67,6 +67,7 @@ type Server struct {
 	liked   map[string]json.RawMessage // see prefs.go
 	subs    map[chan []byte]bool
 	last    []byte
+	taught  int // the revision of the lesson that was sent last
 
 	samples []sample // see diagnostics.go
 	sampled time.Time
@@ -161,6 +162,13 @@ func (s *Server) run(ctx context.Context) {
 		s.mu.Lock()
 		if s.g == nil || s.g.Shift == nil || s.rate == 0 {
 			owed = 0
+			if s.g != nil && s.g.Shift != nil && s.g.Lesson != nil && s.g.Lesson.Walk != nil {
+				s.g.Lesson.Watch() // the student may do something while the clock stands
+				s.clockwork()
+			}
+			if s.g != nil && s.g.Lesson != nil && s.g.Lesson.Revision != s.taught {
+				s.publish()
+			}
 			s.mu.Unlock()
 			continue
 		}
@@ -215,6 +223,9 @@ func (s *Server) publish() {
 		b, _ = json.Marshal(map[string]string{"error": err.Error()})
 	}
 	s.last = b
+	if s.g != nil && s.g.Lesson != nil {
+		s.taught = s.g.Lesson.Revision
+	}
 	for c := range s.subs {
 		select {
 		case <-c:

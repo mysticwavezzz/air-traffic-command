@@ -259,7 +259,7 @@ export class Desk {
     if (this.only) return;
     if (!l) { if (this.teacher) { this.teacher.close(); this.teacher = null; } return; }
     if (!this.teacher) {
-      this.teacher = new Teacher({ radio: this.radio, view: () => this.scope && this.kind === 'approach' ? this.scope : this.map && !this.cab ? this.map : null, charts: () => this.viewer(), select: cs => this.select(cs), open: p => this.panel(p) });
+      this.teacher = new Teacher({ radio: this.radio, view: () => this.scope && this.kind === 'approach' ? this.scope : this.map && !this.cab ? this.map : null, charts: () => this.viewer(), select: cs => this.select(cs), open: p => this.panel(p), write: (cs, d) => this.writes?.(cs, d) });
       this.el.display.parentElement.append(this.teacher.el);
       this.el.bar.after(this.teacher.banner);
     }
@@ -516,6 +516,7 @@ export class Desk {
       this.controls();
       return;
     }
+    if (e.key === 'Enter' && !typing && !e.target.closest?.('button,a,input,summary') && this.teacher?.next()) { e.preventDefault(); return; }
     if (this.cab && e.ctrlKey && e.key === 'd') { e.preventDefault(); this.wins.look.show(); return; }
     // The keys of the view work wherever the focus is, unless something there uses them.
     if (this.cab && this.map && !typing && !e.defaultPrevented && e.target !== this.map.canvas && !e.target.closest?.('input,.strip,.win') && (e.key.length === 1 && '0123456789/+-='.includes(e.key) || e.key.startsWith('Arrow') || e.ctrlKey && e.key === 'Home')) this.map.key(e);

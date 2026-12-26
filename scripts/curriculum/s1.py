@@ -6,7 +6,12 @@ module("del-plan","s1","The flight plan and its editor",14,2,"del-plan","vzdc-rd
  S("Read it in the same order every time: aircraft and equipment, where to, altitude, departure procedure, route, beacon code. Here is the aircraft and what it can do. The letter after the slash tells you whether it can fly an area navigation procedure.",A("select_flight",callsign="$next"),A("highlight_element",element="plan-equip",label="Type and equipment"),ask="s1-suffix"),
  S("Here is the departure procedure, and right behind it the first fix of the route. These two belong together: the procedure has to end where the route begins.",A("select_flight",callsign="$next"),A("highlight_element",element="plan-sid",label="Departure procedure"),A("highlight_element",element="plan-route",label="Route")),
  S("This is the altitude it wants at cruise, and this is what it gets first. At Raleigh a jet starts at six thousand, a turboprop at three thousand, everybody else at two thousand.",A("select_flight",callsign="$next"),A("highlight_element",element="plan-cruise",label="Cruise"),A("highlight_element",element="plan-initial",label="Initial altitude"),A("show_reference_card",rule="vzdc-rdu-clearance"),ask="s1-initial"),
- S("To change a field, type the new value into it and say why. The editor keeps what was there, what is there now, who did it and the reason. Afterwards the crew has to hear about it, unless it had no clearance yet.",A("highlight_element",element="plan-history",label="Every change stays here"),A("show_reference_card",rule="amend-clearance"),ask="s1-amend"),
+ S("Now the part that you will do most: changing a plan. I take you through it slowly. Where you click, what you choose, how you enter it, and how the pilot hears about it. I do the first one. Press Next to begin.",walk="show amend sid"),
+ S("The plan is right now, but only on our side. The pilot has to hear it. Watch how the change goes into the clearance.",walk="show clear"),
+ S("The pilot has read it back. It still needs an answer.",walk="show confirm"),
+ S("Now you. Another plan has something wrong with its departure. You do every step yourself, and I tell you where to look. If you get stuck, press Help me.",walk="try amend sid"),
+ S("And now tell this pilot. It is your turn to talk.",walk="try clear"),
+ S("Well done. That is the whole way: see it, check it, change it, enter it, tell the pilot, and hear it come back. The list of changes keeps who did it and why.",A("highlight_element",element="plan-history",label="Every change stays here"),A("show_reference_card",rule="amend-clearance"),ask="s1-amend"),
 ],"KRDU",quiz="s1-suffix s1-initial s1-amend s1-review",demo="del-demo",exercise="del-first",limits=NOTE)
 module("del-chart","s1","Finding the right departure procedure",16,3,"del-chart del-plan","vzdc-rdu-clearance vzdc-rdu-frequency","Take a plan with an old or a wrong procedure, find the right one on the charts, and correct it.",[
  S("A crew has filed a procedure. Your job is to see whether it is in force and whether it goes where the route goes. We do it with the charts, not from memory."),
@@ -16,7 +21,9 @@ module("del-chart","s1","Finding the right departure procedure",16,3,"del-chart 
  S("And here is the departure frequency, 132.35, the north sector. When one controller has all of approach, everybody gets 124.95 instead.",A("highlight_chart_region",chart="OXFRD5",word="132.35",label="Departure"),A("show_reference_card",rule="vzdc-rdu-frequency"),ask="s1-freq"),
  S("Compare one that goes south: HOOKZ Five, over FITON. Same layout, other frequency: 125.3. A flight to Florida with OXFRD in its plan is wrong, however tidy it looks.",A("open_chart",chart="HOOKZ5"),A("annotate_chart",chart="HOOKZ5",word="FITON",label="Begins",shape="circle"),A("highlight_chart_region",chart="HOOKZ5",word="125.3",label="Departure")),
  S("The notes matter as well. RNAV 1 means the aircraft needs area navigation. One without it gets a procedure that is flown on vectors, like the PACKK Nine for jets or the RALEIGH One for propeller aircraft.",A("open_chart",chart="HOOKZ5"),A("highlight_chart_region",chart="HOOKZ5",word="NOTE: RNAV 1.",label="Needs area navigation"),ask="s1-norav"),
- S("Now a real one. This flight's plan has something wrong with its departure procedure. Read the first fix of its route, find the chart that ends there, and put the right name into the editor with the reason.",A("select_flight",callsign="$bad"),A("highlight_element",element="plan-sid",label="Look here")),
+ S("Now real ones. I do the first, slowly, with the chart next to the plan.",walk="show amend sid"),
+ S("Your turn. This plan has something wrong with its departure procedure as well. Read the first fix of the route, and find the procedure that ends there.",walk="try amend sid"),
+ S("The plan is right now. The pilot does not know it yet, so give the clearance with the new procedure in it.",walk="try clear"),
 ],"KRDU","OXFRD5 HOOKZ5 PACKK9 RALEIGH1","del-plan",quiz="s1-number s1-freq s1-norav s1-pair",demo="del-chart-demo",exercise="del-charts",limits=NOTE)
 module("del-aircraft","s1","What the aircraft can do",10,2,"del-altitude","flight-direction rvsm vzdc-rdu-clearance","Judge an altitude and a procedure by the direction of flight, the type and the equipment.",[
  S("Three questions about altitude. Does it fit the direction? Can the aircraft go there? May it be there with its equipment?"),
@@ -30,22 +37,31 @@ module("del-voice","s1","Reading a clearance",14,2,"del-clearance radio-readback
  S("If the procedure has the altitude on the chart, say climb via, or just maintain it. At Raleigh, always say when to expect the filed altitude: ten minutes after departure.",A("show_reference_card",rule="vzdc-rdu-clearance"),ask="s1-craft"),
  S("Now you listen. The crew reads it back. Compare it with the strip, not with your memory. Altitude and code are what goes wrong most.",A("select_flight",callsign="$next"),A("highlight_element",element="plan-code",label="Code"),ask="s1-wrongcode"),
  S("If it is right: readback correct. If not: negative, and only the part that was wrong, again.",A("show_reference_card",rule="readback")),
+ S("Now a real one, in small steps. I read it. Watch where each part comes from.",walk="show clear"),
+ S("And the end of it.",walk="show confirm"),
+ S("Your turn. The words are in the box, and I tell you where they come from. Nobody is in a hurry.",walk="try clear"),
+ S("Now answer the readback.",walk="try confirm"),
 ],"KRDU",quiz="s1-craft s1-wrongcode s1-expect",demo="del-demo",exercise="del-voice-ex",limits=NOTE)
 module("del-pdc","s1","Clearances by data link",8,2,"del-pdc","vzdc-rdu-pdc","Send a clearance to the screens in the cockpit, and know when to use the radio instead.",[
  S("Most airliners at Raleigh get their clearance as text. You review the plan as always, then you press one button. The text is made from the plan, so a wrong plan makes a wrong clearance.",A("show_reference_card",rule="vzdc-rdu-pdc"),A("select_flight",callsign="$next"),A("highlight_element",element="plan-send",label="Send it")),
  S("The crew confirms with a short call or not at all, and goes to ground when it is ready. If it has a question it calls you, and you answer by voice.",ask="s1-pdc-when"),
  S("If you change a plan after the clearance has gone out, the screen in the cockpit still shows the old one. Then you call the crew and read it the change.",A("show_reference_card",rule="amend-clearance"),ask="s1-pdc-change"),
+ S("I send one now, step by step.",walk="show digital"),
+ S("Now you send one.",walk="try digital"),
 ],"KRDU",quiz="s1-pdc-when s1-pdc-change",exercise="del-pdc-ex",limits=NOTE)
 module("del-vfr","s1","VFR departures",10,3,"del-vfr","vzdc-rdu-vfr vfr-altitude","Get a private pilot on the way with a code, an altitude and a frequency.",[
  S("A private pilot without an instrument plan calls: a Cessna, to the northwest, at four thousand five hundred. You need three things from it: where to, what type, and the altitude.",A("show_reference_card",rule="vzdc-rdu-vfr"),ask="s1-vfr-need"),
  S("Then you make a plan for it, with the rules set to VFR and a code. And you say: maintain VFR at or below two thousand, departure frequency one two four point niner five, squawk, and the code.",A("open_panel",panel="plan"),A("highlight_element",element="plan-rules",label="VFR")),
  S("It is not cleared to anywhere. A VFR aircraft finds its own way; you only tell it how high it may go for now. Somebody who stays in the traffic pattern gets a code and no altitude limit.",ask="s1-vfr-cleared"),
  S("Above three thousand feet over the ground it cruises at thousands plus five hundred: odd to the east, even to the west.",A("show_reference_card",rule="vfr-altitude"),ask="s1-vfr-alt"),
+ S("Here is one. First it needs a code of its own.",walk="show amend sq"),
+ S("Now the pilot gets it.",walk="show vfr"),
 ],"KRDU",quiz="s1-vfr-need s1-vfr-cleared s1-vfr-alt",exercise="del-vfr-ex",limits=NOTE+" VFR departures leave the simulation a few miles out.")
 module("del-changes","s1","When things change",10,3,"del-plan del-clearance","amend-clearance vzdc-rdu-clearance flow-time","Handle a reroute after the clearance, and departures that have a time.",[
  S("Clearances get old. Weather closes a route, or the runway changes. The center or the supervisor sends a new route, and it appears in the plan with where it came from.",A("open_panel",panel="plan"),A("highlight_element",element="plan-history",label="Who changed it")),
  S("If the crew has its clearance already, you read it the change. Say it is an amendment: amendment to your clearance, then only what is new. Make sure it is read back.",A("show_reference_card",rule="amend-clearance"),ask="s1-reroute"),
  S("Some departures have a time to be off the ground. They may leave from two minutes before it to one minute after. Tell the crew early, so that it starts its engines in time.",A("show_reference_card",rule="flow-time"),ask="s1-slot"),
+ S("Watch one. This plan was changed after the crew had its clearance. I call it.",walk="show inform"),
 ],"KRDU",quiz="s1-reroute s1-slot",exercise="del-changes-ex",limits=NOTE)
 module("gnd-taxi","s1","Raleigh's taxiways",14,2,"gnd-route gnd-atis","taxi-route vzdc-rdu-ground atis","Give a taxi route with a runway in it, by name and without a gap.",[
  S("Two long runways, five left with two three right in the west and five right with two three left in the east, with the terminals between them.",A("open_chart",chart="AD"),A("open_panel",panel="map")),
@@ -54,11 +70,15 @@ module("gnd-taxi","s1","Raleigh's taxiways",14,2,"gnd-route gnd-atis","taxi-rout
  S("A taxi clearance names the runway first, then every taxiway: Delta four twenty six, runway five left, taxi via Bravo. If a runway is in the way, you say hold short of it, or you have the tower's word and say cross.",A("show_reference_card",rule="taxi-route"),ask="s1-route"),
  S("Give the runway that is nearest to where the aircraft is parked, unless you and the tower have agreed on something else.",A("show_reference_card",rule="vzdc-rdu-ground"),ask="s1-nearest"),
  S("And ask for the letter of the recorded information, if they have not said it.",A("show_reference_card",rule="atis")),
+ S("Now a real one. I do it in small steps.",walk="show taxi"),
+ S("And now you. Find the way on the map first.",walk="try taxi"),
 ],"KRDU","AD HOTSPOT",quiz="s1-route s1-nearest s1-hold",demo="gnd-demo",exercise="gnd-first",limits=NOTE)
 module("gnd-push","s1","Pushbacks and ramps",8,2,"gnd-push gnd-route","vzdc-rdu-ground","Know who approves a pushback and what to say about the tail.",[
  S("At Terminal Two you do not approve pushbacks. The ramp does. If a crew asks you, tell it to call the ramp, or if nobody works there, that it is at its own discretion.",A("open_panel",panel="map"),A("annotate_map",node="C3",label="Terminal 2: ramp control"),A("show_reference_card",rule="vzdc-rdu-ground"),ask="s1-push2"),
  S("At Terminal One it is different. Those aircraft come out onto taxiway Alpha, and Alpha is yours. So they ask you, and you say which way the tail is to point.",A("annotate_map",node="A2",label="Terminal 1"),A("annotate_map",taxiway="A",label="Pushes onto Alpha"),ask="s1-push1"),
  S("Before you approve one, look at who is coming along Alpha. A tug needs two or three minutes, and nobody gets past."),
+ S("I approve one, step by step.",walk="show push"),
+ S("The next one is yours.",walk="try push"),
 ],"KRDU",quiz="s1-push2 s1-push1",exercise="gnd-push-ex",limits=NOTE)
 module("gnd-runways","s1","Crossing a runway",12,3,"gnd-runway coord-phone","cross-explicit readback-hold-short vzdc-rdu-ground cross-traffic","Get an aircraft across a runway that is not yours.",[
  S("Runways belong to the tower. You never move anybody onto one by yourself. That is the most important sentence of this course.",A("open_panel",panel="map"),A("annotate_map",runway="5R",label="The tower's"),A("show_reference_card",rule="cross-explicit")),
@@ -69,8 +89,8 @@ module("gnd-runways","s1","Crossing a runway",12,3,"gnd-runway coord-phone","cro
 ],"KRDU","HOTSPOT",quiz="s1-cross s1-holdshort",exercise="gnd-cross-ex",limits=NOTE)
 def E(id,title,kind,brief,minutes,rate,shows,**k): ex(id,title,kind,brief,T,minutes,rate,shows,flow=k.pop("flow","northeast"),**k)
 OK=("del-plan","cleared with a flight plan that is right","plan.delivered",{"issues":""},4)
-E("del-demo","Clearance delivery, shown","delivery","The instructor works a few departures and says what they look at.",15,30,[OK[:4]+(1,)],only="departures",plans="clean old_sid clean",errors=0.5,score=0,aircraft=1,calm=True)
-E("del-chart-demo","A wrong procedure, shown","delivery","One plan after another has a departure procedure that is out of date or goes elsewhere.",15,30,[OK[:4]+(1,)],only="departures",plans="old_sid wrong_sid",errors=0,score=0,aircraft=1,calm=True)
+E("del-demo","Clearance delivery, shown","delivery","The instructor works a few departures and says what they look at.",15,30,[OK[:4]+(1,)],only="departures",plans="clean old_sid wrong_sid clean",errors=0.5,score=0,aircraft=1,calm=True)
+E("del-chart-demo","A wrong procedure, shown","delivery","One plan after another has a departure procedure that is out of date or goes elsewhere.",15,30,[OK[:4]+(1,)],only="departures",plans="old_sid wrong_sid old_sid",errors=0,score=0,aircraft=1,calm=True)
 E("del-first","Your first clearances","delivery","A quiet morning. Review each plan, put right what is wrong, and clear the crew.",25,18,[OK,("del-clearance","clearance read or sent","plan.delivered",{},4)],only="departures",plans="clean clean no_code clean initial",allow=2,calm=True)
 E("del-charts","Procedures that do not fit","delivery","Several plans have an old procedure, one that goes elsewhere, or none.",30,20,[OK,("del-chart","departure procedure corrected","plan.amended",{"field":"sid"},2)],only="departures",plans="old_sid clean wrong_sid clean no_sid",calm=True,solutions="More than one procedure can do for a flight that is vectored. Any that is in force, that the aircraft can fly and that fits its route counts.")
 E("del-aircraft-ex","Altitudes and equipment","delivery","Look at the altitude and the letter for the equipment.",30,20,[OK,("del-altitude","altitude corrected","plan.amended",{"field":"cruise"},1)],only="departures",plans="direction no_rnav clean ceiling clean",calm=True)

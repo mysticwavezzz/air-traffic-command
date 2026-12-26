@@ -479,6 +479,8 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		Phone   bool    `json:"phone"`
 		Blocked bool    `json:"blocked"`
 		Effect  float32 `json:"effect"`
+		// Pace is how fast an instructor speaks, 1 as on the radio.
+		Pace float32 `json:"pace"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil || q.Text == "" || len(q.Text) > 900 {
 		reply(w, http.StatusBadRequest, problem{"nothing to say", "invalid"})
@@ -491,7 +493,7 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusConflict, problem{voice.ErrNoVoices.Error(), "no_speech"})
 		return
 	}
-	a, err := speaker.StreamAs(q.Who, q.Text, q.Tone, voice.Sound{Clear: q.Clear, Phone: q.Phone, Blocked: q.Blocked, Effect: min(max(q.Effect, 0), 1)})
+	a, err := speaker.StreamAs(q.Who, q.Text, q.Tone, voice.Sound{Clear: q.Clear, Phone: q.Phone, Blocked: q.Blocked, Effect: min(max(q.Effect, 0), 1), Pace: q.Pace})
 	var pcm []int16
 	if err == nil {
 		a.Join(r.Context())

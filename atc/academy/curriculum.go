@@ -69,6 +69,9 @@ type Step struct {
 	Say string `json:"say"`
 	Do  []Act  `json:"do,omitempty"`
 	Ask string `json:"ask,omitempty"` // a question, by id
+	// Walk is a task that follows, one small step at a time: "show" or "try",
+	// and which.
+	Walk string `json:"walk,omitempty"`
 }
 
 // Act is a use of one of the instructor's tools.

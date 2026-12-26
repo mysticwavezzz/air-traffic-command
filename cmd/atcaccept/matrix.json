@@ -1449,7 +1449,17 @@
     "pkgs": [
      "./atc/game"
     ],
-    "test": "TestDemonstrationAndPractice"
+    "test": "TestGuided"
+   },
+   {
+    "claim": "how to amend a plan and tell the pilot is shown in small steps that wait for the student, who then does the same",
+    "ids": [
+     "A3-10"
+    ],
+    "pkgs": [
+     "./atc/game"
+    ],
+    "test": "TestTeachesTheChange"
    },
    {
     "claim": "a question to the instructor by voice, an interruption, and the radio key that silences the instructor; nothing said there is heard on the radio",
@@ -1459,7 +1469,8 @@
     "run": [
      "node",
      "scripts/ui_test.js",
-     "handover"
+     "handover",
+     "steps"
     ],
     "env": [
      "ATC_EXE=dist/atc-speech"

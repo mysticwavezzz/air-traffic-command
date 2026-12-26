@@ -3,7 +3,7 @@
 // microphone, and goes through the page's own push-to-talk to the recognizer.
 //
 //   node scripts/ui_test.js [delivery] [ground] [tower] [landing] [approach]
-//        [academy] [handover] [editing] [teaching] [exams] [sizes] [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
+//        [academy] [handover] [steps] [editing] [teaching] [exams] [sizes] [center] [releases] [windows] [cab] [cabvirtual] [pages] [dense] [frames]
 //
 // All parts run, one after the other, if none is named; "dense" and
 // "frames", which measure drawing, go last. It needs Playwright with Chromium and dist/atc (or
@@ -172,6 +172,20 @@ const report = t => {
   return `${ms.length} calls spoken, ${t.repeats} to be repeated; from letting go to understood: median ${(ms[ms.length >> 1] / 1000).toFixed(1)} s, worst ${(ms.at(-1) / 1000).toFixed(1)} s` + t.misheard.map(m => '\n  repeated: ' + m).join('');
 };
 
+// nexts presses Next, as somebody who has understood, until f is true.
+const nexts = async (t, what, f, seconds = 90, each = null) => {
+  for (const end = Date.now() + seconds * 1000; ;) {
+    const s = await t.state(), l = s.lesson, v = l && f(l, s);
+    if (v) return v;
+    must(Date.now() < end, `not within ${seconds} s: ${what}; ${JSON.stringify(l?.walk)}`);
+    if (l?.walk?.waits === 'next') {
+      if (each) await each(l);
+      await t.click('i-next').catch(async e => { const now = (await t.state()).lesson; if (now?.revision === l.revision) throw new Error(`${e.message.split('\n')[0]} ${JSON.stringify(now.walk)} ${await t.page.innerHTML('.moves')}`); });
+      const step = l => l?.lines.at(-1).n + ' ' + l?.walk?.at;
+      for (let i = 0; i < 60 && step((await t.state()).lesson) === step(l); i++) await sleep(50);
+    } else await sleep(100);
+  }
+};
 const waits = S => async (what, f, seconds = 40) => { for (const end = Date.now() + seconds * 1000; ;) { const s = await S(), v = s.lesson && f(s.lesson, s); if (v) return v; must(Date.now() < end, `not within ${seconds} s: ${what}`); await sleep(80); } };
 
 const parts = {
@@ -185,7 +199,7 @@ const parts = {
     await t.click('go-demonstration');
     await p.waitForSelector('.controls-banner b', { timeout: 30000 });
     must(/has the controls/.test(await p.textContent('.controls-banner')), 'it does not say who has the controls');
-    await wait('the instructor does something', (l, s) => s.shift.radio.some(r => r.from === 'RDU_DEL'), 130);
+    await nexts(t, 'the instructor does something', (l, s) => s.shift.radio.some(r => r.from === 'RDU_DEL'));
     await t.shot('demonstration');
     // The radio is not the student's now.
     const radio = (await S()).shift.radio.length;
@@ -203,6 +217,68 @@ const parts = {
     await p.waitForSelector('.debriefing');
     must(/helped/.test(await p.textContent('.debriefing .verdict')), 'the debriefing does not say that there was help');
     return `controls back in ${back} ms; an answer to a spoken question began after ${ms} ms`;
+  },
+  // A plan with a mistake, step by step: the instructor shows where to click and
+  // tells the pilot, with nothing going on before Next. Then the student does the
+  // same, with the mouse in the editor and by voice.
+  async steps(t) {
+    const p = t.page, S = () => t.state(), wait = waits(S), seen = [];
+    await enter(t);
+    await p.evaluate(() => { location.hash = '#/office/courses/del-chart'; });
+    await t.click('go-demonstration');
+    await p.waitForSelector('.teacher .walk li.on', { timeout: 30000 });
+    const at = (await S()).shift.elapsed_s;
+    await sleep(2500);
+    must((await S()).shift.elapsed_s === at && (await S()).lesson.walk.at === 1, 'it goes on before Next is pressed');
+    const shown = async l => {
+      const name = l.walk.steps[l.walk.at - 1], frames = await p.$$eval('.teach-frames > div', es => es.map(e => e.textContent));
+      seen.push(name);
+      if (name === 'Put in the right one') must(await p.$eval('[data-key=fp-sid]', e => e.value) === l.walk.draft.sid && await p.isVisible('.f-sid.changed'), 'the editor does not show the choice');
+      if (name === 'Write why') must(await p.$eval('[data-key=fp-why]', e => e.value) === l.walk.draft.why, 'the reason is not in the editor');
+      if (['Open the field', 'Write why', 'Press Amend', 'Say it'].includes(name)) must(frames.length, `nothing is pointed at in "${name}"`);
+      await sleep(250);
+      if (pictures && !l.walk.yours) await t.shot(String(seen.length).padStart(2, '0') + '-' + name.toLowerCase().replace(/[^a-z]+/g, '-'));
+    };
+    // The whole of it is shown: from the mistake to the confirmed readback.
+    await nexts(t, 'the student has a turn', l => l.walk?.yours, 150, shown);
+    for (const s of ['See what is wrong', 'Check the chart', 'Open the field', 'Put in the right one', 'Write why', 'Press Amend', 'Check that it is in', 'Tell the pilot', 'Say it', 'Check the answer']) must(seen.includes(s), `"${s}" was not shown: ${seen}`);
+    must((await S()).lesson.control === 'student' && await p.isVisible('.walk em'), 'it does not say whose turn it is');
+    // Now the student, with the mouse.
+    // If another flight is first, it gets its clearance.
+    for (let i = 0; i < 6; i++) {
+      const l = await nexts(t, 'something for the student to do', l => l.walk?.yours && l.walk.waits === 'you' && l, 60);
+      if (l.walk.steps[l.walk.at - 1] === 'Change the field') break;
+      await t.talk(l.walk.words);
+      await wait('it was heard', x => x.walk?.at !== l.walk.at || x.walk.title !== l.walk.title, 60);
+    }
+    const cs = (await S()).lesson.walk.callsign, plan = () => S().then(s => s.shift.flights.find(f => f.cs === cs).plan), before = await plan();
+    const said = (await S()).lesson.lines.at(-1).n;
+    await t.shot('turn-field');
+    const right = await p.evaluate(async plan => { const l = await (await import('/core.js')).api('procedures'); const first = plan.route.split(' ')[0]; return l.sids.find(s => s.rnav && s.exits?.includes(first))?.id || l.sids.find(s => s.id.replace(/\d$/, '') === plan.sid.replace(/\d$/, '')).id; }, before);
+    const wrong = await p.$eval('[data-key=fp-sid]', (e, r) => [...e.options].map(o => o.value).find(v => v && v !== r && v !== e.value), right);
+    await p.selectOption('[data-key=fp-sid]', wrong);
+    await wait('the instructor says that it is the wrong one', l => l.lines.at(-1).n > said && /Not that one/.test(l.lines.at(-1).text), 8);
+    await p.selectOption('[data-key=fp-sid]', right);
+    await wait('the next step', l => l.walk?.steps[l.walk.at - 1] === 'Reason, then Amend', 8);
+    await p.fill('[data-key=fp-why]', 'fits the route');
+    await t.shot('turn-amend');
+    await t.click('fp-amend');
+    await wait('it is entered', l => l.walk?.steps[l.walk.at - 1] === 'Check that it is in', 8);
+    must((await plan()).sid === right && (await plan()).amended.at(-1).why === 'fits the route', 'the plan has not been amended');
+    // And tells the pilot, by voice.
+    const l = await nexts(t, 'the pilot is to be told', l => l.walk?.yours && l.walk.words && l.walk.waits === 'you' && l, 60, l => seen.push(l.walk.steps[l.walk.at - 1]));
+    must(seen.includes('The change is in it'), 'it is not said that the change is in the clearance');
+    must(l.walk.words.includes(right) && !/ \d{5}\b/.test(l.walk.words) && (await p.textContent('.words p')) === l.walk.words, 'the words are not on the screen: ' + l.walk.words);
+    await t.shot('turn-say');
+    await t.talk(l.walk.words);
+    await wait('the readback was heard', l => l.walk?.steps[l.walk.at - 1] === 'Check the answer' && l.walk.waits === 'next', 60);
+    must((await plan()).given, 'the crew has no clearance');
+    await t.shot('turn-readback');
+    // Going on by itself is a choice.
+    await t.click('i-auto');
+    const n = (await S()).lesson.lines.at(-1).n;
+    await wait('the next step by itself', l => l.lines.at(-1).n > n, 45);
+    return `${seen.length} steps shown, then ${cs}: ${before.sid} became ${right}; ` + report(t);
   },
   // Guided practice at delivery: a wrong flight plan is corrected in the editor,
   // the clearance goes by data link, and the student goes back to an earlier
@@ -259,12 +335,14 @@ const parts = {
       await t.click('go-classroom');
       await p.waitForSelector('.desk .teacher', { timeout: 30000 });
       let n = 0;
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 30; i++) {
         const l = (await S()).lesson;
+        if (l.walk?.yours) break; // that is practice
+        if (l.walk && l.walk.waits !== 'next') { await sleep(300); continue; }
         if (l.marks.some(m => m.layer === layer)) { n++; await sleep(500); await t.shot(id + '-' + l.step); }
         if (l.step >= l.steps) break;
         await t.click('i-next');
-        for (let k = 0; k < 50 && (await S()).lesson.step === l.step; k++) await sleep(50);
+        for (let k = 0; k < 50 && (await S()).lesson.revision === l.revision; k++) await sleep(50);
       }
       must(n, 'nothing is pointed out in ' + id);
       seen.push(`${id} ${n}`);
@@ -299,7 +377,7 @@ const parts = {
   // oneself, and what is said about it afterwards.
   async exams(t) {
     const p = t.page, L = () => t.state().then(s => s.lesson), open = id => p.evaluate(id => { location.hash = '#/office/courses/' + id; }, id);
-    const quiet = async what => { for (const k of ['i-hint', 'i-give', 'i-take2', 'i-pen', 'i-rewind']) must(!await p.isVisible(`[data-key=${k}]`), `${k} is offered in ${what}`); };
+    const quiet = async what => { for (const k of ['i-hint', 'i-give', 'i-take2', 'i-teach', 'i-next', 'i-auto', 'i-pen', 'i-rewind']) must(!await p.isVisible(`[data-key=${k}]`), `${k} is offered in ${what}`); };
     await enter(t);
     await open('s1-oral'); await t.click('take'); await p.waitForSelector('.says');
     await quiet('an oral examination');

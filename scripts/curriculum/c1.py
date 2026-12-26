@@ -6,12 +6,17 @@ module("ctr-sector","c1","The sector and how to look at it",14,3,"ctr-sector rad
  S("When few people are on, one controller works all of the center as this sector. As traffic grows it is split: first the south and east go to Brooke, sector 12.",A("show_reference_card",rule="vzdc-zdc-split"),ask="c1-split"),
  S("The distance is five miles here, not three, because the picture comes from radars far away. Or a thousand feet.",A("show_reference_card",rule="radar-separation"),ask="c1-sep"),
  S("Scan by looking for pairs. For each aircraft ask: who else is at its altitude, or goes through it, in the next ten minutes? Aircraft go eight miles in a minute, so problems are far away when you first see them.",ask="c1-scan"),
+ S("Now one real instruction, step by step.",walk="show descend"),
+ S("The next one is yours.",walk="try descend"),
 ],"ZDC32",quiz="c1-split c1-sep c1-scan",demo="ctr-demo",exercise="ctr-first",limits=CN)
 module("ctr-boundary","c1","Boundaries, handoffs and point outs",12,4,"ctr-boundary coord-phone","sector-boundary handoff vzdc-zdc-turns","Never let an aircraft into a sector that has not taken it.",[
  S("The line is a wall until the other side opens the door. You offer the aircraft early, two or three minutes before the line, and look whether it was taken.",A("open_panel",panel="scope"),A("highlight_element",element="scope",label="Neighbors have numbers"),A("show_reference_card",rule="sector-boundary"),ask="c1-wall"),
  S("If it was not taken, you call. If that fails, you turn the aircraft before the line. It is embarrassing and it is right.",ask="c1-nottaken"),
  S("If it only cuts through a corner for a minute, you make a point out instead: you tell the other controller, they approve, and you keep it on your frequency."),
  S("The one who receives it may turn it a little at once, twenty degrees either way. Its altitude waits until the line.",A("show_reference_card",rule="vzdc-zdc-turns"),ask="c1-turns"),
+ S("I hand one off, from the offer to the last call.",walk="show handoff"),
+ S("It was taken. Now the crew changes the frequency.",walk="show contact"),
+ S("The next one is yours.",walk="try handoff"),
 ],"ZDC32",quiz="c1-wall c1-nottaken c1-turns",demo="ctr-demo",exercise="ctr-hand-ex",limits=CN)
 module("ctr-arrivals","c1","Bringing arrivals down",14,4,"ctr-sector app-sequence","vzdc-zdc-ric vzdc-pct-ric speed-control","Meet the restrictions before the boundary, with space between them.",[
  S("Approach controls want their arrivals in a certain way: at an altitude, at a place, with miles between them. It is written in agreements. For Richmond from the west: flight level two seven zero, then two one zero.",A("show_reference_card",rule="vzdc-zdc-ric"),ask="c1-restrict"),

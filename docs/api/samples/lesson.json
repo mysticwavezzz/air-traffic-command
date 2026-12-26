@@ -29,7 +29,7 @@
     "by": "script",
     "kind": "say",
     "n": 3,
-    "text": "I'll work the position now and tell you what I look at. Your controls are off. Take them back whenever you like. One plan after another has a departure procedure that is out of date or goes elsewhere.",
+    "text": "I'll show you how this position is worked, one task at a time and in small steps. The clock stands still while I explain. Take as long as you like, and press Next when you are ready, or Repeat to hear it again. The first time I do a task myself. The next time you do it, and I stay beside you.",
     "who": "instructor"
    }
   ],
@@ -40,8 +40,16 @@
   "paused": false,
   "revision": 6,
   "step": 0,
-  "steps": 8,
+  "steps": 10,
   "title": "A wrong procedure, shown",
+  "walk": {
+   "at": 1,
+   "steps": [
+    "How this works"
+   ],
+   "title": "Before we begin",
+   "waits": "next"
+  },
   "with": "Devon Marsh"
  },
  "office": 2,
@@ -221,7 +229,7 @@
     "phase": "preflight",
     "plan": {
      "amended": [],
-     "digital": "EDV2074 CRJ7/L DEP KRDU\nBEXGO5 BOUSY WAVES CAPSS4 KDCA\nCLIMB AND MAINTAIN 6000\nEXPECT 19000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 7215\nCONTACT GROUND WHEN READY TO PUSH",
+     "digital": "EDV2074 CRJ7/L DEP KRDU\nBEXGO4 BOUSY WAVES CAPSS4 KDCA\nCLIMB AND MAINTAIN 6000\nEXPECT 19000 10 MIN AFTER DEPARTURE\nDEP FREQ 124.95 SQUAWK 7215\nCONTACT GROUND WHEN READY TO PUSH",
      "equip": "L",
      "freqs": [
       "124.95",
@@ -230,14 +238,14 @@
      ],
      "route": "BOUSY WAVES CAPSS4",
      "rules": "IFR",
-     "sid": "BEXGO5",
+     "sid": "BEXGO4",
      "stale": []
     },
     "ready": "2026-12-22T14:57:39Z",
-    "route": "BEXGO5 BEXGO5 BOUSY WAVES CAPSS4",
+    "route": "BEXGO4 BOUSY WAVES CAPSS4",
     "rwy": "5L",
     "said": "Endeavor 2074",
-    "sid": "BEXGO5",
+    "sid": "BEXGO4",
     "sq": "7215",
     "stand": "Terminal 2 stand 3",
     "stand_id": "C3",
@@ -727,7 +735,7 @@
    {
     "id": "14/32",
     "occupied": [],
-    "use": null
+    "use": []
    }
   ],
   "storms": [],

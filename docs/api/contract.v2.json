@@ -643,9 +643,11 @@
    "changes": true,
    "observer": false,
    "body": {
+    "callsign": "string",
     "chart": "string",
     "checkpoint": "string",
     "do": "string",
+    "field": "string",
     "id": "integer",
     "mark": {
      "at": "time",
@@ -668,7 +670,8 @@
      "y?": "number"
     },
     "option": "integer",
-    "revision": "integer"
+    "revision": "integer",
+    "value": "string"
    }
   },
   {
@@ -1018,6 +1021,20 @@
      "steps": "integer",
      "thinking?": "boolean",
      "title": "string",
+     "walk?": {
+      "at": "integer",
+      "callsign?": "string",
+      "draft?": {
+       "*": "string"
+      },
+      "steps": [
+       "string"
+      ],
+      "title": "string",
+      "waits": "string",
+      "words?": "string",
+      "yours?": "boolean"
+     },
      "with": "string"
     },
     "office": "integer",

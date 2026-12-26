@@ -209,6 +209,15 @@ func (s *Session) delivers(who, pos string) bool {
 		switch {
 		case !f.Departure:
 		case s.advise != nil && !f.pdcAt.IsZero(): // its text is on the way
+		case s.advise != nil && f.Phase == Preflight && f.Crew.Cleared && f.Filed.Rules != "VFR" && f.Request != pilot.NeedClearance && len(s.Stale(f)) > 0 && len(s.PlanIssues(f)) == 0:
+			// Its plan was changed after its clearance, and it does not know.
+			dest := f.Dest
+			if len(f.Filed.DestNames) > 0 {
+				dest = f.Filed.DestNames[0]
+			}
+			ok := s.tell(who, f, order.Order{Kind: order.ClearIFR, Dest: dest, Procedure: f.Filed.Procedure, Altitude: f.Filed.Altitude, Frequency: s.DepartureFrequencies(f)[0], Squawk: f.Filed.Squawk, Expect: f.Filed.Cruise})
+			s.advise.Text = strings.Replace(s.advise.Text, ", ", ", amendment to your clearance, ", 1)
+			return ok
 		case f.Request == pilot.NeedClearance:
 			if f.right != nil && len(s.PlanIssues(f)) > 0 {
 				if s.advise != nil {

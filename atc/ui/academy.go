@@ -46,6 +46,7 @@ type lessonState struct {
 	Lines    []academy.Line `json:"lines"`
 	Saying   *academy.Line  `json:"saying,omitempty"` // may be spoken now, since the page shows what goes with it
 	Asked    *asked         `json:"asked,omitempty"`
+	Walk     *academy.Walk  `json:"walk,omitempty"`
 	Points   []moment       `json:"checkpoints"`
 	Paper    *paper         `json:"paper,omitempty"`
 	Assisted bool           `json:"assisted,omitempty"`
@@ -83,7 +84,7 @@ func (s *Server) lessonNow() *lessonState {
 	}
 	m := academy.The.Module(l.Module)
 	v := &lessonState{ID: l.ID, Attempt: l.Attempt, Module: l.Module, Title: m.Title, Goal: m.Goal, Limits: m.Limits, Exercise: l.Exercise, Mode: l.Mode, With: l.With, Revision: l.Revision,
-		Step: l.Step, Steps: len(m.Steps), Control: l.Control, Paused: l.Session.Paused, Desk: l.Desk, Marks: slices.Clone(l.Marks), Saying: l.Voice(), Points: []moment{}, Thinking: l.Thinking, Model: "off"}
+		Step: l.Step, Steps: len(m.Steps), Control: l.Control, Paused: l.Session.Paused, Desk: l.Desk, Walk: l.Walk, Marks: slices.Clone(l.Marks), Saying: l.Voice(), Points: []moment{}, Thinking: l.Thinking, Model: "off"}
 	if s.env.LLM.Cloud() {
 		v.Model = "cloud"
 	} else if s.env.LLM.On() {
@@ -524,6 +525,9 @@ func (s *Server) instructor(q struct {
 	Point    string        `json:"checkpoint"`
 	Chart    string        `json:"chart"`
 	Mark     *academy.Mark `json:"mark"`
+	Callsign string        `json:"callsign"`
+	Field    string        `json:"field"`
+	Value    string        `json:"value"`
 }) (any, error) {
 	l := s.g.Lesson
 	if l == nil {
@@ -548,6 +552,10 @@ func (s *Server) instructor(q struct {
 		l.Take()
 	case "give":
 		err = l.Give()
+	case "teach":
+		err = l.Guide()
+	case "draft": // something was put into the flight plan editor
+		l.Drafted(q.Callsign, q.Field, q.Value)
 	case "hush":
 		l.Hush()
 	case "pause":
@@ -676,7 +684,7 @@ func (s *Server) planOf(f *engine.Flight) *planOf {
 	if l := s.g.Lesson; l != nil {
 		for i, a := range v.Amended { // what the instructor did at the student's position
 			if a.By == g.Player && slices.ContainsFunc(l.Spans, func(x academy.Span) bool {
-				return x.What == "demonstration" && !a.At.Before(x.From) && !a.At.After(x.To)
+				return x.What == "demonstration" && !a.At.Before(x.From) && a.At.Before(x.To)
 			}) {
 				v.Amended[i].By = l.With
 			}

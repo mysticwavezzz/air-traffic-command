@@ -43,6 +43,7 @@ three other files of `sim`; `wx/model.go` and `util/resources.go` find data more
 - `academy` knows nothing of the simulation. `game/academy.go` gives it a world to look at (`place`) and carries out what it asks for.
 - Everything an instructor does is an `academy.Call`: a tool from a fixed list, with arguments, who asked (`script` or `model`) and what became of it. Each mode allows its own tools. A model may point, open, ask and explain; it cannot clear, amend or judge.
 - A demonstration works the position with ordinary `Input`s, marked as the instructor's. They are not evidence.
+- `game/walk.go` cuts a task into small steps (look, why, where to click, what to say, check). It comes from what `Shift.Advise` would do, so it is about the traffic that is there. A step ends with *Next*, or when the student has done it. The clock stands in between.
 - Marks name what they belong to (a word on a chart, a fix, an aircraft, a button), never a place on the screen; the page works out where that is each time it draws.
 - What was done is judged from the log by rules in `game/academy.go` and `academy/evidence.go`. The same log gives the same result. A rewind starts a new attempt from the inputs up to the checkpoint; the old one stays.
 - The instructor's channel never reaches `radio`. It has its own key, queue and voice, and a new question cancels what is being said, down to the program that makes the voice.

@@ -6,11 +6,17 @@ module("dep-basics","s3","Departure control: the first two minutes",14,3,"dep-cl
  S("Now climb it, if nothing is above. Jets go to twelve thousand here. Do not leave it at six thousand because you forgot; the crew was told to expect more.",A("show_reference_card",rule="vzdc-rdu-departure"),ask="s3-climb"),
  S("Turn it on course when it is high enough. A jet is not turned below three thousand feet, for the noise and for the tower's traffic.",A("show_reference_card",rule="vectoring"),ask="s3-turn"),
  S("What do you keep? Three miles, or a thousand feet. Two departures one behind the other on the same track lose or gain distance with speed. Look at the speeds.",A("show_reference_card",rule="radar-separation"),ask="s3-sep"),
+ S("Here is a real one. I climb it, step by step.",walk="show climb"),
+ S("And I send it on its way.",walk="show direct"),
+ S("The next one is yours.",walk="try climb"),
 ],"KRDU","OXFRD5 HOOKZ5",quiz="s3-contact s3-climb s3-turn s3-sep",demo="dep-demo",exercise="dep-ex",limits=NOTE+" The route after the departure is the simulation's own; the sectors around Raleigh are worked by the computer.")
 module("dep-handoffs","s3","Handing off to the center",10,3,"coord-phone dep-climb","handoff handoff-first comm-transfer vzdc-rdu-departure","Get every departure to the next sector in time.",[
  S("Before an aircraft leaves your air, the next controller has to have accepted it. You flash it, they take it, then you change its frequency. In this order.",A("show_reference_card",rule="handoff"),A("highlight_element",element="scope",label="Offer it from its data block"),ask="s3-order"),
  S("North and northeast departures go to Washington sector twenty. Those over HOOKZ, HURIC and ROZBO go to sector nine.",A("show_reference_card",rule="vzdc-rdu-departure"),ask="s3-who"),
  S("Send it only when there is nothing left between it and anybody of yours. The next controller must not have to solve your problem in the first minute.",A("show_reference_card",rule="comm-transfer")),
+ S("I do one, from the offer to the last call.",walk="show handoff"),
+ S("It was taken. Only now does the crew change.",walk="show contact"),
+ S("The next one is yours.",walk="try handoff"),
 ],"KRDU",quiz="s3-order s3-who",demo="dep-demo",exercise="dep-hand-ex",limits=NOTE)
 module("app-sequence","s3","Approach control: making a line",16,4,"app-sequence rad-separation","vzdc-rdu-approach speed-control vectoring radar-separation","Take arrivals from several directions and decide who is first.",[
  S("Now arrivals, without departures. They come from the corners: ALDAN in the north, BLOGS, DMSTR and BUZZY in the south, and so on. Each has a published way in.",A("open_chart",chart="ALDAN"),A("annotate_chart",chart="ALDAN",word="ALDAN",nth="2",label="From the north",shape="circle")),
@@ -18,6 +24,10 @@ module("app-sequence","s3","Approach control: making a line",16,4,"app-sequence 
  S("Decide the order early. Who is nearest, who is fastest? Number one keeps its speed. Number two slows down first, before you turn it. Speed is cheaper than vectors.",A("show_reference_card",rule="speed-control"),ask="s3-speed"),
  S("If speed is not enough, turn one away from the line and back. A turn of twenty degrees for a minute costs about a mile."),
  S("There are always two or three ways to do it. First come, first served is one. Putting the fast one first is another. What counts is that the space is there at the end.",ask="s3-two"),
+ S("Here comes one. The center offers it.",walk="show accept"),
+ S("The first thing that we say to it.",walk="show expect"),
+ S("Now one that needs a turn.",walk="show turn"),
+ S("The next arrival is yours.",walk="try expect"),
 ],"KRDU","ALDAN BLOGS",quiz="s3-expect s3-speed s3-two",demo="app-demo",exercise="app-ex",limits=NOTE)
 module("app-final","s3","Turning onto the final",14,4,"app-final app-sequence","final-vectors approach-clearance vzdc-rdu-approach","Bring an aircraft onto the localizer at the right place, angle and height, and clear it.",[
  S("This is the approach for runway five left. The final approach course is zero five four, and the localizer frequency 109.1.",A("open_chart",chart="ILS5L"),A("highlight_chart_region",chart="ILS5L",word="054°",label="Final approach course"),A("highlight_chart_region",chart="ILS5L",word="109.1",label="Localizer")),
@@ -25,6 +35,8 @@ module("app-final","s3","Turning onto the final",14,4,"app-final app-sequence","
  S("It has to be below the glide path when it joins. For five left: two thousand two hundred inside ten miles, three thousand, or four thousand farther out.",A("open_chart",chart="ILS5L"),A("highlight_chart_region",chart="ILS5L",word="2200",nth="4",label="Glide slope intercept"),ask="s3-below"),
  S("The clearance has four parts: where it is, the heading, the altitude until it is on the line, and the clearance. Four miles from WEPAS, turn right heading zero three zero, maintain two thousand two hundred until established on the localizer, cleared I L S runway five left approach.",A("show_reference_card",rule="approach-clearance"),ask="s3-ptac"),
  S("Then to the tower, not later than five miles out."),
+ S("Now a real one, step by step.",walk="show approach"),
+ S("And on to the tower.",walk="show contact"),
 ],"KRDU","ILS5L ILS5R",quiz="s3-intercept s3-below s3-ptac s3-tower",demo="app-demo",exercise="app-final-ex",limits=NOTE)
 module("s3-combined","s3","Departures and arrivals together",10,5,"app-sequence dep-climb rad-separation","duty-priority radar-separation vzdc-rdu-approach vzdc-rdu-departure","Work both without losing either.",[
  S("Now both. The danger is that you look at one and forget the other. Go around the scope in the same order: final, downwind, arrivals, departures, handoffs. Then again."),

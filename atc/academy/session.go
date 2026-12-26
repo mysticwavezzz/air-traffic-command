@@ -41,6 +41,18 @@ type Line struct {
 	By   string    `json:"by,omitempty"`   // script or model
 }
 
+// Walk is a task that is shown or done one small step at a time.
+type Walk struct {
+	Title    string            `json:"title"`
+	Callsign string            `json:"callsign,omitempty"`
+	Steps    []string          `json:"steps"`           // their names
+	At       int               `json:"at"`              // from 1
+	Yours    bool              `json:"yours,omitempty"` // the student does it
+	Waits    string            `json:"waits"`           // for the student to go on (next) or to do it (you), for a pilot, or for a gap on the frequency
+	Words    string            `json:"words,omitempty"` // to be said on the radio
+	Draft    map[string]string `json:"draft,omitempty"` // what the instructor has put into the flight plan editor
+}
+
 // Checkpoint is a moment to come back to.
 type Checkpoint struct {
 	ID     string    `json:"id"`
@@ -80,6 +92,7 @@ type Session struct {
 	Points   []Checkpoint `json:"checkpoints,omitempty"`
 	Ended    string       `json:"ended,omitempty"`
 	Parent   string       `json:"parent,omitempty"`
+	Walk     *Walk        `json:"walk,omitempty"` // a task that is taken step by step now
 	// Thinking is while a language model looks for an answer, and Trouble why
 	// it could not the last time.
 	Thinking bool   `json:"thinking,omitempty"`
@@ -111,7 +124,7 @@ func (s *Session) Asking() { s.helping = s.Began }
 
 // Restore makes a session that was read from a file work again.
 func (s *Session) Restore() {
-	s.Thinking = false
+	s.Thinking, s.Walk = false, nil
 	s.did, s.clock, s.nextID = map[string]Result{}, time.Now, 1
 	for _, m := range s.Marks {
 		s.nextID = max(s.nextID, m.ID+1)
@@ -548,6 +561,16 @@ func (s *Session) Announce(w World, text string, cite ...string) {
 	s.speak(w, "say", text, "script", cite...)
 }
 
+// Notes is a line for the log that nobody speaks.
+func (s *Session) Notes(w World, text string) { s.say(w, "system", "control", text, "script") }
+
+// Clean takes away what the instructor has marked.
+func (s *Session) Clean() {
+	s.Marks = slices.DeleteFunc(s.Marks, func(m Mark) bool { return m.By == "instructor" })
+	s.Desk.Rule = ""
+	s.Revision++
+}
+
 // Heard notes what the student said.
 func (s *Session) Heard(w World, text string) { s.say(w, "student", "answer", text, "") }
 
@@ -588,6 +611,6 @@ func (s *Session) End(w World, why string) {
 			s.Spans[i].To = now
 		}
 	}
-	s.Control, s.Saying, s.Asked, s.Ended = "student", nil, "", why
+	s.Control, s.Saying, s.Asked, s.Walk, s.Ended = "student", nil, "", nil, why
 	s.Revision++
 }

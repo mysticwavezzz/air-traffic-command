@@ -60,8 +60,9 @@ C["courses"]=[
 ]
 M=[]; Q=[]; X=[]
 def A(tool,**k): return dict(tool=tool,args=k) if k else dict(tool=tool)
-def S(say,*do,ask=""):
+def S(say,*do,ask="",walk=""):
     d=dict(say=say)
+    if walk: d["walk"]=walk
     if do: d["do"]=list(do)
     if ask: d["ask"]=ask
     return d

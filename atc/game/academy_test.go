@@ -67,7 +67,15 @@ func TestLessons(t *testing.T) {
 			continue
 		}
 		l := teach(t, g, m.ID, academy.Classroom)
-		for i := 0; !l.Next(l.world()); i++ {
+		began := time.Now()
+		steps := len(academy.The.Module(m.ID).Steps)
+		over := func() bool { return l.Step >= steps && l.walk == nil && l.due == "" }
+		for i := 0; !over() && i < 200; i++ {
+			if l.walk != nil {
+				follows(t, g, 15*time.Minute, func() bool { return l.walk == nil })
+			} else {
+				l.Forward()
+			}
 			if l.Asked != "" {
 				q := academy.The.Question(l.Asked)
 				if ok, err := l.Answer(l.world(), q.Answer, ""); !ok || err != nil {
@@ -76,51 +84,23 @@ func TestLessons(t *testing.T) {
 			}
 		}
 		for _, x := range l.Lines {
-			if x.Who == "system" && x.Kind == "note" {
+			if x.Who == "system" && (x.Kind == "note" || strings.HasPrefix(x.Text, "nothing to")) {
 				t.Errorf("%s: %s", m.ID, x.Text)
 			}
 		}
+		t.Log(m.ID, l.learned, time.Since(began).Round(time.Millisecond))
 		if d, err := g.Conclude("done"); err != nil || g.Academy.Modules[m.ID].Taught.IsZero() {
 			t.Fatal(m.ID, d, err)
 		}
 	}
 }
 
-// TestDemonstrationAndPractice has the instructor work clearance delivery,
-// takes the controls back, goes wrong on purpose and rewinds.
-func TestDemonstrationAndPractice(t *testing.T) {
+// TestGuided goes wrong on purpose in guided practice.
+func TestGuided(t *testing.T) {
 	g, _ := start(t, policy.Sandbox)
 	g.Academy.Held = append(g.Academy.Held, academy.Held{Award: "sim-obs"})
-	l := teach(t, g, "del-chart", academy.Demonstration)
-	if l.Control != "instructor" || l.Blocked() == nil {
-		t.Fatal("the instructor has no controls")
-	}
-	works(t, g, 6*time.Minute)
-	t.Log(lines(l, 40))
-	n := 0
-	for _, e := range g.Shift.Log.All() {
-		if e.Type == "plan.amended" && e.Data["field"] == "sid" && e.Actor == player {
-			n++
-		}
-	}
-	if n == 0 {
-		t.Error("the demonstration corrected no departure procedure")
-	}
-	l.Take()
-	if l.Control != "student" || l.Blocked() != nil {
-		t.Error("the controls were not given back at once")
-	}
-	d, err := g.Conclude("done")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if k := g.Academy.Skills["del-chart"]; k != nil && k.Shown > 0 {
-		t.Error("what the instructor did was credited", k)
-	}
-	t.Log(d.Text)
-
 	// Guided: a mistake is spoken about, and it is not independent work.
-	l = teach(t, g, "del-chart", academy.Guided)
+	l := teach(t, g, "del-chart", academy.Guided)
 	bad := ""
 	for range 600 {
 		g.Shift.Step()
@@ -147,7 +127,8 @@ func TestDemonstrationAndPractice(t *testing.T) {
 		t.Error(err)
 	}
 	t.Log(lines(l, 2))
-	if d, err = g.Conclude("done"); err != nil {
+	d, err := g.Conclude("done")
+	if err != nil {
 		t.Fatal(err)
 	}
 	if !contains(d.Attempt.Judged.Items, academy.Assisted) && len(d.Attempt.Spans) == 0 {

@@ -58,6 +58,7 @@ send the list back with the output of `atc.exe bench`.
 | 12.2 | S1, *Finding the right departure procedure*, Classroom. Zoom and move the chart while they talk | the rings stay on the words; nothing is hidden behind a window |
 | 12.3 | Hold **I** and ask: "What is the first altitude for a jet?" Use a stopwatch, ten questions | the answer begins within 1 s; write down every one that is wrong or beside the point |
 | 12.4 | Ask something else while they answer | they stop at once and answer the new question |
+| 12.4a | *A wrong procedure*, Demonstration, only with *Next* | afterwards you can amend a plan and tell the pilot without help. Write down every step that was too fast or not clear |
 | 12.5 | *Demonstration*. After the first change press *Take the controls back* | your buttons work at once |
 | 12.6 | Hold **Space** while the instructor talks | they stop, and only the radio hears you |
 | 12.7 | *Guided practice*, correct a plan, send it, then *Rewind* | you are back before it; the first attempt is in *Progress* |

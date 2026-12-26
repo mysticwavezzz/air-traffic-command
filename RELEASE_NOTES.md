@@ -1,6 +1,16 @@
-# Private alpha 3
+# Private alpha 3.1
 
 **Simulation only. Not for real-world ATC, flight planning or certification.** For the owner's own trial, not for publication. What was measured, what is missing and what is assumed: [ALPHA3_REPORT.md](ALPHA3_REPORT.md).
+
+## New in alpha 3.1: the instructor really teaches
+
+- **One step at a time.** Every task is cut into small steps, listed next to the position. The clock stands while something is explained, and nothing goes on before you press *Next* (or Enter). *Back* and *Repeat* are always there.
+- **Shown first, then your turn.** The first time the instructor does it and says why. The next time you do it, with the same steps, and *Help me* or *Show me* if you get stuck.
+- **How to amend a flight plan**, from beginning to end: see what is wrong, check the chart, click on the field, choose, write why, press *Amend*, check that it is in, and then **tell the pilot**: what to say, and how to check the readback.
+- **What to say is in a box**, word for word, whenever it is time to talk. The same goes for ground, tower, departure, approach and center.
+- **Teach me** in guided practice does this with whatever waits for you at that moment.
+- **The instructor speaks more slowly.** *Voice: slow, calm, normal* changes that. *Waits for you* can be changed to *Goes on by itself*.
+- **Fixed:** a crew that already had its clearance is told of a changed plan by other controllers too.
 
 ## New in alpha 3: the academy
 

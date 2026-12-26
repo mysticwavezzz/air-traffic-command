@@ -59,8 +59,8 @@ All start at the time given, with the weather that is on file for it unless "cal
 
 | Exercise | Position | Start | Minutes | Flights an hour | Set up | At least | To pass |
 |---|---|---|---|---|---|---|---|
-| `del-demo` Clearance delivery, shown | KRDU delivery | 2026-12-22T15:00Z | 15 | 30 | northeast flow; only departures; calm; plans: clean, old_sid, clean | 1 aircraft; 1× cleared with a flight plan that is right | 0 points, at most 1 mistakes |
-| `del-chart-demo` A wrong procedure, shown | KRDU delivery | 2026-12-22T15:00Z | 15 | 30 | northeast flow; only departures; calm; plans: old_sid, wrong_sid | 1 aircraft; 1× cleared with a flight plan that is right | 0 points, at most 1 mistakes |
+| `del-demo` Clearance delivery, shown | KRDU delivery | 2026-12-22T15:00Z | 15 | 30 | northeast flow; only departures; calm; plans: clean, old_sid, wrong_sid, clean | 1 aircraft; 1× cleared with a flight plan that is right | 0 points, at most 1 mistakes |
+| `del-chart-demo` A wrong procedure, shown | KRDU delivery | 2026-12-22T15:00Z | 15 | 30 | northeast flow; only departures; calm; plans: old_sid, wrong_sid, old_sid | 1 aircraft; 1× cleared with a flight plan that is right | 0 points, at most 1 mistakes |
 | `del-first` Your first clearances | KRDU delivery | 2026-12-22T15:00Z | 25 | 18 | northeast flow; only departures; calm; plans: clean, clean, no_code, clean, initial | 4 aircraft; 4× cleared with a flight plan that is right; 4× clearance read or sent | 70 points, at most 2 mistakes |
 | `del-charts` Procedures that do not fit | KRDU delivery | 2026-12-22T15:00Z | 30 | 20 | northeast flow; only departures; calm; plans: old_sid, clean, wrong_sid, clean, no_sid | 4 aircraft; 4× cleared with a flight plan that is right; 2× departure procedure corrected | 70 points, at most 1 mistakes |
 | `del-aircraft-ex` Altitudes and equipment | KRDU delivery | 2026-12-22T15:00Z | 30 | 20 | northeast flow; only departures; calm; plans: direction, no_rnav, clean, ceiling, clean | 4 aircraft; 4× cleared with a flight plan that is right; 1× altitude corrected | 70 points, at most 1 mistakes |

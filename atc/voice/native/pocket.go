@@ -362,7 +362,7 @@ func (p *pocket) stream(text string, v PocketVoice, st voice.Style, emit func([]
 		}
 	}
 	s := style(st, p.plain)
-	s.Speed = max(0.8, s.Speed) * pocketPace * v.Pace
+	s.Speed = max(0.65, s.Speed) * pocketPace * v.Pace
 	if s.Pitch > 0 { // there are fewer voices, so they differ more in pitch
 		s.Pitch = 1 + 1.6*(s.Pitch-1)
 	}

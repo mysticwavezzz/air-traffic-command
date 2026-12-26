@@ -7,12 +7,16 @@ module("twr-departures","s2","Departures",16,3,"twr-heading twr-luaw twr-wake tw
  S("Then space. Behind a heavy aircraft a smaller one waits, because the air behind it turns. The table is on the card. If you do not remember it, look it up; nobody minds.",A("show_reference_card",rule="wake-dep"),ask="s2-wake"),
  S("Line up and wait puts the next one on the runway while the last one rolls. It is for ninety seconds, not for five minutes, and not with somebody cleared to land on the same runway.",A("show_reference_card",rule="luaw"),ask="s2-luaw"),
  S("You need no call to departure control while everything is standard. After a go-around, or for any other heading, you do.",A("show_reference_card",rule="vzdc-rdu-release"),ask="s2-release"),
+ S("Now a real departure, slowly. Watch the three looks that come before the words.",walk="show takeoff"),
+ S("The next one is yours.",walk="try takeoff"),
 ],"KRDU",quiz="s2-heading s2-words s2-wake s2-luaw s2-release",demo="twr-demo",exercise="twr-dep-ex",limits=NOTE)
 module("twr-arrivals","s2","Arrivals",12,3,"twr-runway","landing-clearance same-runway-arr vzdc-rdu-tower","Land aircraft and get them off the runway.",[
  S("An arrival calls you on the final, usually six to ten miles out. You tell it the runway and the wind, and if it is not the first, its number.",A("show_reference_card",rule="landing-clearance"),ask="s2-land"),
  S("The one in front has to be off the runway, or far enough down it, before the next one crosses the threshold.",A("show_reference_card",rule="same-runway-arr"),ask="s2-behind"),
  S("If it will not work, send the arrival around, early and without hesitation. Go around, and then a heading and an altitude: four thousand for a jet, two thousand for the others.",A("show_reference_card",rule="vzdc-rdu-release"),ask="s2-goaround"),
  S("When it has turned off, look at where it is. If there is another runway between it and its gate, you take it across before you give it to ground.",A("open_panel",panel="map"),A("show_reference_card",rule="vzdc-rdu-tower")),
+ S("Here is an arrival. I clear it, step by step.",walk="show land"),
+ S("The next one is yours.",walk="try land"),
 ],"KRDU","ILS5L ILS5R",quiz="s2-land s2-behind s2-goaround",demo="twr-demo",exercise="twr-arr-ex",limits=NOTE)
 module("twr-mixed","s2","Both at once",12,4,"twr-runway twr-wake twr-luaw twr-heading","same-runway-arr same-runway-dep luaw cancel-takeoff","Fit departures between arrivals.",[
  S("Count in time, not in miles. An arrival at three miles is over the threshold in about a minute and a quarter. A departure needs about forty seconds from the clearance until it is airborne."),

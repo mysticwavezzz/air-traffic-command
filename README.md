@@ -103,8 +103,8 @@ it is recognized, and is never stored or sent.
 Lessons are at Raleigh-Durham, with the FAA's charts, and at one sector of Washington Center.
 
 - *Classroom*: the instructor talks, opens charts and points at things. Hold **I** and ask; **Esc** or the radio key makes them stop.
-- *Demonstration*: they work the position and say why. *Take over* gives it to you at once.
-- *Guided practice*: you work, they help when you ask or get stuck. *Independent practice*: nobody helps, and this is what counts.
+- *Demonstration*: they do a task in small steps and say why, and go on when you press *Next* (or Enter). Then it is your turn with the same steps. *Take the controls back* gives them to you at once.
+- *Guided practice*: you work, they help when you ask or get stuck; *Teach me* goes through what waits for you now, step by step. *Independent practice*: nobody helps, and this is what counts.
 - *Examinations*: written, oral and practical, with an examiner who did not teach you, and without any help.
 
 A session is judged by fixed rules from what happened, each remark with its time, its aircraft and the rule. A language model has no part in that. Your notes, what was drawn

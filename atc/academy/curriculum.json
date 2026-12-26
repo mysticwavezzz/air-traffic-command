@@ -956,7 +956,27 @@
      "ask": "s1-initial"
     },
     {
-     "say": "To change a field, type the new value into it and say why. The editor keeps what was there, what is there now, who did it and the reason. Afterwards the crew has to hear about it, unless it had no clearance yet.",
+     "say": "Now the part that you will do most: changing a plan. I take you through it slowly. Where you click, what you choose, how you enter it, and how the pilot hears about it. I do the first one. Press Next to begin.",
+     "walk": "show amend sid"
+    },
+    {
+     "say": "The plan is right now, but only on our side. The pilot has to hear it. Watch how the change goes into the clearance.",
+     "walk": "show clear"
+    },
+    {
+     "say": "The pilot has read it back. It still needs an answer.",
+     "walk": "show confirm"
+    },
+    {
+     "say": "Now you. Another plan has something wrong with its departure. You do every step yourself, and I tell you where to look. If you get stuck, press Help me.",
+     "walk": "try amend sid"
+    },
+    {
+     "say": "And now tell this pilot. It is your turn to talk.",
+     "walk": "try clear"
+    },
+    {
+     "say": "Well done. That is the whole way: see it, check it, change it, enter it, tell the pilot, and hear it come back. The list of changes keeps who did it and why.",
      "do": [
       {
        "tool": "highlight_element",
@@ -1157,22 +1177,16 @@
      "ask": "s1-norav"
     },
     {
-     "say": "Now a real one. This flight's plan has something wrong with its departure procedure. Read the first fix of its route, find the chart that ends there, and put the right name into the editor with the reason.",
-     "do": [
-      {
-       "tool": "select_flight",
-       "args": {
-        "callsign": "$bad"
-       }
-      },
-      {
-       "tool": "highlight_element",
-       "args": {
-        "element": "plan-sid",
-        "label": "Look here"
-       }
-      }
-     ]
+     "say": "Now real ones. I do the first, slowly, with the chart next to the plan.",
+     "walk": "show amend sid"
+    },
+    {
+     "say": "Your turn. This plan has something wrong with its departure procedure as well. Read the first fix of the route, and find the procedure that ends there.",
+     "walk": "try amend sid"
+    },
+    {
+     "say": "The plan is right now. The pilot does not know it yet, so give the clearance with the new procedure in it.",
+     "walk": "try clear"
     }
    ],
    "demo": "del-chart-demo",
@@ -1330,6 +1344,22 @@
        }
       }
      ]
+    },
+    {
+     "say": "Now a real one, in small steps. I read it. Watch where each part comes from.",
+     "walk": "show clear"
+    },
+    {
+     "say": "And the end of it.",
+     "walk": "show confirm"
+    },
+    {
+     "say": "Your turn. The words are in the box, and I tell you where they come from. Nobody is in a hurry.",
+     "walk": "try clear"
+    },
+    {
+     "say": "Now answer the readback.",
+     "walk": "try confirm"
     }
    ],
    "demo": "del-demo",
@@ -1395,6 +1425,14 @@
       }
      ],
      "ask": "s1-pdc-change"
+    },
+    {
+     "say": "I send one now, step by step.",
+     "walk": "show digital"
+    },
+    {
+     "say": "Now you send one.",
+     "walk": "try digital"
     }
    ],
    "exercise": "del-pdc-ex",
@@ -1465,6 +1503,14 @@
       }
      ],
      "ask": "s1-vfr-alt"
+    },
+    {
+     "say": "Here is one. First it needs a code of its own.",
+     "walk": "show amend sq"
+    },
+    {
+     "say": "Now the pilot gets it.",
+     "walk": "show vfr"
     }
    ],
    "exercise": "del-vfr-ex",
@@ -1534,6 +1580,10 @@
       }
      ],
      "ask": "s1-slot"
+    },
+    {
+     "say": "Watch one. This plan was changed after the crew had its clearance. I call it.",
+     "walk": "show inform"
     }
    ],
    "exercise": "del-changes-ex",
@@ -1654,6 +1704,14 @@
        }
       }
      ]
+    },
+    {
+     "say": "Now a real one. I do it in small steps.",
+     "walk": "show taxi"
+    },
+    {
+     "say": "And now you. Find the way on the map first.",
+     "walk": "try taxi"
     }
    ],
    "demo": "gnd-demo",
@@ -1728,6 +1786,14 @@
     },
     {
      "say": "Before you approve one, look at who is coming along Alpha. A tug needs two or three minutes, and nobody gets past."
+    },
+    {
+     "say": "I approve one, step by step.",
+     "walk": "show push"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try push"
     }
    ],
    "exercise": "gnd-push-ex",
@@ -1934,6 +2000,14 @@
       }
      ],
      "ask": "s2-release"
+    },
+    {
+     "say": "Now a real departure, slowly. Watch the three looks that come before the words.",
+     "walk": "show takeoff"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try takeoff"
     }
    ],
    "demo": "twr-demo",
@@ -2020,6 +2094,14 @@
        }
       }
      ]
+    },
+    {
+     "say": "Here is an arrival. I clear it, step by step.",
+     "walk": "show land"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try land"
     }
    ],
    "demo": "twr-demo",
@@ -2219,6 +2301,18 @@
       }
      ],
      "ask": "s3-sep"
+    },
+    {
+     "say": "Here is a real one. I climb it, step by step.",
+     "walk": "show climb"
+    },
+    {
+     "say": "And I send it on its way.",
+     "walk": "show direct"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try climb"
     }
    ],
    "demo": "dep-demo",
@@ -2291,6 +2385,18 @@
        }
       }
      ]
+    },
+    {
+     "say": "I do one, from the offer to the last call.",
+     "walk": "show handoff"
+    },
+    {
+     "say": "It was taken. Only now does the crew change.",
+     "walk": "show contact"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try handoff"
     }
    ],
    "demo": "dep-demo",
@@ -2375,6 +2481,22 @@
     {
      "say": "There are always two or three ways to do it. First come, first served is one. Putting the fast one first is another. What counts is that the space is there at the end.",
      "ask": "s3-two"
+    },
+    {
+     "say": "Here comes one. The center offers it.",
+     "walk": "show accept"
+    },
+    {
+     "say": "The first thing that we say to it.",
+     "walk": "show expect"
+    },
+    {
+     "say": "Now one that needs a turn.",
+     "walk": "show turn"
+    },
+    {
+     "say": "The next arrival is yours.",
+     "walk": "try expect"
     }
    ],
    "demo": "app-demo",
@@ -2497,6 +2619,14 @@
     },
     {
      "say": "Then to the tower, not later than five miles out."
+    },
+    {
+     "say": "Now a real one, step by step.",
+     "walk": "show approach"
+    },
+    {
+     "say": "And on to the tower.",
+     "walk": "show contact"
     }
    ],
    "demo": "app-demo",
@@ -2626,6 +2756,14 @@
     {
      "say": "Scan by looking for pairs. For each aircraft ask: who else is at its altitude, or goes through it, in the next ten minutes? Aircraft go eight miles in a minute, so problems are far away when you first see them.",
      "ask": "c1-scan"
+    },
+    {
+     "say": "Now one real instruction, step by step.",
+     "walk": "show descend"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try descend"
     }
    ],
    "demo": "ctr-demo",
@@ -2698,6 +2836,18 @@
       }
      ],
      "ask": "c1-turns"
+    },
+    {
+     "say": "I hand one off, from the offer to the last call.",
+     "walk": "show handoff"
+    },
+    {
+     "say": "It was taken. Now the crew changes the frequency.",
+     "walk": "show contact"
+    },
+    {
+     "say": "The next one is yours.",
+     "walk": "try handoff"
     }
    ],
    "demo": "ctr-demo",
@@ -3039,6 +3189,7 @@
    "plans": [
     "clean",
     "old_sid",
+    "wrong_sid",
     "clean"
    ],
    "flow": "northeast",
@@ -3071,7 +3222,8 @@
    ],
    "plans": [
     "old_sid",
-    "wrong_sid"
+    "wrong_sid",
+    "old_sid"
    ],
    "flow": "northeast",
    "only": "departures",

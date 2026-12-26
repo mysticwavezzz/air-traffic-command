@@ -91,7 +91,7 @@ var Tools = map[string]tool{
 
 // Elements of the screen that can be pointed at. The page marks them with
 // these names.
-var Elements = []string{"strips", "strip", "plan", "plan-sid", "plan-route", "plan-cruise", "plan-initial", "plan-code", "plan-equip", "plan-rules", "plan-history", "plan-send", "map", "scope", "clock", "weather",
+var Elements = []string{"strips", "strip", "plan", "plan-sid", "plan-route", "plan-cruise", "plan-initial", "plan-code", "plan-equip", "plan-rules", "plan-history", "plan-send", "plan-to", "plan-why", "plan-amend", "plan-newcode", "plan-pdc", "plan-steps", "map", "scope", "clock", "weather",
 	"atis", "ptt", "captions", "phone", "lesson", "references", "runways", "tower", "charts", "handoff", "sectors"}
 
 // Panels can be opened.

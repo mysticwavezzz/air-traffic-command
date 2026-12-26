@@ -136,7 +136,7 @@ export class Radio {
 
   /** The instructor, who sits next to the student: no radio, and only once the
    *  radio is quiet. */
-  tell(who, n, text) { this.hushAside(); this.say(this.aside, 'aside|' + n + '|' + text, { who, text, tone: '', clear: true }); }
+  tell(who, n, text, pace) { this.hushAside(); this.say(this.aside, 'aside|' + n + '|' + text, { who, text, tone: '', clear: true, pace }); }
   hushAside() { stop(this.aside); }
   get telling() { return !!this.aside.playing; }
 

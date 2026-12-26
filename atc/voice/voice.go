@@ -594,6 +594,9 @@ func (s *Speaker) Stream(who, words string) (*Audio, error) { return s.start(who
 func (s *Speaker) StreamAs(who, words string, t Tone, how Sound) (*Audio, error) {
 	st := s.style(who).With(t)
 	st.Plain, st.Phone, st.Blocked, st.Effect = how.Clear, how.Phone, how.Blocked, how.Effect
+	if how.Pace > 0 {
+		st.Speed, st.Breath = min(max(how.Pace, 0.65), 1.2), 0.3+max(0, 1-how.Pace)
+	}
 	return s.make(who, words, st)
 }
 
@@ -603,6 +606,7 @@ type Sound struct {
 	Phone   bool    // a telephone line
 	Blocked bool    // somebody else transmits as well
 	Effect  float32 // how strong the radio's sound is; 0 for the usual
+	Pace    float32 // of somebody who explains, instead of the station's own; 1 is that of the radio
 }
 
 func (s *Speaker) start(who, words string, low bool) (*Audio, error) {

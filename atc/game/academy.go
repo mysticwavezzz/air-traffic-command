@@ -30,8 +30,11 @@ type Lesson struct {
 	next     int
 	seen     uint64    // the last event that coaching has looked at
 	quiet    time.Time // coaching says nothing before
-	acts     time.Time // when the demonstration does what was announced
-	plan     *engine.Input
+	walk     *walk
+	learned  map[string]int // how often each task was shown or done
+	spoken   int            // how often it was shown how one talks to a pilot
+	draft    string         // what the student has chosen in the editor
+	due      string         // the walk that a lesson goes on with
 	nextDemo time.Time
 	hinted   map[string]time.Time
 	pause    *bool // what the instructor asked of the clock
@@ -47,6 +50,7 @@ type lessonDoc struct {
 var (
 	errLesson = errors.New("a session with an instructor is going on")
 	errNone   = errors.New("no session is going on")
+	errNoWork = errors.New("there is nothing to work here")
 )
 
 // Paused returns what the instructor wants of the clock since the last time,
@@ -177,12 +181,15 @@ func (g *Game) meet(m *academy.Module, x *academy.Exercise, mode academy.Mode, w
 			l.Step = p.Seen
 		}
 		l.Next(l.world())
+		l.comes()
 	case academy.Demonstration:
 		l.Do(l.world(), academy.Call{SessionID: l.ID, Tool: "start_demo", Actor: "script"})
-		l.Replies(l.world(), "", "I'll work the position now and tell you what I look at. Your controls are off. Take them back whenever you like. "+x.Brief, "script")
-		l.nextDemo = l.Now().Add(20 * time.Second)
+		l.Replies(l.world(), "", "I'll show you how this position is worked, one task at a time and in small steps. The clock stands still while I explain. Take as long as you like, and press Next when you are ready, or Repeat to hear it again. The first time I do a task myself. The next time you do it, and I stay beside you.", "script")
+		l.nextDemo = l.Now()
+		l.stop(true)
+		l.Walk = &academy.Walk{Title: "Before we begin", Steps: []string{"How this works"}, At: 1, Waits: "next"}
 	case academy.Guided:
-		l.Coach(l.world(), "You have the position. I'm next to you and I'll speak up when something can be better. "+x.Brief+" Ask me whenever you want.")
+		l.Coach(l.world(), "You have the position. I'm next to you and I'll speak up when something can be better. "+x.Brief+" If you do not know how something is done, press Teach me, and I take you through it step by step.")
 		l.Spans = nil // a greeting is no help
 	case academy.Independent:
 		l.Announce(l.world(), "It's yours. I'm watching and I'll say nothing unless you ask. If you do, this session counts as practice with help.")
@@ -204,9 +211,71 @@ func (l *Lesson) world() *place { return &place{g: l.g, l: l} }
 
 // Forward goes on with the lesson, Backward to the step before and Again gives
 // the same one once more.
-func (l *Lesson) Forward()  { l.Next(l.world()) }
-func (l *Lesson) Backward() { l.Back(l.world()) }
-func (l *Lesson) Again()    { l.Repeat(l.world()) }
+func (l *Lesson) Forward() {
+	switch due := l.due; {
+	case l.walk != nil:
+		l.goesOn()
+	case l.Mode == academy.Demonstration:
+		if l.Walk != nil { // the greeting
+			l.sees()
+			l.stop(false)
+			l.demonstrate(l.Now())
+		}
+	case l.Mode != academy.Classroom:
+	case due != "":
+		if l.due = ""; !l.begins(due) {
+			l.Announce(l.world(), "Nobody needs that right now, so we leave it for the practice. Let's go on.")
+		}
+	default:
+		if !l.Next(l.world()) {
+			l.comes()
+		}
+	}
+}
+
+func (l *Lesson) Backward() {
+	switch {
+	case l.walk != nil && l.walk.at > 0:
+		l.goesBack()
+		return
+	case l.Mode != academy.Classroom:
+		return
+	case l.walk != nil: // before it stands what led to it
+		l.walk = nil
+		l.sees()
+		l.Again()
+		return
+	}
+	l.Back(l.world())
+	l.comes()
+}
+
+func (l *Lesson) Again() {
+	switch w := l.walk; {
+	case w != nil && w.state != acts && w.state != runs:
+		l.shows(w.steps[w.at])
+		l.speaks(w.steps[w.at].say(), w.steps[w.at].rule)
+	case w != nil:
+	case l.Mode == academy.Classroom:
+		l.Repeat(l.world())
+		l.comes()
+	case l.Walk != nil && len(l.Lines) > 0: // the greeting
+		for _, x := range l.Lines {
+			if x.Who == "instructor" {
+				l.Announce(l.world(), x.Text)
+				break
+			}
+		}
+	}
+}
+
+// comes notes the walk that belongs to the step of a lesson.
+func (l *Lesson) comes() {
+	l.due = ""
+	if m := academy.The.Module(l.Module); m != nil && l.Step > 0 && l.Step <= len(m.Steps) {
+		l.due = m.Steps[l.Step-1].Walk
+	}
+}
 
 // Reply answers a question with one of its options.
 func (l *Lesson) Reply(option int) error {
@@ -240,50 +309,17 @@ func (l *Lesson) Tick() {
 		l.checkpoint(fmt.Sprintf("After %d minutes", int(s.Elapsed().Minutes())))
 	}
 	switch {
-	case l.Control == "instructor":
+	case l.walk != nil:
+		l.Watch()
+		if l.walk != nil && l.walk.yours && l.Mode == academy.Guided {
+			l.quiet = now.Add(10 * time.Second) // one voice is enough
+		}
+	case l.Mode == academy.Demonstration:
 		l.demonstrate(now)
+	case l.Control == "instructor": // one that was saved in the middle
+		l.Reclaim(l.world())
 	case l.Mode == academy.Guided:
 		l.coach(now)
-	}
-}
-
-// demonstrate works the position, saying what is about to be done and why
-// before doing it.
-func (l *Lesson) demonstrate(now time.Time) {
-	s := l.g.Shift
-	switch {
-	case l.plan != nil && !now.Before(l.acts):
-		// The frequency may be busy now, or somebody else has done it.
-		in := *l.plan
-		switch x := s.Advise(s.Player); {
-		case x == nil && now.Sub(l.acts) < 20*time.Second:
-			return
-		case x == nil || x.Kind != in.Kind || x.Callsign != in.Callsign:
-			l.plan, l.nextDemo = nil, now
-			return
-		default:
-			in = *x
-		}
-		l.plan, l.nextDemo = nil, now.Add(10*time.Second)
-		if _, err := s.Act(in); err != nil {
-			l.nextDemo = now.Add(2 * time.Second)
-		}
-	case l.plan == nil && !now.Before(l.nextDemo):
-		in := s.Advise(s.Player)
-		if in == nil {
-			l.nextDemo = now.Add(3 * time.Second)
-			return
-		}
-		text, rule := l.reason(in, true)
-		l.plan, l.acts = in, now.Add(time.Duration(3+len(text)/16)*time.Second)
-		if in.Callsign != "" {
-			l.Do(l.world(), academy.Call{SessionID: l.ID, Actor: "script", Tool: "select_flight", Args: map[string]string{"callsign": in.Callsign}})
-		}
-		if in.Kind == engine.DoAmend {
-			l.Do(l.world(), academy.Call{SessionID: l.ID, Actor: "script", Tool: "clear_annotations"})
-			l.Do(l.world(), academy.Call{SessionID: l.ID, Actor: "script", Tool: "highlight_element", Args: map[string]string{"element": planElement(in.To), "label": "This changes"}})
-		}
-		l.Announce(l.world(), text, rule...)
 	}
 }
 
@@ -440,6 +476,13 @@ func (l *Lesson) Hint() error {
 		l.Repeat(l.world())
 		return nil
 	}
+	if w := l.walk; w != nil {
+		if st := w.steps[w.at]; st.help != "" {
+			return l.Help(l.world(), st.help)
+		}
+		l.Again()
+		return nil
+	}
 	in := s.Advise(s.Player)
 	if in == nil {
 		return l.Help(l.world(), "Nothing needs you right now. Use the time to look around: who will call next, and what will you say?")
@@ -462,7 +505,10 @@ func (l *Lesson) Hint() error {
 
 // Take is the student taking the controls back in a demonstration.
 func (l *Lesson) Take() {
-	l.plan = nil
+	l.walk = nil
+	l.Clean()
+	l.sees()
+	l.stop(false)
 	l.Reclaim(l.world())
 	if l.Mode == academy.Demonstration {
 		l.Mode = academy.Guided // from here on they do it, with somebody beside them
@@ -475,17 +521,19 @@ func (l *Lesson) Give() error {
 	if l.Mode == academy.Exam {
 		return academy.ErrExam
 	}
-	if l.g.Shift == nil || l.Mode == academy.Classroom {
-		return errors.New("there is nothing to work here")
+	in, err := l.now()
+	if err != nil {
+		return err
 	}
-	if l.Mode == academy.Independent {
-		l.Mode = academy.Guided
+	if w := l.walk; w != nil && w.yours && alike(in, &w.in) {
+		back := w.back
+		l.opens(in, false, back)
+		return nil
 	}
-	r := l.Do(l.world(), academy.Call{SessionID: l.ID, Actor: "script", Tool: "start_demo"})
-	if r.Status != "success" {
-		return errors.New(r.Reason)
+	if in == nil {
+		return l.Help(l.world(), "Nothing needs to be done right now. Ask me again when somebody calls.")
 	}
-	l.plan, l.nextDemo = nil, l.Now().Add(2*time.Second)
+	l.opens(in, false, true)
 	return nil
 }
 
@@ -496,7 +544,7 @@ func (l *Lesson) Blocked() error {
 		return nil
 	case l.Control == "instructor":
 		return fmt.Errorf("%s has the controls; take them back first", l.With)
-	case l.Mode == academy.Classroom:
+	case l.Mode == academy.Classroom && (l.walk == nil || !l.walk.yours):
 		return errors.New("this is the classroom; the position is worked in practice")
 	}
 	return nil
