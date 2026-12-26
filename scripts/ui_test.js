@@ -203,11 +203,14 @@ const parts = {
     await t.until('a request to taxi', s => flight(s, f).wants === 'taxi', 90);
     await t.click('rate1');
     await t.talk(`${f.said}, taxi to runway ${f.rwy}.`);
-    await t.heard(f.said, /taxi/);
+    await t.heard(f.said, /which taxiways/);
+    const way = { 2: 'Alpha 3, Uniform, Uniform 4', 20: 'Alpha, Victor, Uniform, Uniform 1', 34: 'Alpha 3, Uniform, Echo, Lima', 16: 'Alpha, Victor, Uniform, Uniform 1' }[f.rwy];
+    await t.talk(`${f.said}, runway ${f.rwy}, taxi via ${way}.`);
+    await t.heard(f.said, /taxi via/);
     await t.page.waitForFunction(() => window.atcSpoken > 0, null, { timeout: 60000 });
     await t.until('it taxiing', s => flight(s, f).ground === 'taxiing');
     await t.picture('readback');
-    return 'a pushback and a taxi clearance spoken and followed. ' + report(t);
+    return 'a pushback and a taxi clearance spoken and followed; a taxi clearance without the way questioned. ' + report(t);
   },
   async tower(t) {
     await begin(t, ['RIC_TWR']);
