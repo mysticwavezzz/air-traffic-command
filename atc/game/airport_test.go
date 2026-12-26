@@ -57,3 +57,36 @@ func TestSecondAirport(t *testing.T) {
 		}
 	}
 }
+
+// TestRaleigh works all of Raleigh-Durham for an hour, in both directions of
+// its traffic: the tower with everything below, and the radar.
+func TestRaleigh(t *testing.T) {
+	g, _ := start(t, policy.Sandbox)
+	for _, x := range []struct {
+		pos string
+		top bool
+	}{{"RDU_TWR", true}, {"RDU_APP", false}} {
+		s, err := g.Begin(ShiftOptions{Kind: Practice, Positions: []string{x.pos}, TopDown: x.top, Length: time.Hour, Rate: 24})
+		if err != nil {
+			t.Fatal(err)
+		}
+		follow(t, s, time.Hour)
+		m := s.Metrics()
+		t.Logf("%s: %d departures, %d arrivals, %d go-arounds, flow %s", x.pos, m.Departures, m.Arrivals, m.GoArounds, s.Flow())
+		if m.Departures < 8 || m.Arrivals < 8 {
+			t.Error("traffic is not getting through")
+		}
+		for _, f := range s.Flights() {
+			if f.Departure {
+				t.Logf("%s %s to %s, runway %s, filed %+v", f.Callsign, f.Type, f.Dest, f.Runway, f.Filed)
+			}
+		}
+		r, err := g.End()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Report.Major > 0 {
+			t.Errorf("%s", r.Report.Text())
+		}
+	}
+}

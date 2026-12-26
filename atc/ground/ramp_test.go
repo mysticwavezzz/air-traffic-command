@@ -14,6 +14,8 @@ func TestRamps(t *testing.T) {
 	t.Run("KRIC", func(t *testing.T) { t.Parallel(); ramps(t, "KRIC", []string{"A_V", "A_A2"}, "A_A4") })
 	t.Run("KORF", func(t *testing.T) { t.Parallel(); ramps(t, "KORF", []string{"C_E", "C_N"}, "C_K") })
 	t.Run("KORF north", func(t *testing.T) { t.Parallel(); ramps(t, "KORF", []string{"C_K", "C_B"}, "C_E") })
+	t.Run("KRDU", func(t *testing.T) { t.Parallel(); ramps(t, "KRDU", []string{"F_C", "F_B5"}, "F_T1") })
+	t.Run("KRDU north", func(t *testing.T) { t.Parallel(); ramps(t, "KRDU", []string{"B_T1", "B_B2"}, "F_C") })
 }
 
 func ramps(t *testing.T, field string, entries []string, out string) {

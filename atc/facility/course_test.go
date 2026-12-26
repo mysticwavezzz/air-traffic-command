@@ -7,7 +7,7 @@ import (
 
 // each runs a test at every airport with a digitized diagram.
 func each(t *testing.T, test func(*testing.T, *Facility)) {
-	for _, id := range []string{"KRIC", "KORF"} {
+	for _, id := range []string{"KRIC", "KORF", "KRDU"} {
 		t.Run(id, func(t *testing.T) {
 			f, err := Builtin(id)
 			if err != nil {
@@ -55,7 +55,7 @@ func TestLinesStayOnPavement(t *testing.T) {
 				}
 			}
 		}
-		grass := map[string]Point{"KRIC": f.Project(37.508, -77.325), "KORF": f.Project(36.8965, -76.1945)}[f.ID]
+		grass := map[string]Point{"KRIC": f.Project(37.508, -77.325), "KORF": f.Project(36.8965, -76.1945), "KRDU": f.Project(35.8783, -78.7962)}[f.ID]
 		if f.Paved(grass, 0) {
 			t.Error("the grass between the runways is paved")
 		}
