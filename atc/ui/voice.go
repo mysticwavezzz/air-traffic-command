@@ -265,7 +265,7 @@ func (s *Server) transmit(w http.ResponseWriter, r *http.Request) {
 	}
 	mic.Feed(audio)
 	h := <-mic.Release() // the simulation goes on meanwhile
-	out := heard{Heard: h.Text, Took: int(h.Took / time.Millisecond)}
+	out := heard{Heard: radio.Tidy(h.Text), Took: int(h.Took / time.Millisecond)}
 	switch {
 	case h.Err != nil:
 		out.Why = h.Err.Error()

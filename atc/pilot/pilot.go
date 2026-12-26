@@ -250,7 +250,7 @@ func (c *Crew) phrase(n Need, v View, first bool) string {
 		return "at " + v.Parking + ", IFR clearance" + atis
 	case NeedPush:
 		if v.Onto != "" {
-			return "at " + v.Parking + ", ready to push onto " + strings.ToLower(v.Onto) + atis
+			return "at " + v.Parking + ", ready to push onto taxiway " + v.Onto + atis
 		}
 		return "at " + v.Parking + ", ready to push" + atis
 	case NeedReturn:

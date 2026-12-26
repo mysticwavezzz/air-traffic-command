@@ -109,6 +109,22 @@ func TidyFor(s string, roster []Station) string {
 	return s[:at[2]] + d + s[at[3]:]
 }
 
+var called = regexp.MustCompile(`^(?:[^\d\s]+[\s,.]+){0,3}[^\d\s]*\d{1,5}\b`)
+
+// Shown is what a controller said the way it is shown in the transcript: once
+// it is known who was called, that name stands there and not what the
+// recognizer made of it.
+func Shown(s, name string) string {
+	s = Tidy(s)
+	if name == "" || strings.Contains(strings.ToLower(s), strings.ToLower(name)) {
+		return s
+	}
+	if at := called.FindStringIndex(s); at != nil {
+		return name + s[at[1]:]
+	}
+	return s
+}
+
 // Spoken reports whether a radar controller can have said the commands, which
 // another interpreter has made of a transmission: the aircraft has to have
 // been called by its number, and every number in them has to have been said.

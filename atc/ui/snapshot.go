@@ -603,6 +603,13 @@ func (s *Server) captions(v *shift) {
 		if a, ok := g.Air.(*viceair.Air); ok && c.Pilot {
 			c.Text = a.Written(c.Text)
 		}
+		if t.Speaker == radio.Controller {
+			name := who(t.To)
+			if name == t.To { // to nobody in particular, or to nobody known
+				name = ""
+			}
+			c.Text = radio.Shown(c.Text, name)
+		}
 		if c.Channel == "" {
 			c.Channel = t.From
 			if c.Pilot {

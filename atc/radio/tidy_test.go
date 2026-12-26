@@ -130,3 +130,18 @@ func TestContinue(t *testing.T) {
 		}
 	}
 }
+
+func TestShown(t *testing.T) {
+	for _, c := range [][3]string{
+		{"Exec Chip 550, Taxi to Parking.", "Execjet 550", "Execjet 550, Taxi to Parking."},
+		{"Delta 29 or 9 or 2, pushback approved.", "Delta 2992", "Delta 2992, pushback approved."},
+		{"UPS4229er, reduce speed to 19 or 0.", "UPS 4229", "UPS 4229, reduce speed to 190."},
+		{"American 16904, pushback approved.", "American 1694", "American 1694, pushback approved."},
+		{"Roger, Delta 12", "Delta 12", "Roger, Delta 12"},
+		{"turn left heading 270", "", "turn left heading 270"},
+	} {
+		if got := Shown(c[0], c[1]); got != c[2] {
+			t.Errorf("%q is shown as %q", c[0], got)
+		}
+	}
+}
