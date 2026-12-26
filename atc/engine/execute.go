@@ -523,6 +523,11 @@ func (s *Session) surfaceNotice(n ground.Notice) {
 		}
 	case "surface." + string(ground.Rolling):
 		s.takeoff(f)
+	case "surface.turns_back": // whoever works the runway has to know
+		if pos := s.first("tower"); pos != "" {
+			s.Channels[pos].Add(radio.Transmission{Speaker: radio.PilotRequest, From: f.Callsign, To: pos, Urgency: radio.Pressing,
+				Text: f.said() + ", there's traffic facing us at our exit, we're turning around to get off at " + n.Data["taxiway"], NotUntil: s.Now().Add(2 * time.Second)})
+		}
 	case "surface.airborne":
 		if s.last[s.pair(f.Runway)] != nil && s.last[s.pair(f.Runway)].callsign == f.Callsign {
 			l := s.last[s.pair(f.Runway)]

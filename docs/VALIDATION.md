@@ -1,6 +1,6 @@
 # Trying it on your own computer
 
-What follows needs a person, a microphone and the real computer. About 90 minutes in all; each part can be done by itself. Write down **pass**, **fail** or a number, and
+What follows needs a person, a microphone and the real computer. About two hours in all; each part can be done by itself. Write down **pass**, **fail** or a number, and
 send the list back with the output of `atc.exe bench`.
 
 | # | What to do | Good if |
@@ -39,6 +39,18 @@ send the list back with the output of `atc.exe bench`.
 | 9.1 | New save, virtual. The same | the steps are ground, tower, radar |
 | **10. Save and return (5 min)** | | |
 | 10.1 | Close the window in the middle of a shift and start again | the shift goes on where it was |
-| 10.2 | Open a career from alpha 2A | it opens; there is a `.bak` file next to it |
+| 10.2 | Open a career from alpha 2A or 2B | it opens; there is a `.bak` file next to it |
 
-If something breaks, note the time on the clock in the bar, and send `%AppData%\AirTrafficCommand` along with a description.
+| **11. New in alpha 2C (30 min)** | | |
+| 11.1 | Practice, Ground, normal start. Look at the first two minutes | aircraft are moving already; not everybody calls at once |
+| 11.2 | The same with *Quiet start* | nobody calls at first |
+| 11.3 | Tell one crew "stand by", another "you're number two" | neither calls again for some minutes, then they ask about that |
+| 11.4 | PUSH CTL on. Approve every push | each one moves, or says what is behind it |
+| 11.5 | An hour at Ground, 36 flights an hour. Task Manager: write down the memory and processor of `atc.exe`, `atc-voice.exe` and the browser after 5, 30 and 60 minutes | memory does not keep growing; voices do not fall behind |
+| 11.6 | Listen for one airline ten times | its name is always said in the same way |
+| 11.7 | Tower by day in good weather, 60 minutes | "Operations 1" may ask for the runway; a light aircraft may do touch-and-goes. Say "Operations one, proceed on runway one six, report off" |
+| 11.8 | A strip with EDCT | the flight does not leave more than 5 minutes early or late without a note in the review |
+| 11.9 | Career, take over a shift | the briefing agrees with what you then see |
+| 11.10 | *Settings, About, Save a diagnostic file* | a `.zip`; send it with your notes |
+
+If something breaks, save the diagnostic file first (*Settings, About*), and note the time on the clock in the bar, and send `%AppData%\AirTrafficCommand` along with a description.

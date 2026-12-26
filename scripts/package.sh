@@ -30,8 +30,8 @@ for f in LICENSE.txt CREDITS.txt THIRD_PARTY_NOTICES.md THIRD_PARTY_NOTICES_VOIC
 	grep -lE '"(tracon|artcc)": *"(PCT|ORF|ZDC)"' resources/scenarios/*.json
 } | sort -u | tar -cf - -T - | tar -xf - -C "$stage"
 mkdir -p "$stage/docs"
-cp -r docs/pictures docs/ARCHITECTURE.md docs/API.md docs/api docs/VOICES.md docs/VALIDATION.md "$stage/docs/"
-cp ALPHA2B_REPORT.md ALPHA2A_UI_REPORT.md TOWER_CAB_REPORT.md IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_ALPHA_RELEASE_REPORT.md RELEASE_NOTES.md "$stage/"
+cp -r docs/pictures docs/ARCHITECTURE.md docs/API.md docs/api docs/VOICES.md docs/VALIDATION.md docs/SOURCES_AND_ASSUMPTIONS.md "$stage/docs/"
+cp ALPHA2C_REPORT.md ALPHA2B_REPORT.md ALPHA2A_UI_REPORT.md TOWER_CAB_REPORT.md IMPLEMENTATION_STATUS.md TEST_RESULTS.md ATC_ALPHA_RELEASE_REPORT.md RELEASE_NOTES.md "$stage/"
 find "$stage" -exec touch -h -d "@$stamp" {} +
 pack() {
 	os=$1 exe=atc

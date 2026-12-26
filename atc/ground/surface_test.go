@@ -321,3 +321,34 @@ func TestSavedOnAnOlderMap(t *testing.T) {
 		t.Errorf("OLD3 is %s", a.Phase)
 	}
 }
+
+// An aircraft that waits to go onto the runway has come to the exit that one
+// that is landing chose before. The one that lands goes elsewhere, or turns
+// around when there is nothing further on; else both would wait for good.
+func TestExitTaken(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		since func(a *Aircraft) bool // when the other one comes
+		back  bool
+	}{
+		{"early", func(a *Aircraft) bool { return true }, false},
+		{"late", func(a *Aircraft) bool { return a.Node() == "R2_N" }, true},
+		{"too late", func(a *Aircraft) bool { return a.Node() == "R2_20" && a.Along > 40 }, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t, "KRIC")
+			_, err := r.Touchdown("ARR1", "B738", "F", "2", "GN3", 135*knot)
+			r.must(err)
+			a := r.Get("ARR1")
+			a.Path = []string{"R2_U4", "R2_U3", "R2_E", "R2_C", "R2_U2", "R2_N", "R2_20", "H_U1"}
+			r.until(3*time.Minute, "there", func() bool { return c.since(a) })
+			b := &Aircraft{Callsign: "XNG2", Type: "B738", CWT: "F", Phase: HoldShort, PhaseSince: r.Now, Path: []string{"H_U1", "R2_20", "R16_U1", "H_M1"}}
+			r.must(r.add(b))
+			r.place(b)
+			r.until(8*time.Minute, "clear of the runway", r.phase("ARR1", OffRunway))
+			if r.seen("surface.turns_back", "ARR1") != c.back || a.Node() == "H_U1" {
+				t.Errorf("turned back %v, left at %s", !c.back, a.Node())
+			}
+		})
+	}
+}

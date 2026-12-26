@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -148,7 +149,9 @@ func TestManySeeds(t *testing.T) {
 		t.Skip()
 	}
 	f := richmond(t)
+	first, _ := strconv.Atoi(os.Getenv("ATC_FIRST")) // to try others
 	for i := range 48 {
+		i += first
 		rwy := []string{"2", "20", "16", "34"}[i%4]
 		t.Run(fmt.Sprintf("%s-%d", rwy, i), func(t *testing.T) {
 			t.Parallel()

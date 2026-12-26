@@ -212,7 +212,7 @@ func (c *Crew) patience(n Need, v View, h Heard) time.Duration {
 		}
 	}
 	s *= 1 + 0.6*h.Load
-	s *= 1 + 0.5*math.Min(4, math.Max(0, float64(c.Asks-1)))
+	s *= 1 + 0.5*math.Min(8, math.Max(0, float64(c.Asks-1)))
 	return time.Duration(s) * time.Second
 }
 
@@ -412,6 +412,9 @@ func (c *Crew) phrase(n Need, v View, first bool, h Heard) string {
 			case NeedClearance:
 				return "at " + v.Parking + ", did you get our call for the clearance?"
 			}
+		}
+		if c.Asks > 3 {
+			return []string{"still waiting for our " + what[n], "any idea when we'll get our " + what[n] + "?", "radio check", "just checking on our " + what[n]}[c.Asks%4]
 		}
 		return "just checking on our " + what[n]
 	}
