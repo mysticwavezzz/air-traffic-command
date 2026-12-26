@@ -11,6 +11,7 @@
 - **To get them**, run `get-speech.bat` once more (339 MB more), or press the button in *Settings, Speech*. Without that everything goes on with the old voices.
 - To have the old voices only, set the environment variable `ATC_VOICES=kokoro`.
 - After a restart of the program a station may get another voice than before.
+- **Fixed:** on Windows, speech did not work if the program was in a folder with an accent or another special letter in its name, for example below `C:\Users\José`. This was so in 2B, too.
 
 ## New in alpha 2B
 

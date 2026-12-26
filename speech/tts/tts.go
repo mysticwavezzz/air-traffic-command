@@ -34,7 +34,10 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"unsafe"
+
+	"github.com/mmp/vice/util"
 )
 
 // checkOnnxRuntime returns an error if the ONNX Runtime library that was
@@ -57,9 +60,9 @@ type SharedWeights struct {
 
 // NewSharedWeights loads model.onnx and voices.bin into memory for sharing.
 func NewSharedWeights(modelPath, voicesPath string) (*SharedWeights, error) {
-	cModel := C.CString(modelPath)
+	cModel := C.CString(util.CPath(modelPath))
 	defer C.free(unsafe.Pointer(cModel))
-	cVoices := C.CString(voicesPath)
+	cVoices := C.CString(util.CPath(voicesPath))
 	defer C.free(unsafe.Pointer(cVoices))
 
 	p := C.SherpaOnnxCreateTtsSharedWeights(cModel, cVoices)
@@ -107,17 +110,21 @@ type Config struct {
 func NewOfflineTts(config Config, shared *SharedWeights) (*OfflineTts, error) {
 	c := C.struct_SherpaOnnxOfflineTtsConfig{}
 
-	cModel := C.CString(config.ModelPath)
+	cModel := C.CString(util.CPath(config.ModelPath))
 	defer C.free(unsafe.Pointer(cModel))
-	cVoices := C.CString(config.VoicesPath)
+	cVoices := C.CString(util.CPath(config.VoicesPath))
 	defer C.free(unsafe.Pointer(cVoices))
-	cTokens := C.CString(config.TokensPath)
+	cTokens := C.CString(util.CPath(config.TokensPath))
 	defer C.free(unsafe.Pointer(cTokens))
-	cDataDir := C.CString(config.DataDir)
+	cDataDir := C.CString(util.CPath(config.DataDir))
 	defer C.free(unsafe.Pointer(cDataDir))
-	cDictDir := C.CString(config.DictDir)
+	cDictDir := C.CString(util.CPath(config.DictDir))
 	defer C.free(unsafe.Pointer(cDictDir))
-	cLexicon := C.CString(config.LexiconPath)
+	lexicons := strings.Split(config.LexiconPath, ",")
+	for i, l := range lexicons {
+		lexicons[i] = util.CPath(l)
+	}
+	cLexicon := C.CString(strings.Join(lexicons, ","))
 	defer C.free(unsafe.Pointer(cLexicon))
 	cLang := C.CString(config.Lang)
 	defer C.free(unsafe.Pointer(cLang))

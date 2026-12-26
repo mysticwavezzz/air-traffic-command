@@ -24,6 +24,7 @@ import (
 	"unsafe"
 
 	_ "github.com/mmp/vice/speech/tts" // links the library, and checks that it is the right one
+	"github.com/mmp/vice/util"
 )
 
 // Rate is the sample rate of the audio.
@@ -61,7 +62,7 @@ func Load(dir string, kind Kind, threads int) (*Model, error) {
 		if len(m) != 1 {
 			return nil, fmt.Errorf("%s: %d files are called %s", dir, len(m), pattern)
 		}
-		return str(m[0]), nil
+		return str(util.CPath(m[0])), nil
 	}
 	var c C.SherpaOnnxOfflineRecognizerConfig
 	C.memset(unsafe.Pointer(&c), 0, C.sizeof_SherpaOnnxOfflineRecognizerConfig)

@@ -20,3 +20,6 @@ cat >"$dir/bts.csv" <<'EOF'
 2026-08-01,"DL","ATL","RIC","0900","1030",0.00,0.00,21.00,18.00,5.00
 EOF
 unshare -rn "$dir/air-traffic-command-linux-amd64/atc" -saves "$dir/saves.db" import-traffic "$dir/bts.csv" | grep "follows 2 recorded flights"
+# The program with the voices is there and starts.
+unshare -rn "$dir/air-traffic-command-linux-amd64/atc-voice" --help > /dev/null
+echo "atc-voice starts"
