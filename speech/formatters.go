@@ -653,7 +653,8 @@ func (FrequencySnippetFormatter) Written(arg any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%03d.%02d", f/1000, (f%1000)/10), nil
+	// A last zero is not written: 121.1, not 121.10.
+	return fmt.Sprintf("%03d.%d%s", f/1000, (f%1000)/100, strings.TrimSuffix(strconv.Itoa(int(f%100)/10), "0")), nil
 }
 
 func (FrequencySnippetFormatter) Spoken(r *rand.Rand, arg any) (string, error) {

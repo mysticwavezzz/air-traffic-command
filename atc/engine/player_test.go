@@ -71,6 +71,14 @@ func TestPlayerWorksADeparture(t *testing.T) {
 	until(t, s, "push request", 3*time.Minute, asked(s, "SIM101", "push"))
 	say(t, s, "sim one zero one pushback approved")
 	until(t, s, "taxi request", 4*time.Minute, asked(s, "SIM101", "taxi"))
+	say(t, s, "sim one zero one taxi to runway two zero")
+	asks := func() bool {
+		return slices.ContainsFunc(s.Radio, func(t radio.Transmission) bool { return strings.Contains(t.Text, whichWay) })
+	}
+	until(t, s, "the crew to ask for the way", 30*time.Second, asks)
+	if a := s.Surf.Get("SIM101"); a.Phase != ground.Pushed || !asked(s, "SIM101", "taxi")() {
+		t.Fatalf("it is %s and wants %q", a.Phase, f.Request)
+	}
 	say(t, s, "sim one zero one runway two zero taxi via alpha uniform one")
 	until(t, s, "hold short of 20", 10*time.Minute, phase(s, "SIM101", ground.HoldShort))
 	// The taxi clearance does not let it onto the runway.
@@ -89,7 +97,7 @@ func TestPlayerWorksADeparture(t *testing.T) {
 	say(t, s, "sim one zero one wind calm runway two zero cleared for takeoff")
 	until(t, s, "departure", 2*time.Minute, func() bool { return s.Metrics().Departures == 1 })
 	for _, c := range f.Clearances {
-		if c.Exec != order.Active && c.Exec != order.Superseded {
+		if c.Exec != order.Active && c.Exec != order.Superseded && c.Reason != whichWay {
 			t.Errorf("%s is %s (%s)", c.Text, c.Exec, c.Reason)
 		}
 	}

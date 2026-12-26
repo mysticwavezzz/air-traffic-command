@@ -206,7 +206,7 @@ func (s *Session) airAsk(c *Cockpit, t Target, need pilot.Need, text string) {
 		name = p.RadioName
 	}
 	ch.Add(radio.Transmission{Speaker: radio.PilotRequest, From: c.Callsign, To: pos, Text: name + ", " + CallName(t.Callsign, t.Telephony) + ", " + text,
-		Ref: string(need), NotUntil: s.Now()})
+		Ref: string(need), Urgency: urgency(need), NotUntil: s.Now()})
 	s.log("pilot.request", event.SourceSim, "", c.Callsign, map[string]string{"need": string(need), "text": text})
 }
 

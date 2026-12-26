@@ -175,6 +175,11 @@ func TestManySeeds(t *testing.T) {
 				t.Errorf("%d departures, %d landings, %d go-arounds, %d gridlocks, %d errors", m.Departures, m.Arrivals, m.GoArounds,
 					count(s, "surface.gridlock"), count(s, "error"))
 			}
+			for _, e := range s.Log.All() {
+				if e.Type == "clearance.refused" && e.Data["reason"] == whichWay {
+					t.Errorf("%s was told to taxi without the way", e.Entity)
+				}
+			}
 			for _, fd := range s.Findings {
 				if fd.Severity >= policy.Major {
 					t.Logf("%s %s %s", fd.Callsign, fd.Rule, fd.Text)

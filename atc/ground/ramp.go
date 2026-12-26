@@ -433,7 +433,7 @@ func (s *Surface) reserve(a *Aircraft) {
 // arm returns how far from a junction an aircraft on the way to or from
 // another place is clear of the other ways that meet there.
 func (s *Surface) arm(n, other string) float64 {
-	stop, far := boxStop, min(400, s.F.EdgeBetween(n, other).Length*0.8)
+	stop, far := boxStop, min(600, s.F.EdgeBetween(n, other).Length*0.8)
 	for _, arc := range s.F.Arcs(n) {
 		if arc.To == other || s.F.Node(arc.To).Kind == facility.KindParking {
 			continue
@@ -456,7 +456,7 @@ func (s *Surface) boxAhead(a *Aircraft) (float64, string) {
 				// Not in the way of one that turns onto a stand or backs off it.
 				stop := s.arm(n, a.Path[i])
 				if st := s.standAt(s.aircraft[who], n); st != "" {
-					for far := min(400, s.F.EdgeBetween(n, a.Path[i]).Length-100); stop < far && s.lead(s.F.On(n, a.Path[i], stop), st, n) < leadRoom; {
+					for far := min(600, s.F.EdgeBetween(n, a.Path[i]).Length-100); stop < far && s.lead(s.F.On(n, a.Path[i], stop), st, n) < leadRoom; {
 						stop += 10
 					}
 				}

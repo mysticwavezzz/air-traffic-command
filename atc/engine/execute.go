@@ -33,6 +33,19 @@ func (s *Session) feasibility(f *Flight) func(order.Order) string {
 	}
 }
 
+// whichWay is what a crew asks that was told where to taxi, but not how.
+const whichWay = "which taxiways would you like us to use?"
+
+// needsRoute reports whether a crew has to be told the way to a node. It does
+// not if it has been told already, or if there is no taxiway in between.
+func (s *Session) needsRoute(a *ground.Aircraft, callsign, to string) bool {
+	if n := len(a.Path); n > 0 && a.Phase != ground.Pushed && a.Path[n-1] == to {
+		return false
+	}
+	r, err := s.Surf.PlanTaxi(callsign, to, ground.Options{})
+	return err == nil && len(ground.TaxiwaysOf(s.F, r.Nodes)) > 0
+}
+
 // feasible returns why a crew cannot do what it was told, in its own words,
 // or "". It changes nothing.
 func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) string {
@@ -77,6 +90,9 @@ func (s *Session) feasible(f *Flight, o order.Order, crossed map[string]bool) st
 		}
 		if _, err := s.Surf.PlanTaxi(f.Callsign, n, ground.Options{Via: o.Via}); err != nil {
 			return "we can't get to runway " + o.Runway + " that way"
+		}
+		if len(o.Via) == 0 && s.needsRoute(a, f.Callsign, n) {
+			return whichWay
 		}
 	case order.TaxiPark:
 		if f.Departure && f.Back == "" || !is(ground.OffRunway, ground.Taxiing, ground.HoldShort, ground.Stationary) {

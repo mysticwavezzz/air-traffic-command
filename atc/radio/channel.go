@@ -33,7 +33,17 @@ type Transmission struct {
 	End      time.Time     `json:"end,omitzero"`
 	Blocked  bool          `json:"blocked,omitempty"` // another station transmitted at the same time
 	Tries    int           `json:"tries,omitempty"`
+	Urgency  Urgency       `json:"urgency,omitempty"` // how long a request can wait for a gap
 }
+
+// Urgency is what a pilot who has something to say gives way to.
+type Urgency int
+
+const (
+	Patient   Urgency = iota // waits until the call before has been answered
+	Pressing                 // close to the runway: waits only for an exchange to end
+	Emergency                // waits for nobody
+)
 
 // Duration is how long it takes to say something at a controller's pace.
 func Duration(text string) time.Duration {
@@ -58,6 +68,26 @@ type Channel struct {
 	BusyFor time.Duration
 	// Held is set while a controller holds the key down: pilots listen.
 	Held bool
+	// Breath is until when pilots with something new to say let others go on
+	// after a transmission, and Answer until when they leave the frequency to
+	// the controller for an answer to a call.
+	Breath, Answer time.Time
+}
+
+// Pilots who have something new to say listen first. A call is given time to
+// be answered, and after an exchange there is a moment in which the controller
+// can go on. If no answer comes, somebody calls in the end.
+const (
+	answerTime = 9 * time.Second
+	breathTime = 2 * time.Second
+)
+
+// ended notes that a transmission is over, and what others wait for now.
+func (c *Channel) ended(t *Transmission) {
+	c.Breath, c.Answer = t.End.Add(breathTime), time.Time{}
+	if t.Speaker == PilotRequest && !t.Blocked {
+		c.Answer = t.End.Add(answerTime)
+	}
 }
 
 // Chance returns whether something with probability p happens.
@@ -119,6 +149,7 @@ func (c *Channel) Said(t Transmission, took time.Duration, now time.Time) []Tran
 	c.Uses++
 	c.BusyFor += took
 	c.Held = false
+	c.ended(&t)
 	return append(done, t)
 }
 
@@ -145,11 +176,19 @@ func (c *Channel) Step(now time.Time, chance Chance) *Transmission {
 	if c.Current != nil && !now.Before(c.Current.End) {
 		done, c.Current = c.Current, nil
 		c.BusyFor += done.End.Sub(done.Start)
+		c.ended(done)
 	}
 	if c.Current != nil || c.Held {
 		return done
 	}
-	ready := func(t *Transmission) bool { return !now.Before(t.NotUntil) }
+	// Nobody new comes between an instruction and its readback.
+	taken := now.Before(c.Breath) || slices.ContainsFunc(c.Queue, func(t *Transmission) bool { return t.Speaker != PilotRequest })
+	ready := func(t *Transmission) bool {
+		if now.Before(t.NotUntil) {
+			return false
+		}
+		return t.Speaker != PilotRequest || t.Urgency == Emergency || !taken && (t.Urgency == Pressing || !now.Before(c.Answer))
+	}
 	best := -1
 	pilots := 0
 	for i, t := range c.Queue {

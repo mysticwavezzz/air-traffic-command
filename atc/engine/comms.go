@@ -640,6 +640,10 @@ func (s *Session) toCrew(t radio.Transmission) {
 	case a.Unable != "":
 		cl.Exec, cl.Readback, cl.Reason = order.Refused, order.ReadbackNone, a.Unable
 		reply.Text = "unable, " + a.Unable + ", " + f.said()
+		if a.Unable == whichWay {
+			reply.Text = f.said() + ", " + whichWay
+			f.Request = was // it still waits to taxi
+		}
 		s.log("clearance.refused", event.SourceSim, "", f.Callsign, map[string]string{"id": cl.ID, "reason": a.Unable})
 	default:
 		reply.Text = f.Crew.Readback(f.said(), a.Orders, s.rng)
@@ -887,6 +891,17 @@ func (s *Session) activeEnd(r *facility.Runway) string {
 	return r.Ends[0].ID
 }
 
+// urgency is how long a crew can wait for a gap on the frequency.
+func urgency(n pilot.Need) radio.Urgency {
+	switch n {
+	case pilot.NeedLanding, pilot.NeedWind:
+		return radio.Pressing
+	case pilot.NeedPriority, pilot.NeedFuel:
+		return radio.Emergency
+	}
+	return radio.Patient
+}
+
 // crews lets every crew decide whether to call.
 func (s *Session) crews() {
 	for _, f := range s.Flights() {
@@ -906,7 +921,7 @@ func (s *Session) crews() {
 			name = p.RadioName
 		}
 		c.Add(radio.Transmission{Speaker: radio.PilotRequest, From: f.Callsign, To: pos, Text: name + ", " + f.said() + ", " + q.Text,
-			Ref: string(q.Need), NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))})
+			Ref: string(q.Need), Urgency: urgency(q.Need), NotUntil: s.Now().Add(f.Crew.Delay(v.Workload, s.rng))})
 	}
 	for _, pc := range s.Air.Calls() {
 		p := s.radarOf(pc.Callsign)

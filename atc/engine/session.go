@@ -122,7 +122,7 @@ func CallName(callsign, telephony string) string {
 // outside of it.
 // Behavior is raised whenever sessions run differently than before with the
 // same inputs. A shift in progress can only go on with the one it began with.
-const Behavior = 2
+const Behavior = 3
 
 type World interface {
 	// Tick is called at the start of every second.
