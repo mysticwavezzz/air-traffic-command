@@ -1,3 +1,17 @@
+# After alpha 3.1: what can be said, and readbacks
+
+Run on 2026-12-26 on the working copy after tag `alpha-3.1`. The whole matrix below was not repeated; every Go package that changed was, and what failed was mended and run again.
+
+| Checked | Result |
+|---|---|
+| 222 things that a controller says, written down (`atc/radio/testdata/phrases.txt`) | each is taken for what it means |
+| 216 of them said by a synthetic voice, every other one in noise, and recognized, in eight parts while faults were being mended | 168 right, 12 rightly asked about, 32 answered with "say again"; 4 not as meant. Of those, one lost an intersection and is mended, and three do no harm. In a first run "readback incorrect" was once taken for "readback correct", which is mended too |
+| a session at each position, every phrase said to an aircraft there | understood: Delivery 31 of 31, Ground 47 of 48, Tower 47 of 49, Approach 77 of 85, Center 69 of 85. Most of the rest cannot be done there: a climb to below the aircraft, a landing at a center, a fix that is not on the route |
+| the telephone from each position, 7 subjects, and calls that come in | answered; you can no longer call yourself, and whoever you call waits 15 s for you to begin |
+| page tests delivery, ground, tower, landing, approach, center, by voice | passed in the end. Ground failed once (a push blocked by traffic) and tower twice (no departure came; the telephone hung up, which is mended). **Landing failed twice in five runs:** once no arrival had come in time, and once the aircraft was not off the runway in time, for which no reason was found; then it passed three times in a row |
+
+**Not run:** the other page tests, the Windows package, a person's voice.
+
 # Test results of alpha 3
 
 This is the whole matrix as it ran once on commit 24d4ff4: **142 passed, 2 failed, 11 skipped**. Then the failures were dealt with, and only they were run again. The whole matrix was not repeated on the final commit.

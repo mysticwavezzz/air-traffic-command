@@ -224,3 +224,20 @@ go around, fly runway heading, climb and maintain three thousand | go_around alt
 are you able to accept an intersection departure | say [able]
 cleared ILS runway two approach | ? cleared for what?
 cleared direct flat rock | ? cleared for what?
+
+# As a recognizer has written it
+rebecking correct, pulled short of runway 16 | readback_incorrect short 16
+read back in correct | readback_incorrect
+readback and correct, squawk 4231 | readback_incorrect sq 4231
+rebec incorrect | readback_incorrect
+that's in correct | readback_incorrect
+rebeck correct | readback_correct
+cleared the push | push
+you're cleared across runway 16 | cross 16
+runway 2 and Alpha 3 cleared for takeoff | takeoff 2 @A3
+verify you have the current addies | say [atis]
+returned to the gate via alpha | taxi_park via A
+go around, fly runway head, climb and maintain 3000 | go_around alt 3000
+save fuel remaining and souls on board | say [fuel]; say [souls]
+you didn't read back the whole short | read_back [hold short]
+runway 2, clear touch and go | land 2 [touch and go]

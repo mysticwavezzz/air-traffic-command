@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/order"
 	"github.com/mmp/vice/atc/pilot"
+	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/radio"
 )
 
@@ -310,6 +312,33 @@ func TestOnPhone(t *testing.T) {
 		"stand by": "", "hold for release": "denied", "released": "approved", "point out approved": "approved", "say again": "", "no, not right now": "denied"} {
 		if got := OnPhone(text); got != want {
 			t.Errorf("%q is %q, not %q", text, got, want)
+		}
+	}
+}
+
+// TestCallingSomebody: whoever is called waits for the caller to begin, and
+// nobody can call a position that they work themselves.
+func TestCallingSomebody(t *testing.T) {
+	s := session(t, richmond(t), "20", func(c *Config, _ *Synthetic) { c.Player, c.Positions = me, []string{"RIC_TWR"} })
+	in := Input{Who: me, Role: policy.RoleController, Kind: DoRing, From: "RIC_TWR", To: "PCT_RIC", Topic: coord.TopicSpacing, Text: "more room"}
+	out, err := s.Do(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	until(t, s, "answers", 20*time.Second, func() bool { return out.Call.State == coord.Talking })
+	for range 12 {
+		s.Step()
+	}
+	if out.Call.State != coord.Talking {
+		t.Fatal("hung up before the caller had said anything")
+	}
+	if _, err := s.Do(Input{Who: me, Role: policy.RoleController, Kind: DoTalk, ID: out.Call.ID, Text: "request seven miles between arrivals"}); err != nil {
+		t.Fatal(err)
+	}
+	until(t, s, "decides", 10*time.Second, func() bool { return out.Call.State == coord.Ended && out.Call.Outcome == "approved" })
+	if in.To = "RIC_GND"; s.Board.Staff("RIC_GND") == me {
+		if _, err := s.Do(in); err == nil {
+			t.Error("called themselves")
 		}
 	}
 }

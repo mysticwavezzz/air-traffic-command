@@ -95,7 +95,7 @@ Instructions are understood in standard phraseology, digits said singly or not. 
     Piedmont 4821, hold position
 
 If a call could be for two aircraft, or something is missing, the answer is "say again", and nothing happens. Recognition runs on your computer; audio is wiped once
-it is recognized, and is never stored or sent.
+it is recognized, and is never stored or sent. [Everything that you can say](docs/PHRASES.md).
 
 ## The academy
 

@@ -596,7 +596,7 @@ const parts = {
     await t.heard(f.said, /cleared to land/);
     await t.picture('readback');
     await t.click('rate4');
-    await t.until('it off the runway', s => flight(s, f).ground === 'clear_of_runway', 120);
+    await t.until('it off the runway', s => flight(s, f).ground === 'clear_of_runway', 120).catch(async e => { const s = (await t.state()).shift; e.message += ' of ' + JSON.stringify(flight(s, f)) + s.radio.filter(c => c.from === f.cs || c.text.includes(f.said)).map(c => c.text).join(' | '); throw e; });
     await t.click('rate1');
     const ground = (await t.state()).shift.positions.find(p => p.kind === 'ground').freq;
     await t.talk(`${f.said}, contact ground ${ground}.`);

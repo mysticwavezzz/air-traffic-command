@@ -807,7 +807,7 @@ func (s *Session) desk(who string) {
 		switch {
 		case c.State == coord.Ringing && wait > 4*time.Second:
 			_ = s.Board.Answer(c.ID, who, s.Now())
-		case c.State == coord.Talking && s.Now().Sub(c.LastHeard()) > 5*time.Second:
+		case c.State == coord.Talking && s.Now().Sub(c.LastHeard()) > s.patience(c):
 			out, text := "noted", "roger"
 			switch c.Topic {
 			case coord.TopicRunway:
@@ -824,6 +824,15 @@ func (s *Session) desk(who string) {
 			}
 		}
 	}
+}
+
+// patience is how long an AI controller lets the line be silent before it
+// answers. A person who called needs a moment to begin talking.
+func (s *Session) patience(c *coord.Call) time.Duration {
+	if !IsAI(s.Board.Staff(c.From)) && len(c.Lines) < 2 {
+		return 15 * time.Second
+	}
+	return 5 * time.Second
 }
 
 func (s *Session) crossingAnswer(c *coord.Call) (outcome, text string) {

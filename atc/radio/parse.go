@@ -912,6 +912,10 @@ func (p *parser) clearance() {
 		p.i++
 	}
 	o.Dest = strings.Join(dest, " ")
+	if slices.Contains(dest, "runway") || slices.Contains(dest, "push") { // no place is called that
+		p.fail("cleared for what?")
+		return
+	}
 	for p.i < len(p.ws) && p.err == "" {
 		switch {
 		case p.take("climb and maintain", "maintain", "climb via sid", "climb via the sid"):
