@@ -531,6 +531,7 @@ func (st Style) Phrase(o Order) string {
 		if o.Traffic != "" {
 			add("%s", o.Traffic)
 		}
+		o.Traffic = ""
 	case Approve:
 		add("approved as requested")
 	case Roger:

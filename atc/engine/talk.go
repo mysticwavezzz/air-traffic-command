@@ -641,10 +641,12 @@ func (s *Session) sees(callsign, traffic string) string {
 }
 
 // kinds of aircraft as controllers call them, and how their types begin.
-var shapes = []struct {
+type shape struct {
 	names []string
 	types []string
-}{
+}
+
+var shapes = []shape{
 	{[]string{"regional jet", "rj", "r j", "crj", "c r j", "regional"}, []string{"CRJ", "E1", "E7", "E4", "E2", "E3"}},
 	{[]string{"embraer", "ejet", "e jet", "erj"}, []string{"E1", "E7", "E4", "E2", "E3"}},
 	{[]string{"737", "73", "boeing 737", "guppy", "max"}, []string{"B73", "B38", "B39", "B37", "B3"}},
@@ -658,6 +660,40 @@ var shapes = []struct {
 	{[]string{"md 80", "mad dog", "md"}, []string{"MD"}},
 }
 
+// pointsOut has a controller that is not a person describe an aircraft to a
+// crew, and notes which one it means.
+func (s *Session) pointsOut(to, callsign string) string {
+	o, a := s.flights[callsign], s.Surf.Get(callsign)
+	if o == nil || a == nil {
+		return "traffic"
+	}
+	kind := "aircraft"
+	if i := slices.IndexFunc(shapes, func(k shape) bool {
+		return slices.ContainsFunc(k.types, func(p string) bool { return strings.HasPrefix(a.Type, p) })
+	}); i >= 0 {
+		kind = shapes[i].names[0]
+	}
+	if s.meant == nil {
+		s.meant = map[string]string{}
+	}
+	s.meant[to] = callsign
+	where := " crossing left to right"
+	if me := s.Surf.Get(to); me != nil {
+		switch side := math.Mod(me.P.Bearing(a.P)-me.Heading+540, 360) - 180; {
+		case math.Abs(side) < 45:
+			where = " ahead"
+		case side > 0:
+			where = " on your right"
+		default:
+			where = " on your left"
+		}
+	}
+	if a.Phase == ground.Pushing || a.Phase == ground.Pushed {
+		where = " pushing back" + where
+	}
+	return strings.TrimSpace(o.Telephony + " " + kind + where)
+}
+
 // trafficNamed finds the aircraft on the field that a crew is told about in
 // words such as "the Delta 737 on your right", or nil if it sees none that
 // could be meant.
@@ -668,6 +704,9 @@ func (s *Session) trafficNamed(f *Flight, words string) *ground.Aircraft {
 	}
 	t := " " + strings.ToLower(words) + " "
 	has := func(w string) bool { return strings.Contains(t, " "+w+" ") }
+	if a := s.Surf.Get(s.meant[f.Callsign]); a != nil && a.Phase != ground.AtStand && a.P.Dist(me.P) < 6000 {
+		return a
+	}
 	any := has("traffic") || has("aircraft") || has("him") || has("them") || has("jet") || has("airplane") || has("plane") || has("company") || has("one") || has("that") || has("heavy")
 	var best *ground.Aircraft
 	most := 0.0

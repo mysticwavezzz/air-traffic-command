@@ -358,13 +358,13 @@ func (s *Session) grounds(who, pos string) bool {
 			if err != nil {
 				continue
 			}
-			if via, cross, ok := s.plan(f, node); ok {
+			if via, cross, behind, ok := s.planBehind(f, node); ok {
 				o := order.Order{Kind: order.Taxi, Runway: f.Runway, Via: via}
 				if len(cross) > 0 {
 					r, _ := s.F.Runway(cross[0])
 					o.HoldShort = []string{s.activeEnd(r)}
 				}
-				return s.tell(who, f, o)
+				return s.tell(who, f, append([]order.Order{o}, behind...)...)
 			}
 		case pilot.NeedParking, pilot.NeedReturn:
 			if f.GateBusy != "" && !s.pressed(f) {
@@ -376,13 +376,13 @@ func (s *Session) grounds(who, pos string) bool {
 			if s.standFor(f) != nil {
 				continue
 			}
-			if via, cross, ok := s.plan(f, f.Stand); ok {
+			if via, cross, behind, ok := s.planBehind(f, f.Stand); ok {
 				o := order.Order{Kind: order.TaxiPark, Via: via}
 				if len(cross) > 0 {
 					r, _ := s.F.Runway(cross[0])
 					o.HoldShort = []string{s.activeEnd(r)}
 				}
-				return s.tell(who, f, o)
+				return s.tell(who, f, append([]order.Order{o}, behind...)...)
 			}
 		case pilot.NeedProgress:
 			if s.untangle(who, f, a) {
@@ -402,6 +402,32 @@ func (s *Session) clearBehind(f *Flight) bool {
 	}
 	arcs := s.F.Arcs(f.Stand)
 	return len(arcs) == 0 || s.contested(f.Callsign, way{nodes: s.wayOut(f, arcs[0].To), wait: pushTakes, keeps: true}) > 1200
+}
+
+// planBehind is plan for a flight that waits for its taxi clearance. If every
+// way leads head-on into somebody, it goes as far as it can and gives way to
+// that one there, so that it does not stand where others have to come by.
+func (s *Session) planBehind(f *Flight, to string) (via, cross []string, behind []order.Order, ok bool) {
+	via, cross, ok = s.plan(f, to)
+	if ok || via == nil {
+		return via, cross, nil, ok
+	}
+	d, by := s.contestedBy(f.Callsign, way{nodes: s.tried, wait: callTakes})
+	if o := s.Surf.Get(by); o == nil || o.Yield == f.Callsign {
+		return via, cross, nil, true
+	}
+	waited := s.Now().Sub(f.RequestAt)
+	if o := s.Surf.Get(by); o.P.Dist(s.Surf.Get(f.Callsign).P) > 4500 {
+		if d < 1000 {
+			return nil, nil, nil, false
+		}
+		return via, cross, nil, true // it will be told when it gets there
+	}
+	if d < 450 && waited < 90*time.Second || waited < 20*time.Second {
+		return nil, nil, nil, false
+	}
+	s.promised[f.Callsign] = promise{s.tried, s.Now().Add(50 * time.Second)}
+	return via, cross, []order.Order{{Kind: order.GiveWay, Text: "give way", Traffic: s.pointsOut(f.Callsign, by)}}, true
 }
 
 // plan finds taxiways to a place that do not lead head-on into anybody. ok
@@ -426,6 +452,7 @@ func (s *Session) plan(f *Flight, to string) (via, cross []string, ok bool) {
 			return false
 		}
 		cross, nodes = ground.Crossings(s.F, r.Nodes), r.Nodes
+		s.tried = nodes
 		return s.contested(f.Callsign, way{nodes: r.Nodes, wait: callTakes}) > farAhead
 	}
 	ok = try(nil) || try(func(a, b string) float64 {
@@ -580,18 +607,18 @@ func (s *Session) waitsFor(callsign, other string) bool {
 // letsOut has ground tell an arrival to give way to somebody who is going to
 // come out where it goes in, while there is still a place to wait.
 func (s *Session) letsOut(who string, f *Flight, a *ground.Aircraft) bool {
-	if f.Departure || a.Phase != ground.Taxiing || a.Yield != "" || s.Now().Sub(f.lastTold()) < 15*time.Second {
+	if f.Departure || a.Phase != ground.Taxiing || a.Yield != "" || s.Now().Sub(f.lastTold()) < 40*time.Second {
 		return false
 	}
 	d, by := s.contestedBy(f.Callsign, way{nodes: a.Path[a.Leg:], along: a.Along})
 	o := s.Surf.Get(by)
-	if o == nil || d < 300 || d > 1800 || o.Yield == f.Callsign || o.Phase == ground.Taxiing && len(o.Path) > 0 && o.Leg > 1 {
+	if o == nil || d < 300 || d > 1800 || o.P.Dist(a.P) > 4500 || o.Yield == f.Callsign || o.Phase == ground.Taxiing && len(o.Path) > 0 && o.Leg > 1 {
 		return false
 	}
 	if g := s.flights[by]; g == nil || !g.Departure {
 		return false
 	}
-	return s.tell(who, f, order.Order{Kind: order.GiveWay, Text: "give way", Traffic: by})
+	return s.tell(who, f, order.Order{Kind: order.GiveWay, Text: "give way", Traffic: s.pointsOut(f.Callsign, by)})
 }
 
 // nearRunway reports whether a departure has only its own runway ahead.
@@ -752,7 +779,7 @@ func (s *Session) spacing() {
 			waiting++
 		}
 	}
-	want := waiting > 0
+	want := waiting > 0 || s.spaced && s.queued() > 1
 	if want == s.spaced || !want && s.metrics.Ticks%600 != 0 {
 		return
 	}
@@ -776,6 +803,17 @@ func (s *Session) spacing() {
 			}
 		}
 	}
+}
+
+// queued is how many departures are at or on the way to a runway.
+func (s *Session) queued() int {
+	n := 0
+	for _, f := range s.Flights() {
+		if a := s.Surf.Get(f.Callsign); a != nil && f.Departure && (a.Phase == ground.HoldShort || a.Phase == ground.Taxiing) {
+			n++
+		}
+	}
+	return n
 }
 
 // elsewhere reports whether somebody has been cleared for takeoff on a runway

@@ -12,13 +12,33 @@ import (
 // for each other all the way round, and nobody can be led past anybody, a tug
 // pushes one of them back the way it came until the others can go.
 const (
-	callTug  = 75 * time.Second // that they stand like that before it comes
-	mostBack = 1000.0           // feet
+	callTug   = 75 * time.Second // that they stand like that before it comes
+	mostBack  = 2000.0           // feet
+	backSpeed = 4.5 * knot
 )
 
 // untie looks for aircraft that wait for each other in a circle and sends the
 // tug to one of them.
 func (s *Surface) untie() {
+	for _, c := range s.order {
+		// One that waits for somebody who has been pushed back and has no
+		// way out but past it.
+		x := s.aircraft[c]
+		y := s.aircraft[x.BlockedBy]
+		if y == nil || y.Phase != Pushed || len(y.Out) < 2 || x.Phase != Taxiing || x.Blocked != "traffic" || s.Now.Sub(x.BlockedSince) < callTug ||
+			x.External || x.Back > 0 {
+			continue
+		}
+		o := *y
+		o.Path, o.Leg, o.Along = y.Out, 0, 0
+		if s.pathDistance(&o, x.P, 700, followGap) < 0 {
+			continue // it is not in the way
+		}
+		if d := s.backRoom(x, &o); !math.IsInf(d, 1) {
+			s.pushBack(x, y, d)
+			return
+		}
+	}
 	for _, c := range s.order {
 		a := s.aircraft[c]
 		if a.External || a.Phase != Taxiing || !s.circle(a, callTug) || !s.first(a) {
@@ -43,11 +63,15 @@ func (s *Surface) untie() {
 		if who == nil {
 			continue
 		}
-		who.Back, who.Around, who.AroundSide, who.Boxes = least, "", who.Aside, nil
-		who.Yield, who.YieldSince = for_.Callsign, s.Now
-		s.notify("surface.pushed_back_by_tug", who, "for", for_.Callsign, "node", who.Node())
+		s.pushBack(who, for_, least)
 		return
 	}
+}
+
+func (s *Surface) pushBack(x, y *Aircraft, d float64) {
+	x.Back, x.Around, x.AroundSide, x.Boxes = d, "", x.Aside, nil
+	x.Yield, x.YieldSince = y.Callsign, s.Now
+	s.notify("surface.pushed_back_by_tug", x, "for", y.Callsign, "node", x.Node())
 }
 
 // backRoom is how far x has to be pushed back for y to get by, or infinity if
@@ -111,7 +135,7 @@ func (s *Surface) rewind(a *Aircraft, d float64) bool {
 // backing moves an aircraft that a tug pushes back.
 func (s *Surface) backing(a *Aircraft, dt float64) {
 	a.Speed = 0
-	d := min(a.Back, pushSpeed*dt)
+	d := min(a.Back, backSpeed*dt)
 	b := *a
 	if s.rewind(&b, d) && !slices.ContainsFunc(s.order, func(c string) bool {
 		o := s.aircraft[c]

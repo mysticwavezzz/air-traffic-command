@@ -81,8 +81,6 @@ node T_K -4075,-2310
 node T_J -3860,-1607
 node T_G -3800,-1370
 node T_F -3664,-800
-line T_F T_G -3692,-950 -3735,-1080
-line T_J T_K -3880,-1700 -3935,-1880 -3995,-2000 -4050,-2140 -4078,-2230
 
 # between the runways, and taxiway L
 fixed H_C_M -1635,1712
@@ -212,15 +210,35 @@ fixed AF2 -4305,-390
 lane AF2 RAMP_AF -4330,-480 -4300,-525 -4190,-560
 fixed AF3 -4480,-350
 lane AF3 RAMP_AF -4505,-440 -4470,-480 -4190,-560
-fixed RAMP_CG -3985,-1500
-lane RAMP_CG T_G -3960,-1420 -3900,-1360
-lane RAMP_CG T_J -3990,-1560 -3950,-1600
+# the cargo stands: their lines run straight out to taxiway T
+gone RAMP_CG
+drop RAMP_CG T_G
+drop RAMP_CG T_J
+drop CG1 RAMP_CG
+drop CG2 RAMP_CG
+drop CG3 RAMP_CG
+new T_C1 junction
+new T_C3 junction
+fixed T_C1 -3765,-1221
+fixed T_C3 -3889,-1742
+drop T_F T_G
+drop T_J T_K
+add T_F T_C1 taxiway T
+add T_C1 T_G taxiway T
+add T_J T_C3 taxiway T
+add T_C3 T_K taxiway T
+line T_F T_C1 -3692,-950 -3735,-1080
+line T_J T_C3 -3872,-1670
+line T_C3 T_K -3935,-1880 -3995,-2000 -4050,-2140 -4078,-2230
+add CG1 T_C1 ramp
+add CG2 T_J ramp
+add CG3 T_C3 ramp
 fixed CG1 -4130,-1127
-lane CG1 RAMP_CG -4030,-1152 -3950,-1190 -3935,-1290
+lane CG1 T_C1 -4070,-1138 -3920,-1178 -3840,-1201
 fixed CG2 -4635,-1580
-lane CG2 RAMP_CG -4560,-1505 -4490,-1465 -4150,-1540 -4060,-1550
+lane CG2 T_J -4560,-1505 -4490,-1465 -4240,-1523 -3990,-1580 -3920,-1595
 fixed CG3 -4415,-1660
-lane CG3 RAMP_CG -4240,-1700 -4050,-1650 -4000,-1580
+lane CG3 T_C3 -4200,-1667 -4030,-1708 -3950,-1727
 
 # general aviation, the guard and the east side
 fixed RAMP_GN -2640,4330

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,6 +174,24 @@ func TestManySeeds(t *testing.T) {
 				for _, a := range s.Surf.All() {
 					if a.Phase != ground.AtStand {
 						t.Logf("%s %s at %s+%.0f aside %.0f around %q boxes %v P %.0f,%.0f blocked %q by %s since %s path %v", a.Callsign, a.Phase, a.Node(), a.Along, a.Aside, a.Around, a.Boxes, a.P.X, a.P.Y, a.Blocked, a.BlockedBy, a.BlockedSince.Format("15:04:05"), a.Path)
+					}
+				}
+				n := 0
+				for _, e := range s.Log.All() {
+					if strings.Contains(fmt.Sprint(e.Data, e.Actor), "GND") {
+						n++
+					}
+				}
+				for _, e := range s.Log.All() {
+					if strings.Contains(fmt.Sprint(e.Data, e.Actor), "GND") {
+						if n--; n < 12 {
+							t.Log("G", e.Time.Format("15:04:05"), e.Type, e.Actor, e.Entity, e.Data)
+						}
+					}
+				}
+				for _, f := range s.Flights() {
+					if s.kindOf(s.Board.Owners[f.Callsign]) == "ground" {
+						t.Log("F", f.Callsign, f.Request, f.Stand, f.GateBusy, f.unanswered(), f.lastTold(), f.RequestAt)
 					}
 				}
 				t.Errorf("%d departures, %d landings, %d go-arounds, %d gridlocks, %d errors", m.Departures, m.Arrivals, m.GoArounds,

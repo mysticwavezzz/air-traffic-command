@@ -129,6 +129,19 @@ func (s *Surface) opposed(a, o *Aircraft) bool {
 	return false
 }
 
+// alongside reports whether an aircraft on a taxiway is within a wing's reach of
+// a way out of the ramp.
+func (s *Surface) alongside(o *Aircraft, n, m, typ string) bool {
+	room := (classOf(o.Type).span+classOf(typ).span)/2 + 15
+	length := s.F.EdgeBetween(n, m).Length
+	for d := max(0, length-600); d < length; d += 40 {
+		if s.F.On(n, m, d).Dist(o.P) < room {
+			return true
+		}
+	}
+	return false
+}
+
 // comesBy reports whether an aircraft on a ramp is going to go by a place.
 func (s *Surface) comesBy(a *Aircraft, who, n string) bool {
 	o := s.aircraft[who]
@@ -633,6 +646,9 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 			// It leaves the ramp where somebody goes by who is there already.
 			if j > o.Leg && s.toNode(o, j) < followGap-20 && !(o.Speed == 0 && o.BlockedBy == a.Callsign) || o.Leg == j && o.Along < followGap/2 {
 				return c
+			}
+			if i := slices.Index(a.Path, n); i > 0 && s.alongside(o, a.Path[i-1], n, a.Type) {
+				return c // the way out runs right next to the taxiway, and it is there
 			}
 		}
 		if a.Phase == Pushing && s.comesTo(o, a, n) {

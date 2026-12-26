@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/mmp/vice/atc/pilot"
@@ -208,6 +209,8 @@ type Synthetic struct {
 	cleared func(string, string) bool
 	landed  func(Landing)
 	calls   []PilotCall
+	space   float64  // miles between arrivals that the tower asked for
+	stacked []string // arrivals that wait for that
 
 	Wx       *Weather      // instead of a calm, clear day
 	Interval time.Duration // between new flights; zero for none
@@ -242,11 +245,15 @@ func (s *Synthetic) Step() {
 	if s.Interval > 0 && s.n < s.Max && !s.now.Before(s.next) {
 		s.n++
 		if c := fmt.Sprintf("SIM%d", 200+s.n); s.n%2 == 0 {
-			s.AddArrival(c, 10)
+			s.stacked = append(s.stacked, c)
 		} else {
 			s.AddDeparture(c, time.Minute)
 		}
 		s.next = s.now.Add(time.Duration(float64(s.Interval) * (0.6 + 0.8*s.rng.Float64())))
+	}
+	if len(s.stacked) > 0 && !slices.ContainsFunc(s.fly, func(t Target) bool { return t.Arriving && t.Final > 10-max(4, s.space) }) {
+		s.AddArrival(s.stacked[0], 10)
+		s.stacked = s.stacked[1:]
 	}
 	keep := s.fly[:0:0]
 	for _, t := range s.fly {
@@ -338,7 +345,7 @@ func (s *Synthetic) Storms() []Storm                        { return nil }
 func (s *Synthetic) Check(string, string) bool              { return true }
 func (s *Synthetic) Deviate(string, int) (string, error)    { return "", errNoRadar }
 func (s *Synthetic) Prioritize(string)                      {}
-func (s *Synthetic) Space(float64)                          {}
+func (s *Synthetic) Space(miles float64)                    { s.space = miles }
 func (s *Synthetic) SetHearing(func(string, string) string) {}
 func (s *Synthetic) Correct(string, string)                 {}
 func (s *Synthetic) Leaving(string) bool                    { return false }

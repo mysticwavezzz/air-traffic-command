@@ -996,11 +996,11 @@ func (s *Surface) facesRunway(o *Aircraft, hold string) bool {
 func (s *Surface) otherExit(a *Aircraft, by string) bool {
 	end := a.Path[len(a.Path)-1]
 	o := s.aircraft[by]
-	if o == nil || !s.facesRunway(o, end) || a.Leg > len(a.Path)-2 {
+	if o == nil || !s.facesRunway(o, end) && o.Speed > 0 || a.Leg > len(a.Path)-2 {
 		return false
 	}
 	off := a.Leg == len(a.Path)-2 && a.Along > 0 // on the way off already
-	back := a.Speed == 0 && (a.Along == 0 || off) && a.BlockedBy == by && s.Now.Sub(a.BlockedSince) > 30*time.Second
+	back := s.facesRunway(o, end) && a.Speed == 0 && (a.Along == 0 || off) && a.BlockedBy == by && s.Now.Sub(a.BlockedSince) > 30*time.Second
 	if (a.ExitVia != "" || off) && !back {
 		return false // it was told to, or it is too late
 	}

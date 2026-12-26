@@ -242,6 +242,8 @@ type Session struct {
 	aiBusy               map[string]time.Time
 	// promised holds the routes that AI ground has given out lately.
 	promised map[string]promise
+	meant    map[string]string   // the traffic that a controller who is not a person points out to a flight
+	tried    []string            // the last way that plan looked at
 	ways     map[string][]string // out from a ramp, by where from and to
 
 	vehicles   []*Vehicle
