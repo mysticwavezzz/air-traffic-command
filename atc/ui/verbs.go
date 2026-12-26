@@ -760,6 +760,11 @@ func (s *Server) facility(none) (any, error) {
 		Via  []xy `json:"via,omitempty"` // left out: the line has it
 		Line []xy `json:"line"`
 	}
+	type mark struct {
+		Purpose facility.Purpose      `json:"purpose"`
+		Basis   facility.Verification `json:"basis"`
+		Line    []xy                  `json:"line"`
+	}
 	outlines := func(shapes [][]facility.LatLon) [][]xy {
 		all := [][]xy{}
 		for _, s := range shapes {
@@ -778,13 +783,21 @@ func (s *Server) facility(none) (any, error) {
 		Pavement  [][]xy   `json:"pavement"`
 		Buildings [][]xy   `json:"buildings"`
 		Taxiways  []string `json:"taxiways"`
-	}{Facility: f, Nodes: []node{}, Edges: []edge{}, Pavement: outlines(f.Pavement), Buildings: outlines(f.Buildings), Taxiways: append([]string{}, f.Taxiways()...)}
+		Marks     []mark   `json:"marks"`
+	}{Facility: f, Marks: []mark{}, Nodes: []node{}, Edges: []edge{}, Pavement: outlines(f.Pavement), Buildings: outlines(f.Buildings), Taxiways: append([]string{}, f.Taxiways()...)}
 	for _, e := range f.Edges {
 		line := []xy{}
 		for _, p := range f.Course(e.From, e.To) {
 			line = append(line, at(p))
 		}
 		v.Edges = append(v.Edges, edge{Edge: e, Line: line})
+	}
+	for _, m := range f.Marks() {
+		var line []xy
+		for _, p := range m.Line {
+			line = append(line, at(p))
+		}
+		v.Marks = append(v.Marks, mark{m.Purpose, m.Basis, line})
 	}
 	for _, n := range f.Nodes {
 		v.Nodes = append(v.Nodes, node{n, round(n.P.X, 1), round(n.P.Y, 1)})

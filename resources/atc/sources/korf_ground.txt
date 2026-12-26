@@ -86,12 +86,18 @@ line R_E H_F 1250,1500
 fixed H_G 76,-347
 node A_F 58,-2463
 line H_G A_F 65,-2290
-line H_F A_F 1240,0 1235,-600 1222,-770 1180,-880 1000,-1290 760,-1810 700,-1930 640,-2030 530,-2260 478,-2370 430,-2415 260,-2470 200,-2480
+line H_F A_F 1225,0 1218,-500 1210,-745 1195,-790 1095,-1000 1000,-1205 860,-1500 710,-1840 600,-2075 530,-2235 478,-2370 430,-2415 260,-2470 200,-2480
 fixed H_A_E -1573,-2447
 line R_A H_A_E -1700,-2405
 node A_J -1395,-2502
 node A_R -640,-2738
-line A_J A_R -1210,-2565 -860,-2680 -720,-2728
+new A_GW junction
+node A_GW -795,-2703
+drop A_J A_R
+add A_J A_GW taxiway A
+add A_GW A_R taxiway A
+line A_J A_GW -1210,-2565 -880,-2675
+line A_GW A_R -720,-2728
 lane A_R A_F -590,-2715 -400,-2632 -300,-2590 -190,-2520 -80,-2468
 fixed H_J -2530,-3685
 line A_J H_J -1470,-2622 -1591,-2783 -1776,-3021 -2021,-3339 -2266,-3658 -2312,-3718 -2394,-3762 -2470,-3735
@@ -158,15 +164,48 @@ lane CG3 RAMP_C -2530,-1290 -2510,-1215 -2450,-1192 -2380,-1242 -2200,-1384
 lane CG4 RAMP_C -2337,-1435 -2315,-1365 -2260,-1343 -2200,-1384
 
 # general aviation
-fixed RAMP_G -590,-2865
-line RAMP_G A_R -612,-2795
+# the general aviation ramp: its lanes run around the parking in the middle
+fixed RAMP_G -612,-2812
+line RAMP_G A_R -616,-2780
+new RAMP_GM junction
+new RAMP_GL junction
+new RAMP_GE junction
+new RAMP_GC junction
+fixed RAMP_GM -812,-3035
+fixed RAMP_GL -986,-3284
+fixed RAMP_GE -235,-3082
+fixed RAMP_GC -428,-3372
+add RAMP_G RAMP_GM ramp
+add RAMP_GM RAMP_GL ramp
+add RAMP_GL A_GW ramp
+add RAMP_GM RAMP_GC ramp
+add RAMP_G RAMP_GE ramp
+add RAMP_GE RAMP_GC ramp
+line RAMP_G RAMP_GM -689,-2855 -767,-2955
+line RAMP_GM RAMP_GL -878,-3122 -968,-3218
+line RAMP_GL A_GW -1005,-3267 -1028,-3222 -1028,-3155 -978,-3044 -889,-2911 -833,-2800 -812,-2745
+line RAMP_GM RAMP_GC -811,-3065 -778,-3111 -656,-3194 -567,-3267 -490,-3325
+line RAMP_G RAMP_GE -522,-2872 -389,-2967
+line RAMP_GE RAMP_GC -322,-3155 -410,-3262
+drop GA1 RAMP_G
+drop GA2 RAMP_G
+drop GA3 RAMP_G
+drop GA4 RAMP_G
+drop GA5 RAMP_G
+add GA1 RAMP_GM ramp
+add GA2 RAMP_GM ramp
+add GA3 RAMP_GC ramp
+add GA4 RAMP_GE ramp
+add GA5 RAMP_GE ramp
 fixed GA1 -690,-3030
 fixed GA2 -600,-3110
-fixed GA3 -510,-3190
-fixed GA4 -480,-2990
-fixed GA5 -380,-3070
-lane GA1 RAMP_G -625,-2950
-lane GA2 RAMP_G -597,-2990
-lane GA3 RAMP_G -530,-3100 -572,-2980
-lane GA4 RAMP_G -548,-2925
-lane GA5 RAMP_G -460,-2985 -540,-2915
+fixed GA3 -435,-3245
+fixed GA4 -397,-3170
+fixed GA5 -340,-3105
+lane GA1 RAMP_GM -760,-3020
+lane GA2 RAMP_GM -690,-3110 -770,-3080
+lane GA3 RAMP_GC -455,-3290 -440,-3330
+lane GA4 RAMP_GE -330,-3195 -290,-3140
+lane GA5 RAMP_GE -300,-3075
+mark edge_dashed -345,452 -474,290 -676,16
+mark taxilane 244,1363 -87,944 -410,516 -571,298 -797,-48

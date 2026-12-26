@@ -119,20 +119,20 @@ fixed H_M5 3920,-3240
 line M_M5 H_M5 4135,-3095 4080,-3145
 
 # the terminal: the painted lines to the gates, and the lanes behind them
-node RAMP_NW -2650,2165
+node RAMP_NW -2602,2148
 drop RAMP_NW A_V
 add RAMP_NW A_NW ramp
 
 line RAMP_W RAMP_NW -3285,2110 -3270,2190 -3225,2245 -3140,2272 -3050,2258
 fixed RAMP_W -3290,2060
-fixed RAMP_N -2690,1700
-lane RAMP_NW RAMP_N -2632,2080 -2650,1950
+fixed RAMP_N -2704,1700
+line RAMP_NW RAMP_N -2650,1950
 lane RAMP_N A_A2 -2665,1640 -2625,1600
-fixed RAMP_M -2875,1030
-lane RAMP_N RAMP_M -2770,1390
+fixed RAMP_M -2866,1020
+line RAMP_N RAMP_M -2742,1550 -2800,1300
 lane RAMP_M A_A2 -2790,1330 -2745,1430 -2660,1540
-fixed RAMP_S -3024,420
-lane RAMP_M RAMP_S -2930,800
+fixed RAMP_S -3009,420
+line RAMP_M RAMP_S -2920,810 -2970,605
 lane RAMP_S A_A3 -3020,300 -3012,150 -3010,0
 fixed T1 -2850,1801
 lane T1 RAMP_N -2735,1805 -2705,1780
@@ -279,7 +279,6 @@ fixed NG1 2670,-4140
 lane NG1 RAMP_NG 2735,-4080 2760,-4000 2800,-3950
 
 # across
-straight U1_R A_N
 straight U1_U2 U_U2
 straight A_V U_V
 straight RAMP_NW A_NW
@@ -312,3 +311,39 @@ straight M_M4 H_M4
 straight H_M5 R16_34
 straight H_L R16_34
 straight L_C H_L
+# taxiway V, and R on to the west, as the FAA diagram names them
+add R_V A_V taxiway V
+line R_V A_V -2568,4008 -2540,3911 -2498,3800 -2485,3700 -2518,3450 -2560,3250 -2600,3080 -2665,2863 -2725,2660 -2722,2560 -2690,2525 -2632,2505 -2455,2545
+new R_W junction
+node R_W -3975,3500
+add R_W R_V taxiway R
+line R_W R_V -3947,3600 -3920,3700 -3896,3800 -3872,3900 -3828,3993 -3755,4028 -3600,4068 -3414,4095 -3000,4098
+# the two ways across between A and U2 at the north end
+new A_U2 junction
+new A_X junction
+node A_U2 -2036,3905
+node A_X -2137,3515
+drop U1_R A_N
+add U1_R A_U2 taxiway A
+add A_U2 A_X taxiway A
+add A_X A_N taxiway A
+line U1_R A_U2 -2015,4010
+line A_U2 A_X -2070,3790
+line A_X A_N -2165,3420
+add A_U2 U_U2 taxiway U2
+line A_U2 U_U2 -2010,3800 -1985,3730 -1935,3590
+add A_X U_U2 taxiway U2
+line A_X U_U2 -2030,3513
+# along the aprons the taxiway's edge line is dashed: aircraft may cross it
+mark edge_dashed -2512,2150 -2544,2012 -2569,1850 -2636,1614 -2700,1357 -2763,1083 -2843,763 -2930,443 -2977,243 -3023,17
+mark edge_dashed -3200,-344 -3160,-367 -3160,-487 -3187,-620 -3260,-720
+mark edge_dashed -3756,-1012 -3825,-1300 -3881,-1600 -3912,-1825
+mark taxilane -3800,-790 -3900,-1200 -3968,-1500 -4030,-1700 -4070,-1890
+mark intermediate -1915,4120 -1915,4020
+mark intermediate -1860,3925 -1750,3900
+mark intermediate -2443,1700 -2485,1500
+mark intermediate -2462,1415 -2355,1390
+mark closed -2625,3795
+mark closed -2755,3235
+mark closed -2785,3115
+mark closed -2815,2990

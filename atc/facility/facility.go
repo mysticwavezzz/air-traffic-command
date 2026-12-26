@@ -88,9 +88,23 @@ type Edge struct {
 	// Basis is where its course is from. It follows from the kind.
 	Basis Verification `json:"basis,omitempty"`
 
+	// Seen is how much of it has paint under it on the photograph, 0 to 1,
+	// and Bare how many feet at each end have none, only the curves.
+	Seen float64    `json:"seen,omitempty"`
+	Bare [2]float64 `json:"bare,omitzero"`
+
 	Length float64 `json:"-"`
 	line   []Point
 	parts  []float64 // the lengths of its parts
+}
+
+// Turn is a curved line at a junction, as it was measured on a photograph.
+type Turn struct {
+	From string  `json:"from"`
+	At   string  `json:"at"`
+	To   string  `json:"to"`
+	Feet float64 `json:"feet"` // from the junction to where it begins, and to where it ends
+	Seen float64 `json:"seen"` // how much of it has paint under it, 0 to 1
 }
 
 type RunwayEnd struct {
@@ -189,6 +203,11 @@ type Facility struct {
 	// nobody is led over grass. An outline within another is an island.
 	Pavement  [][]LatLon `json:"pavement,omitempty"`
 	Buildings [][]LatLon `json:"buildings,omitempty"`
+
+	// Turns are the measured curves at the junctions and Painted the lines
+	// that nobody follows. See marks.go for all of them.
+	Turns   []Turn    `json:"turns,omitempty"`
+	Painted []Marking `json:"painted,omitempty"`
 
 	local         *Local
 	node          map[string]*Node

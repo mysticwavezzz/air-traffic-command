@@ -20,6 +20,7 @@ type Corner struct {
 	Set    float64 // feet before and after the place where it begins and ends
 	Radius float64 // feet; what the pavement allows, for whoever needs to know
 	OK     bool    // can be taxied
+	Paint  bool    // it is painted there, as measured on the photograph
 	pts    [4]Point
 }
 
@@ -70,6 +71,14 @@ func (f *Facility) corner(from, at, to string) Corner {
 	if turn < 8 {
 		c.OK = true
 		shape(min(30, in.Length/2, out.Length/2))
+		return c
+	}
+	if t := f.turn(from, at, to); t != nil {
+		// Two curves on one line share it.
+		room := func(e *Edge, far string) float64 { return max(e.Length/2, e.Length-f.widest(far, at)) }
+		r, _ := shape(min(t.Feet, room(in, from), room(out, to)))
+		c.Radius, c.OK, c.Paint = r*t.Feet/c.Set, turn <= MaxTurn, true
+		c.OK = c.OK && c.Radius >= tightest
 		return c
 	}
 	// What the pavement allows, as if the lines were long enough.
@@ -137,12 +146,12 @@ func (f *Facility) Trace(path []string, leg int, d float64) Point {
 	case d > n:
 		return f.Node(to).P.Toward(f.HeadingOn(from, to, n), d-n)
 	}
-	if leg > 0 && d < n/2 {
+	if leg > 0 {
 		if c := f.Corner(path[leg-1], from, to); d < c.Set {
 			return c.at(.5 + d/(2*c.Set))
 		}
 	}
-	if leg+2 < len(path) && d >= n/2 {
+	if leg+2 < len(path) {
 		if c := f.Corner(from, to, path[leg+2]); n-d < c.Set {
 			return c.at(.5 - (n-d)/(2*c.Set))
 		}

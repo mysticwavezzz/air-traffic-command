@@ -26,7 +26,7 @@ The list has one thing to a line:
 import json, math, os, sys
 import numpy as np
 from PIL import Image
-from scipy.ndimage import map_coordinates, gaussian_filter1d
+from scipy.ndimage import map_coordinates, gaussian_filter1d, white_tophat
 
 Image.MAX_IMAGE_PIXELS = None
 STEP, REACH = 6.0, 14.0
@@ -88,8 +88,15 @@ def thin(p, tol=.4):
 
 class Paint:
     def __init__(self, at, airport):
-        self.v = np.asarray(Image.open(f'{at}/{airport}_l.png')).astype(np.float32)
+        self.v = self.thin(np.asarray(Image.open(f'{at}/{airport}_l.png')).astype(np.float32))
         self.at = json.load(open(f'{at}/{airport}.pos'))
+
+    @staticmethod
+    def thin(v):
+        """Only what is narrow and brighter than both of its sides. The edge of
+        the pavement is not a line."""
+        disc = np.hypot(*np.mgrid[-3:4, -3:4]) <= 3.2
+        return white_tophat(v, footprint=disc)
 
     def __call__(self, p):
         x = (p[..., 0] - self.at['x0']) / self.at['ft'] - .5
@@ -105,7 +112,7 @@ class Paint:
             v = self(p[:, None, :] + o[None, :, None] * n[:, None, :])
             v = gaussian_filter1d(v, 1.5, axis=0, mode='nearest') * (1 - .35 * np.abs(o) / reach)
             i = v.argmax(1)
-            w = np.clip(v.max(1) - np.median(v, 1) - 14, 0, 80)
+            w = np.clip(v.max(1) - np.median(v, 1) - 8, 0, 80)
             score = v.max(1) - np.median(v, 1)
             s = 5
             num, den = gaussian_filter1d(o[i] * w, s, mode='nearest'), gaussian_filter1d(w, s, mode='nearest')
@@ -152,7 +159,7 @@ def main(airport, at):
             elif c in ('line', 'lane'):
                 if (w[1], w[2]) not in edges: raise KeyError((w[1], w[2]))
                 course[w[1], w[2]] = (c, [xy(v) for v in w[3:]])
-            elif c in ('building', 'grass', 'paved'): pass  # for pavement.py
+            elif c in ('building', 'grass', 'paved', 'mark'): pass  # for pavement.py and marks.py
             elif c == 'straight': edges[w[1], w[2]]; direct.add((w[1], w[2]))
             else: raise ValueError(c)
         except (KeyError, ValueError, IndexError) as e:
@@ -188,7 +195,7 @@ def main(airport, at):
             pass
         elif traced(k):
             c, s = paint.pull(c, (True, True))
-            seen = float((s > 14).mean())
+            seen = float((s > 9).mean())
             if seen < .6: low.append((round(seen, 2), *k))
             e['on_paint'] = round(seen, 2)
         e['course'] = [[round(float(x), 1), round(float(y), 1)] for x, y in thin(c)[1:-1]]

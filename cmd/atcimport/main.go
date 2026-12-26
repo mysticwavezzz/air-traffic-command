@@ -75,8 +75,14 @@ type survey struct {
 	Runways map[string][]string `json:"runways"`
 	Edges   []struct {
 		facility.Edge
-		Course [][2]float64 `json:"course"`
+		Course  [][2]float64 `json:"course"`
+		OnPaint float64      `json:"on_paint"`
 	} `json:"edges"`
+	Turns    [][]any `json:"turns"` // from, at, to, feet, seen
+	Markings []struct {
+		Purpose facility.Purpose `json:"purpose"`
+		Line    [][2]float64     `json:"line"`
+	} `json:"markings"`
 	Pavement  [][][2]float64 `json:"pavement"`
 	Buildings [][][2]float64 `json:"buildings"`
 }
@@ -115,8 +121,16 @@ func (v *survey) apply(f *facility.Facility, c *chart) error {
 		r.Ends[0].Node, r.Ends[1].Node = r.Nodes[0], r.Nodes[len(r.Nodes)-1]
 	}
 	for _, e := range v.Edges {
-		e.Edge.Via = places(e.Course)
+		e.Edge.Via, e.Edge.Seen = places(e.Course), e.OnPaint
 		f.Edges = append(f.Edges, e.Edge)
+	}
+	for _, t := range v.Turns {
+		if feet, seen := t[3].(float64), t[4].(float64); seen >= .6 {
+			f.Turns = append(f.Turns, facility.Turn{From: t[0].(string), At: t[1].(string), To: t[2].(string), Feet: feet, Seen: seen})
+		}
+	}
+	for _, m := range v.Markings {
+		f.Painted = append(f.Painted, facility.Marking{Purpose: m.Purpose, Basis: facility.Surveyed, Places: places(m.Line)})
 	}
 	for _, r := range v.Pavement {
 		f.Pavement = append(f.Pavement, places(r))

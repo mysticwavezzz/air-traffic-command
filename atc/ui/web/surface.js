@@ -1,8 +1,8 @@
 // The airport surface display: runways, taxiways, stands and what moves on
 // them, drawn from the facility's own graph.
 
+import { paths, strokeLines } from './lines.js';
 import { View, Labels, colors } from './view.js';
-
 
 export class Surface extends View {
   constructor(field, options = {}) {
@@ -18,6 +18,7 @@ export class Surface extends View {
     this.side = new Map(); // the side each block is on, which it keeps
     this.min = 0.01; this.max = 0.9;
     this.byName = new Map();
+    this.paint = paths(field.marks);
     this.lines = new Map(); // the way from one place to the next, bends and all
     for (const e of field.edges) { this.lines.set(e.from + ' ' + e.to, e.line); this.lines.set(e.to + ' ' + e.from, [...e.line].reverse()); }
     for (const e of field.edges) if (e.name) this.byName.set(e.name, [...(this.byName.get(e.name) || []), e]);
@@ -90,10 +91,6 @@ export class Surface extends View {
       for (const e of this.f.edges) if (e.kind === kind) { g.lineWidth = Math.max(kind === 'ramp' ? 2 : 3, this.width(e) * k); along(e); }
     }
     for (const e of this.f.edges) if (e.name && this.info?.closed?.includes(e.name)) { g.strokeStyle = c.field_closed; g.lineWidth = Math.max(5, 80 * k); g.setLineDash([2, 5]); along(e); g.setLineDash([]); }
-    // Centerlines.
-    g.strokeStyle = c.field_hold; g.lineWidth = 1; g.globalAlpha = 0.45;
-    if (k > 0.05) for (const e of this.f.edges) if (e.kind !== 'runway') along(e);
-    g.globalAlpha = 1;
     // Runways.
     const ends = [], active = new Set((this.info?.runways || []).flatMap(r => r.use || []));
     g.lineCap = 'butt';
@@ -116,14 +113,11 @@ export class Surface extends View {
         }
       });
     }
-    // Hold lines.
-    for (const n of this.f.nodes) if (n.kind === 'hold') {
-      const e = this.f.edges.find(e => (e.from === n.id || e.to === n.id) && e.kind === 'protected');
-      if (!e) continue;
-      const o = this.lines.get(n.id + ' ' + (e.from === n.id ? e.to : e.from))[1], [x, y] = this.px(n.x, n.y), [ox, oy] = this.px(...o), l = Math.hypot(ox - x, oy - y) || 1;
-      const nx = -(oy - y) / l, ny = (ox - x) / l, half = Math.max(4, 55 * k);
-      g.strokeStyle = c.field_hold; g.lineWidth = 2; g.beginPath(); g.moveTo(x - nx * half, y - ny * half); g.lineTo(x + nx * half, y + ny * half); g.stroke();
-    }
+    // The painted lines, each as it is painted.
+    g.save();
+    { const [ox, oy] = this.px(0, 0), [ux, uy] = this.px(1, 0), [vx, vy] = this.px(0, -1); g.transform(ux - ox, uy - oy, vx - ox, vy - oy, ox, oy); }
+    strokeLines(g, this.paint, k, { dim: .75 });
+    g.restore();
     // Names.
     const lb = new Labels();
     for (const [x, y] of ends) lb.block(x - 12, y - 9, 24, 18);

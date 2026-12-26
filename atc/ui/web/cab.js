@@ -7,6 +7,7 @@
 // never fetched from anywhere else.
 
 import { shape } from './aircraft.js';
+import { paths, strokeLines } from './lines.js';
 import { Surface } from './surface.js';
 import { Labels, View, colors } from './view.js';
 
@@ -247,16 +248,9 @@ export class Cab extends View {
   trace() {
     const f = this.f, area = shapes => { const p = new Path2D(); for (const s of shapes) { s.forEach(([x, y], i) => p[i ? 'lineTo' : 'moveTo'](x, -y)); p.closePath(); } return p; };
     const along = (p, line) => line.forEach(([x, y], i) => p[i ? 'lineTo' : 'moveTo'](x, -y));
-    const o = { pavement: area([...f.pavement]), taxi: new Path2D(), ramp: new Path2D(), stands: new Path2D(), holds: new Path2D(), dashes: new Path2D(), signs: new Map(), buildings: area(f.buildings) };
+    const o = { pavement: area([...f.pavement]), taxi: new Path2D(), ramp: new Path2D(), marks: paths(f.marks), signs: new Map(), buildings: area(f.buildings) };
     for (const e of f.edges) if (e.kind !== 'runway') along(e.kind === 'ramp' ? o.ramp : o.taxi, e.line);
     for (const e of f.edges) if (e.name && e.kind !== 'runway') { const l = o.signs.get(e.name); if (!l || e.length > l.length) o.signs.set(e.name, e); }
-    // Hold lines: two solid ones on the side of the taxiway, two broken ones on the runway's.
-    for (const n of f.nodes) if (n.kind === 'hold') {
-      const e = f.edges.find(e => (e.from === n.id || e.to === n.id) && e.kind === 'protected');
-      if (!e) continue;
-      const q = e.from === n.id ? e.line[1] : e.line.at(-2), l = Math.hypot(q[0] - n.x, q[1] - n.y) || 1, ux = (q[0] - n.x) / l, uy = (q[1] - n.y) / l;
-      [[-4.5, o.holds], [-1.5, o.holds], [1.5, o.dashes], [4.5, o.dashes]].forEach(([d, p]) => { p.moveTo(n.x + ux * d - uy * 38, -(n.y + uy * d + ux * 38)); p.lineTo(n.x + ux * d + uy * 38, -(n.y + uy * d - ux * 38)); });
-    }
     o.runways = f.runways.map(r => {
       const a = this.node.get(r.ends[0].node), b = this.node.get(r.ends[1].node), L = Math.hypot(b.x - a.x, b.y - a.y), W = r.width_ft / 2, paint = new Path2D();
       // In the runway's own measure: along from its first end, and across.
@@ -283,10 +277,6 @@ export class Cab extends View {
       if (this.drawn) g.fill(o.pavement, 'evenodd'); else { g.lineWidth = 170; g.lineCap = 'round'; g.stroke(o.ramp); g.lineWidth = 80; g.stroke(o.taxi); g.lineCap = 'butt'; }
       if (this.drawn && !this.photo) { g.fillStyle = '#8b9194'; g.fill(o.buildings, 'evenodd'); }
     }
-    g.strokeStyle = '#e8b02c';
-    if (k > .012) { g.lineWidth = thin(1.8); g.globalAlpha = k > .05 ? .95 : .7; g.stroke(o.taxi); }
-    if (k > .045) { g.globalAlpha = .6; g.stroke(o.ramp); }
-    g.globalAlpha = 1;
     for (const w of o.runways) {
       const shut = this.info?.runways?.find(x => x.id === w.r.id)?.closed;
       g.save(); g.translate(w.x, -w.y); g.rotate(w.turn);
@@ -299,7 +289,7 @@ export class Cab extends View {
       if (shut) for (const s of [260, w.L - 260]) { g.strokeStyle = '#ffd21f'; g.lineWidth = thin(16); g.beginPath(); g.moveTo(s - 70, -62); g.lineTo(s + 70, 62); g.moveTo(s - 70, 62); g.lineTo(s + 70, -62); g.stroke(); }
       g.restore();
     }
-    if (k > .035) { g.strokeStyle = '#f7cf3a'; g.lineWidth = thin(1); g.stroke(o.holds); g.setLineDash([3, 3]); g.stroke(o.dashes); g.setLineDash([]); }
+    if (k > .012) strokeLines(g, o.marks, k);
     g.strokeStyle = '#ffd21f'; g.lineWidth = thin(5);
     for (const e of this.f.edges) if (e.name && e.kind !== 'runway' && this.info?.closed.includes(e.name)) { const [x, y] = half(e.line); g.beginPath(); g.moveTo(x - 32, -y - 32); g.lineTo(x + 32, -y + 32); g.moveTo(x - 32, -y + 32); g.lineTo(x + 32, -y - 32); g.stroke(); }
   }
