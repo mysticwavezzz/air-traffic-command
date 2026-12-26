@@ -129,6 +129,25 @@ func (s *Surface) opposed(a, o *Aircraft) bool {
 	return false
 }
 
+// heldFor reports whether an aircraft stands in a line behind somebody who
+// waits for a.
+func (s *Surface) heldFor(o, a *Aircraft) bool {
+	for range len(s.order) {
+		by := s.aircraft[o.BlockedBy]
+		if o.Speed > 0 || o.Blocked != "traffic" || by == nil {
+			return false
+		}
+		if by == a {
+			return true
+		}
+		if !s.leads(by, o) {
+			return false
+		}
+		o = by
+	}
+	return false
+}
+
 // merging is how far before the place that is m feet ahead an aircraft that
 // leaves a ramp there comes within a wing's reach of the taxiway, or 0 if that
 // is not a way out of a ramp. Some run next to the taxiway for a while.
@@ -682,7 +701,7 @@ func (s *Surface) taken(a *Aircraft, n string) string {
 		}
 		if j := slices.Index(o.Path, n); a.Phase == Taxiing && j > 0 && s.inMovementArea(o) && s.onRamp(a) && o.Phase == Taxiing && !s.enters(o, j) {
 			// It leaves the ramp where somebody goes by who is there already.
-			if j > o.Leg && s.toNode(o, j) < followGap-20 && !(o.Speed == 0 && o.BlockedBy == a.Callsign) || o.Leg == j && o.Along < followGap/2 {
+			if j > o.Leg && s.toNode(o, j) < followGap-20 && !(o.Speed == 0 && o.BlockedBy == a.Callsign) && !s.heldFor(o, a) || o.Leg == j && o.Along < followGap/2 {
 				return c
 			}
 			if i := slices.Index(a.Path, n); i > 0 && s.alongside(o, a.Path[i-1], n, a.Type) {

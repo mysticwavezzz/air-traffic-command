@@ -1324,6 +1324,9 @@ func (s *Surface) yields(a, o *Aircraft, m float64) bool {
 	if stop, who := s.boxAhead(o); who == a.Callsign && stop < od {
 		return false // it waits for a to get out of the ramp
 	}
+	if s.heldFor(o, a) {
+		return false // so does the one in front of it
+	}
 	if !s.inMovementArea(a) && s.inMovementArea(o) && m > inTheWay && (o.Speed > 0 || od < followGap) {
 		return true // whoever leaves the ramp gives way to who taxies past
 	}
