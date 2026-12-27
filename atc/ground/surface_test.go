@@ -357,3 +357,21 @@ func TestExitTaken(t *testing.T) {
 		})
 	}
 }
+
+// An exit without a name is not one that somebody asked for: at some airports
+// it leads nowhere, and whoever took it stood there for good.
+func TestExitWithoutAName(t *testing.T) {
+	r := newRig(t, "KRIC")
+	exits := r.Exits("2")
+	last := exits[len(exits)-1]
+	e := r.F.EdgeBetween(last.Node, last.Hold)
+	was := e.Name
+	e.Name = ""
+	defer func() { e.Name = was }()
+	_, err := r.Touchdown("ARR1", "B738", "F", "2", "T5", 135*knot)
+	r.must(err)
+	r.until(4*time.Minute, "clear of the runway", r.phase("ARR1", OffRunway))
+	if n := r.Get("ARR1").Node(); n == last.Hold {
+		t.Errorf("it rolled past every other exit to %s", n)
+	}
+}

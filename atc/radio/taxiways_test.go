@@ -23,3 +23,24 @@ func TestTaxiwaysOfTwoLetters(t *testing.T) {
 		}
 	}
 }
+
+// Where S, S1 and SS1 all exist, a comma or the way they lie tells which one is
+// meant. A crew at Philadelphia never understood "P3, S, S1".
+func TestLettersThatAreAlsoOneName(t *testing.T) {
+	meet := func(a, b string) bool {
+		return slices.Contains([]string{"P3S", "SP3", "SS1", "S1S", "PSS1"}, a+b)
+	}
+	ctx := Context{Stations: []Station{{Callsign: "DAL3749", Telephony: "Delta"}}, Taxiways: []string{"P", "P3", "S", "S1", "SS", "SS1"}, Runways: []string{"9R", "27L", "27R"}, Meet: meet}
+	for said, want := range map[string][]string{
+		"runway 27L, taxi via P, P3, S, S1, hold short of runway 27R":  {"P", "P3", "S", "S1"},
+		"runway two seven left, taxi via papa three sierra sierra one": {"P3", "S", "S1"},
+		"runway two seven left, taxi via papa sierra sierra one":       {"P", "SS1"},
+		"runway 27L, taxi via P, SS1, hold short of runway 27R":        {"P", "SS1"},
+	} {
+		r := Parse("Delta 3749, "+said, ctx)
+		i := slices.IndexFunc(r.Orders, func(o order.Order) bool { return len(o.Via) > 0 })
+		if i < 0 || !slices.Equal(r.Orders[i].Via, want) {
+			t.Errorf("%s: %+v", said, r)
+		}
+	}
+}

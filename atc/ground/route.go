@@ -161,10 +161,13 @@ func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (
 				math.Abs(facility.Turned(opt.Nose, f.HeadingOn(from, a.To, 0))) > facility.MaxTurn {
 				continue
 			}
+			sharp := 0.0
 			if len(f.Pavement) > 0 && it.key.from != "" {
-				if c := f.Corner(it.key.from, it.key.node, a.To); !c.OK {
+				k := f.Corner(it.key.from, it.key.node, a.To)
+				if !k.OK {
 					continue
 				}
+				sharp = tightCost(k)
 			}
 			next, c, ok := step(f, it.key, a, via, to)
 			if !ok {
@@ -177,7 +180,7 @@ func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (
 				}
 				c += p
 			}
-			c += it.cost
+			c += it.cost + sharp
 			ahead, ok := left[a.To]
 			if !ok {
 				continue
@@ -202,6 +205,16 @@ func findRoute(f *facility.Facility, from, to string, opt Options, loops bool) (
 		return Route{}, fmt.Errorf("%w from %s to %s via %s", ErrNoRoute, from, to, strings.Join(via, " "))
 	}
 	return Route{}, fmt.Errorf("%w from %s to %s", ErrNoRoute, from, to)
+}
+
+// tightCost is what it is worth, in feet of taxiing, not to turn where the lines
+// are too short for a curve that an aircraft follows well.
+func tightCost(c facility.Corner) float64 {
+	t := math.Abs(c.Turn)
+	if t < 25 {
+		return 0
+	}
+	return 4 * max(0, 50-c.Set/math.Tan(min(t, 170)*math.Pi/360))
 }
 
 // rampPenalty is the cost in feet of cutting across a ramp between two named

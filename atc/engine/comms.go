@@ -79,10 +79,10 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	if r := s.forLocal(who, text); r != nil {
 		return *r
 	}
-	if r, all := radio.Everybody(text, radio.Context{Taxiways: s.F.Taxiways(), Runways: s.runwayEnds()}); all {
+	if r, all := radio.Everybody(text, radio.Context{Taxiways: s.F.Taxiways(), Meet: s.F.Meet, Runways: s.runwayEnds()}); all {
 		return r
 	}
-	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
+	r := radio.Parse(text, radio.Context{Stations: s.stations(who), Taxiways: s.F.Taxiways(), Meet: s.F.Meet, Runways: s.runwayEnds(), Heard: heard})
 	if r.Status == radio.OK {
 		s.sense(&r)
 	}
@@ -127,7 +127,7 @@ func (s *Session) Interpret(who, text string, heard float64) radio.Result {
 	}
 	if unsure || cs == "" || cmds == "" {
 		// It was to one of ours, and it is not a radar instruction.
-		q := radio.Parse(text, radio.Context{Stations: ours, Taxiways: s.F.Taxiways(), Runways: s.runwayEnds(), Heard: heard})
+		q := radio.Parse(text, radio.Context{Stations: ours, Taxiways: s.F.Taxiways(), Meet: s.F.Meet, Runways: s.runwayEnds(), Heard: heard})
 		if q.Status == radio.OK && !slices.ContainsFunc(q.Orders, func(o order.Order) bool { return !toAnyone(o.Kind) }) {
 			return q
 		}

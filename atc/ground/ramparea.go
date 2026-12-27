@@ -61,6 +61,12 @@ func AuthorityAt(f *facility.Facility, id string, controlled bool) Authority {
 // PushOnto returns the taxiway that an aircraft pushed back from a stand ends
 // up on or right beside, or "" if it stays on the ramp.
 func PushOnto(f *facility.Facility, stand string) string {
+	return f.Memo(ontoKey(stand), func() any { return pushOnto(f, stand) }).(string)
+}
+
+type ontoKey string
+
+func pushOnto(f *facility.Facility, stand string) string {
 	arcs := f.Arcs(stand)
 	if len(arcs) == 0 {
 		return ""

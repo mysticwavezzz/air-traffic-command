@@ -56,6 +56,13 @@ def strands(sk):
     return out
 
 
+_TRACE = None
+
+
+def _strip(k):
+    return _TRACE(k)
+
+
 def main(airport, at):
     T, C = load('trace.py'), load('turns.py')
     src = os.path.join(os.environ.get('ATC_SURVEY') or os.path.join(here, '..', '..', 'resources', 'atc', 'sources'), airport)
@@ -89,8 +96,9 @@ def main(airport, at):
     known = drawn([(l, width.get(k, 20)) for k, l in lines.values()] + [(c, 20) for c in curves(C, f, lines)])
     inside = nd.distance_transform_edt(paved) * F
     taxi = nd.distance_transform_edt(~drawn([(l, 1) for k, l in lines.values() if k in ('taxiway', 'protected')])) * F
+    lead = nd.distance_transform_edt(~drawn([(l, 1) for k, l in lines.values() if k == 'protected'])) * F  # nor is there one between a hold line and the runway
     built = nd.distance_transform_edt(~filled(f['buildings'])) * F if f['buildings'] else np.full((H, W), 1e6)
-    m = (nd.gaussian_filter(im, 1) - nd.uniform_filter(im, int(30 / F)) > 5) & paved & ~known & (inside > 6) & (inside < 85) & (taxi > 22) & (taxi < 150) & (built > 60)
+    m = (nd.gaussian_filter(im, 1) - nd.uniform_filter(im, int(30 / F)) > 5) & paved & ~known & (inside > 6) & ((inside < 40) | (taxi < 60)) & (inside < 85) & (taxi > 22) & (taxi < 150) & (built > 60)
     m = nd.binary_closing(m, np.ones((3, 3)), iterations=4)
     m = nd.binary_dilation(m, iterations=1)
     lb, n = nd.label(m, np.ones((3, 3)))
@@ -131,34 +139,62 @@ def main(airport, at):
             if poor > 7: break
         return way[:good]
 
-    marks, found, feet, had = [], [], 0, np.zeros((0, 2))
-    been = np.zeros((H // 6 + 2, W // 6 + 2), bool)  # where a line was followed, kept or not
-    cell = lambda p: (((pos['y1'] - p[..., 1]) / F / 6).astype(int).clip(0, H // 6), ((p[..., 0] - pos['x0']) / F / 6).astype(int).clip(0, W // 6))
-    for _, p, h in seeds:
-        if been[cell(p)]: continue
-        w = follow(p, h)
-        if w and len(w) > 2 and w[-1] is w[0]: w = np.array(w)
-        else: w = np.array(follow(p, h + math.pi)[:0:-1] + [p] + w[1:])
-        been[cell(w)] = True
-        if len(w) < 14: continue
-        # Where it joins another one it ends.
-        if len(had):
-            free = np.array([np.hypot(*(had - v).T).min() > 7 for v in w])
-            k = int(np.argmin(np.abs(w - p).sum(1)))
-            a = k - int(np.argmin(np.r_[free[k::-1], False])) + 1; b = k + int(np.argmin(np.r_[free[k:], False]))
-            w = w[max(0, a):b]
+    marks, feet = [], 0
+
+    def trace(seeds):
+        """The edge lines that begin at some of the places."""
+        found, had = [], np.zeros((0, 2))
+        been = np.zeros((H // 6 + 2, W // 6 + 2), bool)  # where a line was followed, kept or not
+        cell = lambda p: (((pos['y1'] - p[..., 1]) / F / 6).astype(int).clip(0, H // 6), ((p[..., 0] - pos['x0']) / F / 6).astype(int).clip(0, W // 6))
+        for _, p, h in seeds:
+            if been[cell(p)]: continue
+            w = follow(p, h)
+            if w and len(w) > 2 and w[-1] is w[0]: w = np.array(w)
+            else: w = np.array(follow(p, h + math.pi)[:0:-1] + [p] + w[1:])
+            been[cell(w)] = True
             if len(w) < 14: continue
-        y, x = ((pos['y1'] - w[:, 1]) / F - .5).round().astype(int).clip(0, H - 1), ((w[:, 0] - pos['x0']) / F - .5).round().astype(int).clip(0, W - 1)
-        d, c = inside[y, x], taxi[y, x]
-        if known[y, x].mean() > .2 or (d < 3).mean() > .15 or np.median(c) < 25 or np.median(c) > 140 or np.median(built[y, x]) < 60: continue
-        if np.median(d) > 75: continue
-        had = np.vstack([had, w])
-        g = np.c_[nd.gaussian_filter1d(w[:, 0], 1.5, mode='nearest'), nd.gaussian_filter1d(w[:, 1], 1.5, mode='nearest')]
-        u = np.gradient(g, axis=0); u /= np.maximum(1e-9, np.hypot(*u.T))[:, None]
-        n = np.c_[-u[:, 1], u[:, 0]]
-        shows = float(np.clip(at_(soft, g) - (at_(soft, g + 7 * n) + at_(soft, g - 7 * n)) / 2, -5, 30).mean())
-        if shows < 4: continue
-        found.append((len(w) * shows, g))
+            # Where it joins another one it ends.
+            if len(had):
+                free = np.array([np.hypot(*(had - v).T).min() > 7 for v in w])
+                k = int(np.argmin(np.abs(w - p).sum(1)))
+                a = k - int(np.argmin(np.r_[free[k::-1], False])) + 1; b = k + int(np.argmin(np.r_[free[k:], False]))
+                w = w[max(0, a):b]
+                if len(w) < 14: continue
+            y, x = ((pos['y1'] - w[:, 1]) / F - .5).round().astype(int).clip(0, H - 1), ((w[:, 0] - pos['x0']) / F - .5).round().astype(int).clip(0, W - 1)
+            d, c = inside[y, x], taxi[y, x]
+            if known[y, x].mean() > .2 or (d < 3).mean() > .15 or np.median(c) < 25 or np.median(c) > 140 or np.median(built[y, x]) < 60: continue
+            if np.median(d) > 75: continue
+            had = np.vstack([had, w])
+            g = np.c_[nd.gaussian_filter1d(w[:, 0], 1.5, mode='nearest'), nd.gaussian_filter1d(w[:, 1], 1.5, mode='nearest')]
+            u = np.gradient(g, axis=0); u /= np.maximum(1e-9, np.hypot(*u.T))[:, None]
+            n = np.c_[-u[:, 1], u[:, 0]]
+            shows = float(np.clip(at_(soft, g) - (at_(soft, g + 7 * n) + at_(soft, g - 7 * n)) / 2, -5, 30).mean())
+            if shows < 4: continue
+            # A taxiway's edge line keeps its distance from the end of the pavement
+            # or from the centerline. What wanders is a seam, a stain or a shadow.
+            y, x = ((pos['y1'] - g[:, 1]) / F - .5).round().astype(int).clip(0, H - 1), ((g[:, 0] - pos['x0']) / F - .5).round().astype(int).clip(0, W - 1)
+            def steady(v, most):
+                m = nd.uniform_filter1d(v, 11, mode='nearest')
+                return np.sqrt(np.maximum(0, nd.uniform_filter1d(v * v, 11, mode='nearest') - m * m)) < most
+            ok = steady(inside[y, x], 1.6) & (inside[y, x] < 36) | steady(taxi[y, x], 1.3) & (taxi[y, x] < 95)
+            ok &= lead[y, x] > 62
+            ok = nd.binary_opening(nd.binary_closing(np.pad(ok, 3, mode='edge'), np.ones(5))[3:-3], np.ones(12))
+            lb_, k_ = nd.label(ok)
+            for i in range(1, k_ + 1):
+                v = g[lb_ == i]
+                if len(v) >= 18: found.append((len(v) * shows, v))
+        return found
+
+    # Each processor takes a strip of the airport; what two of them find is one line below.
+    n = min(4, os.cpu_count() or 1)
+    xs = np.quantile([p[0] for _, p, _ in seeds], np.linspace(0, 1, n + 1)[1:-1]) if seeds else []
+    strips = [[v for v in seeds if int(np.searchsorted(xs, v[1][0])) == k] for k in range(n)]
+    global _TRACE
+    _TRACE = lambda k: trace(strips[k])
+    try:
+        import multiprocessing
+        with multiprocessing.get_context('fork').Pool(n) as pool: found = sum(pool.map(_strip, range(n)), [])
+    except (ValueError, OSError, AttributeError): found = trace(seeds)  # no fork here (Windows)
     # A taxiway has one edge line on a side: of two next to each other the
     # longer and clearer one is it, the other is a seam or the pavement's end.
     found.sort(key=lambda v: -v[0])

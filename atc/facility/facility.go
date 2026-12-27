@@ -180,6 +180,24 @@ type Airspace struct {
 	Alternates []string `json:"alternates,omitempty"`
 	// Neighbors are sectors next to this facility's that others work.
 	Neighbors []Sector `json:"neighbors,omitempty"`
+	// Flown is who flies where, from records of real flights, for an airport
+	// where the scenarios have the routes but no airlines.
+	Flown []Flown `json:"flown,omitempty"`
+}
+
+// Flown is an airline's flights between the airport and another one.
+type Flown struct {
+	Airline string   `json:"airline"` // ICAO code
+	Other   string   `json:"other"`   // the airport at the other end
+	In      bool     `json:"in,omitempty"`
+	Types   []string `json:"types"`
+	Daily   int      `json:"daily"` // how many there are in a day, one at least
+}
+
+// Label is the name of a taxiway at one of its places on the airport diagram.
+type Label struct {
+	Name string `json:"name"`
+	At   LatLon `json:"at"`
 }
 
 type Facility struct {
@@ -206,6 +224,9 @@ type Facility struct {
 	// nobody is led over grass. An outline within another is an island.
 	Pavement  [][]LatLon `json:"pavement,omitempty"`
 	Buildings [][]LatLon `json:"buildings,omitempty"`
+	// Labels are the names of taxiways where the FAA's airport diagram prints
+	// them. Displays put them in the same places.
+	Labels []Label `json:"labels,omitempty"`
 
 	// Turns are the measured curves at the junctions and Painted the lines
 	// that nobody follows. See marks.go for all of them.
@@ -338,6 +359,17 @@ func (f *Facility) Taxiways() []string {
 	}
 	slices.Sort(names)
 	return names
+}
+
+// Meet reports whether two taxiways have a place in common.
+func (f *Facility) Meet(a, b string) bool {
+	at := map[string]bool{}
+	for _, e := range f.Edges {
+		if e.Name == a {
+			at[e.From], at[e.To] = true, true
+		}
+	}
+	return slices.ContainsFunc(f.Edges, func(e Edge) bool { return e.Name == b && (at[e.From] || at[e.To]) })
 }
 
 func (f *Facility) Parking() []*Node {

@@ -14,8 +14,8 @@ certification.
 | step | in | what comes out |
 |---|---|---|
 | get the data | `sources.py`, `diagram.py` | files in `~/.cache/atc-airport`, each with its sha256; nothing is fetched twice |
-| lines | `field.py`, `paint.py` | the mapped lines, moved onto the paint that the photograph shows; joined where they meet; curves; hold lines where they are painted |
-| stands | `stands.py` | gates with the jet bridge or the building that they belong to, which way the aircraft stands, the lead-in line, where it is pushed to |
+| lines | `field.py`, `paint.py`, `diagram.py` | the map, the FAA airport diagram and the photograph together (see below): the mapped lines, moved onto the paint that the photograph shows; joined where they meet; curves; hold lines where they are painted |
+| stands | `stands.py`, `aircraft.py` | gates with the jet bridge or the building that they belong to, which way the aircraft stands, the lead-in line, where it is pushed to |
 | ground | `ground.py` | pavement, buildings, curves for each turn and size of aircraft, the file that the game reads |
 | procedures | `procedures.py` | positions and frequencies, runways in use, airspace, SIDs, STARs and approaches |
 | check | `cmd/airportcheck` | the game itself tries every stand, turn and position |
@@ -27,6 +27,33 @@ comes with (`resources/atc/facilities/`), which are never touched. The game
 reads the directory only when it is told to: `atc -airports airports`. Where
 both have an airport, the game's own one is used, unless `-airports-over` is
 given.
+
+## How lines are recognized
+
+The FAA's airport diagram comes first. Two other sources help it, and nobody
+has to line anything up:
+
+1. **The FAA airport diagram** says which taxiways there are, what they are called, what shape the pavement has and where the names are printed. Its runways are laid on the published ones. Then it lines itself up: where the photograph shows a centerline, the tool measures how far the middle of the drawn taxiway is from it, and shifts the drawing by that around there (`line_up`). Before this the drawing was typically 4 to 7 ft from the paint at the airports measured.
+2. **The map** (OpenStreetMap) says how lines join, and has what the diagram leaves out: lanes and gates on the aprons. A mapped line where the diagram has no pavement and the photograph no paint is left out (`not-charted`). A taxiway that only the diagram has is added down its middle (`from-chart`), with or without paint, unless it only goes round a building or over an open apron.
+3. **The photograph** says exactly where the paint is. Lines are pulled onto it. The diagram tells the middle line from the edge stripe beside it. Where there is no paint and the line is more than 8 ft from the middle of the drawn taxiway, it is put there (`into-the-middle`).
+
+What is drawn: every line looks the same, painted or not, and nothing comes or
+goes with the zoom. Where lines lie on the same paint, one of them. Turning
+lines lead up to a runway and end at its edge. The lead-in lines of gates are
+not drawn. With the whole airport in view the names of taxiways stand where
+the FAA's diagram prints them; closer in they are placed so that every taxiway
+in sight has its name.
+
+## How gates are placed
+
+1. The door comes from the map; the wall and the way out from the building.
+2. `aircraft.py` looks for aircraft parked at the doors: body, both wings, nothing beside them. Each is given to the gate that fits it best. Its stand is where it stood, at the angle at which it stood.
+3. Gates without an aircraft: all gates along one wall are placed together, at one angle, at least 78 ft apart and in order, where the paint speaks most for it.
+4. The line goes straight out to the taxilane. Only if that cannot be, it bends once, and only as the last resort it is searched for on a grid.
+
+Stands that no map has can be put into `corrections.json`, each with its source:
+`"stands": [{"id": "N1", "at": [lat, lon], "out": 215, "label": "...", "source": "..."}]`
+(`out`: the true direction in which the tail points).
 
 ## Sources
 
@@ -84,7 +111,8 @@ jet: the checks try the largest type on each while the other one is empty.
 - Only airports in the United States: the FAA and NAIP cover no others.
 - The photograph can be some years old. New taxiways are missing in it.
 - OpenStreetMap differs in quality. Where a gate is not mapped, it is missing in the game too.
-- Some FAA diagrams have their text as drawings, which the tool cannot read. Names then come from the map alone.
+- About one FAA diagram in three has its text as drawings. `letters.py` reads their letters by shape; a word that it reads wrongly may be missing or be reported as a name without a line.
+- The diagram is a small drawing and no survey. How far lines are from the real ones has only been measured against the photograph.
 - Traffic, airlines and routes come from the simulator's scenarios, and so do the arrival and departure procedures that are flown.
 - `play` shows that a position works, not that it is worked as at the real facility.
 

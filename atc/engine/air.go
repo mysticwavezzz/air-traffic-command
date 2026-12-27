@@ -5,6 +5,7 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -212,6 +213,7 @@ type Synthetic struct {
 	space   float64  // miles between arrivals that the tower asked for
 	stacked []string // arrivals that wait for that
 
+	Lands    string        // where arrivals land, if not on the runway for departures
 	Wx       *Weather      // instead of a calm, clear day
 	Interval time.Duration // between new flights; zero for none
 	Max      int
@@ -237,7 +239,7 @@ func (s *Synthetic) AddDeparture(callsign string, ready time.Duration) {
 // AddArrival puts an arrival on final.
 func (s *Synthetic) AddArrival(callsign string, miles float64) {
 	s.fly = append(s.fly, Target{Callsign: callsign, Type: "B738", CWT: "F", Telephony: "sim", Origin: "KYYY", Altitude: 300 * miles,
-		Speed: 140, Airborne: true, SRS: 3, Arriving: true, OnTower: true, Runway: s.runway, Final: miles})
+		Speed: 140, Airborne: true, SRS: 3, Arriving: true, OnTower: true, Runway: cmp.Or(s.Lands, s.runway), Final: miles})
 }
 
 func (s *Synthetic) Step() {

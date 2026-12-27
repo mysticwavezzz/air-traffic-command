@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -765,12 +766,25 @@ func (s *Server) facility(none) (any, error) {
 		Basis   facility.Verification `json:"basis"`
 		Line    []xy                  `json:"line"`
 	}
-	outlines := func(shapes [][]facility.LatLon) [][]xy {
+	type label struct {
+		Name string  `json:"name"`
+		X    float64 `json:"x"`
+		Y    float64 `json:"y"`
+	}
+	outlines := func(shapes [][]facility.LatLon, least float64) [][]xy {
 		all := [][]xy{}
 		for _, s := range shapes {
 			var r []xy
 			for _, v := range s {
 				r = append(r, at(f.Project(v[0], v[1])))
+			}
+			twice := 0.
+			for i, p := range r {
+				q := r[(i+1)%len(r)]
+				twice += p[0]*q[1] - q[0]*p[1]
+			}
+			if math.Abs(twice)/2 < least {
+				continue
 			}
 			all = append(all, r)
 		}
@@ -784,7 +798,10 @@ func (s *Server) facility(none) (any, error) {
 		Buildings [][]xy   `json:"buildings"`
 		Taxiways  []string `json:"taxiways"`
 		Marks     []mark   `json:"marks"`
-	}{Facility: f, Marks: []mark{}, Nodes: []node{}, Edges: []edge{}, Pavement: outlines(f.Pavement), Buildings: outlines(f.Buildings), Taxiways: append([]string{}, f.Taxiways()...)}
+		Labels    []label  `json:"labels"` // where the airport diagram has the names of taxiways
+	}{Facility: f, Labels: []label{}, Marks: []mark{}, Nodes: []node{}, Edges: []edge{}, Pavement: outlines(f.Pavement, 0),
+		// Sheds are no more than dots on a display, and say nothing to anybody.
+		Buildings: outlines(f.Buildings, 5000), Taxiways: append([]string{}, f.Taxiways()...)}
 	for _, e := range f.Edges {
 		line := []xy{}
 		for _, p := range f.Course(e.From, e.To) {
@@ -793,11 +810,18 @@ func (s *Server) facility(none) (any, error) {
 		v.Edges = append(v.Edges, edge{Edge: e, Line: line})
 	}
 	for _, m := range f.Marks() {
+		if m.Purpose == facility.StandLead {
+			continue // it guides aircraft onto a stand; on a display there are too many to be of use
+		}
 		var line []xy
 		for _, p := range m.Line {
 			line = append(line, at(p))
 		}
 		v.Marks = append(v.Marks, mark{m.Purpose, m.Basis, line})
+	}
+	for _, l := range f.Labels {
+		p := at(f.Project(l.At[0], l.At[1]))
+		v.Labels = append(v.Labels, label{l.Name, p[0], p[1]})
 	}
 	for _, n := range f.Nodes {
 		v.Nodes = append(v.Nodes, node{n, round(n.P.X, 1), round(n.P.Y, 1)})

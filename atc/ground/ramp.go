@@ -268,6 +268,9 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 	if a.Phase == Taxiing && s.onRamp(a) {
 		for _, c := range s.order {
 			if o := s.aircraft[c]; o != a && s.onRamp(o) && a.P.Dist(o.P) < 1200 && s.opposed(a, o) {
+				if o.Yield == a.Callsign && (o.Back > 0 || o.Speed == 0 && s.pathDistance(a, o.P, 1500, followGap) < 0) {
+					continue // a tug takes that one out of its way
+				}
 				// Half of the room that both need each, but one that stands
 				// does not move over any more.
 				need := (classOf(a.Type).span+classOf(o.Type).span)/2 + 8
@@ -279,7 +282,7 @@ func (s *Surface) steer(a *Aircraft, dt float64) {
 			}
 		}
 		if o := s.aircraft[a.Around]; o != nil {
-			if o.Around == a.Callsign && o.Callsign < a.Callsign || o.Phase == Taxiing && !s.passed(o, a) {
+			if o.Around == a.Callsign && o.Callsign < a.Callsign || o.Phase == Taxiing && o.Speed > 0 && !s.passed(o, a) {
 				a.Around, a.AroundSide = "", 0 // it goes on after all
 			} else if a.Speed == 0 && (a.BlockedBy == a.Around || s.circle(a, 0)) && s.Now.Sub(a.BlockedSince) > noWay && s.Now.Sub(a.AroundSince) > noWay {
 				// There is no getting past it from here, so it is not kept
@@ -405,7 +408,7 @@ func (s *Surface) touch(a *Aircraft) (float64, string) {
 	for _, c := range s.order {
 		o := s.aircraft[c]
 		now := a.P.Dist(o.P)
-		if o == a || now > 260 || o.External || o.Phase == AtStand || o.Phase == Pushing && o.Along == 0 {
+		if o == a || c == a.Past || now > 260 || o.External || o.Phase == AtStand || o.Phase == Pushing && o.Along == 0 {
 			continue
 		}
 		if s.leads(a, o) {

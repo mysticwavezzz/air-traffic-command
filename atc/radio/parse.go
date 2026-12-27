@@ -42,7 +42,9 @@ type Result struct {
 type Context struct {
 	Stations []Station
 	Taxiways []string
-	Runways  []string // ends, such as "2" and "34L"
+	// Meet reports whether one taxiway leads into another; nil if unknown.
+	Meet    func(a, b string) bool
+	Runways []string // ends, such as "2" and "34L"
 	// Heard is how sure the speech recognizer was, from 0 to 1. Typed text
 	// is certain; zero means that too.
 	Heard float64
@@ -75,6 +77,7 @@ type parser struct {
 	fix    *order.Order
 	fixed  bool
 	from   int
+	via    string   // the taxiway of the route before this one
 	shorts []string // taxiways that a taxi clearance says to hold short of
 	polite bool     // "good morning", "thank you"
 	yes    bool     // "affirmative"
@@ -402,8 +405,10 @@ func (p *parser) taxiway() string {
 		return ""
 	}
 	// Some airports have names of two letters, such as SG14 at Atlanta. Where
-	// one fits, it is taken before the letters by themselves.
-	if p.i+1 < len(p.ws) && p.ws[p.i+1].letter != "" {
+	// one fits, it is taken before the letters by themselves, unless a comma
+	// is between them or only the first by itself goes on from the last one:
+	// "P3, S, S1" where there is an SS1 as well.
+	if p.i+1 < len(p.ws) && p.ws[p.i+1].letter != "" && !(p.ws[p.i+1].apart && slices.Contains(p.ctx.Taxiways, p.ws[p.i].letter)) {
 		name, end := p.ws[p.i].letter+p.ws[p.i+1].letter, p.i+2
 		best, bestEnd := "", 0
 		for digits := 0; ; digits++ {
@@ -415,6 +420,10 @@ func (p *parser) taxiway() string {
 			}
 			name += p.ws[end].text
 			end++
+		}
+		if one := p.ws[p.i].letter; best != "" && p.via != "" && p.ctx.Meet != nil && !p.ctx.Meet(p.via, best) &&
+			slices.Contains(p.ctx.Taxiways, one) && p.ctx.Meet(p.via, one) {
+			best = ""
 		}
 		if best != "" && end == bestEnd {
 			p.i = end
@@ -444,6 +453,8 @@ func (p *parser) taxiway() string {
 
 // route reads the taxiways and runway instructions of a taxi clearance.
 func (p *parser) route(o *order.Order) {
+	p.via = ""
+	defer func() { p.via = "" }()
 	for p.i < len(p.ws) && p.err == "" {
 		switch {
 		case p.take("cross runway", "crossing runway"):
@@ -464,6 +475,7 @@ func (p *parser) route(o *order.Order) {
 		case p.ws[p.i].letter != "":
 			if t := p.taxiway(); t != "" {
 				o.Via = append(o.Via, t)
+				p.via = t
 			}
 		case p.take("via", "taxiway", "taxiways", "and", "then", "on"):
 		case !filler[p.ws[p.i].text] && (p.has(p.i+1, "short", "of") || p.has(p.i+1, "short", "runway")): // "bowl short of runway two zero"

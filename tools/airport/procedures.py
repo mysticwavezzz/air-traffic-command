@@ -6,6 +6,7 @@ airport. Nothing is made up for an airport that has none: its radar position
 is then not ready, and the report says so.
 """
 import collections
+import functools
 import glob
 import json
 import math
@@ -66,6 +67,7 @@ def positions(f):
     return out, ready
 
 
+@functools.lru_cache(1)
 def scenarios(icao):
     """The simulator's scenarios in which the airport has departures and
     arrivals, with how much of each is about it."""
@@ -87,7 +89,7 @@ def scenarios(icao):
             if not dep or not arr or not any(icao in v for v in (s.get('inbound_rates') or {}).values()):
                 continue  # some are for training one thing, and nobody arrives
             out.append({'file': os.path.basename(p), 'tracon': d['tracon'], 'name': name, 'departures': sorted({base(r) for r in dep}), 'arrivals': sorted({base(r) for r in arr}),
-                        'share': (len(dep) + len(arr)) / max(1, nd + na), 'final': 'final' in name.lower() or name.startswith('FV '), 'data': d})
+                        'share': (len(dep) + len(arr)) / max(1, nd + na), 'rate': sum(r.get('rate') or 0 for r in dep), 'final': 'final' in name.lower() or name.startswith('FV '), 'data': d})
     return out
 
 
@@ -128,16 +130,23 @@ def airspace(f, nasr):
     g = groups[key]
     # One for each way to use the runways, the most typical first, and not the
     # same runway from both ends in one of them.
-    g.sort(key=lambda s: (-round(s['share'], 1), -len(set(s['departures']) | set(s['arrivals'])), s['name']))
+    night = lambda s: bool(re.search(r'\b(mid|mids|mid-shift|midnight|night)\b', s['name'], re.I))
+    g.sort(key=lambda s: (night(s), -round(s['share'], 1), -len(set(s['departures']) | set(s['arrivals'])), -s['rate'], s['name']))
     default = g[0]['data'].get('default_scenario')
     if g[0]['share'] < .75:
-        g.sort(key=lambda s: (s['name'] != default,))
+        # It is one of several airports there. Those named after it come first.
+        g.sort(key=lambda s: (icao not in s['name'], s['name'] != default))
+    pairs = [{e['id'] for e in r['ends']} for r in f.airport['runways']]
+    both = lambda s: any(p <= set(s['departures']) | set(s['arrivals']) for p in pairs)
+    g.sort(key=both)
     pick, fl, used = [], [], set()
     for s in g:
         dep, arr = [r for r in s['departures'] if r in usable], [r for r in s['arrivals'] if r in usable]
         if not dep or not arr or (tuple(dep), tuple(arr)) in used or len(pick) >= 4:
             continue
         mine = set(dep) | set(arr)
+        if fl and both(s):
+            continue  # it stands for several ways at once
         if any(mine <= set(x['departures']) | set(x['arrivals']) for x in fl):
             continue
         used.add((tuple(dep), tuple(arr)))

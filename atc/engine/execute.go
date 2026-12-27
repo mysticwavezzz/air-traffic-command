@@ -515,7 +515,7 @@ func (s *Session) goAround(f *Flight, why string) error {
 	}
 	f.Crew.Landing = false
 	f.GoArounds++
-	f.around = why
+	f.around, f.broke = why, s.Now()
 	s.metrics.GoArounds++
 	s.log("flight.go_around", event.SourceSim, "", f.Callsign, map[string]string{"flight": f.ID, "runway": f.Runway, "reason": why})
 	s.stopReleases(f)

@@ -90,8 +90,9 @@ func (r *radar) adjacent() []string {
 	}
 	var did []string
 	working := 0
-	for _, v := range r.known {
-		if !v.cleared && !v.course {
+	for cs, v := range r.known {
+		// Only arrivals: many departures at once must not keep everybody out.
+		if ac := r.a.Sim.Aircraft[av.ADSBCallsign(cs)]; ac != nil && ac.ArrivalAirport == r.a.airport && !ac.DepartedHere() && !v.cleared {
 			working++
 		}
 	}

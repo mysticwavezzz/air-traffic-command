@@ -25,6 +25,7 @@ FOOT = 60 * 6076.11549  # feet to a degree of latitude, as facility.Project has 
 NASR = 'https://nfdc.faa.gov/webContent/28DaySub/extra/'
 DTPP = 'https://aeronav.faa.gov/d-tpp/'
 NAIP = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/'
+PLUS = NAIP.replace('USGSNAIPImagery', 'USGSNAIPPlus') # the same photographs and some finer ones; answers when the other is busy
 OVERTURE = 'https://overturemaps-us-west-2.s3.amazonaws.com/'
 OVERTURE_RELEASE = '2026-12-16.0'
 CYCLE0 = dt.date(2026, 12, 24)  # a day on which the FAA's 28-day cycle began, 2613
@@ -42,6 +43,15 @@ def cache_dir():
     return os.environ.get('ATC_AIRPORT_CACHE') or os.path.expanduser('~/.cache/atc-airport')
 
 
+def save(path, data):
+    """Writes a file in one step. Several registrations may run at once and
+    want the same one, so each has its own name for the unfinished file."""
+    new = f'{path}.{os.getpid()}.new'
+    with open(new, 'wb') as f:
+        f.write(data if isinstance(data, bytes) else data.encode())
+    os.replace(new, path)
+
+
 class Cache:
     """Files by their address. offline: never use the network."""
 
@@ -53,6 +63,51 @@ class Cache:
     def path(self, url, a=None, b=None):
         key = url if a is None else f'{url}#{a}-{b}'
         return os.path.join(self.dir, hashlib.sha256(key.encode()).hexdigest()[:24])
+
+    def has(self, url):
+        p = self.path(url)
+        return os.path.exists(p) and os.path.exists(p + '.json')
+
+    def about(self, url):
+        with open(self.path(url) + '.json') as f:
+            return json.load(f)
+
+    def put(self, url, data, of):
+        """Keeps what was cut out of the answer to another address."""
+        p = self.path(url)
+        meta = {'url': url, 'from': of, 'fetched': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
+                'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}
+        save(p, data)
+        save(p + '.json', json.dumps(meta))
+
+    def ask(self, urls, tries, good, patience=20.):
+        """The answer of the first of several addresses that gives a good one,
+        and which that was. Nothing is kept. One that does not answer for some
+        time is not waited for alone: the next one is asked as well."""
+        def one(u):
+            r = urllib.request.Request(u, headers={'User-Agent': 'atc-airport-register'})
+            data = urllib.request.urlopen(r, timeout=60).read()
+            if not good(data):
+                raise SourceError('the answer is not what was asked for')
+            return data, u
+        err, e = None, cf.ThreadPoolExecutor(len(urls))
+        try:
+            for k in range(0, tries, len(urls)):
+                todo, asked, begun = {}, 0, time.time()
+                while asked < len(urls) or todo:
+                    if asked < len(urls):
+                        todo[e.submit(one, urls[asked])] = asked
+                        asked += 1
+                    done, _ = cf.wait(todo, patience if asked < len(urls) else None, cf.FIRST_COMPLETED)
+                    for f in done:
+                        todo.pop(f)
+                        if f.exception() is None:
+                            return f.result()
+                        err = f.exception()
+                time.sleep(max(0., 1.5 * (k + 1) - (time.time() - begun)))
+        finally:
+            e.shutdown(wait=False)
+        raise SourceError(f'{urls[0]}: {err}')
 
     def get(self, url, a=None, b=None, note=True, tries=5, good=None):
         """The bytes at an address, or of a part of it."""
@@ -85,9 +140,7 @@ class Cache:
             meta = {'url': url, 'fetched': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
                     'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}
             for q, v in ((p, data), (p + '.json', json.dumps(meta).encode())):
-                with open(q + '.new', 'wb') as f:
-                    f.write(v)
-                os.replace(q + '.new', q)
+                save(q, v)
         if note:
             self.used[url] = meta
         return data
@@ -107,9 +160,15 @@ class Nasr:
     def __init__(self, cache, day=None):
         self.cache = cache
         self.begin, self.number = cycle(day)
-        self.zips = {}
+        self.zips, self.had = {}, {}
 
     def rows(self, part, table, **want):
+        k = (part, table, *sorted(want.items()))
+        if k not in self.had:  # each round of repairs asks for the same ones
+            self.had[k] = self.read(part, table, want)
+        return [dict(r) for r in self.had[k]]
+
+    def read(self, part, table, want):
         url = f'{NASR}{self.begin:%d_%b_%Y}_{part}_CSV.zip'
         if part not in self.zips:
             self.zips[part] = zipfile.ZipFile(io.BytesIO(self.cache.get(url, good=lambda d: d[:2] == b'PK')))
@@ -233,9 +292,7 @@ class Overture:
         with cf.ThreadPoolExecutor(16) as e:
             out = list(e.map(groups, files))
         os.makedirs(cache_dir(), exist_ok=True)
-        with open(p + '.new', 'w') as f:
-            json.dump(out, f)
-        os.replace(p + '.new', p)
+        save(p, json.dumps(out))
         return out
 
     def fresh(self, url, a, b):
@@ -282,9 +339,7 @@ class Overture:
         with cf.ThreadPoolExecutor(6) as e:
             out = sum(e.map(rows, jobs), [])
         out.sort(key=lambda r: r['id'])
-        with open(p + '.new', 'w') as f:
-            json.dump(out, f, default=str)
-        os.replace(p + '.new', p)
+        save(p, json.dumps(out, default=str))
         return out
 
     def airport(self, box):
@@ -416,24 +471,71 @@ class Photo:
         self.rgb = np.zeros(((j1 - j0) * S, (i1 - i0) * S, 3), np.uint8)
         self.missing, self.parts, self.rough = 0, len(ts), []
 
-        def tile(ij):
-            i, j = ij
-            b = f'{lon + i * st / self.kx:.7f},{lat + j * st / FOOT:.7f},{lon + (i + 1) * st / self.kx:.7f},{lat + (j + 1) * st / FOOT:.7f}'
-            w = round(S / math.cos(math.radians(lat)))
-            url = f'{NAIP}exportImage?bbox={b}&bboxSR=4326&imageSR=4326&size={w},{S}&bandIds=0,1,2&interpolation=RSP_CubicConvolution&format=jpg&compressionQuality=95&f=image'
-            try:
-                d = cache.get(url, note=False, tries=8, good=lambda d: d[:3] == b'\xff\xd8\xff')
-                a = np.asarray(Image.open(io.BytesIO(d)).convert('RGB').resize((S, S), Image.LANCZOS))
-                self.rgb[(j1 - 1 - j) * S:(j1 - j) * S, (i - i0) * S:(i - i0 + 1) * S] = a
-            except SourceError:
-                self.missing += 1
+        w = round(S / math.cos(math.radians(lat)))
+        self.plus = 0
+
+        def url(i, j, n=1, of=NAIP):
+            b = f'{lon + i * st / self.kx:.7f},{lat + j * st / FOOT:.7f},{lon + (i + n) * st / self.kx:.7f},{lat + (j + n) * st / FOOT:.7f}'
+            return f'{of}exportImage?bbox={b}&bboxSR=4326&imageSR=4326&size={n * w},{n * S}&bandIds=0,1,2&interpolation=RSP_CubicConvolution&format=jpg&compressionQuality=95&f=image'
+
+        def put(i, j, a):
+            self.rgb[(j1 - 1 - j) * S:(j1 - j) * S, (i - i0) * S:(i - i0 + 1) * S] = a
+
+        def block(b):
+            """Four parts at once: the server needs as long for them as for one."""
+            want = [t for t in ts if (t[0] // 2, t[1] // 2) == b and not cache.has(url(*t))]
+            if want and not cache.offline:
                 try:
-                    self.rgb[(j1 - 1 - j) * S:(j1 - j) * S, (i - i0) * S:(i - i0 + 1) * S] = rough(cache, lat, lon, self.kx, i * st, j * st, st, S)
+                    d, of = cache.ask([url(2 * b[0], 2 * b[1], 2), url(2 * b[0], 2 * b[1], 2, PLUS)], tries=8, good=lambda d: d[:3] == b'\xff\xd8\xff')
+                    whole = Image.open(io.BytesIO(d)).convert('RGB')
+                    for i, j in want:
+                        c, r = i - 2 * b[0], 1 - (j - 2 * b[1])
+                        f = io.BytesIO()
+                        whole.crop((c * w, r * S, (c + 1) * w, (r + 1) * S)).save(f, 'JPEG', quality=95, subsampling=0)
+                        cache.put(url(i, j), f.getvalue(), of)
                 except SourceError:
                     pass
-                self.rough.append([(i + .5) * st, (j + .5) * st])
+
+        def alone(t):
+            """One part by itself, for the servers often have what they just refused."""
+            i, j = t
+            try:
+                d, of = cache.ask([url(i, j), url(i, j, 1, PLUS)], tries=6, good=lambda d: d[:3] == b'\xff\xd8\xff')
+                Image.open(io.BytesIO(d)).load()
+                cache.put(url(i, j), d, of)
+            except (SourceError, OSError):
+                pass
+
+        def lay(b):
+            for i, j in ts:
+                if (i // 2, j // 2) != b:
+                    continue
+                try:
+                    if not cache.has(url(i, j)):
+                        raise SourceError('no photograph')
+                    d = cache.get(url(i, j), note=False)
+                    put(i, j, np.asarray(Image.open(io.BytesIO(d)).convert('RGB').resize((S, S), Image.LANCZOS)))
+                    self.plus += PLUS in cache.about(url(i, j)).get('from', '')
+                except SourceError:
+                    self.missing += 1
+                    try:
+                        put(i, j, rough(cache, lat, lon, self.kx, i * st, j * st, st, S))
+                    except SourceError:
+                        pass
+                    self.rough.append([(i + .5) * st, (j + .5) * st])
+        blocks = sorted({(i // 2, j // 2) for i, j in ts})
         with cf.ThreadPoolExecutor(6) as e:
-            list(e.map(tile, ts))
+            list(e.map(block, blocks))
+        for wait in (5, 20):
+            lost = [t for t in ts if not cache.has(url(*t))]
+            if not lost or cache.offline:
+                break
+            say(f'  {len(lost)} of {len(ts)} parts did not come; trying them again')
+            time.sleep(wait)
+            with cf.ThreadPoolExecutor(3) as e:
+                list(e.map(alone, lost))
+        with cf.ThreadPoolExecutor(6) as e:
+            list(e.map(lay, blocks))
         self.when = self.date(cache)
 
     def date(self, cache):

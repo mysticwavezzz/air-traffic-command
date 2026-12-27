@@ -7,11 +7,12 @@ import numpy as np
 SEVERITY = ('blocker', 'major', 'minor', 'info')
 # What the checks find, and how bad it is.
 CHECK = {'no-way': 'major', 'no-pushback': 'major', 'no-route-out': 'major', 'no-route-in': 'major', 'no-lane': 'major', 'no-parking': 'major', 'deadlock': 'major', 'jam-slow': 'blocker',
-         'slow': 'minor', 'off-pavement': 'minor', 'hits-building': 'minor', 'not-clear': 'minor', 'turns-too-tight': 'minor', 'slides': 'minor', 'jumps': 'minor', 'not-lined-up': 'minor',
+         'slow': 'minor', 'touch': 'minor', 'off-pavement': 'minor', 'hits-building': 'minor', 'not-clear': 'minor', 'turns-too-tight': 'minor', 'slides': 'minor', 'jumps': 'minor', 'not-lined-up': 'minor',
          'cannot-begin': 'blocker', 'play-crash': 'blocker', 'play-failed': 'blocker', 'check-crash': 'blocker', 'load-failed': 'blocker', 'refused': 'major', 'error': 'major',
          'nothing-to-do': 'minor', 'no-traffic': 'major', 'no-departures': 'minor', 'no-arrivals': 'minor', 'go-arounds': 'minor', 'stand-too-small': 'minor', 'ran-hold': 'blocker'}
 SAY = {'no-way': 'Aircraft have no usable way to a stand', 'off-pavement': 'Aircraft leave the mapped pavement for a moment', 'hits-building': 'A wing passes close to a building',
        'turns-too-tight': 'A turn is tighter than the aircraft can make', 'slides': 'An aircraft slides sideways in a turn', 'jumps': 'An aircraft jumps where lines meet',
+       'touch': 'Parts of two moving aircraft come over each other',
        'deadlock': 'Two aircraft wait for each other and nobody gives way', 'not-clear': 'An aircraft stops with its tail over the hold line after landing'}
 
 

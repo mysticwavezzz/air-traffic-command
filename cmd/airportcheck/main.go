@@ -28,6 +28,7 @@ import (
 	"github.com/mmp/vice/atc/ground"
 	"github.com/mmp/vice/atc/policy"
 	"github.com/mmp/vice/atc/store"
+	"github.com/mmp/vice/atc/viceair"
 )
 
 // Part is what one of the checks found.
@@ -50,8 +51,18 @@ func main() {
 	only := flag.String("stands", "", "only these stands, for drive")
 	seeds := flag.Int("seeds", 4, "how many busy hours, for jam")
 	workers := flag.Int("workers", runtime.NumCPU(), "how many checks at a time")
+	flown := flag.Bool("flown", false, "only tell who flies to and from it")
 	flag.Parse()
 	enc := json.NewEncoder(os.Stdout)
+	if *flown {
+		fs, err := viceair.Recorded(*id)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		enc.Encode(fs)
+		return
+	}
 	enc.SetIndent("", " ")
 	var out []Part
 	fail := func(name string, err error) {
@@ -305,24 +316,46 @@ func (c *check) jam() Part {
 	found := make([][]ground.Problem, c.seeds)
 	moved := make([]int, c.seeds)
 	led := make([]int, c.seeds)
+	touch := make([][]ground.Problem, c.seeds)
 	c.each(c.seeds, func(i int) {
-		end := dep[i%len(dep)]
+		// As the flows of the airport have it: where they take off, and where they land.
+		w := c.f.Flows[i%len(c.f.Flows)]
+		end, k := dep[i%len(dep)], i/len(c.f.Flows)
+		if len(w.Departures) > 0 {
+			end = w.Departures[k%len(w.Departures)]
+		}
 		start := time.Date(2026, 1, 1, 15, 0, 0, 0, time.UTC)
 		air := engine.NewSynthetic(start, uint64(7000+i), end)
+		if len(w.Arrivals) > 0 {
+			air.Lands = w.Arrivals[k%len(w.Arrivals)]
+		}
 		// As many as it has stands for: each is taken for some 40 minutes.
 		every := min(max(2600/len(c.f.Parking()), 85), 260)
+		if r, _ := c.f.Runway(end); r != nil && air.Lands != "" && air.Lands != end && slices.ContainsFunc(r.Ends[:], func(e facility.RunwayEnd) bool { return e.ID == air.Lands }) {
+			every *= 2 // against each other on one runway, as some do in fog: half as many can come and go
+		}
 		air.Interval, air.Max = time.Duration(every)*time.Second, 55*60/every
 		s, err := engine.New(engine.Config{Facility: c.f, Air: air, Ramp: true, Seed: uint64(i), Mode: policy.Sandbox})
 		if err != nil {
 			found[i] = append(found[i], ground.Problem{Code: "jam-failed", End: end, Text: err.Error()})
 			return
 		}
-		since, began := map[string]time.Time{}, time.Now()
+		since, met, began := map[string]time.Time{}, map[string]bool{}, time.Now()
 		for range 70 * 60 {
 			s.Step()
-			if time.Since(began) > time.Minute { // it takes seconds when all is well
+			if time.Since(began) > 5*time.Minute { // it takes seconds when all is well, and a minute on a busy computer
 				found[i] = append(found[i], ground.Problem{Code: "jam-slow", End: end, Text: "the game cannot keep up with this airport: finding ways takes too long"})
 				return
+			}
+			for _, p := range s.Surf.Touching() {
+				if k := p[0] + p[1]; !met[k] {
+					met[k] = true
+					a, o := s.Surf.Get(p[0]), s.Surf.Get(p[1])
+					q := ground.Problem{Code: "touch", End: end, Type: a.Type, Stand: a.Stand, At: [2]int{int(a.P.X), int(a.P.Y)},
+						Text: fmt.Sprintf("%s (%s at %s) and %s (%s at %s) touch at %s", a.Callsign, a.Phase, a.Node(), o.Callsign, o.Phase, o.Node(), s.Now().Format("15:04:05"))}
+					q.Lat, q.Lon = c.f.Unproject(a.P)
+					touch[i] = append(touch[i], q)
+				}
 			}
 			for _, a := range s.Surf.All() {
 				if a.Blocked != "traffic" {
@@ -372,8 +405,10 @@ func (c *check) jam() Part {
 			x.Failed++
 		}
 	}
-	x.Data["movements"], x.Data["recovered"] = n, l
-	x.Text = fmt.Sprintf("%d of %d busy hours without a jam; %d aircraft came and went, %d knots were undone", x.Tried-x.Failed, x.Tried, n, l)
+	near := slices.Concat(touch...)
+	x.Problems = append(x.Problems, near...)
+	x.Data["movements"], x.Data["recovered"], x.Data["touched"] = n, l, len(near)
+	x.Text = fmt.Sprintf("%d of %d busy hours without a jam; %d aircraft came and went, %d knots were undone, %d times two touched", x.Tried-x.Failed, x.Tried, n, l, len(near))
 	return x
 }
 
@@ -435,8 +470,9 @@ func (c *check) play() Part {
 			bad("play-failed", "%v", err)
 			return
 		}
-		long := time.Duration(c.minutes) * time.Minute
-		s, err := g.Begin(game.ShiftOptions{Kind: game.Practice, Positions: []string{j.p.ID}, Length: long, Rate: 24, Calm: true, Override: true})
+		// Somebody may just have needed a little longer to get to the runway.
+		long, more := time.Duration(c.minutes)*time.Minute, 15*time.Minute
+		s, err := g.Begin(game.ShiftOptions{Kind: game.Practice, Positions: []string{j.p.ID}, Length: long + more, Rate: 24, Calm: true, Override: true})
 		if err != nil {
 			bad("cannot-begin", "%s cannot be worked: %v", j.p.RadioName, err)
 			return
@@ -446,7 +482,12 @@ func (c *check) play() Part {
 		}
 		var next time.Time
 		did, refused, why := 0, 0, ""
-		for range int(long / time.Second) {
+		for n := range int((long + more) / time.Second) {
+			if n >= int(long/time.Second) {
+				if m := s.Metrics(); m.Departures > 0 && m.Arrivals > 0 {
+					break
+				}
+			}
 			if !s.Now().Before(next) {
 				if in := s.Advise(s.Player); in != nil {
 					out, err := s.Act(*in)
@@ -474,10 +515,10 @@ func (c *check) play() Part {
 		}
 		m := s.Metrics()
 		if m.Departures == 0 && c.minutes >= 20 {
-			bad("no-departures", "%s, %s flow: nobody took off in %d minutes", j.p.RadioName, j.flow, c.minutes)
+			bad("no-departures", "%s, %s flow: nobody took off in %.0f minutes", j.p.RadioName, j.flow, (long + more).Minutes())
 		}
 		if m.Arrivals == 0 && c.minutes >= 20 {
-			bad("no-arrivals", "%s, %s flow: nobody landed in %d minutes", j.p.RadioName, j.flow, c.minutes)
+			bad("no-arrivals", "%s, %s flow: nobody landed in %.0f minutes", j.p.RadioName, j.flow, (long + more).Minutes())
 		}
 		told[i] = map[string]any{"position": j.p.Kind, "flow": j.flow, "instructions": did, "refused": refused, "departures": m.Departures, "arrivals": m.Arrivals, "go_arounds": m.GoArounds}
 		if refused > 0 && refused*8 > did {

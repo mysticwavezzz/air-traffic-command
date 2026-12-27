@@ -59,24 +59,39 @@ func (a *Air) catalog() *Catalog {
 		return ts
 	}
 	runways := a.Sim.SurfaceDepartureRunways(a.airport)
-	// Some scenarios have an exit for each runway ("BLZZR.J.33L"): the same
-	// fix by another way. What leaves from one runway then can leave from
-	// others too, see SurfaceAssignRunway.
-	perRunway := func(d av.Departure) bool {
-		if strings.Count(string(d.Exit), ".") < 2 {
-			return false
-		}
-		return slices.ContainsFunc(runways, func(r av.RunwayID) bool { _, ok := a.ap.DepartureRoutes[r][d.Exit]; return ok })
+	// It has to have a way out from one of the runways in use at least. Many
+	// scenarios share the exits out between two of them, and some have an exit
+	// for each runway ("BLZZR.J.33L"): the same fix by another way.
+	flown := func(d av.Departure) bool {
+		return len(runways) == 0 || slices.ContainsFunc(runways, func(r av.RunwayID) bool { _, ok := a.ap.DepartureRoutes[r][d.Exit]; return ok })
 	}
-	for i, d := range a.ap.Departures {
-		if !perRunway(d) && slices.ContainsFunc(util.SortedMapKeys(a.Sim.State.LaunchConfig.DepartureRates[a.airport]), func(r av.RunwayID) bool {
-			_, ok := a.ap.DepartureRoutes[r][d.Exit]
-			return !ok
-		}) && len(runways) > 0 {
+	// Some routes are for jets or for propellers only, and a type may have no way
+	// out at all from the runways in use.
+	rates, can := a.Sim.State.LaunchConfig.DepartureRates[a.airport], map[string]bool{}
+	leaving := func(ts []string, exit string) []string {
+		var out []string
+		for _, t := range ts {
+			k := exit + ">" + t
+			if _, ok := can[k]; !ok {
+				r, _ := leaves(a.ap, rates, exit, t)
+				can[k] = r != ""
+			}
+			if can[k] {
+				out = append(out, t)
+			}
+		}
+		return out
+	}
+	own := a.ap.Departures
+	if a.real != nil {
+		own = own[:a.own] // without those that flown has added
+	}
+	for i, d := range own {
+		if !flown(d) {
 			continue
 		}
 		for _, al := range d.Airlines {
-			if ts := types(al.AirlineSpecifier); len(ts) > 0 && al.ICAO != "" {
+			if ts := leaving(types(al.AirlineSpecifier), string(d.Exit)); len(ts) > 0 && al.ICAO != "" {
 				c.Departures = append(c.Departures, Route{Airline: al.ICAO, Other: string(d.Destination), Types: ts, Exit: string(d.Exit), index: i})
 			}
 		}
@@ -103,7 +118,30 @@ func (a *Air) catalog() *Catalog {
 			}
 		}
 	}
+	a.flown(c)
 	return c
+}
+
+// leaves picks the runway for a departure and the category it counts in. Where
+// the scenario shares the departures out by direction, each goes from the
+// runway that has its own, and otherwise from the first that has its route.
+func leaves[R ~map[string]V, V any](ap *av.Airport, rates map[av.RunwayID]R, exit, typ string) (runway av.RunwayID, category string) {
+	own := ap.ExitCategory(av.ExitID(exit))
+	has := false // whether runway has the route, or only some other way out
+	for _, r := range util.SortedMapKeys(rates) {
+		routes := av.ExitRoutesForAircraft(db.Lookups{}, ap.DepartureRoutes[r], typ)
+		_, ok := routes[av.ExitID(exit)]
+		if !ok && (has || len(routes) == 0 || strings.Count(exit, ".") >= 2) {
+			continue
+		}
+		if _, mine := rates[r][own]; ok && mine && own != "" {
+			return r, own
+		}
+		if runway == "" || ok && !has {
+			runway, category, has = r, util.SortedMapKeys(rates[r])[0], ok
+		}
+	}
+	return runway, category
 }
 
 // schedule turns traffic into VICE's schedule entries.
@@ -123,13 +161,7 @@ func (a *Air) schedule(t Traffic) (sim.FlightSchedule, error) {
 			return fs, err
 		}
 		d := sim.ScheduledDeparture{ScheduledFlight: sf, DepartureIndex: f.Route.index}
-		for _, r := range util.SortedMapKeys(rates) {
-			routes := av.ExitRoutesForAircraft(db.Lookups{}, a.ap.DepartureRoutes[r], f.Type)
-			if _, ok := routes[av.ExitID(f.Route.Exit)]; ok || len(routes) > 0 && strings.Count(f.Route.Exit, ".") < 2 {
-				d.Runway, d.Category = r, util.SortedMapKeys(rates[r])[0]
-				break
-			}
-		}
+		d.Runway, d.Category = leaves(a.ap, rates, f.Route.Exit, f.Type)
 		if d.Runway == "" {
 			return fs, fmt.Errorf("%s: no runway to depart from", f.Callsign)
 		}

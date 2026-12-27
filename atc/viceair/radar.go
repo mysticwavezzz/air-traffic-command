@@ -334,7 +334,9 @@ func (r *radar) watch() {
 	}
 	for cs, ac := range r.a.Sim.Aircraft {
 		if r.known[string(cs)] == nil && ac.IsAirborne() && ac.FlightRules == av.FlightRulesIFR && r.ours(ac.ControllerFrequency) {
-			r.known[string(cs)] = &vector{since: r.a.Now()}
+			// One that comes back from the tower after a go-around starts
+			// afresh anyhow; its next clearance is not the one it broke off.
+			r.known[string(cs)] = &vector{since: r.a.Now(), around: ac.Instructions.WentAround}
 		}
 	}
 }
@@ -563,7 +565,7 @@ func (r *radar) arrival(ac *sim.Aircraft, v *vector) *proposal {
 	x, y := r.place(f, ac.Position())
 	alt := float64(ac.Altitude())
 	if ac.Instructions.WentAround && v.cleared && !v.around {
-		*v = vector{since: v.since, called: v.called, expect: v.expect, again: true, first: v.first} // start again
+		*v = vector{since: v.since, called: v.called, expect: v.expect, again: true, around: true, first: v.first} // start again, once
 	}
 	if v.expect != f.approach && !v.cleared && !v.direct {
 		a := r.level(ac, r.descendTo(f, x, v))

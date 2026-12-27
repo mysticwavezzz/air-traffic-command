@@ -99,12 +99,25 @@ class Paint:
         m = abs(o) <= 3
         return float((v[:, m].max(1) - np.median(v, 1) > 9).mean())
 
-    def pull(self, p, reach=16.):
+    def pull(self, p, reach=16., beside=None):
         """Moves a line sideways onto the paint beside it, smoothly. Returns
-        it, how far each place moved, and where there was paint."""
+        it, how far each place moved, and where there was paint. beside says
+        for places whether they lie along the side of the pavement: the paint
+        there is the taxiway's edge, and the centerline is looked for further off."""
         q = resample(p)
+        wrong = None
+        if beside is not None and len(q) > 3:
+            wide = np.arange(-34., 34.1, 1.)
+            wrong = beside(q[:, None] + wide[None, :, None] * normals(q)[:, None], normals(q))
+            if wrong[:, 34].sum() * STEP < 50:
+                wrong = None
+            else:
+                reach = 34.
         o, v = self.profile(q, reach)
         v = np.minimum(v - np.median(v, 1)[:, None], 60) - .35 * abs(o)[None]
+        if wrong is not None:
+            v = v - 45. * wrong
+            v[~wrong[:, 34]] -= 60. * (abs(o) > 16)
         # The way through the offsets that sees the most paint and bends least.
         n, m = v.shape
         cost = abs(o[:, None] - o[None])

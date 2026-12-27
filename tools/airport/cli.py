@@ -40,11 +40,11 @@ def digest(path):
 def corrections(reg, icao):
     """What a person found out. Everything in it needs a source."""
     c = reg.read(icao, 'corrections.json', {}) or {}
-    known = {'lines', 'names', 'drop_stands', 'not_used', 'tower', 'about'}
+    known = {'lines', 'stands', 'names', 'drop_stands', 'not_used', 'tower', 'about'}
     odd = set(c) - known
     if odd:
         raise SystemExit(f'corrections.json: {", ".join(sorted(odd))} is not something it can have. It can have: {", ".join(sorted(known))}.')
-    for k in ('lines', 'names', 'drop_stands', 'not_used'):
+    for k in ('lines', 'stands', 'names', 'drop_stands', 'not_used'):
         for v in c.get(k, []):
             if not isinstance(v, dict) or not str(v.get('source', '')).strip():
                 raise SystemExit(f'corrections.json: each of "{k}" needs a "source" that says where it is known from. Nothing may be made up.')
@@ -312,7 +312,7 @@ def main(argv=None):
     p.add_argument('--offline', action='store_true', help='only with files that are there already')
     p.add_argument('--force', action='store_true', help='replace what is there, even with something worse')
     p.add_argument('--afresh', action='store_true', help='repair: forget earlier automatic repairs')
-    p.add_argument('--rounds', type=int, default=6, help='how often to repair and check again at most')
+    p.add_argument('--rounds', type=int, default=10, help='how often to repair and check again at most')
     p.add_argument('--no-pictures', action='store_true', help='no before and after pictures and no view from the tower')
     p.add_argument('--registry', help='another directory for the registered airports')
     p.add_argument('--version', help='rollback: which version')

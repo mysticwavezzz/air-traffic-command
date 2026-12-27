@@ -76,6 +76,26 @@ func TestVehiclesShareTheRunway(t *testing.T) {
 	}
 }
 
+// A vehicle that was sent onto the runway just as an aircraft was lined up
+// gives way. Each waited for the other to go, and everybody behind them.
+func TestVehicleGivesWayToOneLinedUp(t *testing.T) {
+	s := session(t, richmond(t), "20", func(c *Config, a *Synthetic) {
+		c.Field = true
+		a.AddDeparture("SIM201", 0)
+	})
+	f := func() *Flight { return s.Flight("SIM201") }
+	until(t, s, "the departure to be at the runway", 40*time.Minute, func() bool {
+		return f() != nil && s.Surf.Get("SIM201") != nil && s.Surf.Get("SIM201").Phase == ground.HoldShort && s.holdingFor(s.Surf.Get("SIM201")) == f().Runway
+	})
+	s.sends("OPS1", "Operations 1", inspection, "2/20", 0)
+	v := s.vehicles[0]
+	v.State, v.Since = "driving", s.Now()
+	if err := s.Surf.Authorize("SIM201", "20", ground.LineUp); err != nil {
+		t.Fatal(err)
+	}
+	until(t, s, "the departure to leave", 10*time.Minute, func() bool { return s.Metrics().Departures == 1 })
+}
+
 func TestPlayerWorksAVehicle(t *testing.T) {
 	s := session(t, richmond(t), "20", func(c *Config, a *Synthetic) {
 		c.Field = true

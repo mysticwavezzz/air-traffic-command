@@ -2,7 +2,21 @@
 import numpy as np
 
 from .paint import at, length
+from shapely.geometry import LineString
+from shapely.ops import unary_union
 from PIL import Image, ImageDraw, ImageFont
+
+RUNWAY_HALF = 75.  # feet from a runway's centerline to its edge
+
+
+def line_parts(g):
+    """The lines of a shapely geometry, one by one."""
+    if g.is_empty:
+        return []
+    if g.geom_type == 'LineString':
+        return [g]
+    return [x for x in getattr(g, 'geoms', []) if x.geom_type == 'LineString' and not x.is_empty]
+
 
 COLOR = {'taxiway': (255, 210, 0), 'ramp': (0, 220, 255), 'protected': (255, 70, 70), 'runway': (255, 255, 255)}
 
@@ -31,9 +45,31 @@ def picture(photo, field=None, box=None, scale=None, lines=None, nodes=True, tit
     for c, p in lines or []:
         d.line(px(p), fill=c, width=wide)
     if field:
+        # Every stretch is drawn once, and not on a runway: a line leads up to the runway's edge.
         for e in field.E:
+            if e.kind == 'runway':
+                d.line(px(e.p), fill=COLOR['runway'], width=wide)
+        runways = [LineString(e.p).buffer(RUNWAY_HALF) for e in field.E if e.kind == 'runway' and len(e.p) > 1]
+        band = unary_union(runways) if runways else None
+        covered = []  # what is drawn already, each with its bounds
+        frame = np.array([x0 - 20, y0 - 20, x1 + 20, y1 + 20])
+        for e in sorted((e for e in field.E if e.kind not in ('runway', 'protected')), key=lambda e: e.kind != 'taxiway'):  # a runway crossing is not painted
+            g = LineString(e.p)
+            u = np.array(g.bounds)
+            if u[0] > frame[2] or u[2] < frame[0] or u[1] > frame[3] or u[3] < frame[1]:
+                continue
+            if band is not None:
+                g = g.difference(band)
+            near = [c for v, c in covered if v[0] <= u[2] and v[2] >= u[0] and v[1] <= u[3] and v[3] >= u[1]]
+            if near and not g.is_empty:
+                g = g.difference(unary_union(near))
             c = COLOR.get(e.kind, (255, 210, 0))
-            d.line(px(e.p), fill=c if e.seen >= .5 or e.kind == 'runway' else tuple(int(v * .62 + 30) for v in c), width=wide)
+            col = c if e.seen >= .5 else tuple(int(v * .62 + 30) for v in c)
+            for piece in line_parts(g):
+                d.line(px(list(piece.coords)), fill=col, width=wide)
+            if not g.is_empty:  # lines on the same paint are one line
+                g = g.buffer(6)
+                covered.append((g.bounds, g))
         if nodes:
             f = font(max(10, int(11 * min(1.6, scale))))
             r = max(1.5, 4 * scale / 1.0)

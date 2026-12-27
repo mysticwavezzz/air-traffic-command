@@ -35,6 +35,7 @@ type word struct {
 	text   string
 	letter string
 	digit  bool
+	apart  bool // a comma stands before this letter and after another one
 }
 
 // words splits a transmission into tokens. Numbers become single digits
@@ -67,6 +68,11 @@ func words(s string) []word {
 			flush()
 			fields = append(fields, "point")
 		case r == '\'':
+		case r == ',':
+			flush()
+			if n := len(fields); n > 0 && (letterWords[fields[n-1]] != "" || len(fields[n-1]) == 1 && unicode.IsLetter(rune(fields[n-1][0]))) {
+				fields = append(fields, ",")
+			}
 		default:
 			flush()
 		}
@@ -89,6 +95,9 @@ func words(s string) []word {
 	}
 	for i := 0; i < len(fields); i++ {
 		f := fields[i]
+		if f == "," {
+			continue
+		}
 		if f[0] >= '0' && f[0] <= '9' {
 			digits(f)
 		} else if d, ok := tens[f]; ok {
@@ -106,9 +115,9 @@ func words(s string) []word {
 		} else if f == "decimal" {
 			out = append(out, word{text: "point"})
 		} else if l, ok := letterWords[f]; ok {
-			out = append(out, word{text: f, letter: l})
+			out = append(out, word{text: f, letter: l, apart: i > 0 && fields[i-1] == ","})
 		} else if len(f) == 1 {
-			out = append(out, word{text: f, letter: strings.ToUpper(f)})
+			out = append(out, word{text: f, letter: strings.ToUpper(f), apart: i > 0 && fields[i-1] == ","})
 		} else {
 			if f == "maintained" { // what the recognizer writes for "maintain" now and then
 				f = "maintain"

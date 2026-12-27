@@ -60,6 +60,7 @@ type Config struct {
 	// has decided on; the wind decides if it is empty.
 	Flows []facility.Flow
 	Flow  string
+	Flown []facility.Flown // for a scenario that lists no airlines
 }
 
 // ConfigFor is the airspace of a facility.
@@ -67,7 +68,7 @@ func ConfigFor(f *facility.Facility, start time.Time, seed uint64) Config {
 	s := f.Airspace
 	c := Config{Tracon: s.Tracon, Scenarios: s.Scenarios, Airport: s.Airport, Start: start, Seed: seed, VFR: s.VFR, Tower: s.Tower,
 		Center: s.Center, Next: s.Next, Traffic: s.Traffic, Miles: s.Miles, Overs: s.Overflights, Enroute: s.Enroute}
-	c.Neighbors, c.Alternates, c.Flows = s.Neighbors, s.Alternates, f.Flows
+	c.Neighbors, c.Alternates, c.Flows, c.Flown = s.Neighbors, s.Alternates, f.Flows, s.Flown
 	if s.Enroute {
 		c.Lat, c.Lon = f.RefLat, f.RefLon
 		for _, p := range f.Positions {
@@ -129,6 +130,8 @@ type Air struct {
 	cfg     Config
 	airport av.ICAOAirportCode
 	ap      *av.Airport
+	real    map[bool][]Route // see flown
+	own     int              // how many departures the scenario itself has
 	tcw     sim.TCW
 	lg      *log.Logger
 	sub     *sim.EventsSubscription

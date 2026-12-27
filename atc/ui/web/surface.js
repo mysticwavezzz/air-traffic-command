@@ -1,14 +1,14 @@
 // The airport surface display: runways, taxiways, stands and what moves on
 // them, drawn from the facility's own graph.
 
-import { paths, strokeLines } from './lines.js';
+import { CLOSE, paths, signs, onRunways, strokeLines, charted, asCharted } from './lines.js';
 import { View, Labels, colors } from './view.js';
 
 export class Surface extends View {
   constructor(field, options = {}) {
     super('Map of the airport. Arrow keys move it, plus and minus zoom, 0 shows all of it.');
     this.f = field;
-    this.o = options; // select(cs), pad, tags ('auto', 'all' or 'off'), rot, moved(): a block was put somewhere, and near: only the stands whose names begin so
+    this.o = options; // select(cs), pad, tags ('auto', 'all' or 'off'), rot, moved(): a block was put somewhere, and near: only the stands of that area
     this.rot = options.rot || 0;
     this.node = new Map(field.nodes.map(n => [n.id, n]));
     this.c = colors('field-grass', 'field-ramp', 'field-taxi', 'field-runway', 'field-line', 'field-hold', 'field-label', 'field-label-bg', 'field-closed', 'field-building', 'field-name', 'field-dep', 'field-arr',
@@ -34,7 +34,12 @@ export class Surface extends View {
   home() {
     // Everything there is, turned as the map is, and as large as it fits.
     const c = Math.cos(this.rot), s = Math.sin(this.rot), b = [Infinity, Infinity, -Infinity, -Infinity], pad = (typeof this.o.pad === 'function' ? this.o.pad(this.w, this.h) : this.o.pad) || { left: 24, right: 24, top: 40, bottom: 24 };
-    for (const n of this.f.nodes) if (!this.o.near || n.label?.startsWith(this.o.near)) {
+    let ps = this.f.nodes.filter(n => !this.o.near || n.kind === 'parking' && (n.area === this.o.near || n.label?.startsWith('Terminal')));
+    if (this.o.near && ps.length > 2) { // the main terminal, where a small one stands far from it
+      const by = (n, d) => ps.filter(m => Math.hypot(m.x - n.x, m.y - n.y) < d), mid = ps.reduce((a, n) => { const k = by(n, 2000).length; return k > a[0] ? [k, n] : a; }, [0, null])[1];
+      ps = by(mid, 4000);
+    }
+    for (const n of ps) {
       const u = n.x * c + n.y * s, v = n.x * s - n.y * c;
       b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u); b[3] = Math.max(b[3], v);
     }
@@ -85,7 +90,7 @@ export class Surface extends View {
       g.strokeStyle = c.field_taxi;
       for (const e of this.f.edges) if (e.kind === 'taxiway' || e.kind === 'protected') { g.lineWidth = Math.max(3, 95 * k); along(e); }
       g.restore();
-      area(this.f.buildings); g.fillStyle = c.field_building; g.fill('evenodd');
+      g.fillStyle = c.field_building; for (const b of this.f.buildings) { area([b]); g.fill(); } // one by one: outlines that overlap would take each other out
     } else for (const kind of ['ramp', 'taxiway', 'protected']) {
       g.strokeStyle = kind === 'ramp' ? c.field_ramp : c.field_taxi;
       for (const e of this.f.edges) if (e.kind === kind) { g.lineWidth = Math.max(kind === 'ramp' ? 2 : 3, this.width(e) * k); along(e); }
@@ -122,13 +127,29 @@ export class Surface extends View {
     const lb = new Labels();
     for (const [x, y] of ends) lb.block(x - 12, y - 9, 24, 18);
     g.font = `400 11px ${c.font_mono}`;
-    const many = k > 0.045;
-    for (const [name, es] of this.byName) {
+    const many = k > 0.045, runway = onRunways(this.f, (x, y) => this.px(x, y), k);
+    const chart = asCharted(this.f, this.w, this.h, k);
+    if (k > CLOSE && !chart) { // close in, those in sight are named
+      g.font = `600 13px ${c.font_mono}`;
+      for (const [name, x, y, w] of signs(g, this.f.edges, (x, y) => this.px(x, y), this.w, this.h, lb.taken, onRunways(this.f, (x, y) => this.px(x, y), k))) {
+        lb.block(x - w / 2, y - 9, w, 18);
+        g.fillStyle = c.field_label_bg; g.fillRect(x - w / 2, y - 9, w, 18);
+        g.fillStyle = c.field_label; g.fillText(name, x, y + .5);
+      }
+    } else if (chart) { // as on the FAA's airport diagram
+      g.font = `600 11px ${c.font_mono}`;
+      for (const [name, x, y, w] of charted(g, this.f, (x, y) => this.px(x, y), this.w, this.h, lb.taken)) {
+        lb.block(x - w / 2, y - 7, w, 14);
+        g.fillStyle = c.field_label_bg; g.fillRect(x - w / 2, y - 6.5, w, 13);
+        g.fillStyle = c.field_label; g.fillText(name, x, y + .5);
+      }
+    } else for (const [name, es] of this.byName) {
       if (!many && name.length > 1) continue;
       const long = es.filter(e => e.kind !== 'runway').sort((a, b) => b.length - a.length || len(this, b) - len(this, a)).sort((a, b) => len(this, b) - len(this, a));
-      const e = long[0];
-      if (!e) continue;
-      const [x, y] = this.px(...middle(e.line)), w = g.measureText(name).width + 8;
+      if (!long.length) continue;
+      // On the longest part, unless that is where a runway is.
+      const w = g.measureText(name).width + 8, spots = long.flatMap(e => [.5, .3, .7].map(s => this.px(...middle(e.line, s))));
+      const [x, y] = spots.find(([x, y]) => !runway(x, y, w, 14)) || spots[0];
       if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && y - 8 < q + s && y + 8 > q)) continue;
       lb.block(x - w / 2, y - 8, w, 16);
       g.fillStyle = c.field_label_bg; g.fillRect(x - w / 2 + 1, y - 7, w - 2, 14);
@@ -144,11 +165,19 @@ export class Surface extends View {
     }
     if (k <= 0.11) { // what each ramp is, while its stands are too close together to be named
       const areas = new Map();
-      for (const n of this.f.nodes) if (n.kind === 'parking' && n.label) { const a = n.label.replace(/(?: stand)? \d+$/, '').toUpperCase(), l = areas.get(a) || []; l.push(n); areas.set(a, l); }
+      for (const n of this.f.nodes) if (n.kind === 'parking' && n.label) { const a = ramp(n.label), l = areas.get(a) || []; l.push(n); areas.set(a, l); }
       g.font = `400 10.5px ${c.font_mono}`; g.fillStyle = c.field_name;
       for (const [a, all] of this.o.plain ? [] : areas) {
-        const first = this.px(all[0].x, all[0].y), l = all.some(n => Math.hypot(this.px(n.x, n.y)[0] - first[0], this.px(n.x, n.y)[1] - first[1]) > 150) && a !== 'TERMINAL' ? [all[0]] : all;
+        const first = this.px(all[0].x, all[0].y), l = all.some(n => Math.hypot(this.px(n.x, n.y)[0] - first[0], this.px(n.x, n.y)[1] - first[1]) > 150) && !/^(TERMINAL|GATES)/.test(a) ? [all[0]] : all;
         const at = l.map(n => this.px(n.x, n.y)), left = Math.min(...at.map(q => q[0])), w = g.measureText(a).width, y = at.reduce((t, q) => t + q[1], 0) / at.length;
+        const mid = at.reduce((t, q) => t + q[0], 0) / at.length;
+        const gates = /^GATES (.+)/.exec(a);
+        if (gates) { // on the middle of the concourse, one under the other: concourses stand close together
+          if (lb.taken.some(([p, q, r, s]) => mid - 16 < p + r && mid + 16 > p && y - 13 < q + s && y + 13 > q)) continue;
+          lb.block(mid - 16, y - 13, 32, 26); g.fillStyle = c.field_label;
+          g.font = `400 9px ${c.font_mono}`; g.fillText('GATES', mid, y - 7); g.font = `600 14px ${c.font_mono}`; g.fillText(gates[1], mid, y + 5);
+          g.font = `400 10.5px ${c.font_mono}`; g.fillStyle = c.field_name; continue;
+        }
         for (const [x, yy] of [[left - w / 2 - 14, y], [Math.max(...at.map(q => q[0])) + w / 2 + 14, y], [left + w / 2, Math.min(...at.map(q => q[1])) - 14]]) {
           if (lb.taken.some(([p, q, r, s]) => x - w / 2 < p + r && x + w / 2 > p && yy - 7 < q + s && yy + 7 > q)) continue;
           lb.block(x - w / 2, yy - 7, w, 14); g.fillText(a, x, yy); break;
@@ -253,9 +282,9 @@ export class Surface extends View {
 const len = (s, e) => { const a = s.node.get(e.from), b = s.node.get(e.to); return Math.hypot(a.x - b.x, a.y - b.y); };
 
 /** The point halfway along a line. */
-function middle(line) {
+function middle(line, part = .5) {
   const d = line.slice(1).map((p, i) => Math.hypot(p[0] - line[i][0], p[1] - line[i][1]));
-  let left = d.reduce((a, b) => a + b, 0) / 2;
+  let left = d.reduce((a, b) => a + b, 0) * part;
   for (let i = 0; i < d.length; i++) {
     if (left <= d[i]) { const t = left / (d[i] || 1); return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t]; }
     left -= d[i];
@@ -264,7 +293,10 @@ function middle(line) {
 }
 
 /** A stand's name as it fits on the map: Terminal stand 6 as T6. */
-const short = l => { const m = /^(.*?)(?: stand)? (\d+)$/.exec(l); return m ? m[1].split(' ').map(w => w[0].toUpperCase()).join('') + m[2] : l; };
+// The ramp that a stand is on: GATES A for Gate A12, NORTH APRON for North apron stand 3.
+const ramp = l => { const gate = /^Gate ([A-Z]*)\d*[A-Z]?$/.exec(l); return gate ? ('GATES ' + gate[1]).trim() : l.replace(/(?: stand)? \d+$/, '').toUpperCase(); };
+// What a stand is called on the map: A12 for Gate A12, NA3 for North apron stand 3.
+const short = l => { const gate = /^Gate (\w+)$/.exec(l); if (gate) return gate[1]; const m = /^(.*?)(?: stand)? (\d+)$/.exec(l); return m ? m[1].split(' ').map(w => w[0].toUpperCase()).join('') + m[2] : l; };
 
 /** Draws an aircraft seen from above. */
 export function plane(g, x, y, heading, size, color, ring, hollow) {

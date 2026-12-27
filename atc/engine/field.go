@@ -207,8 +207,15 @@ func (s *Session) works(v *Vehicle) {
 			s.says(v, radio.PilotReadback, "holding short of runway "+s.spokenPair(v.Runway)+", traffic in sight on final, "+v.Name)
 			return
 		}
-		if len(s.Surf.Occupants(v.Runway)) > 0 {
-			return // it waits until the runway is free
+		if len(s.Surf.Occupants(v.Runway)) > 0 || s.cleared(v.Runway) {
+			// Somebody who rolls out or crosses is gone soon. One that was
+			// lined up in the same moment, or cleared to, waits for the runway
+			// to be free of vehicles, so it is the driver who gives way.
+			if s.Now().Sub(v.Since) > 40*time.Second {
+				v.State, v.Since, v.Told, v.Asked = "waiting", s.Now().Add(40*time.Second), "traffic", s.Now()
+				s.says(v, radio.PilotReadback, "holding short of runway "+s.spokenPair(v.Runway)+", traffic on the runway, "+v.Name)
+			}
+			return
 		}
 		v.State, v.Since, v.along = "on", s.Now(), 0
 		s.Surf.Occupy(v.Runway, v.ID)
@@ -252,6 +259,14 @@ func (s *Session) works(v *Vehicle) {
 		}
 		s.ends(v, "")
 	}
+}
+
+// cleared says whether an aircraft has been told to go onto a runway and may
+// do so at any moment.
+func (s *Session) cleared(pair string) bool {
+	return slices.ContainsFunc(s.runwayState(s.spokenPair(pair), "").Occupied, func(id string) bool {
+		return !slices.ContainsFunc(s.vehicles, func(v *Vehicle) bool { return v.ID == id })
+	})
 }
 
 func (s *Session) leaves(v *Vehicle) { v.State, v.Since = "leaving", s.Now() }

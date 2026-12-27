@@ -264,6 +264,36 @@ func (s *Surface) bend(a *Aircraft) float64 {
 	return v
 }
 
+// pulled has the tug take an aircraft forward to its stand again when the push
+// cannot go on, because somebody is there who cannot go on either. It waits
+// there until all that it needs is free.
+func (s *Surface) pulled(a *Aircraft, dt float64) bool {
+	if !a.Pull {
+		o := s.aircraft[a.BlockedBy]
+		if a.Along == 0 || a.Speed > 0 || a.Blocked != "traffic" || o == nil || o.Speed > 0 || s.Now.Sub(a.BlockedSince) < 20*time.Second {
+			return false
+		}
+		a.Pull = true
+		s.notify("surface.pulled_forward", a, "for", o.Callsign, "node", a.Node())
+	}
+	if a.Along > 0 {
+		a.Along = max(0, a.Along-min(pushSpeed, classOf(a.Type).push)*dt)
+		s.towed(a, 1)
+		if a.Along == 0 {
+			a.Boxes, a.BlockedSince = nil, s.Now
+		}
+		return true
+	}
+	if who := s.behindTail(a, a.next(), a.Tow); who != "" || s.Now.Sub(a.BlockedSince) < 20*time.Second {
+		if who != "" {
+			a.BlockedBy = who
+		}
+		return true
+	}
+	a.Pull, a.Blocked, a.BlockedBy, a.BlockedSince = false, "", "", s.Now
+	return false
+}
+
 // towed moves an aircraft that is pushed: its tail goes first, along the way
 // that the tug's crew has chosen.
 func (s *Surface) towed(a *Aircraft, d float64) {
@@ -437,6 +467,14 @@ func (s *Surface) behindTail(a *Aircraft, to string, tow []facility.Point) strin
 		if len(o.Tow) > 1 && o.Phase == Pushing {
 			pts = o.Tow
 		}
+		if (o.Phase == Landing || o.Phase == OffRunway) && len(o.In) > 1 {
+			for d := 0.0; d <= comesOut/2; d += 25 { // where it comes off the runway
+				pts = append(pts, s.F.Trace(o.In, 0, d))
+			}
+		}
+		if o.Speed == 0 && !(o.Phase == Pushing && o.Along == 0) && s.sweeps(a, o, tow) {
+			return o.Callsign
+		}
 		for d := 40.0; d < lengthOf(tow); d += 25 {
 			p := along(tow, d)
 			if slices.ContainsFunc(pts, func(q facility.Point) bool { return p.Dist(q) < room }) {
@@ -445,6 +483,19 @@ func (s *Surface) behindTail(a *Aircraft, to string, tow []facility.Point) strin
 		}
 	}
 	return ""
+}
+
+// sweeps reports whether an aircraft that is pushed back along a way touches
+// another one, with some room to spare, that stays where it is.
+func (s *Surface) sweeps(a, o *Aircraft, tow []facility.Point) bool {
+	there := outline(o.Type, o.P, o.Heading)
+	for d := 40.0; d <= lengthOf(tow); d += 20 {
+		p := along(tow, d)
+		if apart(outline(a.Type, p, p.Bearing(along(tow, d-10))), there) < wingRoom {
+			return true
+		}
+	}
+	return false
 }
 
 // NoseAfter returns which way an aircraft would point after a pushback, for
@@ -484,7 +535,6 @@ func (s *Surface) ways(a *Aircraft, at, toward string) []faces {
 
 func (s *Surface) draw(a *Aircraft, at, first string) []faces {
 	lane := s.F.Course(a.Stand, at)
-	total := lengthOf(lane)
 	c := classOf(a.Type)
 	tail := slices.IndexFunc(compass, func(c string) bool { return strings.EqualFold(c, a.Tail) })
 	var all []faces
@@ -507,13 +557,26 @@ func (s *Surface) draw(a *Aircraft, at, first string) []faces {
 		if tail >= 0 {
 			cost += 10 * math.Abs(facility.Turned(nose, float64(tail)*45+180))
 		}
-		for _, r := range []float64{max(80, c.radius*1.3), max(60, c.radius)} {
-			for early := 0.0; early < total; early += 25 {
-				tow, ok := s.sweep(a, lane, total-early, nose, r)
-				if ok {
-					all = append(all, faces{tow, nose, cost + 1.5*early + 100 - r})
-					break
+		// The line onto a stand is for coming in. Out, the tug goes straight back
+		// into the open lane; along that line only where there is no room to.
+		lanes := [][]facility.Point{lane}
+		if l := s.straightBack(lane, at, nose); l != nil {
+			lanes = [][]facility.Point{l, lane}
+		}
+		for i, l := range lanes {
+			found, n := false, lengthOf(l)
+			for _, r := range []float64{max(80, c.radius*1.3), max(60, c.radius)} {
+				for early := 0.0; early < n; early += 25 {
+					tow, ok := s.sweep(a, l, n-early, nose, r)
+					if ok {
+						found = true
+						all = append(all, faces{tow, nose, cost + 1.5*early + 100 - r + 150*float64(i)})
+						break
+					}
 				}
+			}
+			if found {
+				break
 			}
 		}
 	}
@@ -522,6 +585,48 @@ func (s *Surface) draw(a *Aircraft, at, first string) []faces {
 	}
 	slices.SortStableFunc(all, func(x, y faces) int { return int(math.Copysign(1, x.cost-y.cost)) })
 	return all
+}
+
+// straightBack returns the way straight back from a stand to the lane behind it,
+// if the line onto the stand bends and that way comes out close to where the
+// line does. nose is where the aircraft is to point then: it may stand behind
+// the place that it goes on from, but hardly in front of it.
+func (s *Surface) straightBack(lane []facility.Point, at string, nose float64) []facility.Point {
+	p, h := lane[0], lane[0].Bearing(along(lane, 15))
+	bent := false
+	for d := 20.0; d < lengthOf(lane); d += 20 {
+		if along(lane, d).Dist(p.Toward(h, d)) > 6 {
+			bent = true
+			break
+		}
+	}
+	if !bent {
+		return nil
+	}
+	end := s.F.Node(at).P
+	ux, uy := math.Sin(nose*math.Pi/180), math.Cos(nose*math.Pi/180)
+	var best []facility.Point
+	least := math.Inf(1)
+	for _, arc := range s.F.Arcs(at) {
+		if s.F.Node(arc.To).Kind == facility.KindParking {
+			continue
+		}
+		q := end
+		for d := 0.0; d < min(260, arc.Edge.Length); d += 10 {
+			next := s.F.On(at, arc.To, d+10)
+			// Where the way back goes over this part of the lane.
+			l, m := facility.Turned(h, p.Bearing(q)), facility.Turned(h, p.Bearing(next))
+			if l*m <= 0 && math.Abs(l-m) < 90 && math.Abs(l) < 90 {
+				x := q.Lerp(next, math.Abs(l)/max(1e-6, math.Abs(l-m)))
+				on := (x.X-end.X)*ux + (x.Y-end.Y)*uy
+				if off := x.Dist(end); on < 60 && off < least && x.Dist(p) > 60 {
+					best, least = []facility.Point{p, x}, off
+				}
+			}
+			q = next
+		}
+	}
+	return best
 }
 
 // swings lists the ways to push an aircraft back whose way out is where its

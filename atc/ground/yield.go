@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 	"time"
+
+	"github.com/mmp/vice/atc/facility"
 )
 
 // yieldMax is how long a crew waits for traffic that does not come before it
@@ -105,11 +107,14 @@ func (s *Surface) waits(a *Aircraft) float64 {
 	for i := a.Leg; i+1 < len(a.Path); i++ {
 		d += s.F.EdgeBetween(a.Path[i], a.Path[i+1]).Length
 		j := slices.Index(way, a.Path[i+1])
+		if !out {
+			j = indexFrom(way, a.Path[i+1], o.Leg)
+		}
 		if j < 0 {
 			continue
 		}
 		if out || j > o.Leg || j == o.Leg && o.Along < sideGap {
-			return max(0, d-followGap)
+			return max(0, min(d-followGap, s.besideWayOut(a, o)))
 		}
 	}
 	// Their ways do not meet, or not any more. It may only not have its
@@ -118,4 +123,46 @@ func (s *Surface) waits(a *Aircraft) float64 {
 		a.Yield = ""
 	}
 	return math.Inf(1)
+}
+
+// blocksWayOut says whether one with its middle at p is in the way of o where
+// that comes off a ramp: the way out may run right next to a taxiway.
+func (s *Surface) blocksWayOut(p facility.Point, typ string, o *Aircraft) bool {
+	if o.Phase != Taxiing || !s.onRamp(o) {
+		return false
+	}
+	x := &Aircraft{Type: typ, P: p}
+	for i := o.Leg; i+1 < len(o.Path) && s.F.EdgeBetween(o.Path[i], o.Path[i+1]).Kind == facility.EdgeRamp; i++ {
+		if s.alongside(x, o.Path[i], o.Path[i+1], o.Type) {
+			return true
+		}
+	}
+	return false
+}
+
+// besideWayOut returns how far the aircraft can go and still leave o room to
+// come off its ramp.
+func (s *Surface) besideWayOut(a, o *Aircraft) float64 {
+	const look = 600.0
+	if o.Phase != Taxiing || !s.onRamp(o) {
+		return math.Inf(1)
+	}
+	line := s.line(a)
+	for d := 0.0; d < look; d += 40 {
+		if s.blocksWayOut(s.curve(a, line, a.Lag-d), a.Type, o) {
+			return max(0, d-40)
+		}
+	}
+	return math.Inf(1)
+}
+
+// indexFrom finds a place on what is left of a way. One that goes round comes to
+// the same place twice.
+func indexFrom(way []string, n string, leg int) int {
+	if leg = max(0, leg); leg < len(way) {
+		if j := slices.Index(way[leg:], n); j >= 0 {
+			return j + leg
+		}
+	}
+	return slices.Index(way, n)
 }

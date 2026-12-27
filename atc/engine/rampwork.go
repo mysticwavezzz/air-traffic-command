@@ -149,6 +149,10 @@ func (s *Session) turnsBack(f *Flight, a *ground.Aircraft) {
 	if r > 0.012 || s.kindOf(s.Board.Owners[f.Callsign]) != "ground" || s.Now().Sub(a.PhaseSince) < time.Duration(40+60*s.of(f.Callsign, "when"))*time.Second || s.remaining(a) < 1500 {
 		return
 	}
+	// Not where it would have to go back against all that come behind it.
+	if w, err := s.Surf.PlanTaxi(f.Callsign, f.Stand, ground.Options{}); f.Stand != "" && (err != nil || s.contested(f.Callsign, way{nodes: w.Nodes, wait: callTakes}) < farAhead) {
+		return
+	}
 	f.Back = []string{"a warning light", "a sick passenger", "a passenger who won't sit down", "a door light"}[int(r/0.012*3.99)]
 	s.log("flight.wants_back", event.SourceSim, "", f.Callsign, map[string]string{"reason": f.Back})
 }

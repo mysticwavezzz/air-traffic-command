@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -111,6 +112,12 @@ type Flight struct {
 	Miles   float64 `json:"final_nm,omitempty"`
 	Seconds float64 `json:"final_s,omitempty"`
 
+	// How ground expects an arrival on final to taxi in, to which stand, and
+	// when it last thought about that.
+	in   []string
+	inTo string
+	inAt time.Time
+
 	// What the crew has read back and is about to do.
 	dueAt time.Time
 	due   []order.Order
@@ -124,6 +131,7 @@ type Flight struct {
 	read    []order.Order // what they read back
 	asks    time.Time     // when they asked what was wrong with it
 	around  string        // why they last went around
+	broke   time.Time     // and when
 }
 
 // Said is what the flight is called on the radio, as written in a transcript.
@@ -511,6 +519,7 @@ func (s *Session) Step() {
 	s.crews()
 	s.Board.ExpireAfter(90*time.Second, s.Now())
 	s.Board.ExpireCalls(s.Now())
+	s.expects()
 	s.controllers()
 	if s.metrics.Ticks%5 == 0 {
 		s.separation()
@@ -683,14 +692,26 @@ func (s *Session) takeDepartures() {
 }
 
 // toFlow gives a departure the runway in use, the one more into the wind if
-// there are several, unless it has one of them already.
+// there are several, unless it has one of them already. After a turn of the
+// wind it stays on the same strip if that is parallel to the best one and about
+// as good: parallel runways share the departures as before.
 func (s *Session) toFlow(f *Flight) {
 	offered := s.Air.DepartureRunways()
 	for _, fl := range s.F.Flows {
 		if fl.ID != s.flow || slices.Contains(fl.Departures, f.Runway) {
 			continue
 		}
-		for _, r := range s.landingOrder(s.open(fl.Departures), s.Air.Weather()) {
+		w := s.Air.Weather()
+		rs := s.landingOrder(s.open(fl.Departures), w)
+		if i := slices.IndexFunc(rs, func(r string) bool { return s.pair(r) == s.pair(f.Runway) }); i > 0 {
+			hdg := func(r string) float64 { rw, end := s.F.Runway(r); return rw.Ends[end].TrueHdg }
+			// Not one that crosses the best one: that may be where they land.
+			if math.Abs(facility.Turned(hdg(rs[0]), hdg(rs[i]))) < 15 && headwind(hdg(rs[i]), w) > headwind(hdg(rs[0]), w)-3 {
+				own := rs[i]
+				rs = slices.Insert(slices.Delete(rs, i, i+1), 0, own)
+			}
+		}
+		for _, r := range rs {
 			if slices.Contains(offered, r) && s.Air.AssignRunway(f.Callsign, r) == nil {
 				f.Runway = r
 				return

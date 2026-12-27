@@ -10,13 +10,14 @@ has paint under it. Run it after trace.py and pavement.py.
 
     python3 -I scripts/survey/turns.py kric <directory of photograph and paint map>
 """
-import json, math, os, sys
+import hashlib, json, math, os, sys
 import numpy as np
 from PIL import Image
 from scipy.ndimage import map_coordinates, white_tophat
 
 Image.MAX_IMAGE_PIXELS = None
 SURE = .6
+RUNWAY_HALF = 80.  # feet from a runway centerline that a curve between two taxiways may not reach
 
 
 def along(l, s):
@@ -48,6 +49,13 @@ def away(p, l):
     return np.hypot(*np.moveaxis(p[:, None] - (a + t[..., None] * d), 2, 0)).min(1)
 
 
+_JOB = None
+
+
+def _run_junction(i):
+    return _JOB(i)
+
+
 def main(airport, at):
     root = os.environ.get('ATC_SURVEY') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'resources', 'atc', 'sources')
     src = os.path.join(root, airport + '_survey.json')
@@ -71,17 +79,57 @@ def main(airport, at):
         out.setdefault(e['to'], []).append((e['from'], e['kind'], l[::-1]))
     # A line goes on through its places: a curve off it may begin before the last one.
     def far(n, m, l):
+        """The line along an arm from the junction, and the places it goes through."""
+        path = [n, m]
         while True:
             u = -along(l[::-1], 5)[1]
             for to, k, x in out[m]:
-                if to != n and math.dist(l[0], l[-1]) < 650 and along(x, 5)[1] @ u > .985: l = np.vstack([l, x[1:]]); n, m = m, to; break
-            else: return l
+                if to != n and math.dist(l[0], l[-1]) < 650 and along(x, 5)[1] @ u > .985:
+                    l = np.vstack([l, x[1:]])
+                    n, m = m, to
+                    path.append(to)
+                    break
+            else:
+                return l, path
+    RUN = [np.array([P[e['from']], *e.get('course', []), P[e['to']]], float) for e in f['edges'] if e['kind'] == 'runway']
     turns, seen, none, bare = [], 0, [], {}
-    for n, arms in out.items():
-        arms = [(m, k, far(n, m, l)) for m, k, l in arms]
-        stub = {}
-        for i, (a, ka, la) in enumerate(arms):
-            for b, kb, lb in arms[i + 1:]:
+
+    def clash(c, at, ka, kb):
+        """Why a curve may not be used, or '' if it may: it lies on a runway. Where it runs along another line, drawing shows the line once."""
+        d = np.hypot(*(c - at).T)
+        if ka not in ('runway', 'protected') and kb not in ('runway', 'protected'):  # a line may lead up to a runway: drawing cuts it off there
+            near = c[d > 10]
+            if len(near) and any((away(near, l) < RUNWAY_HALF).any() for l in RUN):
+                return 'on a runway'
+        return ''
+
+    def same(c, kept, at):
+        """Whether a curve lies along a curve already kept, for most of its length away from the junction."""
+        far_ = c[np.hypot(*(c - at).T) > 25]
+        return len(far_) >= 3 and (away(far_, kept) < 8).mean() > .5
+
+    def junction(item):
+        """The curves at one junction: (turns, seen, none, bare) for it alone.
+        The same lines on the same photograph have the same curves: what was
+        found at a junction in an earlier run is taken from there."""
+        n, arms = item
+        arms = [(m, k, *far(n, m, l)) for m, k, l in arms]
+        key = hashlib.sha1(json.dumps([[k, kind[m] == 'parking', np.round(l).tolist()] for m, k, l, _ in arms]).encode()).hexdigest()
+        names = [m for m, *_ in arms]
+        if key not in known:
+            i = {m: j for j, m in enumerate(names)}
+            t_, s_, n_, b_ = work(n, arms)
+            new = [[[i[a], i[b], s, q] for a, _, b, s, q in t_], s_, [[i[m], v] for (_, m), v in b_.items()]]
+        else:
+            new = known[key]
+        return [[names[a], n, names[b], s, q] for a, b, s, q in new[0]], new[1], [], {(n, names[m]): v for m, v in new[2]}, key, new
+
+    def work(n, arms):
+        turns, seen, none, bare = [], 0, [], {}
+        at = np.array(P[n], float)
+        stub, cands = {}, []
+        for i, (a, ka, la, pa) in enumerate(arms):
+            for b, kb, lb, pb in arms[i + 1:]:
                 if ka == kb == 'runway' or 'parking' in (kind[a], kind[b]): continue
                 L = min(np.hypot(*np.diff(la, axis=0).T).sum(), np.hypot(*np.diff(lb, axis=0).T).sum())
                 ua, ub = along(la, 20)[1], along(lb, 20)[1]
@@ -102,14 +150,28 @@ def main(airport, at):
                     if q > best[0]: best = (q, s)
                 q, s = best
                 q = min(1, q)
-                turns.append([a, n, b, int(s), round(q, 2)])
-                if q >= SURE:
-                    seen += 1
-                    for m in (a, b): stub[m] = min(stub.get(m, 1e9), int(s))
-                else: none.append((round(turn), n, a, b, int(s), round(q, 2)))
+                c = bend(la, lb, s)
+                why = clash(c, at, ka, kb)
+                if why:
+                    none.append((round(turn), n, a, b, int(s), why))
+                    continue
+                cands.append((q, a, b, int(s), c))
+        # Where two curves lie on the same paint, only the one with more paint is kept.
+        kept = []
+        for q, a, b, s, c in sorted(cands, key=lambda v: -v[0]):
+            if any(same(c, k[4], at) for k in kept):
+                none.append((0, n, a, b, s, 'same as another'))
+                continue
+            kept.append((q, a, b, s, c))
+        for q, a, b, s, c in kept:
+            # The aircraft fly every curve; marks.go draws only one with paint under it.
+            turns.append([a, n, b, s, round(q, 2)])
+            if q < SURE: continue
+            seen += 1
+            for m in (a, b): stub[m] = min(stub.get(m, 1e9), s)
         # Between the junction and where the first curve leaves it, the line
         # itself may not be painted.
-        for m, k, l in arms:
+        for m, k, l, _ in arms:
             if m not in stub or k == 'runway': continue
             s = np.arange(6, stub[m] - 8, 5.0)
             if len(s) < 4: continue
@@ -118,6 +180,32 @@ def main(airport, at):
             o = np.arange(-12, 12.1, 1.0)
             v = paint(c[:, None] + o[None, :, None] * np.c_[-t[:, 1], t[:, 0]][:, None])
             if ((v[:, 10:15].max(1) - np.median(v, 1)) > 9).mean() < .5: bare[n, m] = stub[m]
+
+        return turns, seen, none, bare
+
+    kept = f'{at}/{airport}_turns.json'
+    known = json.load(open(kept)) if os.path.exists(kept) else {}
+    global _JOB
+    items = list(out.items())
+    _JOB = lambda i: junction(items[i])
+    results = None
+    try:
+        import multiprocessing
+        if os.environ.get('ATC_SURVEY_SERIAL'):
+            raise ValueError('serial on request')
+        with multiprocessing.get_context('fork').Pool(min(4, os.cpu_count() or 1)) as pool:
+            results = pool.map(_run_junction, range(len(items)))
+    except (ValueError, OSError, AttributeError):
+        results = None  # no fork here (Windows): the same work, one junction after another
+    if results is None:
+        results = [_JOB(i) for i in range(len(items))]
+    for t_, s_, n_, b_, key, new in results:
+        known[key] = new
+        turns += t_
+        seen += s_
+        none += n_
+        bare.update(b_)
+    if os.environ.get('ATC_SURVEY'): json.dump(known, open(kept, 'w'))
     for e in f['edges']:
         L = [P[e['from']], *e.get('course', []), P[e['to']]]
         L = sum(math.dist(x, y) for x, y in zip(L, L[1:]))

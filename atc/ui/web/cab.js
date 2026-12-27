@@ -7,14 +7,14 @@
 // never fetched from anywhere else.
 
 import { shape } from './aircraft.js';
-import { paths, strokeLines } from './lines.js';
+import { CLOSE, paths, signs, onRunways, strokeLines, charted, asCharted } from './lines.js';
 import { Surface } from './surface.js';
 import { Labels, View, colors } from './view.js';
 
 const MILE = 5280, RAD = Math.PI / 180;
 /** What a cab shows until somebody wants it otherwise. */
 export const CAB = {
-  photo: true, bright: 80, ground: '#26342f', diagram: 'full', names: false,
+  photo: true, bright: 80, ground: '#26342f', diagram: 'full', names: true,
   blocks: true, id: 'callsign', type: true, asks: true, parked: false, goes: false, text: 12, dir: 1, leader: 2, apart: true, ink: '#5dff6b',
   plane: '#ffffff', size: 1,
   status: 'top', statusText: 13, metar: false, lock: false, clear: false,
@@ -274,8 +274,12 @@ export class Cab extends View {
     g.lineCap = 'butt'; g.lineJoin = 'round';
     if (full) {
       g.fillStyle = g.strokeStyle = '#666a6c';
-      if (this.drawn) g.fill(o.pavement, 'evenodd'); else { g.lineWidth = 170; g.lineCap = 'round'; g.stroke(o.ramp); g.lineWidth = 80; g.stroke(o.taxi); g.lineCap = 'butt'; }
-      if (this.drawn && !this.photo) { g.fillStyle = '#8b9194'; g.fill(o.buildings, 'evenodd'); }
+      // The photograph has the real paint, a few feet beside the line that is
+      // drawn or worn away in places. Without its color there is one yellow line.
+      if (this.drawn && this.photo && this.p.photo) { g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#777'; g.fill(o.pavement, 'evenodd'); g.restore(); }
+      // With the photograph, the pavement is see-through, so the gates can be checked against it.
+      if (this.drawn) { if (this.photo && this.p.photo) { g.save(); g.globalAlpha = .4; g.fill(o.pavement, 'evenodd'); g.restore(); } else g.fill(o.pavement, 'evenodd'); } else { g.lineWidth = 170; g.lineCap = 'round'; g.stroke(o.ramp); g.lineWidth = 80; g.stroke(o.taxi); g.lineCap = 'butt'; }
+      if (this.drawn && !this.photo) { g.fillStyle = '#8b9194'; g.fill(o.buildings); }
     }
     for (const w of o.runways) {
       const shut = this.info?.runways?.find(x => x.id === w.r.id)?.closed;
@@ -289,7 +293,7 @@ export class Cab extends View {
       if (shut) for (const s of [260, w.L - 260]) { g.strokeStyle = '#ffd21f'; g.lineWidth = thin(16); g.beginPath(); g.moveTo(s - 70, -62); g.lineTo(s + 70, 62); g.moveTo(s - 70, 62); g.lineTo(s + 70, -62); g.stroke(); }
       g.restore();
     }
-    if (k > .012) strokeLines(g, o.marks, k);
+    strokeLines(g, o.marks, k); // whole: cut at the edge of the pavement they had gaps where that edge is rough
     g.strokeStyle = '#ffd21f'; g.lineWidth = thin(5);
     for (const e of this.f.edges) if (e.name && e.kind !== 'runway' && this.info?.closed.includes(e.name)) { const [x, y] = half(e.line); g.beginPath(); g.moveTo(x - 32, -y - 32); g.lineTo(x + 32, -y + 32); g.moveTo(x - 32, -y + 32); g.lineTo(x + 32, -y - 32); g.stroke(); }
   }
@@ -324,7 +328,14 @@ export class Cab extends View {
     }
     if (this.p.diagram !== 'off') this.diagram(g);
     g.setTransform(d, 0, 0, d, 0, 0);
-    if (this.p.names && this.scale > .02) {
+    const chart = asCharted(this.f, this.w, this.h, this.scale);
+    if (this.scale > CLOSE && !chart && this.p.diagram !== 'off') { // close in one has to know which taxiway it is
+      g.font = `700 13px ${this.c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [name, x, y, w] of signs(g, this.f.edges, (x, y) => this.px(x, y), this.w, this.h, [], onRunways(this.f, (x, y) => this.px(x, y), this.scale))) { g.fillStyle = '#111'; g.fillRect(x - w / 2, y - 9, w, 18); g.fillStyle = '#ffd43a'; g.fillText(name, x, y + .5); }
+    } else if (this.p.names && chart) { // as on the FAA's airport diagram
+      g.font = `700 11px ${this.c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [name, x, y, w] of charted(g, this.f, (x, y) => this.px(x, y), this.w, this.h)) { g.fillStyle = '#111'; g.fillRect(x - w / 2, y - 6.5, w, 13); g.fillStyle = '#ffd43a'; g.fillText(name, x, y + .5); }
+    } else if (this.p.names && this.scale > .02) {
       g.font = `700 11px ${this.c.font_mono}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       const took = [];
       for (const [name, e] of [...this.lines.signs].sort((a, b) => a[0].length - b[0].length)) {

@@ -138,7 +138,7 @@ export class Desk {
       E.display.append(m.canvas, h('div.tools', { role: 'group', 'aria-label': 'Map' }, h('button', { type: 'button', onclick: () => m.zoom(1.3), 'aria-label': 'Zoom in', title: 'Zoom in (+)' }, '+'), h('button', { type: 'button', onclick: () => m.zoom(1 / 1.3), 'aria-label': 'Zoom out', title: 'Zoom out (−)' }, '−'),
         press('fit', 'FIT', 'Show the whole field (0)', null, () => m.reset()), press('rotate', 'ROTATE', 'Turn the map by 30 degrees', null, () => { m.rot = this.p.rot = ((this.p.rot || 0) + Math.PI / 6) % (2 * Math.PI); m.reset(); this.save(); }),
         this.wins.ramp ? press('ramp', 'RAMP', 'A second map, of the terminal ramp', this.p.win.ramp.open, () => this.wins.ramp.show()) : null, this.kind === 'ground' ? this.pushKey = press('pushes', 'PUSH CTL', 'While this is on, crews ask you for every pushback. Otherwise they push back by themselves, except onto a taxiway', false, () => this.act({ kind: 'push_control', outcome: this.s.push_control ? 'off' : 'on' })) : null, tags, this.dockButton));
-      if (this.wins.ramp) { this.ramp = new Surface(app.field, { select: cs => this.select(cs), near: 'Terminal', pad: { left: 10, right: 10, top: 14, bottom: 14 } }); this.wins.ramp.body.append(this.ramp.canvas); }
+      if (this.wins.ramp) { this.ramp = new Surface(app.field, { select: cs => this.select(cs), near: 'terminal', pad: { left: 10, right: 10, top: 14, bottom: 14 } }); this.wins.ramp.body.append(this.ramp.canvas); }
       if (!this.only) this.showStrips(this.p.strips);
     }
   }
@@ -240,7 +240,7 @@ export class Desk {
       const own = new Set(s.flights.filter(f => this.here.includes(f.owner)).map(f => f.cs));
       const goes = new Map(s.flights.map(f => [f.cs, f.dep ? bare(f.to) : stand(f.stand)]));
       const marks = s.surface.map(m => ({ ...m, goes: goes.get(m.cs) || '' })), info = { closed: s.closed.map(c => c.name), runways: s.runways, selected: this.selected, wants, own };
-      const inset = this.p.win.ramp?.open && innerWidth > 1100, parked = new Set(inset ? s.flights.filter(f => f.ground === 'at_stand' && /^Terminal/.test(f.stand || '')).map(f => f.cs) : []);
+      const inset = this.p.win.ramp?.open && innerWidth > 1100, parked = new Set(inset ? s.flights.filter(f => f.ground === 'at_stand' && /^(Terminal|Gate)/.test(f.stand || '')).map(f => f.cs) : []);
       (this.plan_ || this.map).update(marks.map(m => parked.has(m.cs) && m.cs !== this.selected ? { ...m, mute: true } : m), info, Math.max(interval, 200));
       if (this.ramp && this.p.win.ramp.open) this.ramp.update(marks, info, Math.max(interval, 200));
     }

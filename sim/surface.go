@@ -149,6 +149,7 @@ func (s *Sim) SurfaceLaunch(airport av.ICAOAirportCode, callsign av.ADSBCallsign
 			}
 			if start != nil {
 				ac.Nav.FlightState.Position = *start
+				ac.dropPassedRunway(rwy, s.State.NmPerLongitude)
 			}
 			dep := (*q)[i]
 			*q = util.DeleteSliceElement(*q, i)
@@ -157,6 +158,28 @@ func (s *Sim) SurfaceLaunch(airport av.ICAOAirportCode, callsign av.ADSBCallsign
 		}
 	}
 	return ErrNoSurfaceDeparture
+}
+
+// dropPassedRunway fits the route to where on the runway an aircraft takes
+// off. Routes begin with the threshold and the middle of the runway; who
+// enters it farther on would turn back to them after takeoff. The point in the
+// middle says what to do after takeoff, so that it is moved ahead, not dropped.
+func (ac *Aircraft) dropPassedRunway(rwy av.RunwayID, nmPerLongitude float32) {
+	const ahead = 0.15 // nm
+	fs := ac.Nav.FlightState
+	hdg := math.MagneticToTrue(fs.Heading, fs.MagneticVariation)
+	passed := func(wp av.Waypoint) bool {
+		to := math.Sub2f(math.LL2NM(wp.Location, nmPerLongitude), math.LL2NM(fs.Position, nmPerLongitude))
+		return math.Dot(to, math.HeadingVector(hdg)) < ahead
+	}
+	wps := slices.Clone(ac.Nav.Waypoints)
+	if len(wps) > 1 && wps[0].Fix == string(rwy.Base()) && passed(wps[0]) {
+		wps = wps[1:]
+	}
+	if len(wps) > 0 && wps[0].Fix == string(rwy.Base())+"-mid" && passed(wps[0]) {
+		wps[0].Location = math.Offset2LL(fs.Position, hdg, ahead)
+	}
+	ac.Nav.Waypoints = wps
 }
 
 // SurfaceDepartureRunways returns the runways the scenario launches
@@ -333,4 +356,41 @@ func (s *Sim) SurfaceFlightPlan(callsign av.ADSBCallsign) *FlightPlan {
 		return nil
 	}
 	return s.aircraftFlightPlan(ac)
+}
+
+// SurfacePair is an airline that flies between an airport and another one.
+type SurfacePair struct {
+	Airline string
+	Other   av.ICAOAirportCode
+	Types   []string
+}
+
+// SurfaceArrival finds the inbound flow, and which of its arrivals, that flights
+// from another airport come in on.
+func (s *Sim) SurfaceArrival(airport av.ICAOAirportCode, p SurfacePair) (group string, index int, ok bool) {
+	a, err := s.State.placeArrival(airport, p.Other, p.Types[0], s.routedPairsIndex())
+	return a.group, a.index, err == nil
+}
+
+// SurfaceDeparture adds a departure to the ones that the scenario lists for an
+// airport, by the exit and on the route that such a flight takes. It must be
+// called before the sim has departures from there.
+func (s *Sim) SurfaceDeparture(airport av.ICAOAirportCode, p SurfacePair) (exit av.ExitID, index int, ok bool) {
+	rates := s.State.LaunchConfig.DepartureRates[airport]
+	for _, r := range util.SortedMapKeys(rates) {
+		d, err := s.State.resolvePublishedDeparture(airport, r, util.SortedMapKeys(rates[r]), p.Other, p.Types[0], s.routedPairsIndex().destinationsByOrigin)
+		if err != nil {
+			continue
+		}
+		// The scenario's own list may be shared with other sims.
+		ap := *s.State.Airports[airport]
+		dep := d.dep
+		dep.Destination = p.Other
+		dep.Airlines = []av.DepartureAirline{{AirlineSpecifier: av.AirlineSpecifier{ICAO: p.Airline, AircraftTypes: p.Types}}}
+		ap.Departures = append(slices.Clip(ap.Departures), dep)
+		s.State.Airports = maps.Clone(s.State.Airports)
+		s.State.Airports[airport] = &ap
+		return dep.Exit, len(ap.Departures) - 1, true
+	}
+	return "", 0, false
 }

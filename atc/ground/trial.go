@@ -147,6 +147,10 @@ func Drive(f *facility.Facility, stand, typ, out, in string) (ps []Problem, off 
 		report(code, a, end, "%s to %s: %v", stand, end, err)
 		return ps, off
 	}
+	var slid struct { // a second ago
+		at          *Aircraft
+		way, turned float64
+	}
 	step := func(end string) {
 		s.Step(time.Second)
 		b := *a
@@ -163,9 +167,14 @@ func Drive(f *facility.Facility, stand, typ, out, in string) (ps []Problem, off 
 				report("jumps", a, end, "a %s jumped %.0f ft", typ, moved)
 			}
 			if moved > 3 && a.Tug == nil && a.Phase != Pushing && last.Phase != Pushing {
-				if way := math.Abs(facility.Turned(last.P.Bearing(a.P), a.Heading)); way > 9+turned/2 {
-					report("slides", a, end, "a %s slid %.0f degrees sideways", typ, way)
+				// The nose goes into a turn before the body does, so the turn
+				// of the next second counts as well.
+				if slid.at != nil && slid.way > 9+max(slid.turned, turned)/2 {
+					report("slides", slid.at, end, "a %s slid %.0f degrees sideways", typ, slid.way)
 				}
+				slid.at, slid.way, slid.turned = &b, math.Abs(facility.Turned(last.P.Bearing(a.P), a.Heading)), turned
+			} else {
+				slid.at = nil
 			}
 			if moved > 0 && len(f.Pavement) > 0 && !f.Paved(a.P, 5) {
 				off.All++

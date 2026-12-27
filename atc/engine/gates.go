@@ -8,6 +8,7 @@ import (
 	"github.com/mmp/vice/atc/callsign"
 	"github.com/mmp/vice/atc/coord"
 	"github.com/mmp/vice/atc/event"
+	"github.com/mmp/vice/atc/facility"
 	"github.com/mmp/vice/atc/ground"
 )
 
@@ -48,15 +49,71 @@ func (s *Session) stableFor(what string) uint32 {
 // gateFor finds a stand for a flight: one of its operator's, or else any on
 // its part of the airport.
 func (s *Session) gateFor(f *Flight) string {
-	if s.Cfg.World == nil {
-		return s.freeStand(f.Type, f.Area)
+	if f.inTo != "" && s.Surf.StandFree(f.inTo) && s.Surf.Fits(f.inTo, f.Type) {
+		return f.inTo // the one that ground has counted on
 	}
-	for _, g := range s.gates(f) {
-		if s.Surf.StandFree(g) && s.Surf.Fits(g, f.Type) {
-			return g
+	if s.Cfg.World != nil {
+		for _, g := range s.gates(f) {
+			if s.Surf.StandFree(g) && s.Surf.Fits(g, f.Type) {
+				return g
+			}
 		}
 	}
 	return s.freeStand(f.Type, f.Area)
+}
+
+// likelyGate is where an arrival is going to park as things are now, and how it
+// gets there. Unlike gateFor it moves nobody to make room. Of the gates that it
+// can have, it gets the first one to which it does not come against somebody
+// who taxis already: two that have both just left the runway cannot go back.
+func (s *Session) likelyGate(f *Flight, others []way) (string, []string) {
+	var all []string
+	if s.Cfg.World != nil {
+		all = s.gates(f)
+	} else {
+		for _, n := range s.F.Parking() {
+			if f.Area == "" || n.Area == f.Area {
+				all = append(all, n.ID)
+			}
+		}
+	}
+	first, in, tried := "", []string(nil), 0
+	for _, g := range all {
+		if !s.Surf.StandFree(g) || !s.Surf.Fits(g, f.Type) || first != "" && s.F.Node(g).Area != s.F.Node(first).Area {
+			continue
+		}
+		w := s.Surf.Expected(f.Type, f.Runway, g)
+		if first == "" {
+			first, in = g, w
+		}
+		if !s.against(w, others) {
+			return g, w
+		}
+		if tried++; tried == 10 {
+			break
+		}
+	}
+	if first == "" {
+		first = s.Surf.FreeStandFor(f.Type, f.Area)
+		in = s.Surf.Expected(f.Type, f.Runway, first)
+	}
+	return first, in
+}
+
+// against reports whether somebody goes the other way on a taxiway that is part
+// of a way.
+func (s *Session) against(nodes []string, others []way) bool {
+	for i := range max(0, len(nodes)-1) {
+		if s.F.EdgeBetween(nodes[i], nodes[i+1]).Kind == facility.EdgeRamp {
+			continue
+		}
+		for _, o := range others {
+			if j := slices.Index(o.nodes, nodes[i+1]); j >= 0 && j+1 < len(o.nodes) && o.nodes[j+1] == nodes[i] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // conflict says which gate an arrival is to have although somebody is still
@@ -68,7 +125,10 @@ func (s *Session) conflict(f *Flight) string {
 	best, soon := "", time.Time{}
 	for _, g := range s.gates(f) {
 		if s.Surf.StandFree(g) {
-			return ""
+			if s.Surf.Fits(g, f.Type) {
+				return ""
+			}
+			continue // free, and too small or too close to a neighbor
 		}
 		for _, o := range s.Flights() {
 			if a := s.Surf.Get(o.Callsign); o.Stand == g && o.Departure && a != nil && a.Phase == ground.AtStand &&
