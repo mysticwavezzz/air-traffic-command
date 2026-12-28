@@ -40,6 +40,7 @@ const usage = `usage: atc [flags] command
                        this is what happens without a command
   play                 read commands from the standard input ("help" lists them)
   selftest             start, work a shift, save, replay and compare
+  get-flights          download the flight records that a test package lists
   get-speech [all]     download the speech models, about 800 MB; with all, the
                        recognizer to fall back on as well
   speechtest [TEXT]    say something with a synthetic voice and recognize it
@@ -97,6 +98,9 @@ func main() {
 func run(saves string, model llm.Config, args []string, show func(*game.Env, *store.Store, string) error) error {
 	if _, err := util.FindResources(); err != nil {
 		return err
+	}
+	if args[0] == "get-flights" {
+		return getFlights()
 	}
 	if args[0] == "get-speech" {
 		return getSpeech(len(args) > 1 && args[1] == "all")
