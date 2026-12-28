@@ -56,7 +56,7 @@ for the speech models and the build, and 8 GB of RAM or more (airport
 registration peaks high; run one registration at a time).
 
 ```
-git clone <repository URL> air-traffic-command
+git clone https://github.com/mysticwavezzz/air-traffic-command.git air-traffic-command
 cd air-traffic-command
 python3 scripts/fetch_upstream_data.py          # VICE's data, once
 CGO_ENABLED=0 go build -o dist/ ./cmd/atc ./cmd/viceserver ./cmd/atcaccept
